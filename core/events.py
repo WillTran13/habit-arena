@@ -247,6 +247,49 @@ def rebuild_database(
                 if b_date:
                     conn.execute("DELETE FROM busy_days WHERE date = ?", (b_date,))
 
+            elif ev_type == "tree_node_created":
+                conn.execute("""
+                INSERT OR REPLACE INTO tree_nodes (
+                    id, champion_id, branch_name, parent_id, title, state, order_index, created_at, done_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    data.get("id", ev_id),
+                    data.get("champion_id"),
+                    data.get("branch_name", "Core"),
+                    data.get("parent_id"),
+                    data.get("title", "New Node"),
+                    data.get("state", "ready"),
+                    data.get("order_index", 0),
+                    ts,
+                    data.get("done_at")
+                ))
+
+            elif ev_type == "tree_node_updated":
+                n_id = data.get("id")
+                if n_id:
+                    updates = []
+                    params = []
+                    for key in ["state", "done_at", "title", "branch_name"]:
+                        if key in data:
+                            updates.append(f"{key} = ?")
+                            params.append(data[key])
+                    if updates:
+                        params.append(n_id)
+                        conn.execute(f"UPDATE tree_nodes SET {', '.join(updates)} WHERE id = ?", params)
+
+            elif ev_type == "settings_updated":
+                for k, v in data.items():
+                    conn.execute("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, ?)", (k, str(v), ts))
+
+            elif ev_type == "shutdown_note_saved":
+                note_text = data.get("note", "")
+                conn.execute("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('last_shutdown_note', ?, ?)", (note_text, ts))
+                # Also log +5 CP care action (section 4i)
+                conn.execute("""
+                INSERT OR REPLACE INTO care_actions (id, action_type, cp_earned, created_at)
+                VALUES (?, 'shutdown_note', 5, ?)
+                """, (f"care_shutdown_{ev_id}", ts))
+
             elif ev_type == "deadline_created":
                 conn.execute("""
                 INSERT OR REPLACE INTO deadlines (

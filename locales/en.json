@@ -159,5 +159,30 @@
     "sync_failed": "Can't reach iCloud. Your data is safe on this Mac. We'll sync later.",
     "max_active": "Limit reached: 5 active Champions. Bench one first.",
     "generic": "Something went wrong. Your progress is saved."
+  },
+  "energy_check": {
+    "prompt": "How is your energy right now?",
+    "high": "High energy",
+    "medium": "Medium energy",
+    "low": "Low energy (10m warm-up)",
+    "warmup_offer": "Low energy day. A 10-minute warm-up match still counts toward your streak."
+  },
+  "tree": {
+    "title": "Skill Tree",
+    "node_locked": "Locked",
+    "node_ready": "Ready",
+    "node_in_progress": "In Progress",
+    "node_done": "Done",
+    "node_bonus": "Node complete: +40 LP bonus!",
+    "wip_limit_alert": "WIP limit: only 1 quest can be In Progress at a time."
+  },
+  "shutdown": {
+    "prompt": "What is the first step tomorrow?",
+    "saved_notice": "Shutdown step saved. +5 Care Points awarded!",
+    "landing_strip_label": "First step today"
+  },
+  "quick_capture": {
+    "placeholder": "Add task... e.g. read ch 4 #DL tomorrow",
+    "shortcut_hint": "Cmd+K to quick capture"
   }
 }

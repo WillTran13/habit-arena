@@ -23,6 +23,7 @@ from core.codex import get_codex_chapters
 from core.scoring import score_match, calculate_rank, load_rules
 from core.streaks import to_logical_day, to_logical_week_start
 from core.database import init_db
+from core.tree import update_node_state, parse_quick_capture
 
 STATIC_DIR = ROOT_DIR / "static"
 
@@ -68,6 +69,16 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_complete_task(body)
         elif path == "/api/care":
             self.handle_log_care(body)
+        elif path == "/api/nodes/create":
+            self.handle_create_node(body)
+        elif path == "/api/nodes/update":
+            self.handle_update_node(body)
+        elif path == "/api/quick-capture":
+            self.handle_quick_capture(body)
+        elif path == "/api/shutdown":
+            self.handle_shutdown(body)
+        elif path == "/api/settings":
+            self.handle_settings(body)
         else:
             self.send_error(404, "Endpoint not found")
 
@@ -283,6 +294,96 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         self.send_json_response({
             "success": True,
             "care_action": {"action_type": action_type, "cp_earned": cp},
+            "state": get_current_app_state()
+        })
+
+    def handle_create_node(self, body: dict):
+        cid = body.get("champion_id")
+        title = body.get("title", "New Node")
+        branch = body.get("branch_name", "Core")
+        parent_id = body.get("parent_id")
+        order_idx = int(body.get("order_index", 0))
+
+        node_id = f"node_{int(datetime.now().timestamp()*1000)}"
+        node_data = {
+            "id": node_id,
+            "champion_id": cid,
+            "branch_name": branch,
+            "parent_id": parent_id,
+            "title": title,
+            "state": "ready" if parent_id is None else "locked",
+            "order_index": order_idx
+        }
+
+        ev = create_event("tree_node_created", node_data, device="mac")
+        append_event(ev, device="mac")
+        rebuild_database()
+
+        self.send_json_response({
+            "success": True,
+            "node": node_data,
+            "state": get_current_app_state()
+        })
+
+    def handle_update_node(self, body: dict):
+        node_id = body.get("id")
+        new_state = body.get("state", "ready")
+        if not node_id:
+            self.send_json_response({"error": "Missing node id"}, status=400)
+            return
+
+        res = update_node_state(node_id, new_state)
+        res["state"] = get_current_app_state()
+        self.send_json_response(res)
+
+    def handle_quick_capture(self, body: dict):
+        raw_text = body.get("text", "")
+        if not raw_text:
+            self.send_json_response({"error": "Empty capture text"}, status=400)
+            return
+
+        state = get_current_app_state()
+        parsed = parse_quick_capture(raw_text, state["champions"])
+
+        t_id = f"t_{int(datetime.now().timestamp()*1000)}"
+        task_data = {
+            "id": t_id,
+            "champion_id": parsed["champion_id"],
+            "title": parsed["title"],
+            "size": parsed["size"],
+            "due_date": parsed["due_date_hint"],
+            "is_main_quest": body.get("is_main_quest", False)
+        }
+
+        ev = create_event("task_created", task_data, device="mac")
+        append_event(ev, device="mac")
+        rebuild_database()
+
+        self.send_json_response({
+            "success": True,
+            "task": task_data,
+            "state": get_current_app_state()
+        })
+
+    def handle_shutdown(self, body: dict):
+        note = body.get("note", "")
+        ev = create_event("shutdown_note_saved", {"note": note}, device="mac")
+        append_event(ev, device="mac")
+        rebuild_database()
+
+        self.send_json_response({
+            "success": True,
+            "note": note,
+            "state": get_current_app_state()
+        })
+
+    def handle_settings(self, body: dict):
+        ev = create_event("settings_updated", body, device="mac")
+        append_event(ev, device="mac")
+        rebuild_database()
+
+        self.send_json_response({
+            "success": True,
             "state": get_current_app_state()
         })
 

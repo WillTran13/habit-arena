@@ -12,6 +12,7 @@ from core.events import rebuild_database
 from core.scoring import load_rules, calculate_rank, calculate_mastery, score_match, RankInfo
 from core.streaks import to_logical_day, to_logical_week_start, compute_daily_streaks, compute_weekly_streaks, calculate_effective_weekly_goal
 from core.seasons import get_season_for_date
+from core.guards import is_in_prime_hours, is_champion_inactive_10d
 
 
 def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
@@ -28,9 +29,23 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
     current_season = get_season_for_date(today_logical)
     rules = load_rules()
 
-    # 1. Fetch busy days
+    # 1. Fetch settings and busy days
+    settings_rows = conn.execute("SELECT key, value FROM settings").fetchall()
+    settings_dict = {r["key"]: r["value"] for r in settings_rows}
+    shift = settings_dict.get("shift", "morning")
+    low_decision_mode = (settings_dict.get("low_decision_mode", "false").lower() == "true")
+    last_shutdown_note = settings_dict.get("last_shutdown_note", "")
+    prime_active = is_in_prime_hours(datetime.now(), shift=shift)
+
     busy_days_rows = conn.execute("SELECT date FROM busy_days").fetchall()
     busy_dates = {date.fromisoformat(r["date"]) for r in busy_days_rows}
+
+    # Fetch tree nodes
+    tree_nodes_rows = conn.execute("""
+    SELECT id, champion_id, branch_name, parent_id, title, state, order_index, created_at, done_at
+    FROM tree_nodes
+    ORDER BY order_index ASC
+    """).fetchall()
 
     # 2. Fetch all finished matches
     matches_rows = conn.execute("""
@@ -168,6 +183,21 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
         rank_info = calculate_rank(calc_lp, current_weekly_streak=weekly_streak_res.current_streak)
         mastery_level = calculate_mastery(total_lifetime_minutes)
 
+        # Inactivity check (10 days)
+        last_match_dt = None
+        if c_matches:
+            try:
+                last_match_dt = datetime.fromisoformat(c_matches[0]["start_time"]).replace(tzinfo=None)
+            except Exception:
+                pass
+        is_inactive_10d = is_champion_inactive_10d(last_match_dt, now_utc.replace(tzinfo=None))
+
+        # Champion tree nodes grouped by branch
+        c_nodes = [dict(n) for n in tree_nodes_rows if n["champion_id"] == cid]
+        branches_dict: Dict[str, List[dict]] = {}
+        for n in c_nodes:
+            branches_dict.setdefault(n["branch_name"], []).append(n)
+
         wins_this_week = weeks_activity.get(week_start_logical, 0)
 
         champions_data.append({
@@ -177,6 +207,7 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
             "mode": champ["mode"],
             "is_benched": is_benched,
             "is_vitality": is_vitality,
+            "is_inactive_10d": is_inactive_10d,
             "banked_section": champ["banked_section"],
             "weekly_goal": champ["weekly_goal"],
             "effective_weekly_goal": effective_goal,
@@ -205,7 +236,9 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
                 "status_message": weekly_streak_res.status_message
             },
             "today_wins": champion_today_wins.get(cid, 0),
-            "stuck_blockers": stuck_notes[:5]
+            "stuck_blockers": stuck_notes[:5],
+            "branches": branches_dict,
+            "tree_nodes": c_nodes
         })
 
     # 6. Tasks / Today View
@@ -239,9 +272,21 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
             "blocker_note": m["blocker_note"] or ""
         })
 
+    lifetime_lp_all = sum(m["lp_earned"] for m in matches_rows)
+    lifetime_cp_all = sum(c["cp_earned"] for c in care_rows)
+    account_level = (lifetime_lp_all + lifetime_cp_all) // 100 + 1
+
+    visible_quests = tasks_data[:1] if low_decision_mode else tasks_data[:4]
+
     conn.close()
 
     return {
+        "account_level": account_level,
+        "account_points": lifetime_lp_all + lifetime_cp_all,
+        "is_prime_hours": prime_active,
+        "shift": shift,
+        "low_decision_mode": low_decision_mode,
+        "last_shutdown_note": last_shutdown_note,
         "season": {
             "number": current_season.season_number,
             "theme": current_season.theme,
@@ -275,6 +320,6 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
         "active_champions_count": active_champions_count,
         "max_active_champions": rules["limits"]["max_active_champions"],
         "champions": champions_data,
-        "today_quests": tasks_data[:4],  # Main quest + up to 3 others
+        "today_quests": visible_quests,
         "recent_matches": recent_matches,
     }

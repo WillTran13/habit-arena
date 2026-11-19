@@ -63,6 +63,25 @@ def init_db(db_path: Optional[str] = None) -> sqlite3.Connection:
             FOREIGN KEY (champion_id) REFERENCES champions(id)
         );
 
+        CREATE TABLE IF NOT EXISTS tree_nodes (
+            id TEXT PRIMARY KEY,
+            champion_id TEXT NOT NULL,
+            branch_name TEXT NOT NULL,
+            parent_id TEXT,
+            title TEXT NOT NULL,
+            state TEXT NOT NULL DEFAULT 'ready', -- locked, ready, in_progress, done
+            order_index INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            done_at TEXT,
+            FOREIGN KEY (champion_id) REFERENCES champions(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS tasks (
             id TEXT PRIMARY KEY,
             champion_id TEXT NOT NULL,

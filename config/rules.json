@@ -174,5 +174,15 @@
     { "label": "The Explorer", "rule": ">= 4 Champions each have >= 10% of hours" },
     { "label": "The Sprinter", "rule": "Default: work comes in strong bursts" }
   ],
-  "milestone_unlock_hours": [10, 25, 50, 100, 250, 500]
+  "milestone_unlock_hours": [10, 25, 50, 100, 250, 500],
+  "prime_hours": {
+    "morning_shift_start": 10,
+    "morning_shift_end": 18,
+    "evening_shift_start": 15,
+    "evening_shift_end": 23
+  },
+  "tree": {
+    "min_branches": 3,
+    "max_branches": 5
+  }
 }

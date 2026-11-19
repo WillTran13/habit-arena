@@ -1,6 +1,6 @@
 /**
- * Habit Arena - Client Application
- * Handles match timers, outcomes, victory animations, and real-time state.
+ * Habit Arena - Client Application (Option C: The Arcane Hextech)
+ * Manages skill trees, match timers, outcomes, quick capture, and energy checks.
  */
 
 let appState = null;
@@ -8,6 +8,8 @@ let codexData = null;
 let activeMatch = null;
 let matchTimerInterval = null;
 let currentOutcomeChoice = 'progress';
+let currentTreeChampionId = null;
+let pendingMatchChampionId = null;
 
 // Geometric Crest SVGs for Ranks
 const CREST_SVGS = {
@@ -69,10 +71,10 @@ const CREST_SVGS = {
   </svg>`
 };
 
-// Initialize App
 document.addEventListener('DOMContentLoaded', () => {
   fetchState();
   setupKeyboardShortcuts();
+  setupQuickCaptureBar();
 });
 
 async function fetchState() {
@@ -89,13 +91,29 @@ async function fetchState() {
 function renderApp() {
   if (!appState) return;
 
-  // 1. Season Header
+  // 1. Account Level & Season Header
+  const lvlBadge = document.getElementById('account-level-badge');
+  if (lvlBadge) {
+    lvlBadge.textContent = `LVL ${appState.account_level || 1}`;
+    lvlBadge.title = `Total Points: ${appState.account_points || 0} (LP + CP)`;
+  }
+
   const seasonEl = document.getElementById('header-season');
   if (seasonEl) {
     seasonEl.textContent = `Season ${appState.season.number}: ${appState.season.theme}`;
   }
 
-  // 2. Global Streaks & Shields
+  // 2. Prime Hours Pill
+  const primePill = document.getElementById('prime-hours-pill');
+  if (primePill) {
+    if (appState.is_prime_hours) {
+      primePill.classList.remove('hidden');
+    } else {
+      primePill.classList.add('hidden');
+    }
+  }
+
+  // 3. Global Streaks & Shields
   const dailyStreakEl = document.getElementById('header-daily-streak');
   if (dailyStreakEl) {
     dailyStreakEl.textContent = `${appState.daily_streak.current}`;
@@ -106,7 +124,7 @@ function renderApp() {
     shieldsEl.textContent = `${appState.daily_streak.shields_available}/3`;
   }
 
-  // 3. Balance Meter (70/30 Rule)
+  // 4. Balance Meter
   const balanceBadge = document.getElementById('balance-badge');
   const lpBar = document.getElementById('balance-lp-bar');
   const cpBar = document.getElementById('balance-cp-bar');
@@ -121,40 +139,63 @@ function renderApp() {
       balanceBadge.className = 'px-1.5 py-0.2 rounded text-[10px] font-semibold border border-emerald-500/50 text-emerald-300 bg-emerald-500/10';
       balanceBadge.textContent = `Balanced (${cpPct}% CP)`;
     } else {
-      balanceBadge.className = 'px-1.5 py-0.2 rounded text-[10px] font-semibold border border-gold-30 text-gold bg-gold-10';
-      balanceBadge.textContent = `Aiming 30% (${cpPct}% CP)`;
+      balanceBadge.className = 'px-1.5 py-0.2 rounded text-[10px] font-semibold border border-gold/30 text-gold bg-gold/10';
+      balanceBadge.textContent = `30% Target (${cpPct}% CP)`;
     }
   }
 
-  // 4. Today Section (Main Quest)
-  const todaySection = document.getElementById('today-section');
-  const activeChamps = appState.champions.filter(c => !c.is_benched && !c.is_vitality);
+  // 5. Today Section & Landing Strip
+  const todayPlayBtn = document.getElementById('today-play-btn');
+  if (todayPlayBtn && appState.is_prime_hours) {
+    todayPlayBtn.classList.add('btn-prime-glow');
+  } else if (todayPlayBtn) {
+    todayPlayBtn.classList.remove('btn-prime-glow');
+  }
 
+  // Low decision button state
+  const lowDecBtn = document.getElementById('low-decision-btn');
+  if (lowDecBtn) {
+    if (appState.low_decision_mode) {
+      lowDecBtn.className = 'px-3 py-2 text-xs rounded border border-cyan-400 bg-cyan-950/40 text-cyan-300 font-bold transition';
+      lowDecBtn.textContent = '1-Action Active';
+    } else {
+      lowDecBtn.className = 'px-3 py-2 text-xs rounded border border-white/10 hover:border-gold/40 text-gray-300 transition';
+      lowDecBtn.textContent = '1-Action Mode';
+    }
+  }
+
+  // Landing strip note
+  const landingStrip = document.getElementById('today-landing-strip');
+  const landingNote = document.getElementById('today-landing-note');
+  if (appState.last_shutdown_note) {
+    landingStrip.classList.remove('hidden');
+    landingNote.textContent = appState.last_shutdown_note;
+  } else {
+    landingStrip.classList.add('hidden');
+  }
+
+  const activeChamps = appState.champions.filter(c => !c.is_benched && !c.is_vitality);
   const mainQuest = appState.today_quests.find(q => q.is_main_quest) || appState.today_quests[0];
+
   if (mainQuest) {
     document.getElementById('today-champion-name').textContent = mainQuest.champion_name;
     document.getElementById('today-quest-title').textContent = mainQuest.title;
-    document.getElementById('today-next-action').textContent = mainQuest.physical_action
-      ? `Next action: ${mainQuest.physical_action}`
-      : 'Click Start Match to enter deep focus.';
   } else if (activeChamps.length > 0) {
     const firstChamp = activeChamps[0];
     document.getElementById('today-champion-name').textContent = firstChamp.name;
     document.getElementById('today-quest-title').textContent = `Focus session on ${firstChamp.name}`;
-    document.getElementById('today-next-action').textContent = `Goal: ${firstChamp.wins_this_week}/${firstChamp.weekly_goal} matches this week`;
   } else {
-    document.getElementById('today-champion-name').textContent = 'Get Started';
+    document.getElementById('today-champion-name').textContent = 'Welcome to Habit Arena';
     document.getElementById('today-quest-title').textContent = 'Create your first Champion to begin';
-    document.getElementById('today-next-action').textContent = 'Turn your skills or projects into a game.';
   }
 
-  // 5. Champions Roster Grid
+  // 6. Champions Roster Grid
   renderChampionsGrid();
 
-  // 6. Quests List
+  // 7. Quests List
   renderQuestsList();
 
-  // 7. Recent Match History
+  // 8. Match History
   renderHistoryList();
 }
 
@@ -172,12 +213,13 @@ function renderChampionsGrid() {
 
   champions.forEach(champ => {
     const card = document.createElement('div');
-    card.className = `card-deco p-5 flex flex-col justify-between gap-4 ${champ.is_benched ? 'opacity-60 bg-black/40' : ''}`;
+    const roleClass = `role-${(champ.role || 'personal').toLowerCase()}`;
+    const dimmedClass = champ.is_inactive_10d ? 'champion-dimmed' : '';
+    card.className = `card-hextech p-5 flex flex-col justify-between gap-4 ${roleClass} ${dimmedClass} ${champ.is_benched ? 'opacity-50' : ''}`;
 
-    // Crest SVG
     const crestSvg = CREST_SVGS[champ.rank.crest_tier] || CREST_SVGS.Iron;
 
-    // Marks Pips (Iron to Diamond)
+    // Marks Pips
     let pipsHtml = '';
     if (champ.rank.marks_total > 0) {
       for (let i = 0; i < champ.rank.marks_total; i++) {
@@ -186,35 +228,39 @@ function renderChampionsGrid() {
       }
     }
 
-    // Role badge & Bench badge
-    const roleBadge = `<span class="badge-gold text-[10px] uppercase font-bold tracking-wider">${champ.role}</span>`;
+    // Role badge & Inactivity badge
+    const roleBadge = `<span class="badge-hextech text-[10px] uppercase font-bold tracking-wider">${champ.role}</span>`;
     const benchBadge = champ.is_benched ? `<span class="px-1.5 py-0.5 rounded text-[10px] border border-white/20 text-gray-400">BENCHED</span>` : '';
-    const vitalityBadge = champ.is_vitality ? `<span class="px-1.5 py-0.5 rounded text-[10px] border border-emerald-500/40 text-emerald-300">VITALITY</span>` : '';
+    const inactivityBadge = champ.is_inactive_10d ? `<span class="px-1.5 py-0.5 rounded text-[10px] border border-cyan-500/40 text-cyan-300 bg-cyan-950/40" title="No matches for 10 days">Ready when you are</span>` : '';
 
-    // Weekly Goal Progress Bar
     const goalPct = Math.min(100, Math.round((champ.wins_this_week / Math.max(1, champ.weekly_goal)) * 100));
 
     // Daily Cap (max 3 LP wins)
     const dailyCapHtml = champ.today_wins >= 3
-      ? `<span class="text-[10px] text-orange-400" title="Daily LP cap reached (3 wins). Extra matches still count for streaks.">3/3 Daily Cap</span>`
+      ? `<span class="text-[10px] text-orange-400" title="Daily LP cap reached (3 wins). Extra matches count for streak.">3/3 Daily Cap</span>`
       : `<span class="text-[10px] text-muted">${champ.today_wins}/3 LP Wins Today</span>`;
 
+    // Prime Hours glow for active play buttons
+    const playGlow = appState.is_prime_hours ? 'btn-prime-glow' : '';
+
     card.innerHTML = `
+      <div class="corner-bracket-tl"></div>
+      <div class="corner-bracket-br"></div>
+
       <div class="flex items-start justify-between">
-        <div class="flex items-center gap-2">
-          <span class="text-xl">${champ.icon || '⚔️'}</span>
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">${champ.icon || '⚔️'}</span>
           <div>
             <div class="flex items-center gap-2">
-              <h3 class="font-serif font-bold text-base text-white hover:text-gold transition cursor-pointer">${champ.name}</h3>
+              <h3 class="font-serif font-bold text-base text-white hover:text-gold transition cursor-pointer" onclick="openSkillTreeModal('${champ.id}')">${champ.name}</h3>
               ${roleBadge}
               ${benchBadge}
-              ${vitalityBadge}
+              ${inactivityBadge}
             </div>
-            <p class="text-xs text-muted-gold">${champ.total_hours}h total &bull; Mastery ${champ.mastery_level}</p>
+            <p class="text-xs text-muted-gold">${champ.total_hours}h lifetime &bull; Mastery ${champ.mastery_level}</p>
           </div>
         </div>
 
-        <!-- Weekly Streak Flame -->
         <div class="flex items-center gap-1 text-xs" title="Weekly Goal Streak">
           <span class="flame-icon text-orange-400 text-sm">🔥</span>
           <span class="font-bold text-white">${champ.weekly_streak.current}w</span>
@@ -229,9 +275,9 @@ function renderChampionsGrid() {
         <div class="flex flex-col gap-1">
           <div class="flex items-center gap-2">
             <span class="font-serif font-bold text-sm text-gold">${champ.rank.display_name}</span>
-            ${champ.rank.is_master_ready ? '<span class="text-[10px] text-cyan-300 bg-cyan-900/30 px-1 py-0.5 rounded border border-cyan-500/40">Master Ready</span>' : ''}
+            ${champ.rank.is_master_ready ? '<span class="text-[10px] text-cyan-300 bg-cyan-900/40 px-1 py-0.5 rounded border border-cyan-500/40">Master Ready</span>' : ''}
           </div>
-          <span class="text-xs text-muted">${champ.rank.sub_label}</span>
+          <span class="text-xs text-gray-400">${champ.rank.sub_label}</span>
           ${pipsHtml ? `<div class="flex items-center gap-1.5 mt-1">${pipsHtml}</div>` : ''}
         </div>
       </div>
@@ -239,7 +285,7 @@ function renderChampionsGrid() {
       <!-- Weekly Progress & Daily Cap -->
       <div class="flex flex-col gap-1.5">
         <div class="flex items-center justify-between text-xs">
-          <span class="text-muted">Weekly Goal</span>
+          <span class="text-gray-400">Weekly Goal</span>
           <span class="font-mono text-white font-semibold">${champ.wins_this_week}/${champ.weekly_goal} wins</span>
         </div>
         <div class="w-full h-1.5 bg-black/60 rounded-full overflow-hidden border border-white/10">
@@ -247,22 +293,25 @@ function renderChampionsGrid() {
         </div>
         <div class="flex items-center justify-between mt-0.5">
           ${dailyCapHtml}
-          <span class="text-[10px] text-muted">${champ.default_duration} min matches</span>
+          <span class="text-[10px] text-gray-400">${champ.default_duration}m match</span>
         </div>
       </div>
 
       <!-- Actions -->
       <div class="flex items-center gap-2 pt-1">
         ${!champ.is_vitality ? `
-          <button onclick="startMatchForChamp('${champ.id}')" class="btn-deco-gold flex-1 py-2 text-xs flex items-center justify-center gap-1.5">
+          <button onclick="promptStartMatch('${champ.id}')" class="btn-hextech-gold ${playGlow} flex-1 py-2 text-xs flex items-center justify-center gap-1.5">
             <span>Play Match</span>
           </button>
+          <button onclick="openSkillTreeModal('${champ.id}')" class="px-2.5 py-2 text-xs border border-white/10 hover:border-gold/40 rounded text-gray-300 hover:text-white transition" title="View Skill Tree">
+            Tree
+          </button>
         ` : `
-          <button onclick="logQuickCare('workout_or_run')" class="btn-deco-gold flex-1 py-2 text-xs flex items-center justify-center gap-1.5">
+          <button onclick="logQuickCare('workout_or_run')" class="btn-hextech-gold flex-1 py-2 text-xs flex items-center justify-center gap-1.5">
             <span>Log Care (+20 CP)</span>
           </button>
         `}
-        <button onclick="toggleBenchChampion('${champ.id}', ${!champ.is_benched})" class="px-2.5 py-2 text-xs border border-white/10 hover:border-gold/40 rounded text-muted hover:text-white transition" title="${champ.is_benched ? 'Activate Champion' : 'Move to Bench'}">
+        <button onclick="toggleBenchChampion('${champ.id}', ${!champ.is_benched})" class="px-2.5 py-2 text-xs border border-white/10 hover:border-gold/40 rounded text-gray-400 hover:text-white transition" title="${champ.is_benched ? 'Activate Champion' : 'Move to Bench'}">
           ${champ.is_benched ? 'Unbench' : 'Bench'}
         </button>
       </div>
@@ -280,13 +329,13 @@ function renderQuestsList() {
   const quests = appState.today_quests || [];
 
   if (quests.length === 0) {
-    list.innerHTML = `<p class="text-xs text-muted italic p-2">No active quests for today. Click '+ Add Task' to add one.</p>`;
+    list.innerHTML = `<p class="text-xs text-gray-500 italic p-2">No active quests for today. Type in the top bar to capture one.</p>`;
     return;
   }
 
   quests.forEach(q => {
     const item = document.createElement('div');
-    item.className = 'flex items-center justify-between p-2.5 rounded bg-black/30 border border-white/5 hover:border-gold/30 transition';
+    item.className = 'flex items-center justify-between p-2.5 rounded bg-black/40 border border-white/5 hover:border-gold/30 transition';
     item.innerHTML = `
       <div class="flex items-center gap-3">
         <input type="checkbox" onchange="completeQuest('${q.id}')" class="rounded border-gold/40 w-4 h-4 cursor-pointer accent-gold">
@@ -295,7 +344,7 @@ function renderQuestsList() {
           <p class="text-[10px] text-muted-gold">${q.champion_name} &bull; ${q.size}</p>
         </div>
       </div>
-      <button onclick="startMatchForChamp('${q.champion_id}')" class="text-xs text-gold hover:underline">Play</button>
+      <button onclick="promptStartMatch('${q.champion_id}')" class="text-xs text-gold hover:underline">Play</button>
     `;
     list.appendChild(item);
   });
@@ -309,7 +358,7 @@ function renderHistoryList() {
   const matches = appState.recent_matches || [];
 
   if (matches.length === 0) {
-    list.innerHTML = `<p class="text-xs text-muted italic p-3">No matches completed yet. Click Start Match to log your first session.</p>`;
+    list.innerHTML = `<p class="text-xs text-gray-500 italic p-3">No matches completed yet. Click Start Match to enter your first session.</p>`;
     return;
   }
 
@@ -333,7 +382,7 @@ function renderHistoryList() {
     row.innerHTML = `
       <div class="flex items-center gap-3">
         <span class="font-bold" style="color: ${m.champion_color}">${m.champion_name}</span>
-        <span class="text-muted text-[11px]">${dateStr}</span>
+        <span class="text-gray-500 text-[11px]">${dateStr}</span>
         <span class="text-gray-400">${m.duration_minutes}m</span>
       </div>
       <div class="flex items-center gap-3">
@@ -345,36 +394,57 @@ function renderHistoryList() {
   });
 }
 
-// MATCH TIMER SYSTEM
-function startMatchToday() {
+// ENERGY CHECK DIALOG (Section 4b)
+function openEnergyCheckDialog() {
   const activeChamps = appState.champions.filter(c => !c.is_benched && !c.is_vitality);
   if (activeChamps.length === 0) {
     openCreateChampionModal();
     return;
   }
-  startMatchForChamp(activeChamps[0].id);
+  promptStartMatch(activeChamps[0].id);
 }
 
-function startMatchForChamp(championId) {
+function promptStartMatch(championId) {
+  pendingMatchChampionId = championId;
+  document.getElementById('energy-modal').classList.remove('hidden');
+}
+
+function confirmMatchEnergy(level) {
+  document.getElementById('energy-modal').classList.add('hidden');
+  const champId = pendingMatchChampionId;
+  pendingMatchChampionId = null;
+
+  let duration = 25;
+  if (level === 'low') {
+    duration = 10; // 10-minute warm-up match (still counts for daily streak)
+  }
+  startMatchForChamp(champId, duration);
+}
+
+// MATCH TIMER
+function startMatchForChamp(championId, overrideDuration = null) {
   const champ = appState.champions.find(c => c.id === championId);
   if (!champ) return;
+
+  const duration = overrideDuration || champ.default_duration || 25;
 
   activeMatch = {
     championId: champ.id,
     championName: champ.name,
     role: champ.role,
-    durationMinutes: champ.default_duration || 25,
+    durationMinutes: duration,
     startTime: new Date(),
-    endTime: new Date(Date.now() + (champ.default_duration || 25) * 60 * 1000)
+    endTime: new Date(Date.now() + duration * 60 * 1000)
   };
 
   document.getElementById('timer-champ-name').textContent = champ.name;
   document.getElementById('timer-role').textContent = champ.role;
 
-  // Find linked task next action if available
+  // Physical step from landing strip or task
   const task = appState.today_quests.find(q => q.champion_id === champ.id);
+  const physicalAction = appState.last_shutdown_note || (task && task.physical_action ? task.physical_action : 'Clear tabs, silence phone, start first step.');
+  document.getElementById('timer-physical-action').textContent = physicalAction;
   document.getElementById('timer-task-prompt').textContent = task ? task.title : 'Deep Focus Session';
-  document.getElementById('timer-physical-action').textContent = task && task.physical_action ? task.physical_action : 'Clear tabs, silence phone, start first step.';
 
   document.getElementById('match-modal').classList.remove('hidden');
   updateMatchTimerDisplay();
@@ -395,18 +465,14 @@ function updateMatchTimerDisplay() {
   const minutes = Math.floor(remSec / 60);
   const seconds = remSec % 60;
 
-  const timerText = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-  document.getElementById('timer-countdown').textContent = timerText;
+  document.getElementById('timer-countdown').textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 
-  // Circular ring progress (dasharray is 283)
   const ring = document.getElementById('timer-ring-progress');
   if (ring) {
     const fraction = Math.max(0, Math.min(1, elapsedMs / totalMs));
-    const offset = 283 * (1 - fraction);
-    ring.style.strokeDashoffset = offset;
+    ring.style.strokeDashoffset = 283 * (1 - fraction);
   }
 
-  // Auto finish when timer completes
   if (remainingMs <= 0) {
     clearInterval(matchTimerInterval);
     openOutcomeModal();
@@ -419,13 +485,13 @@ function finishMatchEarly() {
 }
 
 function abandonMatch() {
-  if (!confirm('Abandon match? Matches ended under 10 minutes award no LP and no penalty.')) return;
+  if (!confirm('Abandon match? Sessions under 10 minutes earn 0 LP and no penalty.')) return;
   clearInterval(matchTimerInterval);
   document.getElementById('match-modal').classList.add('hidden');
   activeMatch = null;
 }
 
-// OUTCOME MODAL
+// OUTCOMES & VICTORY
 function openOutcomeModal() {
   document.getElementById('match-modal').classList.add('hidden');
   document.getElementById('outcome-modal').classList.remove('hidden');
@@ -446,8 +512,6 @@ async function submitOutcome() {
   if (!activeMatch) return;
 
   const blockerNote = document.getElementById('stuck-blocker-note').value;
-  const elapsedMinutes = Math.max(1, Math.round((new Date() - activeMatch.startTime) / (60 * 1000)));
-
   const payload = {
     champion_id: activeMatch.championId,
     duration_minutes: activeMatch.durationMinutes,
@@ -470,25 +534,21 @@ async function submitOutcome() {
     showVictoryModal(data.victory);
   } catch (err) {
     console.error('Failed to submit outcome:', err);
-    alert('Failed to save match. Please try again.');
   } finally {
     activeMatch = null;
   }
 }
 
-// VICTORY MODAL & ANIMATION
 function showVictoryModal(victory) {
   if (!victory) return;
 
   document.getElementById('victory-lp-text').textContent = `+${victory.lp_earned} LP`;
   document.getElementById('victory-rank-text').textContent = `${victory.new_rank} &bull; ${victory.marks}/${victory.marks_total} Marks`;
 
-  // Dynamic Crest
   const crestTier = victory.new_rank.split(' ')[0];
   const crestContainer = document.getElementById('victory-crest-container');
   crestContainer.innerHTML = CREST_SVGS[crestTier] || CREST_SVGS.Gold;
 
-  // Pips
   const pipsContainer = document.getElementById('victory-pips-container');
   pipsContainer.innerHTML = '';
   if (victory.marks_total > 0) {
@@ -498,17 +558,16 @@ function showVictoryModal(victory) {
     }
   }
 
-  // Streak notice
   const notice = document.getElementById('victory-streak-notice');
   if (victory.is_promoted) {
-    notice.className = 'p-3 card-deco w-full text-xs text-gold border-gold/50 bg-gold/10 font-bold';
-    notice.textContent = `Rank Promotion! You reached ${victory.new_rank}!`;
+    notice.className = 'p-3 card-hextech w-full text-xs text-gold border-gold/50 bg-gold/10 font-bold';
+    notice.textContent = `Rank Promotion! You ascended to ${victory.new_rank}!`;
   } else if (victory.applied_daily_cap) {
-    notice.className = 'p-3 card-deco w-full text-xs text-orange-300 border-orange-500/30 bg-orange-500/10';
-    notice.textContent = 'Daily LP cap reached (3 wins). Win counted toward your streak!';
+    notice.className = 'p-3 card-hextech w-full text-xs text-orange-300 border-orange-500/30 bg-orange-500/10';
+    notice.textContent = 'Daily LP cap reached (3 wins). Win protected your streak!';
   } else {
-    notice.className = 'p-3 card-deco w-full text-xs text-emerald-300 border-emerald-500/30 bg-emerald-500/10';
-    notice.textContent = 'Match recorded successfully. Weekly goal progress updated!';
+    notice.className = 'p-3 card-hextech w-full text-xs text-emerald-300 border-emerald-500/30 bg-emerald-500/10';
+    notice.textContent = 'Session complete. Weekly goal progress updated!';
   }
 
   document.getElementById('victory-modal').classList.remove('hidden');
@@ -520,8 +579,7 @@ function closeVictoryModal() {
 
 function startRecallBreak() {
   closeVictoryModal();
-  alert('Recall break started (5 minutes). Relax, hydrate, and stretch. Finished recall awards +2 Care Points!');
-  // Automatically award +2 CP
+  alert('Recall break started (5 minutes). Relax, hydrate, and stretch. Awards +2 Care Points!');
   fetch('/api/care', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -532,7 +590,224 @@ function startRecallBreak() {
   });
 }
 
-// CREATE CHAMPION
+// SKILL TREE SYSTEM (Section 4d)
+function openSkillTreeModal(championId) {
+  currentTreeChampionId = championId;
+  const champ = appState.champions.find(c => c.id === championId);
+  if (!champ) return;
+
+  document.getElementById('tree-champ-name').textContent = `${champ.name} — Skill Tree`;
+  document.getElementById('tree-champ-role').textContent = champ.role;
+
+  renderTreeBranches(champ);
+  document.getElementById('tree-modal').classList.remove('hidden');
+}
+
+function closeTreeModal() {
+  document.getElementById('tree-modal').classList.add('hidden');
+  currentTreeChampionId = null;
+}
+
+function renderTreeBranches(champ) {
+  const container = document.getElementById('tree-branches-container');
+  container.innerHTML = '';
+
+  const branches = champ.branches || {};
+  const branchNames = Object.keys(branches);
+
+  if (branchNames.length === 0) {
+    container.innerHTML = `
+      <div class="card-hextech p-8 text-center flex flex-col items-center gap-3">
+        <span class="text-3xl">🌱</span>
+        <h4 class="font-serif font-bold text-base text-gold">Empty Skill Tree</h4>
+        <p class="text-xs text-gray-400 max-w-sm">Add the first step of your skill tree to map milestones, unlock branches, and earn +40 LP bonuses.</p>
+        <button onclick="openAddNodePrompt()" class="btn-hextech-gold px-4 py-2 text-xs mt-2">+ Add First Node</button>
+      </div>
+    `;
+    return;
+  }
+
+  branchNames.forEach(bName => {
+    const branchDiv = document.createElement('div');
+    branchDiv.className = 'flex flex-col gap-3 card-hextech p-4';
+
+    branchDiv.innerHTML = `
+      <div class="flex items-center justify-between border-b border-white/5 pb-2">
+        <h4 class="font-serif font-bold text-sm text-gold tracking-wide uppercase">${bName}</h4>
+        <span class="text-[10px] text-gray-500">${branches[bName].length} nodes</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-1">
+        ${branches[bName].map(node => {
+          let stateColor = 'text-gray-400';
+          let stateLabel = 'Locked';
+          if (node.state === 'ready') { stateColor = 'text-gold'; stateLabel = '⚡ Ready'; }
+          if (node.state === 'in_progress') { stateColor = 'text-cyan-300 font-bold'; stateLabel = '⏳ In Progress'; }
+          if (node.state === 'done') { stateColor = 'text-emerald-400 font-bold'; stateLabel = '✨ Done (+40 LP)'; }
+
+          return `
+            <div class="tree-node-card state-${node.state} p-3 flex flex-col justify-between gap-3">
+              <div>
+                <span class="text-[10px] ${stateColor} uppercase font-bold tracking-wider">${stateLabel}</span>
+                <p class="text-xs font-semibold text-white mt-1">${node.title}</p>
+              </div>
+              <div class="flex items-center gap-2 pt-2 border-t border-white/5">
+                ${node.state === 'ready' ? `
+                  <button onclick="setNodeState('${node.id}', 'in_progress')" class="text-[11px] text-cyan-300 hover:underline">Start (WIP 1)</button>
+                  <button onclick="setNodeState('${node.id}', 'done')" class="text-[11px] text-emerald-400 hover:underline ml-auto">Mark Done</button>
+                ` : ''}
+                ${node.state === 'in_progress' ? `
+                  <button onclick="setNodeState('${node.id}', 'done')" class="btn-hextech-gold px-2.5 py-1 text-[10px] w-full">Complete (+40 LP)</button>
+                ` : ''}
+                ${node.state === 'locked' ? `
+                  <span class="text-[10px] text-gray-500 italic">Complete previous node to unlock</span>
+                ` : ''}
+                ${node.state === 'done' ? `
+                  <span class="text-[10px] text-emerald-400">Mastered</span>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    container.appendChild(branchDiv);
+  });
+}
+
+async function setNodeState(nodeId, newState) {
+  try {
+    const res = await fetch('/api/nodes/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: nodeId, state: newState })
+    });
+    const data = await res.json();
+    if (!data.success) {
+      alert(data.error || 'Action not allowed');
+      return;
+    }
+    appState = data.state;
+    renderApp();
+    if (currentTreeChampionId) {
+      const champ = appState.champions.find(c => c.id === currentTreeChampionId);
+      if (champ) renderTreeBranches(champ);
+    }
+    if (data.lp_awarded > 0) {
+      alert(`Node Complete! +${data.lp_awarded} LP awarded to champion!`);
+    }
+  } catch (err) {
+    console.error('Failed to update node state:', err);
+  }
+}
+
+async function openAddNodePrompt() {
+  if (!currentTreeChampionId) return;
+  const title = prompt('Node Title (e.g. Backpropagation Math, Assignment 1):');
+  if (!title) return;
+  const branch = prompt('Branch Name (e.g. Theory, Assignments, Exam Prep):', 'Theory');
+  if (!branch) return;
+
+  try {
+    const res = await fetch('/api/nodes/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        champion_id: currentTreeChampionId,
+        title,
+        branch_name: branch
+      })
+    });
+    const data = await res.json();
+    appState = data.state;
+    renderApp();
+    const champ = appState.champions.find(c => c.id === currentTreeChampionId);
+    if (champ) renderTreeBranches(champ);
+  } catch (err) {
+    console.error('Failed to create node:', err);
+  }
+}
+
+// QUICK CAPTURE SYSTEM (Cmd+K)
+function setupQuickCaptureBar() {
+  const input = document.getElementById('quick-capture-input');
+  if (!input) return;
+
+  input.addEventListener('keydown', async (e) => {
+    if (e.key === 'Enter' && input.value.trim()) {
+      const text = input.value.trim();
+      input.value = '';
+      try {
+        const res = await fetch('/api/quick-capture', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+        const data = await res.json();
+        appState = data.state;
+        renderApp();
+        alert(`Captured Quest: "${data.task.title}"`);
+      } catch (err) {
+        console.error('Quick capture failed:', err);
+      }
+    }
+  });
+}
+
+function openQuickCaptureModal() {
+  const input = document.getElementById('quick-capture-input');
+  if (input) {
+    input.focus();
+    input.scrollIntoView({ behavior: 'smooth' });
+  }
+}
+
+// DAILY SHUTDOWN (Section 4b & 4g)
+function openShutdownModal() {
+  document.getElementById('shutdown-modal').classList.remove('hidden');
+}
+
+function closeShutdownModal() {
+  document.getElementById('shutdown-modal').classList.add('hidden');
+}
+
+async function submitShutdownNote() {
+  const note = document.getElementById('shutdown-note-input').value.trim();
+  if (!note) return;
+
+  try {
+    const res = await fetch('/api/shutdown', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ note })
+    });
+    const data = await res.json();
+    closeShutdownModal();
+    appState = data.state;
+    renderApp();
+    alert('Shutdown step recorded! +5 Care Points awarded to Vitality.');
+  } catch (err) {
+    console.error('Failed to save shutdown note:', err);
+  }
+}
+
+// LOW DECISION MODE (Section 4g)
+async function toggleLowDecisionMode() {
+  const current = appState.low_decision_mode;
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ low_decision_mode: !current })
+    });
+    const data = await res.json();
+    appState = data.state;
+    renderApp();
+  } catch (err) {
+    console.error('Failed to toggle low decision mode:', err);
+  }
+}
+
+// CHAMPION MODAL
 function openCreateChampionModal() {
   document.getElementById('create-champion-modal').classList.remove('hidden');
 }
@@ -583,7 +858,7 @@ async function toggleBenchChampion(champId, isBenched) {
   }
 }
 
-// TASKS / QUESTS
+// TASKS & CARE
 function openAddTaskModal() {
   const select = document.getElementById('task-champ-select');
   select.innerHTML = '';
@@ -639,7 +914,6 @@ async function completeQuest(taskId) {
   }
 }
 
-// CARE ACTIONS
 async function logQuickCare(actionType) {
   try {
     const res = await fetch('/api/care', {
@@ -650,7 +924,7 @@ async function logQuickCare(actionType) {
     const data = await res.json();
     appState = data.state;
     renderApp();
-    alert(`Logged care action: +${data.care_action.cp_earned} CP! Balance updated.`);
+    alert(`Logged self-care action: +${data.care_action.cp_earned} CP! Balance updated.`);
   } catch (err) {
     console.error('Failed to log care:', err);
   }
@@ -721,36 +995,42 @@ function selectCodexChapter(idx) {
 // KEYBOARD SHORTCUTS
 function setupKeyboardShortcuts() {
   document.addEventListener('keydown', (e) => {
-    // Avoid triggering when focused on inputs
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
 
     if (e.code === 'Space') {
       e.preventDefault();
       if (!activeMatch) {
-        startMatchToday();
+        openEnergyCheckDialog();
       }
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openQuickCaptureModal();
     } else if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
       e.preventDefault();
       openCodexModal();
+    } else if (e.key.toLowerCase() === 'n') {
+      e.preventDefault();
+      openAddTaskModal();
     } else if (e.key === 'Escape') {
       closeCodexModal();
       closeCreateChampionModal();
       closeAddTaskModal();
       closeVictoryModal();
+      closeTreeModal();
+      closeShutdownModal();
+      document.getElementById('energy-modal').classList.add('hidden');
     }
   });
 }
 
-function showView(view) {
-  // Navigation helper
-}
+function showView(view) {}
 
 function quickFilterChampions(filter) {
   document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
   const tab = document.getElementById(`tab-${filter}`);
   if (tab) tab.classList.add('active');
 
-  const cards = document.querySelectorAll('#champions-grid .card-deco');
+  const cards = document.querySelectorAll('#champions-grid .card-hextech');
   cards.forEach(card => {
     if (filter === 'all') {
       card.style.display = 'flex';

@@ -3,57 +3,70 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Habit Arena</title>
+  <title>Habit Arena — Arcane Hextech</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="bg-arena text-arena selection:bg-gold selection:text-black">
+<body class="selection:bg-gold selection:text-black">
   <div id="app" class="min-h-screen flex flex-col">
-    <!-- Top Art Deco Header -->
-    <header class="border-b border-gold-30/40 bg-arena-surface/80 backdrop-blur sticky top-0 z-40 px-6 py-3">
+    <!-- Top Arcane Hextech Header -->
+    <header class="border-b border-gold-20/40 bg-black/60 backdrop-blur-md sticky top-0 z-40 px-6 py-3">
       <div class="max-w-7xl mx-auto flex items-center justify-between">
         <div class="flex items-center gap-4">
           <div class="flex items-center gap-2 cursor-pointer" onclick="showView('home')">
-            <div class="w-8 h-8 rounded border border-gold flex items-center justify-center bg-gold-10">
+            <div class="w-9 h-9 rounded border border-gold flex items-center justify-center bg-gold/10 shadow-[0_0_12px_rgba(200,170,110,0.3)]">
               <span class="font-serif font-bold text-gold text-lg">Ω</span>
             </div>
             <div>
-              <h1 class="font-serif font-bold text-lg tracking-widest text-gold uppercase">Habit Arena</h1>
+              <div class="flex items-center gap-2">
+                <h1 class="font-serif font-bold text-base tracking-widest text-gold uppercase">Habit Arena</h1>
+                <span id="account-level-badge" class="badge-hextech text-[10px] uppercase font-bold" title="Account Level (Total LP + CP)">LVL 1</span>
+              </div>
               <p class="text-[10px] tracking-wider text-muted-gold uppercase" id="header-season">Season 3: Dusk</p>
             </div>
           </div>
 
           <!-- Quick Navigation -->
-          <nav class="hidden md:flex items-center gap-2 ml-6 text-xs uppercase tracking-wider">
-            <button onclick="showView('home')" class="nav-btn active px-3 py-1.5 rounded transition hover:text-gold" id="nav-home">Arena</button>
-            <button onclick="openCodexModal()" class="nav-btn px-3 py-1.5 rounded transition hover:text-gold flex items-center gap-1.5">
+          <nav class="hidden md:flex items-center gap-3 ml-6 text-xs uppercase tracking-wider">
+            <button onclick="showView('home')" class="text-gold font-bold transition">Arena</button>
+            <button onclick="openCodexModal()" class="text-gray-400 hover:text-gold transition flex items-center gap-1.5">
               <span>Codex</span>
-              <kbd class="text-[9px] bg-black/40 px-1 py-0.5 rounded border border-gold-20">?</kbd>
+              <kbd class="text-[9px] bg-black/40 px-1 py-0.5 rounded border border-gold/30">?</kbd>
+            </button>
+            <button onclick="openQuickCaptureModal()" class="text-gray-400 hover:text-gold transition flex items-center gap-1.5">
+              <span>Capture</span>
+              <kbd class="text-[9px] bg-black/40 px-1 py-0.5 rounded border border-gold/30">⌘K</kbd>
             </button>
           </nav>
         </div>
 
-        <!-- Balance Meter & Global Streaks -->
-        <div class="flex items-center gap-6">
-          <!-- Balance Meter (70/30 Rule) -->
+        <!-- Prime Hours, Balance Meter & Streaks -->
+        <div class="flex items-center gap-5">
+          <!-- Prime Hours Pill -->
+          <div id="prime-hours-pill" class="hidden sm:flex items-center gap-1.5 text-xs px-2.5 py-1 rounded bg-gold/10 border border-gold/30 text-gold" title="Prime Hours: Peak Focus Window">
+            <span class="text-xs">⚡</span>
+            <span class="text-[11px] font-semibold tracking-wide">Prime Hours</span>
+          </div>
+
+          <!-- 70/30 Balance Meter -->
           <div class="hidden sm:flex flex-col items-end gap-1 cursor-pointer" onclick="openBalanceInfo()" title="70/30 Pursuit vs Care Balance">
             <div class="flex items-center gap-2 text-xs">
-              <span class="text-muted text-[11px]">Balance</span>
-              <span id="balance-badge" class="px-1.5 py-0.2 rounded text-[10px] font-semibold border border-gold-30 text-gold bg-gold-10">Balanced (30% CP)</span>
+              <span class="text-gray-400 text-[11px]">Balance</span>
+              <span id="balance-badge" class="px-1.5 py-0.2 rounded text-[10px] font-semibold border border-gold/30 text-gold bg-gold/10">30% CP</span>
             </div>
-            <div class="w-36 h-2 bg-black/60 rounded-full overflow-hidden border border-gold-20 flex">
+            <div class="w-32 h-2 bg-black/60 rounded-full overflow-hidden border border-gold/20 flex">
               <div id="balance-lp-bar" class="h-full bg-gold transition-all duration-500" style="width: 70%;"></div>
               <div id="balance-cp-bar" class="h-full bg-emerald-400 transition-all duration-500" style="width: 30%;"></div>
             </div>
           </div>
 
           <!-- Daily Streak & Shields -->
-          <div class="flex items-center gap-3 border-l border-gold-20 pl-4">
-            <div class="flex items-center gap-1.5" title="Daily Streak">
-              <span class="text-orange-400 text-sm">🔥</span>
-              <span id="header-daily-streak" class="font-semibold text-sm">0</span>
+          <div class="flex items-center gap-3 border-l border-white/10 pl-4">
+            <div class="flex items-center gap-1" title="Daily Streak">
+              <span class="flame-icon text-orange-400 text-sm">🔥</span>
+              <span id="header-daily-streak" class="font-bold text-sm">0</span>
             </div>
             <div class="flex items-center gap-1" title="Shields Active (Covers missed days automatically)">
               <span class="text-cyan-400 text-xs">🛡️</span>
@@ -62,7 +75,7 @@
           </div>
 
           <!-- New Champion Button -->
-          <button onclick="openCreateChampionModal()" class="btn-deco-gold text-xs px-3 py-1.5 flex items-center gap-1.5">
+          <button onclick="openCreateChampionModal()" class="btn-hextech-gold text-xs px-3 py-1.5 flex items-center gap-1">
             <span>+</span>
             <span>Champion</span>
           </button>
@@ -71,25 +84,42 @@
     </header>
 
     <!-- Main Content Area -->
-    <main class="flex-1 max-w-7xl w-full mx-auto p-6 flex flex-col gap-8">
-      <!-- Quick Action / Today Focus Card -->
-      <section id="today-section" class="card-deco p-5 flex flex-col md:flex-row items-center justify-between gap-4">
+    <main class="flex-1 max-w-7xl w-full mx-auto p-6 flex flex-col gap-7">
+      <!-- Quick Capture Bar -->
+      <div class="flex items-center gap-3 card-hextech p-2.5 px-4">
+        <span class="text-gold text-sm">⚡</span>
+        <input type="text" id="quick-capture-input" class="bg-transparent flex-1 text-xs text-white placeholder-gray-500 outline-none" placeholder="Quick capture: type task... e.g. 'read ch 4 #DL tomorrow' (Press Enter)">
+        <kbd class="text-[10px] bg-black/50 text-gold px-1.5 py-0.5 rounded border border-gold/30">⌘K</kbd>
+      </div>
+
+      <!-- Today Section & Landing Strip -->
+      <section id="today-section" class="card-hextech p-5 flex flex-col md:flex-row items-center justify-between gap-5 role-school">
+        <div class="corner-bracket-tl"></div>
+        <div class="corner-bracket-br"></div>
+
         <div class="flex items-start gap-4">
-          <div class="w-12 h-12 rounded border border-gold/40 bg-gold/10 flex items-center justify-center shrink-0">
+          <div class="w-12 h-12 rounded border border-gold/40 bg-gold/10 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(200,170,110,0.2)]">
             <span class="text-2xl" id="today-main-icon">⚔️</span>
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <span class="badge-gold text-[10px] uppercase font-bold tracking-wider">Main Quest</span>
+              <span class="badge-hextech text-[10px] uppercase font-bold tracking-wider">Main Quest (WIP Limit 1)</span>
               <span class="text-xs text-muted" id="today-champion-name">Deep Learning</span>
             </div>
             <h2 class="text-lg font-serif font-bold text-white mt-1" id="today-quest-title">Start the first match of the day</h2>
-            <p class="text-xs text-muted-gold mt-0.5" id="today-next-action">Next action: Open project and review first step</p>
+            <!-- Landing strip note from yesterday -->
+            <div id="today-landing-strip" class="mt-1 flex items-center gap-2 text-xs text-cyan-300 bg-cyan-950/30 px-2 py-0.5 rounded border border-cyan-500/30">
+              <span class="text-[10px] uppercase font-bold tracking-wider text-cyan-400">Landing Strip:</span>
+              <span id="today-landing-note">Open project notebook and review step 1</span>
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center gap-3 w-full md:w-auto justify-end">
-          <button onclick="startMatchToday()" class="btn-deco-gold-large w-full md:w-auto px-6 py-2.5 flex items-center justify-center gap-2">
+        <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto justify-end">
+          <button onclick="toggleLowDecisionMode()" id="low-decision-btn" class="px-3 py-2 text-xs rounded border border-white/10 hover:border-gold/40 text-gray-300 transition" title="Toggle Low Decision Mode: Shows only 1 next action">
+            1-Action Mode
+          </button>
+          <button onclick="openEnergyCheckDialog()" id="today-play-btn" class="btn-hextech-gold px-6 py-2.5 text-xs flex items-center justify-center gap-2 w-full sm:w-auto">
             <span>Start Match</span>
             <kbd class="text-[10px] bg-black/40 px-1.5 py-0.5 rounded border border-gold/40">Space</kbd>
           </button>
@@ -100,8 +130,8 @@
       <section class="flex flex-col gap-4">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <h2 class="font-serif text-xl font-bold tracking-wide text-gold uppercase">Champions Roster</h2>
-            <span id="roster-active-count" class="text-xs text-muted border border-gold-20 px-2 py-0.5 rounded bg-black/30">0/5 Active</span>
+            <h2 class="font-serif text-lg font-bold tracking-wide text-gold uppercase">Champions Roster</h2>
+            <span id="roster-active-count" class="text-xs text-muted border border-gold/20 px-2 py-0.5 rounded bg-black/30">0/5 Active</span>
           </div>
 
           <div class="flex items-center gap-2 text-xs">
@@ -117,51 +147,82 @@
         </div>
       </section>
 
-      <!-- Match History & Today Quests Split -->
+      <!-- Bottom Split: Quests & Match History & Shutdown Note -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Today Quests -->
-        <section class="card-deco p-5 lg:col-span-1 flex flex-col gap-3">
-          <div class="flex items-center justify-between border-b border-gold-20/40 pb-2.5">
-            <h3 class="font-serif text-sm font-bold tracking-wider text-gold uppercase">Today Quests</h3>
+        <section class="card-hextech p-5 lg:col-span-1 flex flex-col gap-3">
+          <div class="corner-bracket-tl"></div>
+          <div class="flex items-center justify-between border-b border-gold/20 pb-2.5">
+            <h3 class="font-serif text-xs font-bold tracking-wider text-gold uppercase">Today Quests</h3>
             <button onclick="openAddTaskModal()" class="text-xs text-gold hover:underline">+ Add Task</button>
           </div>
-          <div id="quests-list" class="flex flex-col gap-2 mt-1">
-            <!-- Dynamic Quests inserted by app.js -->
-          </div>
+          <div id="quests-list" class="flex flex-col gap-2 mt-1"></div>
         </section>
 
-        <!-- Match History -->
-        <section class="card-deco p-5 lg:col-span-2 flex flex-col gap-3">
-          <div class="flex items-center justify-between border-b border-gold-20/40 pb-2.5">
-            <h3 class="font-serif text-sm font-bold tracking-wider text-gold uppercase">Match History</h3>
-            <span class="text-xs text-muted">Recent Sessions</span>
+        <!-- Match History & Shutdown Note -->
+        <section class="card-hextech p-5 lg:col-span-2 flex flex-col gap-3">
+          <div class="corner-bracket-tl"></div>
+          <div class="flex items-center justify-between border-b border-gold/20 pb-2.5">
+            <div class="flex items-center gap-2">
+              <h3 class="font-serif text-xs font-bold tracking-wider text-gold uppercase">Match History</h3>
+              <span class="text-[11px] text-muted">&bull; Recent Sessions</span>
+            </div>
+            <!-- Shutdown Note Action -->
+            <button onclick="openShutdownModal()" class="text-xs text-cyan-300 hover:text-cyan-200 border border-cyan-500/30 px-2 py-1 rounded bg-cyan-950/30 flex items-center gap-1.5 transition">
+              <span>🌙</span>
+              <span>Daily Shutdown (+5 CP)</span>
+            </button>
           </div>
-          <div id="history-list" class="flex flex-col gap-2 mt-1 divide-y divide-white/5">
-            <!-- Dynamic History rows inserted by app.js -->
-          </div>
+          <div id="history-list" class="flex flex-col gap-2 mt-1 divide-y divide-white/5"></div>
         </section>
       </div>
     </main>
 
     <!-- Footer -->
-    <footer class="border-t border-gold-20/30 p-4 text-center text-xs text-muted-gold">
-      <p>Habit Arena &bull; Local-first &bull; Event log synced to iCloud Drive &bull; Anti-discouragement habit engine</p>
+    <footer class="border-t border-gold/20 p-4 text-center text-xs text-muted-gold bg-black/40">
+      <p>Habit Arena &bull; Arcane Hextech Edition &bull; Local-first &bull; Event log synced to iCloud Drive</p>
     </footer>
+
+    <!-- MODAL: Energy Check Dialog (Section 4b) -->
+    <div id="energy-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+      <div class="card-hextech max-w-sm w-full p-6 flex flex-col gap-5 text-center">
+        <span class="text-2xl">⚡</span>
+        <div>
+          <h3 class="font-serif text-lg font-bold text-white">How is your energy right now?</h3>
+          <p class="text-xs text-muted mt-1">Pick your pace. Low energy offers a 10-minute warm-up match that still protects your daily streak.</p>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <button onclick="confirmMatchEnergy('high')" class="btn-hextech-gold p-3 text-xs flex items-center justify-between px-4">
+            <span>High Energy</span>
+            <span class="text-[10px] text-black font-semibold">25 min match</span>
+          </button>
+          <button onclick="confirmMatchEnergy('medium')" class="border border-white/20 hover:border-gold/50 bg-black/40 p-3 rounded text-xs text-white flex items-center justify-between px-4 transition">
+            <span>Medium Energy</span>
+            <span class="text-[10px] text-gray-400">25 min match</span>
+          </button>
+          <button onclick="confirmMatchEnergy('low')" class="border border-cyan-500/40 hover:border-cyan-400 bg-cyan-950/20 p-3 rounded text-xs text-cyan-300 flex items-center justify-between px-4 transition">
+            <span>Low Energy Warm-up</span>
+            <span class="text-[10px] text-cyan-400">10 min (streak counts!)</span>
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- MODAL: Full Screen Match Timer -->
     <div id="match-modal" class="fixed inset-0 bg-black/95 backdrop-blur-md z-50 hidden flex flex-col items-center justify-center p-6">
       <div class="max-w-md w-full flex flex-col items-center text-center gap-6">
         <div class="flex flex-col items-center">
-          <span class="badge-gold text-xs uppercase tracking-widest" id="timer-role">School</span>
+          <span class="badge-hextech text-xs uppercase tracking-widest" id="timer-role">School</span>
           <h2 class="text-3xl font-serif font-bold text-gold mt-2" id="timer-champ-name">Deep Learning</h2>
-          <p class="text-sm text-muted mt-1" id="timer-task-prompt">Assignment 1 Theory</p>
+          <p class="text-sm text-gray-400 mt-1" id="timer-task-prompt">Assignment 1 Theory</p>
         </div>
 
         <!-- Circular SVG Timer -->
         <div class="relative w-64 h-64 flex items-center justify-center">
           <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="45" class="stroke-white/10" stroke-width="4" fill="none" />
-            <circle id="timer-ring-progress" cx="50" cy="50" r="45" class="stroke-gold transition-all duration-1000" stroke-width="4" stroke-linecap="round" fill="none" stroke-dasharray="283" stroke-dashoffset="0" />
+            <circle id="timer-ring-progress" cx="50" cy="50" r="45" class="stroke-gold transition-all duration-1000 shadow-[0_0_12px_rgba(200,170,110,0.6)]" stroke-width="4" stroke-linecap="round" fill="none" stroke-dasharray="283" stroke-dashoffset="0" />
           </svg>
           <div class="absolute flex flex-col items-center justify-center">
             <span id="timer-countdown" class="font-mono text-5xl font-bold tracking-tighter text-white">25:00</span>
@@ -169,15 +230,15 @@
           </div>
         </div>
 
-        <!-- Match Physical Action Reminder -->
-        <div class="card-deco p-3 w-full text-xs text-muted-gold border-gold/30">
+        <!-- Physical Action Reminder -->
+        <div class="card-hextech p-3 w-full text-xs text-muted-gold border-gold/30">
           <span class="font-semibold text-gold">Physical step:</span>
           <span id="timer-physical-action">Open notebook and start Q1</span>
         </div>
 
         <!-- Timer Controls -->
         <div class="flex items-center gap-4 w-full justify-center">
-          <button onclick="finishMatchEarly()" class="btn-deco-gold px-6 py-2.5 text-sm">Finish Match</button>
+          <button onclick="finishMatchEarly()" class="btn-hextech-gold px-6 py-2.5 text-xs">Finish Match</button>
           <button onclick="abandonMatch()" class="px-4 py-2.5 text-xs text-muted hover:text-red-400 transition">End early</button>
         </div>
       </div>
@@ -185,41 +246,38 @@
 
     <!-- MODAL: Outcome Selection -->
     <div id="outcome-modal" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-      <div class="card-deco max-w-lg w-full p-6 flex flex-col gap-6">
+      <div class="card-hextech max-w-lg w-full p-6 flex flex-col gap-6">
         <div class="text-center">
-          <span class="badge-gold text-[10px] uppercase tracking-wider">Match Complete</span>
+          <span class="badge-hextech text-[10px] uppercase tracking-wider">Match Complete</span>
           <h3 class="text-2xl font-serif font-bold text-white mt-1">How did it go?</h3>
           <p class="text-xs text-muted mt-1">Select one honest result. Stuck still preserves your streak.</p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <button onclick="chooseOutcome('shipped')" class="outcome-btn border border-gold/40 hover:border-gold hover:bg-gold/10 p-4 rounded text-center flex flex-col items-center gap-2 transition">
+          <button onclick="chooseOutcome('shipped')" class="border border-gold/40 hover:border-gold hover:bg-gold/10 p-4 rounded text-center flex flex-col items-center gap-2 transition">
             <span class="text-2xl">🚀</span>
             <span class="font-serif font-bold text-sm text-gold">Shipped</span>
             <span class="text-[11px] text-muted">Task finished (+35 LP)</span>
           </button>
-
-          <button onclick="chooseOutcome('progress')" class="outcome-btn border border-white/20 hover:border-gold/60 hover:bg-white/5 p-4 rounded text-center flex flex-col items-center gap-2 transition">
+          <button onclick="chooseOutcome('progress')" class="border border-white/20 hover:border-gold/60 hover:bg-white/5 p-4 rounded text-center flex flex-col items-center gap-2 transition">
             <span class="text-2xl">⚡</span>
             <span class="font-serif font-bold text-sm text-white">Progress</span>
             <span class="text-[11px] text-muted">Moved forward (+20 LP)</span>
           </button>
-
-          <button onclick="chooseOutcome('stuck')" class="outcome-btn border border-white/20 hover:border-orange-400 hover:bg-orange-500/10 p-4 rounded text-center flex flex-col items-center gap-2 transition">
+          <button onclick="chooseOutcome('stuck')" class="border border-white/20 hover:border-orange-400 hover:bg-orange-500/10 p-4 rounded text-center flex flex-col items-center gap-2 transition">
             <span class="text-2xl">🧱</span>
             <span class="font-serif font-bold text-sm text-orange-300">Stuck</span>
             <span class="text-[11px] text-muted">Hit blocker (+10 LP)</span>
           </button>
         </div>
 
-        <!-- Optional blocker note for Stuck -->
         <div id="stuck-input-group" class="hidden flex flex-col gap-1.5">
           <label class="text-xs text-orange-300">Noted. What blocked you?</label>
-          <input type="text" id="stuck-blocker-note" class="input-deco text-sm" placeholder="e.g. Unclear question phrasing, needs office hours...">
+          <input type="text" id="stuck-blocker-note" class="bg-black/50 border border-gold/30 text-sm p-2 rounded text-white" placeholder="e.g. Unclear question phrasing...">
         </div>
 
         <div class="flex items-center justify-end gap-3 pt-2 border-t border-white/10">
-          <button onclick="submitOutcome()" class="btn-deco-gold px-6 py-2 text-sm">Confirm Result</button>
+          <button onclick="submitOutcome()" class="btn-hextech-gold px-6 py-2 text-xs">Confirm Result</button>
         </div>
       </div>
     </div>
@@ -227,38 +285,72 @@
     <!-- MODAL: Victory Screen Animation -->
     <div id="victory-modal" class="fixed inset-0 bg-black/95 backdrop-blur-md z-50 hidden flex flex-col items-center justify-center p-6">
       <div class="max-w-md w-full flex flex-col items-center text-center gap-6 animate-victory">
-        <div class="relative w-32 h-32 flex items-center justify-center" id="victory-crest-container">
-          <!-- Dynamic SVG Crest -->
-        </div>
-
+        <div class="relative w-32 h-32 flex items-center justify-center" id="victory-crest-container"></div>
         <div class="flex flex-col items-center">
           <span class="text-xs uppercase tracking-widest text-gold font-bold">Victory</span>
           <h2 class="text-4xl font-serif font-bold text-white mt-1" id="victory-lp-text">+20 LP</h2>
           <p class="text-sm text-muted-gold mt-1" id="victory-rank-text">Gold IV &bull; 1/4 Marks</p>
         </div>
-
-        <div class="flex items-center gap-2" id="victory-pips-container">
-          <!-- 4 Marks Pips -->
+        <div class="flex items-center gap-2" id="victory-pips-container"></div>
+        <div class="p-3 card-hextech w-full text-xs text-emerald-300 border-emerald-500/30 bg-emerald-500/10" id="victory-streak-notice">
+          Weekly goal progress updated!
         </div>
-
-        <div class="p-3 card-deco w-full text-xs text-emerald-300 border-emerald-500/30 bg-emerald-500/10" id="victory-streak-notice">
-          Weekly goal progress: 3/4 matches
-        </div>
-
         <div class="flex flex-col gap-2 w-full">
-          <button onclick="startRecallBreak()" class="btn-deco-gold w-full py-2.5 text-sm flex items-center justify-center gap-2">
+          <button onclick="startRecallBreak()" class="btn-hextech-gold w-full py-2.5 text-xs flex items-center justify-center gap-2">
             <span>Start 5-min Recall Break</span>
-            <span class="badge-gold text-[10px]">+2 CP</span>
+            <span class="badge-hextech text-[10px]">+2 CP</span>
           </button>
           <button onclick="closeVictoryModal()" class="text-xs text-muted hover:text-white py-1 transition">Continue to Arena</button>
         </div>
       </div>
     </div>
 
+    <!-- MODAL: Skill Tree Viewer (Section 4d) -->
+    <div id="tree-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4 md:p-8">
+      <div class="card-hextech max-w-4xl w-full h-[85vh] flex flex-col overflow-hidden border border-gold/40">
+        <div class="p-4 border-b border-gold/20 flex items-center justify-between bg-black/40">
+          <div>
+            <span class="badge-hextech text-[10px] uppercase font-bold" id="tree-champ-role">School</span>
+            <h3 class="font-serif text-xl font-bold text-gold mt-0.5" id="tree-champ-name">Skill Tree</h3>
+          </div>
+          <div class="flex items-center gap-3">
+            <button onclick="openAddNodePrompt()" class="btn-hextech-gold text-xs px-3 py-1.5">+ Add Branch Node</button>
+            <button onclick="closeTreeModal()" class="text-gray-400 hover:text-white text-lg">&times;</button>
+          </div>
+        </div>
+
+        <div class="flex-1 p-6 overflow-y-auto flex flex-col gap-6" id="tree-branches-container">
+          <!-- Dynamic Tree Branches inserted by app.js -->
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Daily Shutdown Note (Section 4b & 4g) -->
+    <div id="shutdown-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+      <div class="card-hextech max-w-md w-full p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between border-b border-gold/20 pb-2">
+          <div class="flex items-center gap-2">
+            <span>🌙</span>
+            <h3 class="font-serif text-base font-bold text-gold uppercase">Daily Shutdown</h3>
+          </div>
+          <button onclick="closeShutdownModal()" class="text-gray-400 hover:text-white">&times;</button>
+        </div>
+        <p class="text-xs text-gray-300">Save tomorrow's first step. It displays on the landing strip to remove morning friction.</p>
+        <div>
+          <label class="block text-xs text-gold uppercase font-semibold mb-1">What is the first physical step tomorrow?</label>
+          <input type="text" id="shutdown-note-input" class="w-full bg-black/50 border border-gold/30 p-2.5 rounded text-xs text-white" placeholder="e.g. Open textbook page 104 and read theorem 2">
+        </div>
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button onclick="closeShutdownModal()" class="text-xs text-muted hover:text-white px-3 py-2">Cancel</button>
+          <button onclick="submitShutdownNote()" class="btn-hextech-gold px-5 py-2 text-xs">Save (+5 CP)</button>
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL: Create Champion -->
     <div id="create-champion-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-      <div class="card-deco max-w-lg w-full p-6 flex flex-col gap-5">
-        <div class="flex items-center justify-between border-b border-gold-20 pb-3">
+      <div class="card-hextech max-w-lg w-full p-6 flex flex-col gap-5">
+        <div class="flex items-center justify-between border-b border-gold/20 pb-3">
           <h3 class="font-serif text-lg font-bold text-gold uppercase">Create Champion</h3>
           <button onclick="closeCreateChampionModal()" class="text-muted hover:text-white">&times;</button>
         </div>
@@ -266,22 +358,22 @@
         <form onsubmit="submitCreateChampion(event)" class="flex flex-col gap-4">
           <div>
             <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">Champion Name</label>
-            <input type="text" id="champ-name-input" required class="input-deco w-full text-sm" placeholder="e.g. Deep Learning, Reading, Writing">
+            <input type="text" id="champ-name-input" required class="bg-black/50 border border-gold/30 text-white p-2 rounded w-full text-sm" placeholder="e.g. Deep Learning, Reading, Writing">
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">Role</label>
-              <select id="champ-role-input" class="input-deco w-full text-sm">
-                <option value="School">School</option>
-                <option value="Work">Work</option>
-                <option value="Health">Health</option>
-                <option value="Personal">Personal</option>
+              <select id="champ-role-input" class="bg-black/50 border border-gold/30 text-white p-2 rounded w-full text-sm">
+                <option value="School">School (Arcane Blue)</option>
+                <option value="Work">Work (Hextech Amber)</option>
+                <option value="Health">Health (Mint Emerald)</option>
+                <option value="Personal">Personal (Royal Amethyst)</option>
               </select>
             </div>
             <div>
               <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">Banked.md Section</label>
-              <select id="champ-banked-input" class="input-deco w-full text-sm">
+              <select id="champ-banked-input" class="bg-black/50 border border-gold/30 text-white p-2 rounded w-full text-sm">
                 <option value="school">school</option>
                 <option value="data">data</option>
                 <option value="social">social</option>
@@ -293,28 +385,28 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">Weekly Goal (Matches)</label>
-              <input type="number" id="champ-goal-input" min="1" max="21" value="4" class="input-deco w-full text-sm">
+              <input type="number" id="champ-goal-input" min="1" max="21" value="4" class="bg-black/50 border border-gold/30 text-white p-2 rounded w-full text-sm">
             </div>
             <div>
               <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">Match Length (Minutes)</label>
-              <input type="number" id="champ-duration-input" min="10" max="90" value="25" class="input-deco w-full text-sm">
+              <input type="number" id="champ-duration-input" min="10" max="90" value="25" class="bg-black/50 border border-gold/30 text-white p-2 rounded w-full text-sm">
             </div>
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">Color</label>
-              <select id="champ-color-input" class="input-deco w-full text-sm">
-                <option value="#C8AA6E">Gold (#C8AA6E)</option>
-                <option value="#4A90E2">Arcane Blue (#4A90E2)</option>
-                <option value="#50E3C2">Emerald Mint (#50E3C2)</option>
-                <option value="#BD10E0">Amethyst Purple (#BD10E0)</option>
-                <option value="#E02020">Crimson (#E02020)</option>
+              <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">Color Accent</label>
+              <select id="champ-color-input" class="bg-black/50 border border-gold/30 text-white p-2 rounded w-full text-sm">
+                <option value="#38BDF8">Arcane Blue (#38BDF8)</option>
+                <option value="#C8AA6E">Hextech Gold (#C8AA6E)</option>
+                <option value="#34D399">Emerald Mint (#34D399)</option>
+                <option value="#C084FC">Royal Amethyst (#C084FC)</option>
+                <option value="#F87171">Crimson (#F87171)</option>
               </select>
             </div>
             <div>
               <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">Icon</label>
-              <select id="champ-icon-input" class="input-deco w-full text-sm">
+              <select id="champ-icon-input" class="bg-black/50 border border-gold/30 text-white p-2 rounded w-full text-sm">
                 <option value="⚔️">⚔️ Swords</option>
                 <option value="🧠">🧠 Brain</option>
                 <option value="📖">📖 Book</option>
@@ -325,9 +417,9 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-end gap-3 pt-3 border-t border-gold-20/40">
+          <div class="flex items-center justify-end gap-3 pt-3 border-t border-gold/20">
             <button type="button" onclick="closeCreateChampionModal()" class="px-4 py-2 text-xs text-muted hover:text-white">Cancel</button>
-            <button type="submit" class="btn-deco-gold px-6 py-2 text-xs">Create Champion</button>
+            <button type="submit" class="btn-hextech-gold px-6 py-2 text-xs">Create Champion</button>
           </div>
         </form>
       </div>
@@ -335,8 +427,8 @@
 
     <!-- MODAL: Add Task -->
     <div id="add-task-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-      <div class="card-deco max-w-md w-full p-6 flex flex-col gap-4">
-        <div class="flex items-center justify-between border-b border-gold-20 pb-3">
+      <div class="card-hextech max-w-md w-full p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between border-b border-gold/20 pb-3">
           <h3 class="font-serif text-lg font-bold text-gold uppercase">Add Quest</h3>
           <button onclick="closeAddTaskModal()" class="text-muted hover:text-white">&times;</button>
         </div>
@@ -344,27 +436,23 @@
         <form onsubmit="submitAddTask(event)" class="flex flex-col gap-3">
           <div>
             <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">Champion</label>
-            <select id="task-champ-select" required class="input-deco w-full text-sm"></select>
+            <select id="task-champ-select" required class="bg-black/50 border border-gold/30 text-white p-2 rounded w-full text-sm"></select>
           </div>
-
           <div>
             <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">Quest Title</label>
-            <input type="text" id="task-title-input" required class="input-deco w-full text-sm" placeholder="e.g. Read Chapter 4, Implement backprop">
+            <input type="text" id="task-title-input" required class="bg-black/50 border border-gold/30 text-white p-2 rounded w-full text-sm" placeholder="e.g. Implement Transformer Attention">
           </div>
-
           <div>
             <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">Next Physical Action</label>
-            <input type="text" id="task-action-input" class="input-deco w-full text-sm" placeholder="e.g. Open Jupyter notebook and load dataset">
+            <input type="text" id="task-action-input" class="bg-black/50 border border-gold/30 text-white p-2 rounded w-full text-sm" placeholder="e.g. Open Jupyter notebook and import PyTorch">
           </div>
-
           <div class="flex items-center gap-2 mt-1">
             <input type="checkbox" id="task-is-main" class="rounded border-gold/40">
             <label for="task-is-main" class="text-xs text-white">Set as this week's Main Quest (WIP limit 1)</label>
           </div>
-
-          <div class="flex items-center justify-end gap-3 pt-3 border-t border-gold-20/40">
+          <div class="flex items-center justify-end gap-3 pt-3 border-t border-gold/20">
             <button type="button" onclick="closeAddTaskModal()" class="px-4 py-2 text-xs text-muted hover:text-white">Cancel</button>
-            <button type="submit" class="btn-deco-gold px-6 py-2 text-xs">Add Task</button>
+            <button type="submit" class="btn-hextech-gold px-6 py-2 text-xs">Add Quest</button>
           </div>
         </form>
       </div>
@@ -372,54 +460,40 @@
 
     <!-- MODAL: Codex (In-App Rulebook) -->
     <div id="codex-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4 md:p-8">
-      <div class="card-deco max-w-4xl w-full h-[85vh] flex flex-col md:flex-row overflow-hidden border border-gold/40">
-        <!-- Sidebar Navigation -->
+      <div class="card-hextech max-w-4xl w-full h-[85vh] flex flex-col md:flex-row overflow-hidden border border-gold/40">
         <div class="w-full md:w-64 border-b md:border-b-0 md:border-r border-gold/20 p-4 flex flex-col gap-2 overflow-y-auto bg-black/40">
           <div class="flex items-center justify-between pb-2 border-b border-gold/20">
             <span class="font-serif font-bold text-gold text-sm tracking-widest uppercase">Codex</span>
             <span class="text-[10px] text-muted">11 Chapters</span>
           </div>
-          <div id="codex-nav-list" class="flex flex-col gap-1 mt-2 text-xs">
-            <!-- Dynamic chapters inserted by app.js -->
-          </div>
+          <div id="codex-nav-list" class="flex flex-col gap-1 mt-2 text-xs"></div>
         </div>
 
-        <!-- Chapter Content Area -->
-        <div class="flex-1 p-6 overflow-y-auto flex flex-col gap-5 bg-arena-surface">
+        <div class="flex-1 p-6 overflow-y-auto flex flex-col gap-5 bg-hextech">
           <div class="flex items-center justify-between">
-            <span class="badge-gold text-[10px] uppercase font-bold tracking-wider" id="codex-chapter-number">Chapter 1</span>
+            <span class="badge-hextech text-[10px] uppercase font-bold tracking-wider" id="codex-chapter-number">Chapter 1</span>
             <button onclick="closeCodexModal()" class="text-muted hover:text-white text-lg">&times;</button>
           </div>
-
           <div>
             <h2 class="text-2xl font-serif font-bold text-gold" id="codex-chapter-title">Quick Start</h2>
             <p class="text-sm italic text-muted-gold mt-1 border-l-2 border-gold/40 pl-3" id="codex-one-line"></p>
           </div>
-
-          <!-- How it works -->
           <div>
             <h4 class="text-xs uppercase font-bold text-gold tracking-wider mb-2">How it works</h4>
             <ul id="codex-how-it-works" class="list-decimal list-inside space-y-1.5 text-xs text-gray-300"></ul>
           </div>
-
-          <!-- Numbers Table -->
           <div>
             <h4 class="text-xs uppercase font-bold text-gold tracking-wider mb-2">Exact Values (Live from rules.json)</h4>
             <div class="border border-gold/20 rounded overflow-hidden">
               <table class="w-full text-xs text-left">
                 <thead class="bg-black/40 text-muted-gold border-b border-gold/20">
-                  <tr>
-                    <th class="p-2">Rule / Metric</th>
-                    <th class="p-2">Value</th>
-                  </tr>
+                  <tr><th class="p-2">Rule / Metric</th><th class="p-2">Value</th></tr>
                 </thead>
                 <tbody id="codex-numbers-table" class="divide-y divide-white/5"></tbody>
               </table>
             </div>
           </div>
-
-          <!-- Real Example -->
-          <div class="card-deco p-3 text-xs bg-gold/5 border-gold/30">
+          <div class="card-hextech p-3 text-xs bg-gold/5 border-gold/30">
             <span class="font-semibold text-gold block mb-1">Example</span>
             <p id="codex-example" class="text-gray-300"></p>
           </div>
