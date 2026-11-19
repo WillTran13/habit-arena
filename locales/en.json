@@ -1,0 +1,163 @@
+{
+  "app_name": "Habit Arena",
+  "tagline": "Turn your skills and projects into a game",
+  "glossary": {
+    "champion": {
+      "term": "Champion",
+      "tooltip": "A project or skill you work on"
+    },
+    "match": {
+      "term": "Match",
+      "tooltip": "One timed work session"
+    },
+    "win": {
+      "term": "Win",
+      "tooltip": "A finished match"
+    },
+    "lp": {
+      "term": "LP",
+      "tooltip": "Points that move your rank up"
+    },
+    "mark": {
+      "term": "Mark",
+      "tooltip": "One of 4 steps to the next division"
+    },
+    "rank": {
+      "term": "Rank",
+      "tooltip": "Your level for this season, from Iron to Challenger"
+    },
+    "mastery": {
+      "term": "Mastery",
+      "tooltip": "Your lifetime level, based on total hours"
+    },
+    "streak": {
+      "term": "Streak",
+      "tooltip": "Days or weeks in a row you met your goal"
+    },
+    "shield": {
+      "term": "Shield",
+      "tooltip": "Covers one missed day"
+    },
+    "recall": {
+      "term": "Recall",
+      "tooltip": "A 5-minute break after a match"
+    },
+    "vitality": {
+      "term": "Vitality",
+      "tooltip": "Your self-care Champion"
+    },
+    "care_points": {
+      "term": "Care points (CP)",
+      "tooltip": "Points for taking care of yourself"
+    },
+    "quest": {
+      "term": "Quest",
+      "tooltip": "A task"
+    },
+    "main_quest": {
+      "term": "Main Quest",
+      "tooltip": "Your one most important task this week"
+    },
+    "clash": {
+      "term": "Clash",
+      "tooltip": "A short sprint for one deadline"
+    },
+    "busy_day": {
+      "term": "Busy day",
+      "tooltip": "A day with less free time; goals shrink to fit"
+    },
+    "checkup": {
+      "term": "Checkup",
+      "tooltip": "Your 5-minute weekly review"
+    },
+    "codex": {
+      "term": "Codex",
+      "tooltip": "The rulebook"
+    }
+  },
+  "buttons": {
+    "start_match": "Start match",
+    "finish_match": "Finish match",
+    "abandon_match": "End match",
+    "start_break": "Start recall",
+    "skip_break": "Skip recall",
+    "add_champion": "Create Champion",
+    "save_champion": "Save Champion",
+    "add_task": "Add task",
+    "save_plan": "Save plan",
+    "bench_champion": "Move to bench",
+    "activate_champion": "Activate Champion",
+    "quick_capture": "Capture quest",
+    "open_codex": "Open Codex",
+    "view_stats": "View stats",
+    "close": "Close",
+    "continue_flow": "Continue"
+  },
+  "match": {
+    "timer_title": "Match in progress",
+    "focus_prompt": "What are you working on?",
+    "next_physical_action": "Next physical action",
+    "time_remaining": "Time left",
+    "outcome_prompt": "Match done. How did it go?",
+    "outcome_shipped": "Shipped",
+    "outcome_shipped_desc": "Something finished: task, section, or submission (+35 LP)",
+    "outcome_progress": "Progress",
+    "outcome_progress_desc": "Real work moved forward (+20 LP)",
+    "outcome_stuck": "Stuck",
+    "outcome_stuck_desc": "Time spent, but hit a blocker (+10 LP)",
+    "stuck_prompt": "Noted. What blocked you?",
+    "stuck_placeholder": "Describe what got in the way in one sentence...",
+    "abandoned_notice": "Match ended early. Under 10 minutes: no win recorded, no penalty."
+  },
+  "victory": {
+    "title": "Victory",
+    "lp_earned": "+{lp} LP earned",
+    "mark_awarded": "Mark earned!",
+    "promotion": "Promoted to {rank}!",
+    "streak_extended": "{weeks} week streak!",
+    "streak_saved": "Shield used to save your streak",
+    "first_win_bonus": "First win of the day bonus: +5 LP",
+    "placements_bonus": "Placements bonus: 2x LP",
+    "skip": "Continue"
+  },
+  "champions": {
+    "role_school": "School",
+    "role_work": "Work",
+    "role_health": "Health",
+    "role_personal": "Personal",
+    "empty_state": "Add the first step of your skill tree.",
+    "balance_hint": "Ready when you are",
+    "active_count": "{count}/5 Active Champions",
+    "normal_mode": "Normal Mode (no weekly goal risk)",
+    "ranked_mode": "Ranked Mode",
+    "master_ready_label": "Master ready: keep your weekly streak"
+  },
+  "streaks": {
+    "weekly_streak_label": "{count} week streak",
+    "daily_streak_label": "{count} day streak",
+    "streak_reset": "New streak starts today. Best: {best} weeks.",
+    "shields_available": "{count} shields active"
+  },
+  "guards": {
+    "daily_focus_limit": "4 hours today. Matches still count, but LP is done for today. Rest well.",
+    "sleep_window": "Inside sleep window. Matches still count, but LP is resting.",
+    "daily_cap_reached": "Daily LP cap reached for this Champion (3 wins). Extra matches count for streaks.",
+    "overload_card": "Heavy two weeks. Plan a rest day?"
+  },
+  "deadlines": {
+    "pace_ahead": "Ahead of pace",
+    "pace_on_track": "On pace",
+    "pace_behind": "Behind pace",
+    "pace_action": "{count} matches this week keeps you on pace."
+  },
+  "seasons": {
+    "season_label": "Season {season}: {theme}",
+    "placements_ready": "New season. Placements ready: your first 5 wins give double LP.",
+    "welcome_back": "Welcome back. Placements ready."
+  },
+  "errors": {
+    "sync_failed": "Can't reach iCloud. Your data is safe on this Mac. We'll sync later.",
+    "max_active": "Limit reached: 5 active Champions. Bench one first.",
+    "generic": "Something went wrong. Your progress is saved."
+  }
+}

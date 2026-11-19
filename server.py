@@ -1,0 +1,306 @@
+"""
+Habit Arena Local Web Server.
+Built with Python 3 standard library http.server.
+Zero external dependencies required.
+"""
+
+import http.server
+import socketserver
+import json
+import urllib.parse
+from typing import Any
+from pathlib import Path
+from datetime import datetime, timezone
+import sys
+
+# Add project root to path
+ROOT_DIR = Path(__file__).parent
+sys.path.insert(0, str(ROOT_DIR))
+
+from core.events import create_event, append_event, rebuild_database
+from core.queries import get_current_app_state
+from core.codex import get_codex_chapters
+from core.scoring import score_match, calculate_rank, load_rules
+from core.streaks import to_logical_day, to_logical_week_start
+from core.database import init_db
+
+STATIC_DIR = ROOT_DIR / "static"
+
+
+class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
+
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path == "/api/state":
+            self.send_json_response(get_current_app_state())
+        elif path == "/api/codex":
+            self.send_json_response({"chapters": get_codex_chapters()})
+        elif path == "/api/rules":
+            self.send_json_response(load_rules())
+        elif path == "/api/locales":
+            locales_file = ROOT_DIR / "locales" / "en.json"
+            with open(locales_file, "r", encoding="utf-8") as f:
+                self.send_json_response(json.load(f))
+        else:
+            # Fallback to index.html for SPA routing
+            if path == "/" or not (STATIC_DIR / path.lstrip("/")).exists():
+                self.path = "/index.html"
+            super().do_GET()
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        body = self.read_json_body()
+
+        if path == "/api/champions":
+            self.handle_create_champion(body)
+        elif path == "/api/champions/update":
+            self.handle_update_champion(body)
+        elif path == "/api/matches/finish":
+            self.handle_finish_match(body)
+        elif path == "/api/tasks":
+            self.handle_create_task(body)
+        elif path == "/api/tasks/complete":
+            self.handle_complete_task(body)
+        elif path == "/api/care":
+            self.handle_log_care(body)
+        else:
+            self.send_error(404, "Endpoint not found")
+
+    def read_json_body(self) -> dict:
+        content_length = int(self.headers.get("Content-Length", 0))
+        if content_length > 0:
+            raw_body = self.rfile.read(content_length).decode("utf-8")
+            try:
+                return json.loads(raw_body)
+            except Exception:
+                return {}
+        return {}
+
+    def send_json_response(self, data: Any, status: int = 200):
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def handle_create_champion(self, body: dict):
+        rules = load_rules()
+        conn = init_db()
+        active_cnt = conn.execute("SELECT COUNT(*) as cnt FROM champions WHERE is_benched = 0 AND is_vitality = 0 AND is_retired = 0").fetchone()["cnt"]
+        conn.close()
+
+        # Enforce max 5 active champions (section 4d)
+        is_benched = body.get("is_benched", False)
+        if not is_benched and active_cnt >= rules["limits"]["max_active_champions"]:
+            is_benched = True  # Automatically benches if limit reached
+
+        c_id = body.get("id") or f"c_{int(datetime.now().timestamp()*1000)}"
+        c_data = {
+            "id": c_id,
+            "name": body.get("name", "New Champion"),
+            "role": body.get("role", "Personal"),
+            "mode": body.get("mode", "ranked"),
+            "is_benched": is_benched,
+            "banked_section": body.get("banked_section", "life"),
+            "weekly_goal": int(body.get("weekly_goal", 4)),
+            "default_duration": int(body.get("default_duration", 25)),
+            "color": body.get("color", "#C8AA6E"),
+            "icon": body.get("icon", "shield"),
+            "is_vitality": False
+        }
+
+        ev = create_event("champion_created", c_data, device="mac")
+        append_event(ev, device="mac")
+        rebuild_database()
+
+        self.send_json_response({
+            "success": True,
+            "champion": c_data,
+            "state": get_current_app_state()
+        })
+
+    def handle_update_champion(self, body: dict):
+        cid = body.get("id")
+        if not cid:
+            self.send_json_response({"error": "Missing champion id"}, status=400)
+            return
+
+        ev = create_event("champion_updated", body, device="mac")
+        append_event(ev, device="mac")
+        rebuild_database()
+
+        self.send_json_response({
+            "success": True,
+            "state": get_current_app_state()
+        })
+
+    def handle_finish_match(self, body: dict):
+        cid = body.get("champion_id")
+        duration = int(body.get("duration_minutes", 25))
+        outcome = body.get("outcome", "progress")
+        note = body.get("note", "")
+        blocker = body.get("blocker_note", "")
+
+        conn = init_db()
+        now_utc = datetime.now(timezone.utc)
+        today_logical = to_logical_day(now_utc)
+
+        # Count today's wins for this champion (daily cap check)
+        today_wins = conn.execute("""
+        SELECT COUNT(*) as cnt FROM matches
+        WHERE champion_id = ? AND is_win = 1 AND DATE(start_time) = ?
+        """, (cid, today_logical.isoformat())).fetchone()["cnt"]
+
+        # Today focus minutes
+        focus_mins = conn.execute("""
+        SELECT SUM(duration_minutes) as sm FROM matches
+        WHERE is_win = 1 AND DATE(start_time) = ?
+        """, (today_logical.isoformat(),)).fetchone()["sm"] or 0
+
+        # Calculate previous rank
+        champ_matches = conn.execute("SELECT lp_earned FROM matches WHERE champion_id = ?", (cid,)).fetchall()
+        prev_lp = sum(r["lp_earned"] for r in champ_matches)
+        prev_rank = calculate_rank(prev_lp)
+
+        # Score the match
+        is_first_win = (today_wins == 0)
+        res = score_match(
+            duration_minutes=duration,
+            outcome=outcome,
+            is_first_win_of_day=is_first_win,
+            champion_today_wins_so_far=today_wins,
+            daily_focus_minutes_so_far=focus_mins
+        )
+
+        match_id = f"m_{int(datetime.now().timestamp()*1000)}"
+        match_data = {
+            "id": match_id,
+            "champion_id": cid,
+            "start_time": body.get("start_time", now_utc.isoformat()),
+            "end_time": now_utc.isoformat(),
+            "duration_minutes": duration,
+            "outcome": outcome,
+            "note": note,
+            "blocker_note": blocker,
+            "lp_earned": res.total_lp,
+            "is_win": res.is_win
+        }
+
+        ev = create_event("match_finished", match_data, device="mac")
+        append_event(ev, device="mac")
+        rebuild_database()
+
+        # Calculate new rank
+        new_lp = prev_lp + res.total_lp
+        new_rank = calculate_rank(new_lp)
+        is_promoted = (new_rank.tier != prev_rank.tier) or (new_rank.division != prev_rank.division)
+
+        conn.close()
+
+        self.send_json_response({
+            "success": True,
+            "match": match_data,
+            "victory": {
+                "lp_earned": res.total_lp,
+                "base_lp": res.base_lp,
+                "shipped_bonus": res.shipped_bonus_lp,
+                "first_win_bonus": res.first_win_bonus_lp,
+                "is_promoted": is_promoted,
+                "prev_rank": prev_rank.display_name,
+                "new_rank": new_rank.display_name,
+                "marks": new_rank.marks,
+                "marks_total": new_rank.marks_total,
+                "is_win": res.is_win,
+                "applied_daily_cap": res.applied_daily_cap
+            },
+            "state": get_current_app_state()
+        })
+
+    def handle_create_task(self, body: dict):
+        cid = body.get("champion_id")
+        title = body.get("title", "New Task")
+        size = body.get("size", "small")
+        is_main = bool(body.get("is_main_quest", False))
+        phys_action = body.get("physical_action", "")
+
+        t_id = f"t_{int(datetime.now().timestamp()*1000)}"
+        t_data = {
+            "id": t_id,
+            "champion_id": cid,
+            "title": title,
+            "size": size,
+            "is_main_quest": is_main,
+            "physical_action": phys_action,
+            "due_date": body.get("due_date")
+        }
+
+        ev = create_event("task_created", t_data, device="mac")
+        append_event(ev, device="mac")
+        rebuild_database()
+
+        self.send_json_response({
+            "success": True,
+            "task": t_data,
+            "state": get_current_app_state()
+        })
+
+    def handle_complete_task(self, body: dict):
+        t_id = body.get("id")
+        if not t_id:
+            self.send_json_response({"error": "Missing task id"}, status=400)
+            return
+
+        ev = create_event("task_completed", {"id": t_id, "done_at": datetime.now(timezone.utc).isoformat()}, device="mac")
+        append_event(ev, device="mac")
+        rebuild_database()
+
+        self.send_json_response({
+            "success": True,
+            "state": get_current_app_state()
+        })
+
+    def handle_log_care(self, body: dict):
+        action_type = body.get("action_type", "recall_break_finished")
+        rules = load_rules()
+        cp = rules["care_points"].get(action_type, 2)
+
+        care_id = f"care_{int(datetime.now().timestamp()*1000)}"
+        ev = create_event("care_action_logged", {
+            "id": care_id,
+            "action_type": action_type,
+            "cp_earned": cp
+        }, device="mac")
+        append_event(ev, device="mac")
+        rebuild_database()
+
+        self.send_json_response({
+            "success": True,
+            "care_action": {"action_type": action_type, "cp_earned": cp},
+            "state": get_current_app_state()
+        })
+
+
+def run_server(port: int = 8080):
+    handler = HabitArenaHandler
+    # Enable address reuse
+    socketserver.TCPServer.allow_reuse_address = True
+    with socketserver.TCPServer(("", port), handler) as httpd:
+        print(f"Habit Arena running at http://localhost:{port}")
+        httpd.serve_forever()
+
+
+if __name__ == "__main__":
+    port = 8080
+    if len(sys.argv) > 1:
+        try:
+            port = int(sys.argv[1])
+        except ValueError:
+            pass
+    run_server(port)

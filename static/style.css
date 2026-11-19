@@ -1,0 +1,246 @@
+/* Art Deco Dark Theme for Habit Arena */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-arena: #090D16;
+  --bg-surface: #101625;
+  --bg-surface-elevated: #161D30;
+  --color-gold: #C8AA6E;
+  --color-gold-hover: #DFCA95;
+  --color-gold-light: #F0E6D2;
+  --color-gold-dim: #785A28;
+  --color-gold-border: rgba(200, 170, 110, 0.25);
+  --color-gold-glow: rgba(200, 170, 110, 0.4);
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--bg-arena);
+  color: #E2E8F0;
+  overflow-x: hidden;
+}
+
+.font-serif {
+  font-family: 'Cinzel', Georgia, serif;
+}
+
+/* Background utilities */
+.bg-arena {
+  background-color: var(--bg-arena);
+}
+
+.bg-arena-surface {
+  background-color: var(--bg-surface);
+}
+
+.text-gold {
+  color: var(--color-gold);
+}
+
+.text-muted-gold {
+  color: #A39169;
+}
+
+.text-muted {
+  color: #94A3B8;
+}
+
+.border-gold {
+  border-color: var(--color-gold);
+}
+
+.border-gold-20 {
+  border-color: rgba(200, 170, 110, 0.2);
+}
+
+.border-gold-30 {
+  border-color: rgba(200, 170, 110, 0.3);
+}
+
+.bg-gold-10 {
+  background-color: rgba(200, 170, 110, 0.1);
+}
+
+/* Art Deco Card */
+.card-deco {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--color-gold-border);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  position: relative;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card-deco:hover {
+  border-color: rgba(200, 170, 110, 0.45);
+}
+
+/* Stepped corner accents */
+.card-deco::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--color-gold);
+  border-left: 2px solid var(--color-gold);
+  pointer-events: none;
+}
+
+.card-deco::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+  border-bottom: 2px solid var(--color-gold);
+  border-right: 2px solid var(--color-gold);
+  pointer-events: none;
+}
+
+/* Buttons */
+.btn-deco-gold {
+  background: linear-gradient(135deg, #C8AA6E 0%, #A37F3D 100%);
+  color: #0B0E14;
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1px solid #DFCA95;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-deco-gold:hover {
+  background: linear-gradient(135deg, #DFCA95 0%, #B8954F 100%);
+  box-shadow: 0 0 12px var(--color-gold-glow);
+  transform: translateY(-1px);
+}
+
+.btn-deco-gold:active {
+  transform: translateY(0);
+}
+
+.btn-deco-gold-large {
+  background: linear-gradient(135deg, #D4AF37 0%, #AA8232 100%);
+  color: #06090F;
+  font-family: 'Cinzel', serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border: 1px solid #F3E5AB;
+  border-radius: 2px;
+  box-shadow: 0 0 16px rgba(212, 175, 55, 0.35);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-deco-gold-large:hover {
+  background: linear-gradient(135deg, #F3E5AB 0%, #C4973B 100%);
+  box-shadow: 0 0 24px rgba(212, 175, 55, 0.6);
+  transform: translateY(-1px);
+}
+
+/* Badges */
+.badge-gold {
+  background: rgba(200, 170, 110, 0.12);
+  color: var(--color-gold);
+  border: 1px solid rgba(200, 170, 110, 0.35);
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-family: 'Cinzel', serif;
+}
+
+/* Inputs */
+.input-deco {
+  background-color: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--color-gold-border);
+  color: #F1F5F9;
+  padding: 8px 12px;
+  border-radius: 2px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.input-deco:focus {
+  border-color: var(--color-gold);
+  box-shadow: 0 0 8px var(--color-gold-glow);
+}
+
+/* Diamond Marks (Pips) */
+.pip-diamond {
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  border: 1px solid rgba(200, 170, 110, 0.4);
+  background-color: rgba(0, 0, 0, 0.6);
+  transition: all 0.3s ease;
+}
+
+.pip-diamond.filled {
+  background-color: var(--color-gold);
+  border-color: #FFF;
+  box-shadow: 0 0 8px rgba(200, 170, 110, 0.8);
+}
+
+/* Navigation tabs */
+.nav-btn {
+  color: #94A3B8;
+}
+
+.nav-btn.active {
+  color: var(--color-gold);
+  border-bottom: 2px solid var(--color-gold);
+}
+
+.filter-tab {
+  color: #94A3B8;
+  background-color: rgba(0, 0, 0, 0.25);
+  border: 1px solid transparent;
+}
+
+.filter-tab.active {
+  color: var(--color-gold);
+  background-color: rgba(200, 170, 110, 0.1);
+  border-color: var(--color-gold-border);
+}
+
+/* Victory Animation */
+@keyframes victory-appear {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-victory {
+  animation: victory-appear 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Flame animation for streaks */
+@keyframes flame-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+.flame-icon {
+  display: inline-block;
+  animation: flame-pulse 2s infinite ease-in-out;
+}

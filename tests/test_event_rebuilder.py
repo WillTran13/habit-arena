@@ -1,0 +1,121 @@
+import unittest
+import tempfile
+import shutil
+from pathlib import Path
+import sqlite3
+import sys
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from core.events import create_event, append_event, rebuild_database
+from core.database import init_db
+
+
+class TestEventRebuilder(unittest.TestCase):
+    def setUp(self):
+        self.test_dir = tempfile.mkdtemp()
+        self.events_dir = Path(self.test_dir) / "events"
+        self.events_dir.mkdir(parents=True, exist_ok=True)
+        self.db_path = Path(self.test_dir) / "test_habit_arena.db"
+
+    def tearDown(self):
+        shutil.rmtree(self.test_dir)
+
+    def test_rebuild_from_single_device(self):
+        # 1. Create champion event on mac
+        c_event = create_event(
+            event_type="champion_created",
+            data={
+                "id": "c1",
+                "name": "Deep Learning",
+                "role": "School",
+                "mode": "ranked",
+                "weekly_goal": 4,
+                "default_duration": 25,
+                "color": "#4A90E2",
+                "icon": "brain"
+            },
+            device="mac"
+        )
+        append_event(c_event, device="mac", events_dir=str(self.events_dir))
+
+        # 2. Create match finished event on mac
+        m_event = create_event(
+            event_type="match_finished",
+            data={
+                "id": "m1",
+                "champion_id": "c1",
+                "duration_minutes": 25,
+                "outcome": "shipped",
+                "lp_earned": 35,
+                "is_win": True,
+                "note": "Finished assignment question 1"
+            },
+            device="mac"
+        )
+        append_event(m_event, device="mac", events_dir=str(self.events_dir))
+
+        # 3. Rebuild database
+        new_count = rebuild_database(events_dir=str(self.events_dir), db_path=str(self.db_path))
+        self.assertEqual(new_count, 2)
+
+        # 4. Verify in SQLite
+        conn = sqlite3.connect(str(self.db_path))
+        conn.row_factory = sqlite3.Row
+        champ = conn.execute("SELECT * FROM champions WHERE id = 'c1'").fetchone()
+        self.assertIsNotNone(champ)
+        self.assertEqual(champ["name"], "Deep Learning")
+        self.assertEqual(champ["role"], "School")
+
+        match = conn.execute("SELECT * FROM matches WHERE id = 'm1'").fetchone()
+        self.assertIsNotNone(match)
+        self.assertEqual(match["outcome"], "shipped")
+        self.assertEqual(match["lp_earned"], 35)
+        self.assertEqual(match["is_win"], 1)
+
+        # Also check that Vitality Champion was automatically seeded
+        vitality = conn.execute("SELECT * FROM champions WHERE id = 'vitality'").fetchone()
+        self.assertIsNotNone(vitality)
+        self.assertEqual(vitality["is_vitality"], 1)
+        conn.close()
+
+    def test_multi_device_sync_and_idempotence(self):
+        """
+        Section 4n: Offline events on Mac and iPhone merged cleanly with no duplicate counting.
+        """
+        # Event on Mac
+        ev_mac = create_event(
+            event_type="champion_created",
+            data={"id": "c_mac", "name": "Mac Champion", "role": "Work"},
+            device="mac"
+        )
+        append_event(ev_mac, device="mac", events_dir=str(self.events_dir))
+
+        # Event on iPhone
+        ev_iphone = create_event(
+            event_type="care_action_logged",
+            data={"id": "care_iphone", "action_type": "workout_or_run", "cp_earned": 20},
+            device="iphone"
+        )
+        append_event(ev_iphone, device="iphone", events_dir=str(self.events_dir))
+
+        # First rebuild
+        count1 = rebuild_database(events_dir=str(self.events_dir), db_path=str(self.db_path))
+        self.assertEqual(count1, 2)
+
+        # Second rebuild should do nothing (idempotent, 0 new events)
+        count2 = rebuild_database(events_dir=str(self.events_dir), db_path=str(self.db_path))
+        self.assertEqual(count2, 0)
+
+        # Both records exist in DB
+        conn = sqlite3.connect(str(self.db_path))
+        conn.row_factory = sqlite3.Row
+        c = conn.execute("SELECT COUNT(*) as cnt FROM champions WHERE id = 'c_mac'").fetchone()["cnt"]
+        care = conn.execute("SELECT COUNT(*) as cnt FROM care_actions WHERE id = 'care_iphone'").fetchone()["cnt"]
+        self.assertEqual(c, 1)
+        self.assertEqual(care, 1)
+        conn.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

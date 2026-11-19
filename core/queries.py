@@ -1,0 +1,280 @@
+"""
+State and Query Aggregator for Habit Arena.
+Calculates real-time ranks, marks, streaks, balance, and quests from SQLite and event log.
+"""
+
+from datetime import datetime, timezone, date, timedelta
+from typing import Dict, Any, List, Optional
+import sqlite3
+
+from core.database import get_db_path, init_db
+from core.events import rebuild_database
+from core.scoring import load_rules, calculate_rank, calculate_mastery, score_match, RankInfo
+from core.streaks import to_logical_day, to_logical_week_start, compute_daily_streaks, compute_weekly_streaks, calculate_effective_weekly_goal
+from core.seasons import get_season_for_date
+
+
+def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Computes full live state for the frontend.
+    """
+    # Ensure DB is up to date with any newly written events
+    rebuild_database(db_path=db_path)
+
+    conn = init_db(db_path)
+    now_utc = datetime.now(timezone.utc)
+    today_logical = to_logical_day(now_utc)
+    week_start_logical = to_logical_week_start(now_utc)
+    current_season = get_season_for_date(today_logical)
+    rules = load_rules()
+
+    # 1. Fetch busy days
+    busy_days_rows = conn.execute("SELECT date FROM busy_days").fetchall()
+    busy_dates = {date.fromisoformat(r["date"]) for r in busy_days_rows}
+
+    # 2. Fetch all finished matches
+    matches_rows = conn.execute("""
+    SELECT id, champion_id, start_time, end_time, duration_minutes, outcome, note, blocker_note, lp_earned, is_win, created_at
+    FROM matches
+    ORDER BY created_at DESC
+    """).fetchall()
+
+    # Pre-aggregate matches by champion and by date
+    all_win_dates = []
+    champion_matches: Dict[str, List[sqlite3.Row]] = {}
+    champion_today_wins: Dict[str, int] = {}
+    daily_focus_minutes_today = 0
+    weekly_lp_total = 0
+
+    for m in matches_rows:
+        cid = m["champion_id"]
+        champion_matches.setdefault(cid, []).append(m)
+
+        try:
+            m_dt = datetime.fromisoformat(m["start_time"])
+            m_logical_day = to_logical_day(m_dt)
+            m_logical_week = to_logical_week_start(m_dt)
+        except Exception:
+            continue
+
+        if m["is_win"]:
+            all_win_dates.append(m_logical_day)
+            if m_logical_day == today_logical:
+                champion_today_wins[cid] = champion_today_wins.get(cid, 0) + 1
+                daily_focus_minutes_today += m["duration_minutes"]
+
+            if m_logical_week == week_start_logical:
+                weekly_lp_total += m["lp_earned"]
+
+    # 3. Overall Daily Streak
+    daily_streak_res = compute_daily_streaks(all_win_dates, busy_dates, today_logical)
+
+    # 4. Care Actions & Balance Meter
+    care_rows = conn.execute("""
+    SELECT id, action_type, cp_earned, created_at
+    FROM care_actions
+    ORDER BY created_at DESC
+    """).fetchall()
+
+    weekly_cp_total = 0
+    today_cp_total = 0
+
+    for c in care_rows:
+        try:
+            c_dt = datetime.fromisoformat(c["created_at"])
+            c_logical_day = to_logical_day(c_dt)
+            c_logical_week = to_logical_week_start(c_dt)
+        except Exception:
+            continue
+
+        if c_logical_week == week_start_logical:
+            weekly_cp_total += c["cp_earned"]
+        if c_logical_day == today_logical:
+            today_cp_total += c["cp_earned"]
+
+    # Balance calculation
+    total_points = weekly_lp_total + weekly_cp_total
+    cp_percent = (weekly_cp_total / total_points * 100.0) if total_points > 0 else 0.0
+    is_balanced_week = cp_percent >= rules["balance"]["balanced_week_min_cp_percent"]
+
+    # 5. Champions Aggregation
+    champions_rows = conn.execute("""
+    SELECT id, name, role, mode, is_benched, banked_section, weekly_goal, default_duration, color, icon, created_at, is_vitality, is_retired
+    FROM champions
+    WHERE is_retired = 0
+    ORDER BY is_vitality DESC, is_benched ASC, created_at ASC
+    """).fetchall()
+
+    champions_data = []
+    active_champions_count = 0
+
+    for champ in champions_rows:
+        cid = champ["id"]
+        is_vitality = bool(champ["is_vitality"])
+        is_benched = bool(champ["is_benched"])
+
+        if not is_vitality and not is_benched:
+            active_champions_count += 1
+
+        c_matches = champion_matches.get(cid, [])
+        season_start_iso = current_season.start_date.isoformat()
+
+        # Season LP & Total Minutes
+        season_lp = 0
+        total_lifetime_minutes = 0
+        weeks_activity: Dict[date, int] = {}
+        stuck_notes: List[str] = []
+
+        for m in c_matches:
+            dur = m["duration_minutes"]
+            total_lifetime_minutes += dur
+            if m["blocker_note"]:
+                stuck_notes.append(m["blocker_note"])
+
+            try:
+                m_dt = datetime.fromisoformat(m["start_time"])
+                if m_dt.date() >= current_season.start_date:
+                    season_lp += m["lp_earned"]
+                m_week = to_logical_week_start(m_dt)
+                if m["is_win"]:
+                    weeks_activity[m_week] = weeks_activity.get(m_week, 0) + 1
+            except Exception:
+                pass
+
+        # Calculate weekly streak for this champion
+        # Build weekly records
+        effective_goal = calculate_effective_weekly_goal(champ["weekly_goal"], 7)
+        # Collect weeks
+        weekly_records = []
+        if weeks_activity:
+            sorted_weeks = sorted(weeks_activity.keys())
+            start_wk = sorted_weeks[0]
+            cur_wk = start_wk
+            while cur_wk <= week_start_logical:
+                w_wins = weeks_activity.get(cur_wk, 0)
+                is_met = w_wins >= effective_goal
+                weekly_records.append({
+                    "week_start": cur_wk,
+                    "goal_met": is_met,
+                    "is_frozen": False
+                })
+                cur_wk += timedelta(days=7)
+
+        weekly_streak_res = compute_weekly_streaks(weekly_records)
+
+        # Calculate Rank and Mastery
+        # For Vitality, season LP = total CP
+        calc_lp = season_lp if not is_vitality else weekly_cp_total
+        rank_info = calculate_rank(calc_lp, current_weekly_streak=weekly_streak_res.current_streak)
+        mastery_level = calculate_mastery(total_lifetime_minutes)
+
+        wins_this_week = weeks_activity.get(week_start_logical, 0)
+
+        champions_data.append({
+            "id": cid,
+            "name": champ["name"],
+            "role": champ["role"],
+            "mode": champ["mode"],
+            "is_benched": is_benched,
+            "is_vitality": is_vitality,
+            "banked_section": champ["banked_section"],
+            "weekly_goal": champ["weekly_goal"],
+            "effective_weekly_goal": effective_goal,
+            "wins_this_week": wins_this_week,
+            "default_duration": champ["default_duration"],
+            "color": champ["color"],
+            "icon": champ["icon"],
+            "season_lp": calc_lp,
+            "total_hours": round(total_lifetime_minutes / 60.0, 1),
+            "mastery_level": mastery_level,
+            "rank": {
+                "tier": rank_info.tier,
+                "division": rank_info.division,
+                "marks": rank_info.marks,
+                "marks_total": rank_info.marks_total,
+                "display_name": rank_info.display_name,
+                "sub_label": rank_info.sub_label,
+                "is_apex": rank_info.is_apex,
+                "is_master_ready": rank_info.is_master_ready,
+                "lp_above_tier": rank_info.lp_above_tier,
+                "crest_tier": rank_info.crest_tier
+            },
+            "weekly_streak": {
+                "current": weekly_streak_res.current_streak,
+                "best": weekly_streak_res.best_streak,
+                "status_message": weekly_streak_res.status_message
+            },
+            "today_wins": champion_today_wins.get(cid, 0),
+            "stuck_blockers": stuck_notes[:5]
+        })
+
+    # 6. Tasks / Today View
+    tasks_rows = conn.execute("""
+    SELECT t.id, t.champion_id, t.title, t.size, t.priority, t.due_date, t.is_done, t.is_main_quest, t.physical_action,
+           c.name as champion_name, c.color as champion_color, c.icon as champion_icon
+    FROM tasks t
+    JOIN champions c ON t.champion_id = c.id
+    WHERE t.is_done = 0
+    ORDER BY t.is_main_quest DESC, t.due_date ASC, t.priority DESC, t.created_at ASC
+    """).fetchall()
+
+    tasks_data = [dict(t) for t in tasks_rows]
+
+    # 7. Recent Matches
+    recent_matches = []
+    for m in matches_rows[:15]:
+        c_row = conn.execute("SELECT name, color FROM champions WHERE id = ?", (m["champion_id"],)).fetchone()
+        recent_matches.append({
+            "id": m["id"],
+            "champion_id": m["champion_id"],
+            "champion_name": c_row["name"] if c_row else "Unknown",
+            "champion_color": c_row["color"] if c_row else "#C8AA6E",
+            "start_time": m["start_time"],
+            "end_time": m["end_time"],
+            "duration_minutes": m["duration_minutes"],
+            "outcome": m["outcome"],
+            "lp_earned": m["lp_earned"],
+            "is_win": bool(m["is_win"]),
+            "note": m["note"] or "",
+            "blocker_note": m["blocker_note"] or ""
+        })
+
+    conn.close()
+
+    return {
+        "season": {
+            "number": current_season.season_number,
+            "theme": current_season.theme,
+            "accent": current_season.accent,
+            "start_date": current_season.start_date.isoformat(),
+            "end_date": current_season.end_date.isoformat(),
+        },
+        "daily_streak": {
+            "current": daily_streak_res.current_streak,
+            "best": daily_streak_res.best_streak,
+            "total_wins": daily_streak_res.total_wins,
+            "shields_available": daily_streak_res.shields_available,
+            "shields_used": daily_streak_res.shields_used_total,
+            "is_active_today": daily_streak_res.is_streak_active_today,
+            "status_message": daily_streak_res.status_message
+        },
+        "balance": {
+            "weekly_lp": weekly_lp_total,
+            "weekly_cp": weekly_cp_total,
+            "cp_percent": round(cp_percent, 1),
+            "target_cp_percent": rules["balance"]["target_cp_percent"],
+            "is_balanced_week": is_balanced_week,
+            "today_cp": today_cp_total,
+            "daily_cp_cap": rules["limits"]["max_daily_cp"]
+        },
+        "focus": {
+            "today_minutes": daily_focus_minutes_today,
+            "daily_limit_hours": rules["limits"]["daily_focus_hours_limit"],
+            "daily_limit_minutes": int(rules["limits"]["daily_focus_hours_limit"] * 60)
+        },
+        "active_champions_count": active_champions_count,
+        "max_active_champions": rules["limits"]["max_active_champions"],
+        "champions": champions_data,
+        "today_quests": tasks_data[:4],  # Main quest + up to 3 others
+        "recent_matches": recent_matches,
+    }
