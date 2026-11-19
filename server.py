@@ -24,6 +24,8 @@ from core.scoring import score_match, calculate_rank, load_rules
 from core.streaks import to_logical_day, to_logical_week_start
 from core.database import init_db
 from core.tree import update_node_state, parse_quick_capture
+from core.promotions import check_promotion
+from core.banked import export_match_to_banked
 
 STATIC_DIR = ROOT_DIR / "static"
 
@@ -208,10 +210,26 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         append_event(ev, device="mac")
         rebuild_database()
 
-        # Calculate new rank
+        # Fetch champion details for Banked export
+        c_row = conn.execute("SELECT name, banked_section FROM champions WHERE id = ?", (cid,)).fetchone()
+        champ_name = c_row["name"] if c_row else "Champion"
+        banked_sec = c_row["banked_section"] if c_row else "life"
+
+        # Export to Banked.md if outcome is shipped (section 4g & 4m)
+        banked_exported = False
+        if outcome.lower() == "shipped":
+            banked_exported = export_match_to_banked(
+                file_path=None,
+                champion_name=champ_name,
+                banked_section=banked_sec,
+                outcome=outcome,
+                note=note,
+                lp_earned=res.total_lp
+            )
+
+        # Check detailed promotion and mark progression
         new_lp = prev_lp + res.total_lp
-        new_rank = calculate_rank(new_lp)
-        is_promoted = (new_rank.tier != prev_rank.tier) or (new_rank.division != prev_rank.division)
+        promo_info = check_promotion(prev_lp, new_lp, weekly_streak=6)
 
         conn.close()
 
@@ -223,13 +241,22 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 "base_lp": res.base_lp,
                 "shipped_bonus": res.shipped_bonus_lp,
                 "first_win_bonus": res.first_win_bonus_lp,
-                "is_promoted": is_promoted,
-                "prev_rank": prev_rank.display_name,
-                "new_rank": new_rank.display_name,
-                "marks": new_rank.marks,
-                "marks_total": new_rank.marks_total,
+                "is_promoted": promo_info.is_promoted,
+                "is_tier_promotion": promo_info.is_tier_promotion,
+                "is_apex_promotion": promo_info.is_apex_promotion,
+                "animation_type": promo_info.animation_type,
+                "prev_rank": promo_info.prev_rank.display_name,
+                "new_rank": promo_info.new_rank.display_name,
+                "prev_crest_tier": promo_info.prev_rank.crest_tier,
+                "new_crest_tier": promo_info.new_rank.crest_tier,
+                "marks_before": promo_info.marks_before,
+                "marks_after": promo_info.marks_after,
+                "marks": promo_info.new_rank.marks,
+                "marks_total": promo_info.new_rank.marks_total,
+                "marks_gained": promo_info.marks_gained,
                 "is_win": res.is_win,
-                "applied_daily_cap": res.applied_daily_cap
+                "applied_daily_cap": res.applied_daily_cap,
+                "banked_exported": banked_exported
             },
             "state": get_current_app_state()
         })

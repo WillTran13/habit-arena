@@ -74,6 +74,12 @@
             </div>
           </div>
 
+          <!-- Sound FX Toggle (Section 7: off by default) -->
+          <button onclick="toggleSoundFx()" id="sound-toggle-btn" class="text-xs text-gray-400 hover:text-gold px-2 py-1 rounded border border-white/10 hover:border-gold/30 transition flex items-center gap-1" title="Sound Effects (Off by default)">
+            <span id="sound-icon">🔇</span>
+            <span class="text-[10px] hidden sm:inline" id="sound-label">Audio Off</span>
+          </button>
+
           <!-- New Champion Button -->
           <button onclick="openCreateChampionModal()" class="btn-hextech-gold text-xs px-3 py-1.5 flex items-center gap-1">
             <span>+</span>
@@ -283,24 +289,40 @@
     </div>
 
     <!-- MODAL: Victory Screen Animation -->
-    <div id="victory-modal" class="fixed inset-0 bg-black/95 backdrop-blur-md z-50 hidden flex flex-col items-center justify-center p-6">
-      <div class="max-w-md w-full flex flex-col items-center text-center gap-6 animate-victory">
-        <div class="relative w-32 h-32 flex items-center justify-center" id="victory-crest-container"></div>
+    <div id="victory-modal" class="fixed inset-0 bg-black/95 backdrop-blur-md z-50 hidden flex flex-col items-center justify-center p-6 cursor-pointer" onclick="handleVictoryModalClick(event)">
+      <div class="max-w-md w-full flex flex-col items-center text-center gap-5 animate-victory" onclick="event.stopPropagation()">
+        
+        <!-- Promotion Banner -->
+        <div id="victory-promotion-banner" class="hidden w-full p-2.5 rounded border border-gold bg-gold/15 text-gold font-serif font-bold text-xs uppercase tracking-widest shadow-[0_0_20px_rgba(200,170,110,0.5)]">
+          ✨ Rank Promotion! ✨
+        </div>
+
+        <div class="relative w-36 h-36 flex items-center justify-center" id="victory-crest-container"></div>
+        
         <div class="flex flex-col items-center">
           <span class="text-xs uppercase tracking-widest text-gold font-bold">Victory</span>
           <h2 class="text-4xl font-serif font-bold text-white mt-1" id="victory-lp-text">+20 LP</h2>
-          <p class="text-sm text-muted-gold mt-1" id="victory-rank-text">Gold IV &bull; 1/4 Marks</p>
+          <p class="text-sm text-muted-gold mt-1 font-serif" id="victory-rank-text">Gold IV &bull; 1/4 Marks</p>
         </div>
-        <div class="flex items-center gap-2" id="victory-pips-container"></div>
+
+        <div class="flex items-center gap-2.5" id="victory-pips-container"></div>
+
         <div class="p-3 card-hextech w-full text-xs text-emerald-300 border-emerald-500/30 bg-emerald-500/10" id="victory-streak-notice">
           Weekly goal progress updated!
         </div>
-        <div class="flex flex-col gap-2 w-full">
+
+        <!-- Banked.md Export Notice -->
+        <div id="victory-banked-notice" class="hidden text-[11px] text-cyan-300 flex items-center gap-1.5">
+          <span>📝</span>
+          <span id="victory-banked-text">Logged to Banked.md in Obsidian vault</span>
+        </div>
+
+        <div class="flex flex-col gap-2 w-full pt-1">
           <button onclick="startRecallBreak()" class="btn-hextech-gold w-full py-2.5 text-xs flex items-center justify-center gap-2">
             <span>Start 5-min Recall Break</span>
             <span class="badge-hextech text-[10px]">+2 CP</span>
           </button>
-          <button onclick="closeVictoryModal()" class="text-xs text-muted hover:text-white py-1 transition">Continue to Arena</button>
+          <button onclick="closeVictoryModal()" class="text-xs text-gray-400 hover:text-white py-1 transition">Continue to Arena (<span id="victory-countdown">3</span>s)</button>
         </div>
       </div>
     </div>

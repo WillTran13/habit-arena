@@ -7,9 +7,90 @@ let appState = null;
 let codexData = null;
 let activeMatch = null;
 let matchTimerInterval = null;
+let victoryAutoDismissTimer = null;
+let victoryCountdownInterval = null;
 let currentOutcomeChoice = 'progress';
 let currentTreeChampionId = null;
 let pendingMatchChampionId = null;
+let soundEnabled = localStorage.getItem('sound_enabled') === 'true';
+
+// Web Audio API Synthesizer (Section 7: quiet sound effects, off by default)
+function toggleSoundFx() {
+  soundEnabled = !soundEnabled;
+  localStorage.setItem('sound_enabled', soundEnabled);
+  updateSoundButtonUi();
+  if (soundEnabled) {
+    playSynthesizedAudio('mark');
+  }
+}
+
+function updateSoundButtonUi() {
+  const icon = document.getElementById('sound-icon');
+  const label = document.getElementById('sound-label');
+  if (icon && label) {
+    icon.textContent = soundEnabled ? '🔊' : '🔇';
+    label.textContent = soundEnabled ? 'Audio On' : 'Audio Off';
+  }
+}
+
+function playSynthesizedAudio(type) {
+  if (!soundEnabled) return;
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    const ctx = new AudioContext();
+
+    if (type === 'win') {
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = 'sine';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(523.25, ctx.currentTime);
+      osc1.frequency.exponentialRampToValueAtTime(659.25, ctx.currentTime + 0.3);
+      osc2.frequency.setValueAtTime(783.99, ctx.currentTime + 0.1);
+
+      gain.gain.setValueAtTime(0.12, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.85);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc1.start();
+      osc2.start(ctx.currentTime + 0.1);
+      osc1.stop(ctx.currentTime + 0.85);
+      osc2.stop(ctx.currentTime + 0.85);
+    } else if (type === 'promotion') {
+      [261.63, 329.63, 392.00, 523.25].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.08);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.08 + 1.2);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.08);
+        osc.stop(ctx.currentTime + idx * 0.08 + 1.2);
+      });
+    } else if (type === 'mark') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.1, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.22);
+    }
+  } catch (err) {
+    // AudioContext blocked or user interaction required
+  }
+}
 
 // Geometric Crest SVGs for Ranks
 const CREST_SVGS = {
@@ -75,6 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
   fetchState();
   setupKeyboardShortcuts();
   setupQuickCaptureBar();
+  updateSoundButtonUi();
 });
 
 async function fetchState() {
@@ -243,6 +325,13 @@ function renderChampionsGrid() {
     // Prime Hours glow for active play buttons
     const playGlow = appState.is_prime_hours ? 'btn-prime-glow' : '';
 
+    // Scale streak flame by weeks (Section 7)
+    let flameScaleClass = 'flame-sm';
+    const streakW = champ.weekly_streak.current || 0;
+    if (streakW >= 12) flameScaleClass = 'flame-blaze';
+    else if (streakW >= 8) flameScaleClass = 'flame-lg';
+    else if (streakW >= 4) flameScaleClass = 'flame-md';
+
     card.innerHTML = `
       <div class="corner-bracket-tl"></div>
       <div class="corner-bracket-br"></div>
@@ -262,7 +351,7 @@ function renderChampionsGrid() {
         </div>
 
         <div class="flex items-center gap-1 text-xs" title="Weekly Goal Streak">
-          <span class="flame-icon text-orange-400 text-sm">🔥</span>
+          <span class="flame-icon ${flameScaleClass} text-orange-400">🔥</span>
           <span class="font-bold text-white">${champ.weekly_streak.current}w</span>
         </div>
       </div>
@@ -542,22 +631,73 @@ async function submitOutcome() {
 function showVictoryModal(victory) {
   if (!victory) return;
 
-  document.getElementById('victory-lp-text').textContent = `+${victory.lp_earned} LP`;
-  document.getElementById('victory-rank-text').textContent = `${victory.new_rank} &bull; ${victory.marks}/${victory.marks_total} Marks`;
+  // 1. Digital LP Count-Up Animation (over 900ms)
+  const lpEl = document.getElementById('victory-lp-text');
+  const targetLp = victory.lp_earned || 0;
+  const animDuration = 900;
+  const animStart = performance.now();
 
-  const crestTier = victory.new_rank.split(' ')[0];
+  function stepCount(now) {
+    const elapsed = now - animStart;
+    const progress = Math.min(1, elapsed / animDuration);
+    // Smooth spring ease-out
+    const easeOut = 1 - Math.pow(1 - progress, 3);
+    const val = Math.floor(easeOut * targetLp);
+    lpEl.textContent = `+${val} LP`;
+    if (progress < 1) {
+      requestAnimationFrame(stepCount);
+    } else {
+      lpEl.textContent = `+${targetLp} LP`;
+    }
+  }
+  requestAnimationFrame(stepCount);
+
+  // 2. Rank and Promotion Banner
+  document.getElementById('victory-rank-text').textContent = `${victory.new_rank} &bull; ${victory.marks}/${victory.marks_total} Marks`;
+  const promoBanner = document.getElementById('victory-promotion-banner');
+
+  if (victory.is_promoted) {
+    promoBanner.classList.remove('hidden');
+    promoBanner.textContent = `✨ Ascended to ${victory.new_rank}! ✨`;
+    playSynthesizedAudio('promotion');
+  } else {
+    promoBanner.classList.add('hidden');
+    playSynthesizedAudio('win');
+  }
+
+  // 3. Crest with Ascend or Shimmer Animation
+  const crestTier = (victory.new_rank || 'Gold').split(' ')[0];
   const crestContainer = document.getElementById('victory-crest-container');
   crestContainer.innerHTML = CREST_SVGS[crestTier] || CREST_SVGS.Gold;
+  if (victory.is_promoted) {
+    crestContainer.className = 'relative w-36 h-36 flex items-center justify-center promo-crest-animated';
+  } else {
+    crestContainer.className = 'relative w-36 h-36 flex items-center justify-center crest-animated';
+  }
 
+  // 4. Sequential Diamond Marks Filling Animation
   const pipsContainer = document.getElementById('victory-pips-container');
   pipsContainer.innerHTML = '';
   if (victory.marks_total > 0) {
     for (let i = 0; i < victory.marks_total; i++) {
       const isFilled = i < victory.marks;
-      pipsContainer.innerHTML += `<div class="pip-diamond ${isFilled ? 'filled' : ''}"></div>`;
+      const isNewlyFilled = isFilled && (i >= (victory.marks_before || 0));
+      const fillingClass = isNewlyFilled ? 'pip-filling' : '';
+      pipsContainer.innerHTML += `<div class="pip-diamond ${isFilled ? 'filled' : ''} ${fillingClass}"></div>`;
     }
   }
 
+  // 5. Banked.md Notice (Section 4g & 4m)
+  const bankedNotice = document.getElementById('victory-banked-notice');
+  const bankedText = document.getElementById('victory-banked-text');
+  if (victory.banked_exported) {
+    bankedNotice.classList.remove('hidden');
+    bankedText.textContent = `Shipped item exported to Banked.md in Obsidian vault`;
+  } else {
+    bankedNotice.classList.add('hidden');
+  }
+
+  // 6. Streak & Goal Progress
   const notice = document.getElementById('victory-streak-notice');
   if (victory.is_promoted) {
     notice.className = 'p-3 card-hextech w-full text-xs text-gold border-gold/50 bg-gold/10 font-bold';
@@ -570,10 +710,33 @@ function showVictoryModal(victory) {
     notice.textContent = 'Session complete. Weekly goal progress updated!';
   }
 
+  // 7. Auto-Dismiss in 3 Seconds (Skippable anytime)
+  let countdownSec = 3;
+  const countEl = document.getElementById('victory-countdown');
+  if (countEl) countEl.textContent = `${countdownSec}`;
+
+  clearInterval(victoryCountdownInterval);
+  clearTimeout(victoryAutoDismissTimer);
+
+  victoryCountdownInterval = setInterval(() => {
+    countdownSec -= 1;
+    if (countEl) countEl.textContent = `${Math.max(0, countdownSec)}`;
+    if (countdownSec <= 0) {
+      clearInterval(victoryCountdownInterval);
+      closeVictoryModal();
+    }
+  }, 1000);
+
   document.getElementById('victory-modal').classList.remove('hidden');
 }
 
+function handleVictoryModalClick(e) {
+  closeVictoryModal();
+}
+
 function closeVictoryModal() {
+  clearInterval(victoryCountdownInterval);
+  clearTimeout(victoryAutoDismissTimer);
   document.getElementById('victory-modal').classList.add('hidden');
 }
 
