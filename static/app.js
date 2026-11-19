@@ -226,6 +226,16 @@ function renderApp() {
     }
   }
 
+  // Overload Guard Card (Section 4i)
+  const overloadCard = document.getElementById('overload-card');
+  if (overloadCard) {
+    if (appState.balance && appState.balance.overload_warning) {
+      overloadCard.classList.remove('hidden');
+    } else {
+      overloadCard.classList.add('hidden');
+    }
+  }
+
   // 5. Today Section & Landing Strip
   const todayPlayBtn = document.getElementById('today-play-btn');
   if (todayPlayBtn && appState.is_prime_hours) {
@@ -1094,9 +1104,82 @@ async function logQuickCare(actionType) {
 }
 
 function openBalanceInfo() {
-  alert(`70/30 Balance Rule:
-Pursuit points (LP) and Care points (CP) combine into your account level.
-Aim for at least 30% CP each week. Reaching 25%+ gives all active Champions meeting their goal a +20 LP Balanced Week bonus!`);
+  openBalanceModal();
+}
+
+function openBalanceModal() {
+  if (!appState || !appState.balance) return;
+  const b = appState.balance;
+  const statusEl = document.getElementById('modal-balance-status');
+  const lpBar = document.getElementById('modal-balance-lp-bar');
+  const cpBar = document.getElementById('modal-balance-cp-bar');
+  const lpLabel = document.getElementById('modal-balance-lp-label');
+  const cpLabel = document.getElementById('modal-balance-cp-label');
+  const todayCpEl = document.getElementById('modal-today-cp');
+
+  const cpPct = Math.min(100, Math.max(0, b.cp_percent));
+  const lpPct = 100 - cpPct;
+
+  if (lpBar && cpBar) {
+    lpBar.style.width = `${lpPct}%`;
+    cpBar.style.width = `${cpPct}%`;
+  }
+  if (lpLabel) lpLabel.textContent = `Pursuit: ${b.weekly_lp} LP`;
+  if (cpLabel) cpLabel.textContent = `Care: ${b.weekly_cp} CP`;
+  if (todayCpEl) todayCpEl.textContent = `${b.today_cp} / ${b.daily_cp_cap} CP`;
+
+  if (statusEl) {
+    if (b.is_balanced_week) {
+      statusEl.className = 'font-bold text-emerald-400';
+      statusEl.textContent = `${cpPct}% CP • Balanced Week Active (+20 LP)`;
+    } else {
+      statusEl.className = 'font-bold text-gold';
+      statusEl.textContent = `${cpPct}% CP • Target: 30% CP`;
+    }
+  }
+
+  const modal = document.getElementById('balance-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function closeBalanceModal() {
+  const modal = document.getElementById('balance-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function logQuickCare(actionType) {
+  try {
+    const res = await fetch('/api/care/log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action_type: actionType })
+    });
+    const data = await res.json();
+    if (data.state) {
+      appState = data.state;
+      renderAppState();
+      openBalanceModal(); // update modal view
+    }
+  } catch (err) {
+    console.error('Failed to log quick care:', err);
+  }
+}
+
+async function acceptOverloadRestDay() {
+  try {
+    const res = await fetch('/api/care/rest-day', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const data = await res.json();
+    if (data.state) {
+      appState = data.state;
+      renderAppState();
+    }
+  } catch (err) {
+    console.error('Failed to accept overload rest day:', err);
+  }
 }
 
 // CODEX

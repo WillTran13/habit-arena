@@ -132,6 +132,20 @@
         </div>
       </section>
 
+      <!-- Overload Guard Calm Card (Section 4i) -->
+      <section id="overload-card" class="hidden card-hextech p-4 border-cyan-500/40 bg-cyan-950/20 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">🌱</span>
+          <div>
+            <h3 class="font-serif text-sm font-bold text-cyan-300">Heavy two weeks. Plan a rest day?</h3>
+            <p class="text-xs text-gray-300">Your self-care balance was under 15% for two weeks. Taking a rest day protects your energy and grants a free shield.</p>
+          </div>
+        </div>
+        <button onclick="acceptOverloadRestDay()" class="btn-hextech-gold px-4 py-2 text-xs shrink-0 whitespace-nowrap">
+          Plan Rest Day (+10 CP)
+        </button>
+      </section>
+
       <!-- Champions Roster Section -->
       <section class="flex flex-col gap-4">
         <div class="flex items-center justify-between">
@@ -520,6 +534,73 @@
             <p id="codex-example" class="text-gray-300"></p>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Vitality & Self-Care Balance (Section 4i) -->
+    <div id="balance-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+      <div class="card-hextech max-w-lg w-full p-6 flex flex-col gap-5">
+        <div class="flex items-center justify-between border-b border-gold/20 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🌱</span>
+            <h3 class="font-serif text-lg font-bold text-gold uppercase">Vitality & Self-Care</h3>
+          </div>
+          <button onclick="closeBalanceModal()" class="text-gray-400 hover:text-white text-lg">&times;</button>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-gray-400">This Week's Split</span>
+            <span id="modal-balance-status" class="font-bold text-emerald-400">30% CP &bull; Balanced Week Active</span>
+          </div>
+          <div class="w-full h-3 bg-black/60 rounded-full overflow-hidden border border-gold/20 flex">
+            <div id="modal-balance-lp-bar" class="h-full bg-gold transition-all duration-500" style="width: 70%;"></div>
+            <div id="modal-balance-cp-bar" class="h-full bg-emerald-400 transition-all duration-500" style="width: 30%;"></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-muted">
+            <span id="modal-balance-lp-label">Pursuit: 0 LP</span>
+            <span id="modal-balance-cp-label">Care: 0 CP</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between p-3 rounded bg-black/40 border border-gold/20 text-xs">
+          <span class="text-gray-300">Today's Care Points</span>
+          <span id="modal-today-cp" class="font-mono font-bold text-emerald-300">0 / 60 CP</span>
+        </div>
+
+        <div>
+          <h4 class="text-xs uppercase font-bold text-gold tracking-wider mb-2">Log Self-Care (One Tap)</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button onclick="logQuickCare('workout_or_run')" class="p-2.5 rounded border border-white/10 hover:border-emerald-400 bg-black/30 hover:bg-emerald-500/10 flex items-center justify-between text-xs text-left transition">
+              <span>🏃 Workout or run</span>
+              <span class="text-emerald-400 font-bold">+20 CP</span>
+            </button>
+            <button onclick="logQuickCare('sleep_in_window')" class="p-2.5 rounded border border-white/10 hover:border-emerald-400 bg-black/30 hover:bg-emerald-500/10 flex items-center justify-between text-xs text-left transition">
+              <span>🌙 Sleep in window</span>
+              <span class="text-emerald-400 font-bold">+15 CP</span>
+            </button>
+            <button onclick="logQuickCare('meal_outside_people')" class="p-2.5 rounded border border-white/10 hover:border-emerald-400 bg-black/30 hover:bg-emerald-500/10 flex items-center justify-between text-xs text-left transition">
+              <span>🥗 Meal / outside / people</span>
+              <span class="text-emerald-400 font-bold">+10 CP</span>
+            </button>
+            <button onclick="logQuickCare('planned_rest_day')" class="p-2.5 rounded border border-white/10 hover:border-emerald-400 bg-black/30 hover:bg-emerald-500/10 flex items-center justify-between text-xs text-left transition">
+              <span>🌱 Planned rest day</span>
+              <span class="text-emerald-400 font-bold">+10 CP</span>
+            </button>
+            <button onclick="openShutdownModal(); closeBalanceModal();" class="p-2.5 rounded border border-white/10 hover:border-emerald-400 bg-black/30 hover:bg-emerald-500/10 flex items-center justify-between text-xs text-left transition">
+              <span>📝 Daily shutdown note</span>
+              <span class="text-emerald-400 font-bold">+5 CP</span>
+            </button>
+            <button onclick="logQuickCare('recall_break_finished')" class="p-2.5 rounded border border-white/10 hover:border-emerald-400 bg-black/30 hover:bg-emerald-500/10 flex items-center justify-between text-xs text-left transition">
+              <span>🧘 Recall break</span>
+              <span class="text-emerald-400 font-bold">+2 CP</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-muted-gold italic border-l-2 border-emerald-500/50 pl-2">
+          "The target split is 70% pursuit and 30% self-care. Taking care of yourself also moves you forward."
+        </p>
       </div>
     </div>
   </div>

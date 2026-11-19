@@ -26,6 +26,7 @@ from core.database import init_db
 from core.tree import update_node_state, parse_quick_capture
 from core.promotions import check_promotion
 from core.banked import export_match_to_banked
+from core.vitality import log_care_action, accept_overload_rest_day
 
 STATIC_DIR = ROOT_DIR / "static"
 
@@ -69,8 +70,10 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_create_task(body)
         elif path == "/api/tasks/complete":
             self.handle_complete_task(body)
-        elif path == "/api/care":
+        elif path == "/api/care" or path == "/api/care/log":
             self.handle_log_care(body)
+        elif path == "/api/care/rest-day":
+            self.handle_rest_day(body)
         elif path == "/api/nodes/create":
             self.handle_create_node(body)
         elif path == "/api/nodes/update":
@@ -306,21 +309,18 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
 
     def handle_log_care(self, body: dict):
         action_type = body.get("action_type", "recall_break_finished")
-        rules = load_rules()
-        cp = rules["care_points"].get(action_type, 2)
-
-        care_id = f"care_{int(datetime.now().timestamp()*1000)}"
-        ev = create_event("care_action_logged", {
-            "id": care_id,
-            "action_type": action_type,
-            "cp_earned": cp
-        }, device="mac")
-        append_event(ev, device="mac")
-        rebuild_database()
-
+        res = log_care_action(action_type)
         self.send_json_response({
             "success": True,
-            "care_action": {"action_type": action_type, "cp_earned": cp},
+            "care_action": res,
+            "state": get_current_app_state()
+        })
+
+    def handle_rest_day(self, body: dict):
+        res = accept_overload_rest_day()
+        self.send_json_response({
+            "success": True,
+            "rest_day": res,
             "state": get_current_app_state()
         })
 

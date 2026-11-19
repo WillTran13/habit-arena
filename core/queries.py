@@ -13,6 +13,7 @@ from core.scoring import load_rules, calculate_rank, calculate_mastery, score_ma
 from core.streaks import to_logical_day, to_logical_week_start, compute_daily_streaks, compute_weekly_streaks, calculate_effective_weekly_goal
 from core.seasons import get_season_for_date
 from core.guards import is_in_prime_hours, is_champion_inactive_10d
+from core.vitality import check_overload_condition
 
 
 def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
@@ -111,6 +112,35 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
     total_points = weekly_lp_total + weekly_cp_total
     cp_percent = (weekly_cp_total / total_points * 100.0) if total_points > 0 else 0.0
     is_balanced_week = cp_percent >= rules["balance"]["balanced_week_min_cp_percent"]
+
+    # Overload detection (Section 4i): CP share < 15% for 2 weeks in a row
+    past_weeks_lp: Dict[date, int] = {}
+    for m in matches_rows:
+        try:
+            m_dt = datetime.fromisoformat(m["start_time"])
+            w = to_logical_week_start(m_dt)
+            past_weeks_lp[w] = past_weeks_lp.get(w, 0) + m["lp_earned"]
+        except Exception:
+            pass
+
+    past_weeks_cp: Dict[date, int] = {}
+    for c in care_rows:
+        try:
+            c_dt = datetime.fromisoformat(c["created_at"])
+            w = to_logical_week_start(c_dt)
+            past_weeks_cp[w] = past_weeks_cp.get(w, 0) + c["cp_earned"]
+        except Exception:
+            pass
+
+    w1 = week_start_logical - timedelta(days=7)
+    w2 = week_start_logical - timedelta(days=14)
+    past_two_weeks = [
+        {"lp": past_weeks_lp.get(w2, 0), "cp": past_weeks_cp.get(w2, 0)},
+        {"lp": past_weeks_lp.get(w1, 0), "cp": past_weeks_cp.get(w1, 0)},
+    ]
+    is_overloaded = check_overload_condition(past_two_weeks)
+    if today_logical in busy_dates:
+        is_overloaded = False
 
     # 5. Champions Aggregation
     champions_rows = conn.execute("""
@@ -310,7 +340,8 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
             "target_cp_percent": rules["balance"]["target_cp_percent"],
             "is_balanced_week": is_balanced_week,
             "today_cp": today_cp_total,
-            "daily_cp_cap": rules["limits"]["max_daily_cp"]
+            "daily_cp_cap": rules["limits"]["max_daily_cp"],
+            "overload_warning": is_overloaded
         },
         "focus": {
             "today_minutes": daily_focus_minutes_today,
