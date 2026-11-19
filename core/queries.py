@@ -6,6 +6,7 @@ Calculates real-time ranks, marks, streaks, balance, and quests from SQLite and 
 from datetime import datetime, timezone, date, timedelta
 from typing import Dict, Any, List, Optional
 import sqlite3
+import json
 
 from core.database import get_db_path, init_db
 from core.events import rebuild_database
@@ -14,6 +15,7 @@ from core.streaks import to_logical_day, to_logical_week_start, compute_daily_st
 from core.seasons import get_season_for_date
 from core.guards import is_in_prime_hours, is_champion_inactive_10d
 from core.vitality import check_overload_condition
+from core.stats import is_checkup_open
 
 
 def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
@@ -36,6 +38,13 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
     shift = settings_dict.get("shift", "morning")
     low_decision_mode = (settings_dict.get("low_decision_mode", "false").lower() == "true")
     last_shutdown_note = settings_dict.get("last_shutdown_note", "")
+    pinned_checkup_raw = settings_dict.get("pinned_checkup")
+    pinned_checkup = None
+    if pinned_checkup_raw:
+        try:
+            pinned_checkup = json.loads(pinned_checkup_raw)
+        except Exception:
+            pass
     prime_active = is_in_prime_hours(datetime.now(), shift=shift)
 
     busy_days_rows = conn.execute("SELECT date FROM busy_days").fetchall()
@@ -317,6 +326,8 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
         "shift": shift,
         "low_decision_mode": low_decision_mode,
         "last_shutdown_note": last_shutdown_note,
+        "pinned_checkup": pinned_checkup,
+        "is_checkup_ready": is_checkup_open(),
         "season": {
             "number": current_season.season_number,
             "theme": current_season.theme,

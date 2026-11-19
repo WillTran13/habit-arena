@@ -27,6 +27,7 @@ from core.tree import update_node_state, parse_quick_capture
 from core.promotions import check_promotion
 from core.banked import export_match_to_banked
 from core.vitality import log_care_action, accept_overload_rest_day
+from core.stats import compute_stats_summary, compute_weekly_recap, submit_checkup
 
 STATIC_DIR = ROOT_DIR / "static"
 
@@ -49,6 +50,13 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             locales_file = ROOT_DIR / "locales" / "en.json"
             with open(locales_file, "r", encoding="utf-8") as f:
                 self.send_json_response(json.load(f))
+        elif path == "/api/stats":
+            qs = urllib.parse.parse_qs(parsed.query)
+            period = qs.get("period", ["season"])[0]
+            champ_id = qs.get("champion_id", [None])[0]
+            self.send_json_response(compute_stats_summary(period=period, champion_id=champ_id))
+        elif path == "/api/checkup/recap":
+            self.send_json_response(compute_weekly_recap())
         else:
             # Fallback to index.html for SPA routing
             if path == "/" or not (STATIC_DIR / path.lstrip("/")).exists():
@@ -84,6 +92,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_shutdown(body)
         elif path == "/api/settings":
             self.handle_settings(body)
+        elif path == "/api/checkup/submit":
+            self.handle_submit_checkup(body)
         else:
             self.send_error(404, "Endpoint not found")
 
@@ -413,6 +423,11 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             "success": True,
             "state": get_current_app_state()
         })
+
+    def handle_submit_checkup(self, body: dict):
+        res = submit_checkup(body)
+        res["state"] = get_current_app_state()
+        self.send_json_response(res)
 
 
 def run_server(port: int = 8080):

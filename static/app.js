@@ -236,6 +236,34 @@ function renderApp() {
     }
   }
 
+  // Checkup Ready Banner & Badge (Section 4p)
+  const navCheckupBadge = document.getElementById('nav-checkup-badge');
+  const checkupReadyBanner = document.getElementById('checkup-ready-banner');
+  if (appState.is_checkup_ready) {
+    if (navCheckupBadge) navCheckupBadge.classList.remove('hidden');
+    if (checkupReadyBanner) checkupReadyBanner.classList.remove('hidden');
+  } else {
+    if (navCheckupBadge) navCheckupBadge.classList.add('hidden');
+    if (checkupReadyBanner) checkupReadyBanner.classList.add('hidden');
+  }
+
+  // Pinned Checkup Commitment Card
+  const pinnedCard = document.getElementById('pinned-checkup-card');
+  if (pinnedCard) {
+    if (appState.pinned_checkup) {
+      pinnedCard.classList.remove('hidden');
+      const p = appState.pinned_checkup;
+      const changeEl = document.getElementById('pinned-change-text');
+      const questEl = document.getElementById('pinned-quest-text');
+      const weekLabel = document.getElementById('pinned-week-label');
+      if (changeEl) changeEl.textContent = `Change: ${p.change_note || 'None'}`;
+      if (questEl) questEl.textContent = `Main Quest: ${p.main_quest_title || 'None'}`;
+      if (weekLabel && p.week_start) weekLabel.textContent = `Week of ${p.week_start}`;
+    } else {
+      pinnedCard.classList.add('hidden');
+    }
+  }
+
   // 5. Today Section & Landing Strip
   const todayPlayBtn = document.getElementById('today-play-btn');
   if (todayPlayBtn && appState.is_prime_hours) {
@@ -1157,7 +1185,7 @@ async function logQuickCare(actionType) {
     const data = await res.json();
     if (data.state) {
       appState = data.state;
-      renderAppState();
+      renderApp();
       openBalanceModal(); // update modal view
     }
   } catch (err) {
@@ -1175,7 +1203,7 @@ async function acceptOverloadRestDay() {
     const data = await res.json();
     if (data.state) {
       appState = data.state;
-      renderAppState();
+      renderApp();
     }
   } catch (err) {
     console.error('Failed to accept overload rest day:', err);
@@ -1264,6 +1292,8 @@ function setupKeyboardShortcuts() {
       closeVictoryModal();
       closeTreeModal();
       closeShutdownModal();
+      closeStatsModal();
+      closeCheckupModal();
       document.getElementById('energy-modal').classList.add('hidden');
     }
   });
@@ -1286,4 +1316,341 @@ function quickFilterChampions(filter) {
       card.style.display = card.innerText.includes('BENCHED') ? 'flex' : 'none';
     }
   });
+}
+
+// STATS PAGE (Section 4l)
+let currentStatsPeriod = 'season';
+let currentStatsChampion = '';
+
+async function openStatsModal() {
+  const champSelect = document.getElementById('stats-champion-select');
+  if (champSelect && appState && appState.champions) {
+    champSelect.innerHTML = '<option value="">All Champions</option>';
+    appState.champions.forEach(c => {
+      champSelect.innerHTML += `<option value="${c.id}" ${c.id === currentStatsChampion ? 'selected' : ''}>${c.name}</option>`;
+    });
+  }
+
+  await fetchAndRenderStats();
+  document.getElementById('stats-modal').classList.remove('hidden');
+}
+
+function closeStatsModal() {
+  document.getElementById('stats-modal').classList.add('hidden');
+}
+
+function changeStatsPeriod(p) {
+  currentStatsPeriod = p;
+  document.querySelectorAll('.stats-time-btn').forEach(btn => btn.classList.remove('active'));
+  const activeBtn = document.getElementById(`st-${p === 'all_time' ? 'all' : p}`);
+  if (activeBtn) activeBtn.classList.add('active');
+  fetchAndRenderStats();
+}
+
+function changeStatsChampion(cid) {
+  currentStatsChampion = cid;
+  fetchAndRenderStats();
+}
+
+async function fetchAndRenderStats() {
+  try {
+    const res = await fetch(`/api/stats?period=${currentStatsPeriod}&champion_id=${encodeURIComponent(currentStatsChampion)}`);
+    const data = await res.json();
+    renderStatsView(data);
+  } catch (err) {
+    console.error('Failed to fetch stats:', err);
+  }
+}
+
+function renderStatsView(data) {
+  // 1. KPI Tiles
+  const hEl = document.getElementById('stat-focus-hours');
+  const wEl = document.getElementById('stat-matches-won');
+  const srEl = document.getElementById('stat-ship-rate');
+  const balEl = document.getElementById('stat-balance-cp');
+  const prEl = document.getElementById('stat-prime-rate');
+  const psEl = document.getElementById('stat-play-style');
+
+  if (hEl) hEl.textContent = `${data.total_focus_hours}h`;
+  if (wEl) wEl.textContent = `${data.wins_count}`;
+  if (srEl) srEl.textContent = `${data.ship_rate}%`;
+  if (balEl) balEl.textContent = `${data.cp_percent}%`;
+  if (prEl) prEl.textContent = `${data.prime_time_hit_rate}%`;
+  if (psEl) psEl.textContent = data.play_style || 'The Sprinter';
+
+  // 2. Weekly Focus Bars (12 Weeks)
+  const barsContainer = document.getElementById('stats-weekly-bars-container');
+  if (barsContainer && data.weekly_bars) {
+    barsContainer.innerHTML = '';
+    const maxH = Math.max(...data.weekly_bars.map(b => b.hours), 5);
+    data.weekly_bars.forEach(b => {
+      const pct = Math.max(8, Math.round((b.hours / maxH) * 100));
+      barsContainer.innerHTML += `
+        <div class="flex-1 flex flex-col items-center gap-1 group">
+          <span class="text-[9px] text-muted-gold opacity-0 group-hover:opacity-100 transition">${b.hours}h</span>
+          <div class="w-full bg-black/60 rounded-t overflow-hidden flex items-end h-28 border border-white/5">
+            <div class="w-full bg-gold hover:bg-gold-light transition-all rounded-t shadow-[0_0_8px_rgba(200,170,110,0.3)]" style="height: ${pct}%;"></div>
+          </div>
+          <span class="text-[9px] text-gray-400 truncate w-full text-center">${b.label}</span>
+        </div>
+      `;
+    });
+  }
+
+  // 3. Calendar Heatmap
+  const heatmapEl = document.getElementById('stats-calendar-heatmap');
+  if (heatmapEl) {
+    heatmapEl.innerHTML = '';
+    const today = new Date();
+    for (let i = 27; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const dStr = d.toISOString().split('T')[0];
+      const mins = (data.calendar_heatmap && data.calendar_heatmap[dStr]) || 0;
+
+      let bgClass = 'bg-black/60 border-white/5';
+      if (mins > 60) bgClass = 'bg-gold border-gold';
+      else if (mins > 30) bgClass = 'bg-gold/60 border-gold/40';
+      else if (mins > 0) bgClass = 'bg-gold/30 border-gold/20';
+
+      heatmapEl.innerHTML += `
+        <div class="aspect-square rounded border ${bgClass} flex items-center justify-center text-[9px] text-gray-400" title="${dStr}: ${mins} mins focus">
+          ${mins > 0 ? (mins >= 60 ? Math.round(mins/60)+'h' : mins+'m') : ''}
+        </div>
+      `;
+    }
+  }
+
+  // 4. Time of Day Distribution
+  const todEl = document.getElementById('stats-tod-chart');
+  if (todEl && data.time_of_day) {
+    todEl.innerHTML = '';
+    const maxTod = Math.max(...Object.values(data.time_of_day), 30);
+    for (let h = 0; h < 24; h++) {
+      const mins = data.time_of_day[h] || 0;
+      const pct = Math.max(4, Math.round((mins / maxTod) * 100));
+      todEl.innerHTML += `
+        <div class="flex-1 flex flex-col items-center gap-1 group" title="${h}:00 - ${mins} mins">
+          <div class="w-full bg-black/60 rounded-t h-20 flex items-end">
+            <div class="w-full bg-cyan-400 group-hover:bg-cyan-300 transition-all rounded-t" style="height: ${pct}%;"></div>
+          </div>
+          <span class="text-[8px] text-gray-500">${h % 6 === 0 ? h : ''}</span>
+        </div>
+      `;
+    }
+  }
+
+  // 5. Top Blockers
+  const blockersEl = document.getElementById('stats-top-blockers');
+  if (blockersEl) {
+    blockersEl.innerHTML = '';
+    if (data.top_blockers && data.top_blockers.length > 0) {
+      data.top_blockers.forEach(b => {
+        blockersEl.innerHTML += `
+          <div class="p-2.5 rounded bg-black/40 border border-orange-500/20 text-xs text-orange-200 flex items-center gap-2">
+            <span>🧱</span>
+            <span class="truncate">${b}</span>
+          </div>
+        `;
+      });
+    } else {
+      blockersEl.innerHTML = '<p class="text-xs text-muted italic">No blockers logged in this period.</p>';
+    }
+  }
+}
+
+// WEEKLY CHECKUP (Section 4p)
+let currentCheckupStep = 1;
+let prevChangeHelpedChoice = 'yes';
+let checkupRecapData = null;
+
+async function openCheckupModal() {
+  try {
+    const res = await fetch('/api/checkup/recap');
+    checkupRecapData = await res.json();
+    renderCheckupRecap();
+    goCheckupStep(1);
+    document.getElementById('checkup-modal').classList.remove('hidden');
+  } catch (err) {
+    console.error('Failed to open checkup modal:', err);
+  }
+}
+
+function closeCheckupModal() {
+  document.getElementById('checkup-modal').classList.add('hidden');
+}
+
+function renderCheckupRecap() {
+  if (!checkupRecapData) return;
+  const d = checkupRecapData;
+
+  const fh = document.getElementById('cu-focus-hours');
+  const mw = document.getElementById('cu-matches-won');
+  const sr = document.getElementById('cu-ship-rate');
+  const gm = document.getElementById('cu-goals-met');
+  const tr = document.getElementById('cu-trend-badge');
+  const bd = document.getElementById('cu-best-day');
+  const tb = document.getElementById('cu-top-blocker');
+
+  if (fh) fh.textContent = `${d.focus_hours}h`;
+  if (mw) mw.textContent = `${d.matches_won}`;
+  if (sr) sr.textContent = `${d.ship_rate}%`;
+  if (gm) gm.textContent = `${d.weekly_goals_met}`;
+  if (bd) bd.textContent = `${d.best_day}`;
+  if (tb) tb.textContent = `${d.top_blocker}`;
+
+  if (tr) {
+    tr.textContent = `Trend: ${d.trend.toUpperCase()} (vs 4-week avg)`;
+    if (d.trend === 'up') tr.className = 'badge-hextech text-[10px] text-emerald-400 border-emerald-500/50';
+    else if (d.trend === 'down') tr.className = 'badge-hextech text-[10px] text-gray-400 border-gray-600';
+    else tr.className = 'badge-hextech text-[10px] text-gold border-gold/40';
+  }
+
+  // Pre-fill Step 2 blocked note if top blocker exists
+  const blockedInput = document.getElementById('cu-blocked-input');
+  if (blockedInput && d.top_blocker && d.top_blocker !== 'No blockers reported') {
+    blockedInput.value = d.top_blocker;
+  }
+
+  // Render Step 3 Champions Plans
+  const plansContainer = document.getElementById('cu-champions-plan-list');
+  if (plansContainer && appState && appState.champions) {
+    plansContainer.innerHTML = '';
+    const active = appState.champions.filter(c => !c.is_retired && !c.is_vitality);
+    active.forEach(c => {
+      plansContainer.innerHTML += `
+        <div class="cu-champ-plan card-hextech p-3 flex items-center justify-between gap-3 text-xs" data-cid="${c.id}">
+          <div class="flex items-center gap-2">
+            <span class="text-base">${c.icon || '🛡️'}</span>
+            <span class="font-semibold text-white">${c.name}</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5">
+              <span class="text-muted text-[11px]">Goal:</span>
+              <input type="number" min="1" max="14" value="${c.weekly_goal || 4}" class="cu-goal-input w-12 bg-black/60 border border-gold/30 text-white p-1 rounded text-center text-xs" onchange="updateCheckupCapacityCheck()">
+            </div>
+            <select class="cu-mode-select bg-black/60 border border-gold/30 text-white p-1 rounded text-xs" onchange="updateCheckupCapacityCheck()">
+              <option value="ranked" ${c.mode === 'ranked' ? 'selected' : ''}>Ranked</option>
+              <option value="normal" ${c.mode === 'normal' ? 'selected' : ''}>Normal</option>
+              <option value="benched" ${c.is_benched ? 'selected' : ''}>Bench</option>
+            </select>
+          </div>
+        </div>
+      `;
+    });
+    updateCheckupCapacityCheck();
+  }
+}
+
+function updateCheckupCapacityCheck() {
+  const goalInputs = document.querySelectorAll('.cu-goal-input');
+  let planned = 0;
+  goalInputs.forEach(inp => {
+    const card = inp.closest('.cu-champ-plan');
+    const mode = card ? card.querySelector('.cu-mode-select').value : 'ranked';
+    if (mode !== 'benched') {
+      planned += parseInt(inp.value, 10) || 0;
+    }
+  });
+
+  const capacity = 10;
+  const summaryEl = document.getElementById('cu-capacity-summary');
+  const alertEl = document.getElementById('cu-capacity-alert');
+  if (summaryEl) {
+    summaryEl.textContent = `${planned} planned / ${capacity} capacity`;
+  }
+  if (alertEl) {
+    if (planned > capacity) {
+      alertEl.className = 'card-hextech p-3 text-xs border-amber-500/50 bg-amber-950/30 text-amber-200 flex items-center justify-between';
+      alertEl.innerHTML = `<span>⚠️ Planned ${planned} matches. Capacity is ${capacity}. Lower a goal, bench a Champion, or start Clash?</span>`;
+    } else {
+      alertEl.className = 'card-hextech p-3 text-xs border-cyan-500/40 bg-cyan-950/20 text-cyan-200 flex items-center justify-between';
+      alertEl.innerHTML = `<span>Weekly capacity check: <strong>${planned} planned / ${capacity} capacity</strong></span><span class="text-[10px] text-muted">Sustainable pace</span>`;
+    }
+  }
+}
+
+function goCheckupStep(step) {
+  currentCheckupStep = step;
+  for (let s = 1; s <= 4; s++) {
+    const el = document.getElementById(`cu-step-${s}`);
+    const tab = document.getElementById(`cu-step-${s}-tab`);
+    if (el) {
+      if (s === step) el.classList.remove('hidden');
+      else el.classList.add('hidden');
+    }
+    if (tab) {
+      if (s === step) {
+        tab.className = 'checkup-step-tab active px-2.5 py-1 rounded text-gold font-bold bg-gold/15 border border-gold/40';
+      } else if (s < step) {
+        tab.className = 'checkup-step-tab px-2.5 py-1 rounded text-emerald-400 font-semibold';
+      } else {
+        tab.className = 'checkup-step-tab px-2.5 py-1 rounded text-gray-500';
+      }
+    }
+  }
+
+  if (step === 4) {
+    const changeVal = document.getElementById('cu-change-input').value.trim() || 'No single change specified';
+    const questVal = document.getElementById('cu-main-quest-input').value.trim() || 'No main quest specified';
+    document.getElementById('cu-commit-change').textContent = changeVal;
+    document.getElementById('cu-commit-quest').textContent = questVal;
+
+    const summaryList = document.getElementById('cu-commit-goals-summary');
+    if (summaryList) {
+      summaryList.innerHTML = '<span class="font-semibold text-gold mb-1 block">Champion Goals Next Week:</span>';
+      document.querySelectorAll('.cu-champ-plan').forEach(plan => {
+        const name = plan.querySelector('span.font-semibold').textContent;
+        const goal = plan.querySelector('.cu-goal-input').value;
+        const mode = plan.querySelector('.cu-mode-select').value;
+        summaryList.innerHTML += `<div class="flex items-center justify-between py-0.5"><span>${name}</span><span class="font-mono">${goal} matches (${mode})</span></div>`;
+      });
+    }
+  }
+}
+
+function selectPrevChangeHelp(choice) {
+  prevChangeHelpedChoice = choice;
+  document.querySelectorAll('.prev-help-btn').forEach(btn => {
+    btn.className = 'prev-help-btn px-4 py-1.5 rounded border border-white/10 text-xs text-gray-300 hover:border-gold';
+  });
+  const activeBtn = document.getElementById(`ph-${choice}`);
+  if (activeBtn) {
+    activeBtn.className = 'prev-help-btn px-4 py-1.5 rounded border border-emerald-500 bg-emerald-500/20 text-xs text-emerald-300 font-bold';
+  }
+}
+
+async function commitWeeklyCheckup() {
+  try {
+    const payload = {
+      week_start: checkupRecapData ? checkupRecapData.week_start : new Date().toISOString().split('T')[0],
+      worked_note: document.getElementById('cu-worked-input').value.trim(),
+      blocked_note: document.getElementById('cu-blocked-input').value.trim(),
+      change_note: document.getElementById('cu-change-input').value.trim(),
+      prev_change_helped: prevChangeHelpedChoice,
+      main_quest_title: document.getElementById('cu-main-quest-input').value.trim(),
+      champion_plans: Array.from(document.querySelectorAll('.cu-champ-plan')).map(el => ({
+        champion_id: el.dataset.cid,
+        weekly_goal: parseInt(el.querySelector('.cu-goal-input').value, 10) || 4,
+        mode: el.querySelector('.cu-mode-select').value
+      }))
+    };
+
+    const res = await fetch('/api/checkup/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.state) {
+      appState = data.state;
+      renderApp();
+    }
+    closeCheckupModal();
+    if (typeof playSoundFx === 'function') {
+      playSoundFx('victory');
+    }
+  } catch (err) {
+    console.error('Failed to submit weekly checkup:', err);
+  }
 }

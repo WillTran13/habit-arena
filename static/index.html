@@ -39,6 +39,13 @@
               <span>Capture</span>
               <kbd class="text-[9px] bg-black/40 px-1 py-0.5 rounded border border-gold/30">⌘K</kbd>
             </button>
+            <button onclick="openStatsModal()" class="text-gray-400 hover:text-gold transition flex items-center gap-1.5">
+              <span>Stats</span>
+            </button>
+            <button onclick="openCheckupModal()" id="nav-checkup-btn" class="text-gray-400 hover:text-gold transition flex items-center gap-1.5">
+              <span>Checkup</span>
+              <span id="nav-checkup-badge" class="hidden text-[9px] bg-gold text-black font-bold px-1 rounded-sm">Ready</span>
+            </button>
           </nav>
         </div>
 
@@ -97,6 +104,36 @@
         <input type="text" id="quick-capture-input" class="bg-transparent flex-1 text-xs text-white placeholder-gray-500 outline-none" placeholder="Quick capture: type task... e.g. 'read ch 4 #DL tomorrow' (Press Enter)">
         <kbd class="text-[10px] bg-black/50 text-gold px-1.5 py-0.5 rounded border border-gold/30">⌘K</kbd>
       </div>
+
+      <!-- Weekly Checkup Ready Banner (Sunday 16:00 to Monday 23:59) -->
+      <section id="checkup-ready-banner" class="hidden card-hextech p-3 px-4 border-gold bg-gold/10 flex items-center justify-between cursor-pointer" onclick="openCheckupModal()">
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-gold font-bold text-sm">⚔️</span>
+          <span class="font-serif font-bold text-gold uppercase tracking-wider">Weekly Checkup Ready</span>
+          <span class="text-muted hidden sm:inline">&bull; 5-minute review to turn last week's stats into next week's plan (+10 CP)</span>
+        </div>
+        <button class="btn-hextech-gold text-xs px-3 py-1">Start Checkup</button>
+      </section>
+
+      <!-- Pinned Checkup Commitment Card (Section 4p) -->
+      <section id="pinned-checkup-card" class="hidden card-hextech p-4 border-gold/40 bg-black/40 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-start gap-3">
+          <span class="text-xl text-gold">📌</span>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="badge-hextech text-[9px] uppercase font-bold tracking-wider">This Week's Commitment</span>
+              <span class="text-[11px] text-muted-gold" id="pinned-week-label">Week Plan</span>
+            </div>
+            <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <span class="text-white font-semibold" id="pinned-change-text">Change: None</span>
+              <span class="text-cyan-300" id="pinned-quest-text">Main Quest: None</span>
+            </div>
+          </div>
+        </div>
+        <button onclick="openCheckupModal()" class="text-xs text-muted hover:text-gold border border-white/10 px-3 py-1.5 rounded transition whitespace-nowrap">
+          Review Plan
+        </button>
+      </section>
 
       <!-- Today Section & Landing Strip -->
       <section id="today-section" class="card-hextech p-5 flex flex-col md:flex-row items-center justify-between gap-5 role-school">
@@ -601,6 +638,299 @@
         <p class="text-[11px] text-muted-gold italic border-l-2 border-emerald-500/50 pl-2">
           "The target split is 70% pursuit and 30% self-care. Taking care of yourself also moves you forward."
         </p>
+      </div>
+    </div>
+
+    <!-- MODAL: Stats Page (Section 4l Level 1) -->
+    <div id="stats-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4 md:p-8">
+      <div class="card-hextech max-w-5xl w-full h-[88vh] flex flex-col overflow-hidden border border-gold/40">
+        <!-- Top Toolbar -->
+        <div class="p-4 border-b border-gold/20 flex flex-wrap items-center justify-between gap-4 bg-black/50">
+          <div class="flex items-center gap-3">
+            <span class="text-xl">📊</span>
+            <div>
+              <h3 class="font-serif text-lg font-bold text-gold uppercase tracking-wider">Performance Codex</h3>
+              <p class="text-[11px] text-muted-gold">Self-comparison only &bull; Progress across time</p>
+            </div>
+          </div>
+
+          <!-- Time Filters -->
+          <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1 bg-black/60 p-1 rounded border border-gold/30 text-xs">
+              <button onclick="changeStatsPeriod('week')" class="stats-time-btn px-2.5 py-1 rounded" id="st-week">Week</button>
+              <button onclick="changeStatsPeriod('month')" class="stats-time-btn px-2.5 py-1 rounded" id="st-month">Month</button>
+              <button onclick="changeStatsPeriod('season')" class="stats-time-btn active px-2.5 py-1 rounded" id="st-season">Season</button>
+              <button onclick="changeStatsPeriod('year')" class="stats-time-btn px-2.5 py-1 rounded" id="st-year">Year</button>
+              <button onclick="changeStatsPeriod('all_time')" class="stats-time-btn px-2.5 py-1 rounded" id="st-all">All Time</button>
+            </div>
+            <select id="stats-champion-select" onchange="changeStatsChampion(this.value)" class="bg-black/60 border border-gold/30 text-white text-xs p-1.5 rounded">
+              <option value="">All Champions</option>
+            </select>
+            <button onclick="closeStatsModal()" class="text-gray-400 hover:text-white text-xl pl-2">&times;</button>
+          </div>
+        </div>
+
+        <!-- Scrollable Stats Body -->
+        <div class="flex-1 p-6 overflow-y-auto flex flex-col gap-6 bg-hextech">
+          <!-- Metric Tiles Row -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="card-hextech p-3 text-center flex flex-col items-center justify-center">
+              <span class="text-2xl font-serif font-bold text-gold" id="stat-focus-hours">0h</span>
+              <span class="text-[10px] uppercase text-muted-gold mt-1">Focus Hours</span>
+            </div>
+            <div class="card-hextech p-3 text-center flex flex-col items-center justify-center">
+              <span class="text-2xl font-serif font-bold text-white" id="stat-matches-won">0</span>
+              <span class="text-[10px] uppercase text-muted mt-1">Matches Won</span>
+            </div>
+            <div class="card-hextech p-3 text-center flex flex-col items-center justify-center">
+              <span class="text-2xl font-serif font-bold text-emerald-400" id="stat-ship-rate">0%</span>
+              <span class="text-[10px] uppercase text-muted mt-1">Ship Rate</span>
+            </div>
+            <div class="card-hextech p-3 text-center flex flex-col items-center justify-center">
+              <span class="text-2xl font-serif font-bold text-cyan-300" id="stat-balance-cp">0%</span>
+              <span class="text-[10px] uppercase text-muted mt-1">Care Balance</span>
+            </div>
+            <div class="card-hextech p-3 text-center flex flex-col items-center justify-center">
+              <span class="text-2xl font-serif font-bold text-amber-300" id="stat-prime-rate">0%</span>
+              <span class="text-[10px] uppercase text-muted mt-1">Prime-Time</span>
+            </div>
+            <div class="card-hextech p-3 text-center flex flex-col items-center justify-center border-gold/40 bg-gold/5">
+              <span class="text-xs font-serif font-bold text-gold" id="stat-play-style">The Sprinter</span>
+              <span class="text-[9px] uppercase text-muted-gold mt-1">Play Style</span>
+            </div>
+          </div>
+
+          <!-- 12-Week Focus Hours Bar Chart -->
+          <div class="card-hextech p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-gold/20 pb-2">
+              <h4 class="font-serif text-xs font-bold uppercase text-gold tracking-wider">Focus Hours (Past 12 Weeks)</h4>
+              <span class="text-[11px] text-muted">Weekly totals in hours</span>
+            </div>
+            <div id="stats-weekly-bars-container" class="h-40 flex items-end justify-between gap-2 pt-4 px-2"></div>
+          </div>
+
+          <!-- Split: Calendar Heatmap & Time of Day -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Calendar Density Heatmap -->
+            <div class="card-hextech p-5 flex flex-col gap-3">
+              <div class="flex items-center justify-between border-b border-gold/20 pb-2">
+                <h4 class="font-serif text-xs font-bold uppercase text-gold tracking-wider">Calendar Heatmap</h4>
+                <span class="text-[11px] text-muted">Recent match density</span>
+              </div>
+              <div id="stats-calendar-heatmap" class="grid grid-cols-7 gap-1.5 p-2 bg-black/30 rounded border border-white/5"></div>
+            </div>
+
+            <!-- Time of Day Working Hours Chart -->
+            <div class="card-hextech p-5 flex flex-col gap-3">
+              <div class="flex items-center justify-between border-b border-gold/20 pb-2">
+                <h4 class="font-serif text-xs font-bold uppercase text-gold tracking-wider">Time of Day (Best Working Hours)</h4>
+                <span class="text-[11px] text-muted">24-hour distribution</span>
+              </div>
+              <div id="stats-tod-chart" class="h-32 flex items-end justify-between gap-1 pt-2"></div>
+            </div>
+          </div>
+
+          <!-- Top Stuck Blockers -->
+          <div class="card-hextech p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-gold/20 pb-2">
+              <h4 class="font-serif text-xs font-bold uppercase text-gold tracking-wider">Top Blockers (Stuck Matches)</h4>
+              <span class="text-[11px] text-muted">Patterns to address in Checkup</span>
+            </div>
+            <div id="stats-top-blockers" class="flex flex-col gap-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Weekly Checkup 4-Step Wizard (Section 4p) -->
+    <div id="checkup-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4 md:p-8">
+      <div class="card-hextech max-w-3xl w-full h-[85vh] flex flex-col overflow-hidden border border-gold/40">
+        <!-- Wizard Header -->
+        <div class="p-4 border-b border-gold/20 flex items-center justify-between bg-black/50">
+          <div class="flex items-center gap-3">
+            <span class="text-xl">⚔️</span>
+            <div>
+              <h3 class="font-serif text-base font-bold text-gold uppercase tracking-wider">Weekly Checkup</h3>
+              <p class="text-[11px] text-muted-gold">5-minute review &bull; Stats &rarr; Plan &bull; +10 CP</p>
+            </div>
+          </div>
+          <!-- Step indicator tabs -->
+          <div class="flex items-center gap-1.5 text-xs font-semibold">
+            <span class="checkup-step-tab active px-2.5 py-1 rounded" id="cu-step-1-tab">1. Look</span>
+            <span class="text-gray-600">&rarr;</span>
+            <span class="checkup-step-tab px-2.5 py-1 rounded text-gray-500" id="cu-step-2-tab">2. Reflect</span>
+            <span class="text-gray-600">&rarr;</span>
+            <span class="checkup-step-tab px-2.5 py-1 rounded text-gray-500" id="cu-step-3-tab">3. Plan</span>
+            <span class="text-gray-600">&rarr;</span>
+            <span class="checkup-step-tab px-2.5 py-1 rounded text-gray-500" id="cu-step-4-tab">4. Commit</span>
+          </div>
+          <button onclick="closeCheckupModal()" class="text-gray-400 hover:text-white text-xl ml-3">&times;</button>
+        </div>
+
+        <!-- Wizard Step Body -->
+        <div class="flex-1 p-6 overflow-y-auto bg-hextech">
+          <!-- STEP 1: LOOK -->
+          <div id="cu-step-1" class="flex flex-col gap-5">
+            <div>
+              <span class="badge-hextech text-[10px] uppercase font-bold tracking-wider">Step 1 &bull; 1 Minute</span>
+              <h3 class="text-xl font-serif font-bold text-white mt-1">Look: Last Week's Reality</h3>
+              <p class="text-xs text-muted mt-0.5">Factual review of what happened. Drops are gray, not red.</p>
+            </div>
+
+            <!-- Weekly Recap KPI Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="card-hextech p-3 text-center">
+                <span class="text-xl font-serif font-bold text-gold" id="cu-focus-hours">0h</span>
+                <span class="text-[10px] uppercase text-muted block mt-1">Focus Hours</span>
+              </div>
+              <div class="card-hextech p-3 text-center">
+                <span class="text-xl font-serif font-bold text-white" id="cu-matches-won">0</span>
+                <span class="text-[10px] uppercase text-muted block mt-1">Wins</span>
+              </div>
+              <div class="card-hextech p-3 text-center">
+                <span class="text-xl font-serif font-bold text-emerald-400" id="cu-ship-rate">0%</span>
+                <span class="text-[10px] uppercase text-muted block mt-1">Ship Rate</span>
+              </div>
+              <div class="card-hextech p-3 text-center">
+                <span class="text-xl font-serif font-bold text-cyan-300" id="cu-goals-met">0/0</span>
+                <span class="text-[10px] uppercase text-muted block mt-1">Goals Met</span>
+              </div>
+            </div>
+
+            <!-- Trend & Blocker Card -->
+            <div class="card-hextech p-4 flex flex-col gap-3">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-gray-300">4-Week Trend:</span>
+                <span id="cu-trend-badge" class="badge-hextech text-[10px] uppercase font-bold">Steady (±10%)</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-gray-300">Best Focus Day:</span>
+                <span id="cu-best-day" class="font-semibold text-white">None</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-gray-300">Top Blocker:</span>
+                <span id="cu-top-blocker" class="text-orange-300 italic">None reported</span>
+              </div>
+            </div>
+
+            <div class="flex justify-end pt-3 border-t border-white/10">
+              <button onclick="goCheckupStep(2)" class="btn-hextech-gold px-6 py-2.5 text-xs flex items-center gap-2">
+                <span>Continue to Reflect</span>
+                <span>&rarr;</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- STEP 2: REFLECT -->
+          <div id="cu-step-2" class="hidden flex flex-col gap-5">
+            <div>
+              <span class="badge-hextech text-[10px] uppercase font-bold tracking-wider">Step 2 &bull; 2 Minutes</span>
+              <h3 class="text-xl font-serif font-bold text-white mt-1">Reflect: Honest Assessment</h3>
+              <p class="text-xs text-muted mt-0.5">3 short questions, one line each. Close the loop on last week.</p>
+            </div>
+
+            <!-- Check last week's change -->
+            <div class="card-hextech p-4 flex flex-col gap-2 border-gold/30">
+              <label class="text-xs font-semibold text-gold">Did last week's change help?</label>
+              <div class="flex items-center gap-3">
+                <button type="button" onclick="selectPrevChangeHelp('yes')" class="prev-help-btn px-4 py-1.5 rounded border border-white/10 text-xs text-gray-300 hover:border-gold" id="ph-yes">Yes</button>
+                <button type="button" onclick="selectPrevChangeHelp('partly')" class="prev-help-btn px-4 py-1.5 rounded border border-white/10 text-xs text-gray-300 hover:border-gold" id="ph-partly">Partly</button>
+                <button type="button" onclick="selectPrevChangeHelp('no')" class="prev-help-btn px-4 py-1.5 rounded border border-white/10 text-xs text-gray-300 hover:border-gold" id="ph-no">No</button>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <div>
+                <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">1. What worked this week?</label>
+                <input type="text" id="cu-worked-input" class="w-full bg-black/50 border border-gold/30 p-2.5 rounded text-xs text-white" placeholder="e.g. Worked early before afternoon noise">
+              </div>
+
+              <div>
+                <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">2. What blocked me?</label>
+                <input type="text" id="cu-blocked-input" class="w-full bg-black/50 border border-gold/30 p-2.5 rounded text-xs text-white" placeholder="Pre-filled from top blocker or enter yours">
+              </div>
+
+              <div>
+                <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">3. What will I change next week? (One change only)</label>
+                <input type="text" id="cu-change-input" class="w-full bg-black/50 border border-gold/30 p-2.5 rounded text-xs text-white" placeholder="e.g. Put phone in other room during morning matches">
+              </div>
+            </div>
+
+            <div class="flex justify-between pt-3 border-t border-white/10">
+              <button onclick="goCheckupStep(1)" class="text-xs text-muted hover:text-white px-4 py-2">&larr; Back</button>
+              <button onclick="goCheckupStep(3)" class="btn-hextech-gold px-6 py-2.5 text-xs flex items-center gap-2">
+                <span>Continue to Plan</span>
+                <span>&rarr;</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- STEP 3: PLAN -->
+          <div id="cu-step-3" class="hidden flex flex-col gap-5">
+            <div>
+              <span class="badge-hextech text-[10px] uppercase font-bold tracking-wider">Step 3 &bull; 2 Minutes</span>
+              <h3 class="text-xl font-serif font-bold text-white mt-1">Plan: Next Week's Capacity</h3>
+              <p class="text-xs text-muted mt-0.5">Tune your weekly goals. WIP limit of 1 Main Quest.</p>
+            </div>
+
+            <!-- Capacity Notice -->
+            <div id="cu-capacity-alert" class="card-hextech p-3 text-xs border-cyan-500/40 bg-cyan-950/20 text-cyan-200 flex items-center justify-between">
+              <span>Weekly capacity check: <strong id="cu-capacity-summary">10 planned / 12 capacity</strong></span>
+              <span class="text-[10px] text-muted">Sustainable pace</span>
+            </div>
+
+            <!-- Champions Goals Adjuster -->
+            <div class="flex flex-col gap-2" id="cu-champions-plan-list"></div>
+
+            <!-- Main Quest Selection -->
+            <div>
+              <label class="block text-xs uppercase tracking-wider text-muted-gold mb-1">This Week's Main Quest (WIP Limit 1)</label>
+              <input type="text" id="cu-main-quest-input" class="w-full bg-black/50 border border-gold/30 p-2.5 rounded text-xs text-white" placeholder="e.g. Finish Transformer attention module">
+            </div>
+
+            <div class="flex justify-between pt-3 border-t border-white/10">
+              <button onclick="goCheckupStep(2)" class="text-xs text-muted hover:text-white px-4 py-2">&larr; Back</button>
+              <button onclick="goCheckupStep(4)" class="btn-hextech-gold px-6 py-2.5 text-xs flex items-center gap-2">
+                <span>Review & Commit</span>
+                <span>&rarr;</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- STEP 4: COMMIT -->
+          <div id="cu-step-4" class="hidden flex flex-col gap-5">
+            <div>
+              <span class="badge-hextech text-[10px] uppercase font-bold tracking-wider">Step 4 &bull; Commit</span>
+              <h3 class="text-xl font-serif font-bold text-white mt-1">Commit: Your Contract for the Week</h3>
+              <p class="text-xs text-muted mt-0.5">This summary card stays pinned at the top of Home all week.</p>
+            </div>
+
+            <!-- Summary Preview Card -->
+            <div class="card-hextech p-5 border-gold bg-black/60 flex flex-col gap-4">
+              <div class="flex items-center gap-2 border-b border-gold/20 pb-2">
+                <span class="text-xl text-gold">📌</span>
+                <span class="font-serif font-bold text-sm text-gold uppercase tracking-wider">Pinned Agreement</span>
+              </div>
+              <div>
+                <span class="text-[10px] uppercase font-bold text-muted-gold tracking-wider">The One Change:</span>
+                <p class="text-sm font-semibold text-white mt-0.5" id="cu-commit-change">None</p>
+              </div>
+              <div>
+                <span class="text-[10px] uppercase font-bold text-muted-gold tracking-wider">Main Quest:</span>
+                <p class="text-sm font-semibold text-cyan-300 mt-0.5" id="cu-commit-quest">None</p>
+              </div>
+              <div class="flex flex-col gap-1 text-xs text-gray-300 border-t border-white/5 pt-2" id="cu-commit-goals-summary"></div>
+            </div>
+
+            <div class="flex justify-between items-center pt-3 border-t border-white/10">
+              <button onclick="goCheckupStep(3)" class="text-xs text-muted hover:text-white px-4 py-2">&larr; Back</button>
+              <button onclick="commitWeeklyCheckup()" class="btn-hextech-gold px-7 py-3 text-xs flex items-center gap-2 shadow-[0_0_15px_rgba(200,170,110,0.4)]">
+                <span>Commit Plan (+10 CP)</span>
+                <span>✨</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

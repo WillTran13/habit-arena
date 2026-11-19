@@ -184,5 +184,13 @@
   "tree": {
     "min_branches": 3,
     "max_branches": 5
+  },
+  "checkup": {
+    "open_weekday": 6,
+    "open_hour": 16,
+    "close_weekday": 0,
+    "close_hour": 23,
+    "close_minute": 59,
+    "reward_cp": 10
   }
 }

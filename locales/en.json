@@ -184,5 +184,35 @@
   "quick_capture": {
     "placeholder": "Add task... e.g. read ch 4 #DL tomorrow",
     "shortcut_hint": "Cmd+K to quick capture"
+  },
+  "checkup": {
+    "ready_badge": "Checkup ready",
+    "title": "Weekly Checkup",
+    "step_look": "Look",
+    "step_reflect": "Reflect",
+    "step_plan": "Plan",
+    "step_commit": "Commit",
+    "q_worked": "What worked this week?",
+    "q_blocked": "What blocked me?",
+    "q_change": "What will I change next week?",
+    "q_prev_change": "Did last week's change help?",
+    "prev_helped_yes": "Yes",
+    "prev_helped_partly": "Partly",
+    "prev_helped_no": "No",
+    "reward_notice": "Checkup complete: +10 Care Points awarded!"
+  },
+  "stats": {
+    "time_filter_week": "Week",
+    "time_filter_month": "Month",
+    "time_filter_season": "Season",
+    "time_filter_year": "Year",
+    "time_filter_all": "All time",
+    "focus_hours": "Focus hours",
+    "matches_won": "Matches won",
+    "ship_rate": "Ship rate",
+    "goals_met": "Weekly goals met",
+    "balance": "Balance",
+    "top_blocker": "Top blocker",
+    "play_style": "Play style"
   }
 }
