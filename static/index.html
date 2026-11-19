@@ -52,6 +52,9 @@
             <button onclick="openSeasonModal()" class="text-gray-400 hover:text-gold transition flex items-center gap-1.5">
               <span>Seasons</span>
             </button>
+            <button onclick="openSettingsModal()" class="text-gray-400 hover:text-gold transition flex items-center gap-1.5">
+              <span>Settings</span>
+            </button>
           </nav>
         </div>
 
@@ -1186,6 +1189,76 @@
           <span>Next Card</span>
           <span>&rarr;</span>
         </button>
+      </div>
+    </div>
+
+    <!-- MODAL: Settings & System Preferences (Section 5 #13) -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4 md:p-8">
+      <div class="card-hextech max-w-2xl w-full h-[85vh] flex flex-col overflow-hidden border border-gold/40">
+        <!-- Header -->
+        <div class="p-4 border-b border-gold/20 flex items-center justify-between bg-black/50">
+          <div class="flex items-center gap-3">
+            <span class="text-xl">⚙️</span>
+            <div>
+              <h3 class="font-serif text-base font-bold text-gold uppercase tracking-wider">System Settings</h3>
+              <p class="text-[11px] text-muted-gold">Shift schedules &bull; Health guards &bull; Vault & Backups</p>
+            </div>
+          </div>
+          <button onclick="closeSettingsModal()" class="text-gray-400 hover:text-white text-xl">&times;</button>
+        </div>
+
+        <!-- Scrollable Settings Body -->
+        <div class="flex-1 p-6 overflow-y-auto flex flex-col gap-6 bg-hextech">
+          <!-- Work Shift & Prime Hours -->
+          <div class="card-hextech p-4 flex flex-col gap-3">
+            <span class="font-serif text-xs font-bold uppercase text-gold tracking-wider">Work Schedule & Shift</span>
+            <p class="text-xs text-gray-300">Prime focus hours adapt to your work shift (Section 4g #4).</p>
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button" onclick="saveShiftSetting('morning')" id="shift-btn-morning" class="p-3 rounded border text-xs flex flex-col gap-1 text-left transition border-gold bg-gold/15 text-gold font-bold">
+                <span>Morning Shift</span>
+                <span class="text-[10px] text-gray-300 font-normal">10:00 &ndash; 18:00 Prime Hours</span>
+              </button>
+              <button type="button" onclick="saveShiftSetting('evening')" id="shift-btn-evening" class="p-3 rounded border text-xs flex flex-col gap-1 text-left transition border-white/10 hover:border-gold/40 text-gray-400">
+                <span>Evening Shift</span>
+                <span class="text-[10px] text-gray-300 font-normal">15:00 &ndash; 23:30 Prime Hours</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Obsidian Vault & Banked.md Path -->
+          <div class="card-hextech p-4 flex flex-col gap-3">
+            <span class="font-serif text-xs font-bold uppercase text-gold tracking-wider">Obsidian Vault Directory</span>
+            <p class="text-xs text-gray-300">Shipped matches export automatically to Banked.md in your vault (Section 4g #5).</p>
+            <div class="flex items-center gap-2">
+              <input type="text" id="setting-obsidian-path" class="flex-1 bg-black/60 border border-gold/30 text-white text-xs p-2.5 rounded" placeholder="e.g. /Users/willtran/Documents/Obsidian/Vault">
+              <button onclick="saveObsidianPathSetting()" class="btn-hextech-gold px-4 py-2.5 text-xs">Save Path</button>
+            </div>
+          </div>
+
+          <!-- NFC Desk Tag Scheme -->
+          <div class="card-hextech p-4 flex flex-col gap-2">
+            <span class="font-serif text-xs font-bold uppercase text-gold tracking-wider">NFC Start URL Scheme (Section 4g #7)</span>
+            <p class="text-xs text-gray-300">Scan desk NFC tag to trigger an instant match via Apple Shortcuts:</p>
+            <div class="p-2.5 rounded bg-black/60 border border-gold/20 font-mono text-xs text-cyan-300 select-all" id="setting-nfc-url">
+              habitarena://start?champion=active
+            </div>
+          </div>
+
+          <!-- Backup Manager -->
+          <div class="card-hextech p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="font-serif text-xs font-bold uppercase text-gold tracking-wider">Backup Manager (Section 4k #7)</span>
+                <p class="text-[11px] text-muted-gold">Weekly automatic snapshots (max 12 kept)</p>
+              </div>
+              <button onclick="triggerManualBackup()" class="btn-hextech-gold px-3 py-1.5 text-xs flex items-center gap-1.5">
+                <span>💾</span>
+                <span>Create Backup</span>
+              </button>
+            </div>
+            <div id="settings-backups-list" class="flex flex-col gap-1.5 pt-1"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

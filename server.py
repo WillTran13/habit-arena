@@ -30,6 +30,7 @@ from core.vitality import log_care_action, accept_overload_rest_day
 from core.stats import compute_stats_summary, compute_weekly_recap, submit_checkup
 from core.deadlines import get_deadlines_summary, toggle_busy_day, start_clash, finish_clash
 from core.seasons import generate_season_recap, generate_year_wrapped, get_unlocks_status, check_and_apply_season_transition
+from core.backup import create_backup, list_backups, restore_backup
 
 STATIC_DIR = ROOT_DIR / "static"
 
@@ -72,6 +73,12 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json_response(generate_year_wrapped(yr))
         elif path == "/api/unlocks":
             self.send_json_response(get_unlocks_status())
+        elif path == "/api/backups":
+            self.send_json_response({"backups": list_backups()})
+        elif path == "/api/nfc/start":
+            qs = urllib.parse.parse_qs(parsed.query)
+            cid = qs.get("champion", [None])[0]
+            self.send_json_response({"action": "start_match", "champion_id": cid, "state": get_current_app_state()})
         else:
             # Fallback to index.html for SPA routing
             if path == "/" or not (STATIC_DIR / path.lstrip("/")).exists():
@@ -121,6 +128,15 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_finish_clash(body)
         elif path == "/api/season/transition":
             res = check_and_apply_season_transition()
+            res["state"] = get_current_app_state()
+            self.send_json_response(res)
+        elif path == "/api/backups/create":
+            res = create_backup()
+            res["backups"] = list_backups()
+            self.send_json_response(res)
+        elif path == "/api/backups/restore":
+            fp = body.get("file_path", "")
+            res = restore_backup(fp)
             res["state"] = get_current_app_state()
             self.send_json_response(res)
         else:
@@ -526,6 +542,14 @@ def run_server(port: int = 8080):
         check_and_apply_season_transition()
     except Exception as e:
         print(f"Season check notice: {e}")
+
+    # Check weekly backup on launch (Section 4k #7)
+    try:
+        existing_backups = list_backups()
+        if not existing_backups:
+            create_backup()
+    except Exception as e:
+        print(f"Backup notice: {e}")
 
     # Enable address reuse
     socketserver.TCPServer.allow_reuse_address = True

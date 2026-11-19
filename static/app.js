@@ -1334,6 +1334,7 @@ function setupKeyboardShortcuts() {
       closeDeadlinesModal();
       closeSeasonModal();
       closeStoryModal();
+      closeSettingsModal();
       document.getElementById('energy-modal').classList.add('hidden');
     }
   });
@@ -2151,5 +2152,122 @@ function prevStoryCard() {
   if (currentStoryIndex > 0) {
     currentStoryIndex--;
     renderCurrentStoryCard();
+  }
+}
+
+// SETTINGS & BACKUP MANAGER (Section 5 #13 & Section 4k #7)
+async function openSettingsModal() {
+  if (!appState) return;
+
+  // 1. Shift highlights
+  const isMorning = (appState.shift || 'morning') === 'morning';
+  const mornBtn = document.getElementById('shift-btn-morning');
+  const eveBtn = document.getElementById('shift-btn-evening');
+  if (mornBtn && eveBtn) {
+    if (isMorning) {
+      mornBtn.className = 'p-3 rounded border text-xs flex flex-col gap-1 text-left transition border-gold bg-gold/15 text-gold font-bold';
+      eveBtn.className = 'p-3 rounded border text-xs flex flex-col gap-1 text-left transition border-white/10 hover:border-gold/40 text-gray-400';
+    } else {
+      mornBtn.className = 'p-3 rounded border text-xs flex flex-col gap-1 text-left transition border-white/10 hover:border-gold/40 text-gray-400';
+      eveBtn.className = 'p-3 rounded border text-xs flex flex-col gap-1 text-left transition border-gold bg-gold/15 text-gold font-bold';
+    }
+  }
+
+  // 2. Fetch and render backups
+  await fetchAndRenderBackups();
+
+  document.getElementById('settings-modal').classList.remove('hidden');
+}
+
+function closeSettingsModal() {
+  document.getElementById('settings-modal').classList.add('hidden');
+}
+
+async function saveShiftSetting(shiftVal) {
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shift: shiftVal })
+    });
+    const data = await res.json();
+    if (data.state) {
+      appState = data.state;
+      renderApp();
+      openSettingsModal();
+    }
+  } catch (err) {
+    console.error('Failed to save shift setting:', err);
+  }
+}
+
+async function saveObsidianPathSetting() {
+  const pInput = document.getElementById('setting-obsidian-path');
+  if (!pInput) return;
+  const pathVal = pInput.value.trim();
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ obsidian_vault_path: pathVal })
+    });
+    const data = await res.json();
+    if (data.state) {
+      appState = data.state;
+      renderApp();
+      alert('Obsidian vault directory saved successfully!');
+    }
+  } catch (err) {
+    console.error('Failed to save obsidian path:', err);
+  }
+}
+
+async function fetchAndRenderBackups() {
+  const list = document.getElementById('settings-backups-list');
+  if (!list) return;
+
+  try {
+    const res = await fetch('/api/backups');
+    const data = await res.json();
+    const backups = data.backups || [];
+
+    list.innerHTML = '';
+    if (backups.length === 0) {
+      list.innerHTML = '<p class="text-xs text-muted italic">No backups found.</p>';
+      return;
+    }
+
+    backups.forEach(b => {
+      list.innerHTML += `
+        <div class="p-2.5 rounded bg-black/40 border border-white/5 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2">
+            <span class="text-gold">💾</span>
+            <span class="font-mono text-gray-300 text-[11px]">${b.file_name}</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-muted text-[10px]">${b.size_kb} KB</span>
+            <span class="text-muted-gold text-[10px]">${b.modified.split('T')[0]}</span>
+          </div>
+        </div>
+      `;
+    });
+  } catch (err) {
+    console.error('Failed to fetch backups:', err);
+  }
+}
+
+async function triggerManualBackup() {
+  try {
+    const res = await fetch('/api/backups/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+    const data = await res.json();
+    if (data.success) {
+      await fetchAndRenderBackups();
+      if (typeof playSoundFx === 'function') {
+        playSoundFx('victory');
+      }
+    }
+  } catch (err) {
+    console.error('Failed to trigger manual backup:', err);
   }
 }
