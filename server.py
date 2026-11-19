@@ -28,6 +28,7 @@ from core.promotions import check_promotion
 from core.banked import export_match_to_banked
 from core.vitality import log_care_action, accept_overload_rest_day
 from core.stats import compute_stats_summary, compute_weekly_recap, submit_checkup
+from core.deadlines import get_deadlines_summary, toggle_busy_day, start_clash, finish_clash
 
 STATIC_DIR = ROOT_DIR / "static"
 
@@ -57,6 +58,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json_response(compute_stats_summary(period=period, champion_id=champ_id))
         elif path == "/api/checkup/recap":
             self.send_json_response(compute_weekly_recap())
+        elif path == "/api/deadlines":
+            self.send_json_response({"deadlines": get_deadlines_summary()})
         else:
             # Fallback to index.html for SPA routing
             if path == "/" or not (STATIC_DIR / path.lstrip("/")).exists():
@@ -94,6 +97,16 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_settings(body)
         elif path == "/api/checkup/submit":
             self.handle_submit_checkup(body)
+        elif path == "/api/deadlines":
+            self.handle_create_deadline(body)
+        elif path == "/api/deadlines/complete":
+            self.handle_complete_deadline(body)
+        elif path == "/api/busy-days/toggle":
+            self.handle_toggle_busy_day(body)
+        elif path == "/api/clash/start":
+            self.handle_start_clash(body)
+        elif path == "/api/clash/finish":
+            self.handle_finish_clash(body)
         else:
             self.send_error(404, "Endpoint not found")
 
@@ -426,6 +439,66 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
 
     def handle_submit_checkup(self, body: dict):
         res = submit_checkup(body)
+        res["state"] = get_current_app_state()
+        self.send_json_response(res)
+
+    def handle_create_deadline(self, body: dict):
+        cid = body.get("champion_id")
+        title = body.get("title", "")
+        due_date = body.get("due_date", "")
+        size = body.get("size", "medium")
+        estimate = int(body.get("estimate_matches", 6))
+        next_action = body.get("next_action", "")
+
+        d_id = f"dl_{int(datetime.now().timestamp()*1000)}"
+        ev = create_event("deadline_created", {
+            "id": d_id,
+            "champion_id": cid,
+            "title": title,
+            "due_date": due_date,
+            "size": size,
+            "estimate_matches": estimate,
+            "next_action": next_action
+        }, device="mac")
+        append_event(ev, device="mac")
+        rebuild_database()
+
+        self.send_json_response({
+            "success": True,
+            "deadline_id": d_id,
+            "state": get_current_app_state()
+        })
+
+    def handle_complete_deadline(self, body: dict):
+        d_id = body.get("id")
+        if d_id:
+            ev = create_event("deadline_completed", {"id": d_id}, device="mac")
+            append_event(ev, device="mac")
+            rebuild_database()
+
+        self.send_json_response({
+            "success": True,
+            "state": get_current_app_state()
+        })
+
+    def handle_toggle_busy_day(self, body: dict):
+        date_str = body.get("date", datetime.now().strftime("%Y-%m-%d"))
+        reason = body.get("reason", "")
+        res = toggle_busy_day(date_str, reason)
+        res["state"] = get_current_app_state()
+        self.send_json_response(res)
+
+    def handle_start_clash(self, body: dict):
+        deadline_id = body.get("deadline_id")
+        champion_id = body.get("champion_id")
+        res = start_clash(deadline_id, champion_id)
+        res["state"] = get_current_app_state()
+        self.send_json_response(res)
+
+    def handle_finish_clash(self, body: dict):
+        clash_id = body.get("clash_id")
+        is_vic = bool(body.get("is_victorious", True))
+        res = finish_clash(clash_id, is_vic)
         res["state"] = get_current_app_state()
         self.send_json_response(res)
 

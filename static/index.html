@@ -46,6 +46,9 @@
               <span>Checkup</span>
               <span id="nav-checkup-badge" class="hidden text-[9px] bg-gold text-black font-bold px-1 rounded-sm">Ready</span>
             </button>
+            <button onclick="openDeadlinesModal()" class="text-gray-400 hover:text-gold transition flex items-center gap-1.5">
+              <span>Deadlines</span>
+            </button>
           </nav>
         </div>
 
@@ -104,6 +107,36 @@
         <input type="text" id="quick-capture-input" class="bg-transparent flex-1 text-xs text-white placeholder-gray-500 outline-none" placeholder="Quick capture: type task... e.g. 'read ch 4 #DL tomorrow' (Press Enter)">
         <kbd class="text-[10px] bg-black/50 text-gold px-1.5 py-0.5 rounded border border-gold/30">⌘K</kbd>
       </div>
+
+      <!-- Active Clash Banner (Section 4q) -->
+      <section id="clash-active-banner" class="hidden card-hextech p-4 border-gold bg-gold/15 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-[0_0_20px_rgba(200,170,110,0.3)]">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded border border-gold flex items-center justify-center bg-black/50 text-gold text-lg">⚔️</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="badge-hextech text-[10px] uppercase font-bold tracking-wider text-gold border-gold">Clash Crunch Mode</span>
+              <span class="text-xs text-gold font-bold" id="clash-champ-name">Champion</span>
+            </div>
+            <h3 class="font-serif text-sm font-bold text-white mt-0.5" id="clash-deadline-title">Deadline Sprint</h3>
+            <p class="text-[11px] text-muted-gold">Focus limit expanded to 5h &bull; Other champions frozen safely &bull; Victory awards +50 LP!</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="finishActiveClash(true)" class="btn-hextech-gold px-4 py-2 text-xs">Deliver On Time (+50 LP)</button>
+          <button onclick="finishActiveClash(false)" class="text-xs text-muted hover:text-white px-3 py-2">End Clash</button>
+        </div>
+      </section>
+
+      <!-- Recovery Week Banner (Section 4q) -->
+      <section id="recovery-active-banner" class="hidden card-hextech p-3 px-4 border-emerald-500/50 bg-emerald-950/25 flex items-center justify-between">
+        <div class="flex items-center gap-3 text-xs">
+          <span class="text-lg">🌱</span>
+          <div>
+            <span class="font-serif font-bold text-emerald-300 uppercase tracking-wider">Recovery Week Active</span>
+            <span class="text-gray-300 ml-2">All Care Points count 2x &bull; Weekly goals reduced by 50% &bull; Rest and recharge</span>
+          </div>
+        </div>
+      </section>
 
       <!-- Weekly Checkup Ready Banner (Sunday 16:00 to Monday 23:59) -->
       <section id="checkup-ready-banner" class="hidden card-hextech p-3 px-4 border-gold bg-gold/10 flex items-center justify-between cursor-pointer" onclick="openCheckupModal()">
@@ -929,6 +962,89 @@
                 <span>✨</span>
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Deadlines & Real Life (Section 4q) -->
+    <div id="deadlines-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4 md:p-8">
+      <div class="card-hextech max-w-4xl w-full h-[88vh] flex flex-col overflow-hidden border border-gold/40">
+        <!-- Header -->
+        <div class="p-4 border-b border-gold/20 flex items-center justify-between bg-black/50">
+          <div class="flex items-center gap-3">
+            <span class="text-xl">🎯</span>
+            <div>
+              <h3 class="font-serif text-base font-bold text-gold uppercase tracking-wider">Deadlines & Real Life</h3>
+              <p class="text-[11px] text-muted-gold">Pace lines &bull; Busy days calendar &bull; Clash crunch mode</p>
+            </div>
+          </div>
+          <button onclick="closeDeadlinesModal()" class="text-gray-400 hover:text-white text-xl">&times;</button>
+        </div>
+
+        <!-- Scrollable Body -->
+        <div class="flex-1 p-6 overflow-y-auto flex flex-col gap-6 bg-hextech">
+          <!-- Capacity Warning / Summary Card -->
+          <div id="dl-capacity-card" class="card-hextech p-4 border-cyan-500/40 bg-cyan-950/20 text-xs text-cyan-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div>
+              <span class="font-bold uppercase tracking-wider text-cyan-300">Weekly Capacity:</span>
+              <span id="dl-capacity-text" class="ml-1">8 planned / 10 sustainable capacity</span>
+            </div>
+            <span class="text-[10px] text-muted-gold">Pace counts finished matches, not LP</span>
+          </div>
+
+          <!-- Busy Days 7-Day Strip -->
+          <div class="card-hextech p-4 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-serif text-xs font-bold uppercase text-gold tracking-wider">Mark Busy Days (Next 7 Days)</span>
+              <span class="text-[10px] text-muted">Tap to toggle &bull; Scales weekly goal, protects streak</span>
+            </div>
+            <div id="dl-busy-days-strip" class="grid grid-cols-7 gap-2 pt-1"></div>
+          </div>
+
+          <!-- Add Deadline Form -->
+          <form onsubmit="submitNewDeadline(event)" class="card-hextech p-4 flex flex-col gap-3 border-gold/30">
+            <div class="flex items-center justify-between border-b border-gold/20 pb-2">
+              <span class="font-serif text-xs font-bold uppercase text-gold tracking-wider">+ Add New Deadline</span>
+              <span class="text-[10px] text-muted">1 buffer day automatically included</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[10px] uppercase text-muted-gold mb-1">Champion</label>
+                <select id="dl-champ-select" required class="bg-black/60 border border-gold/30 text-white p-2 rounded text-xs w-full"></select>
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase text-muted-gold mb-1">Title</label>
+                <input type="text" id="dl-title-input" required placeholder="e.g. CS 7643 Assignment 3" class="bg-black/60 border border-gold/30 text-white p-2 rounded text-xs w-full">
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase text-muted-gold mb-1">Due Date</label>
+                <input type="date" id="dl-date-input" required class="bg-black/60 border border-gold/30 text-white p-2 rounded text-xs w-full">
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[10px] uppercase text-muted-gold mb-1">Estimate Size in Matches</label>
+                <select id="dl-size-select" class="bg-black/60 border border-gold/30 text-white p-2 rounded text-xs w-full">
+                  <option value="small:2">Small (2 matches)</option>
+                  <option value="medium:6" selected>Medium (6 matches)</option>
+                  <option value="large:12">Large (12 matches)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase text-muted-gold mb-1">Next Physical Action</label>
+                <input type="text" id="dl-action-input" placeholder="e.g. Open Jupyter notebook and load data" class="bg-black/60 border border-gold/30 text-white p-2 rounded text-xs w-full">
+              </div>
+            </div>
+            <div class="flex justify-end pt-1">
+              <button type="submit" class="btn-hextech-gold px-5 py-2 text-xs">Add Deadline</button>
+            </div>
+          </form>
+
+          <!-- Deadlines List -->
+          <div class="flex flex-col gap-3">
+            <span class="font-serif text-xs font-bold uppercase text-gold tracking-wider">Active Deadlines</span>
+            <div id="dl-deadlines-list" class="flex flex-col gap-3"></div>
           </div>
         </div>
       </div>

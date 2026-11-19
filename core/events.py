@@ -306,6 +306,46 @@ def rebuild_database(
                     ts,
                 ))
 
+            elif ev_type == "deadline_completed":
+                d_id = data.get("id")
+                if d_id:
+                    conn.execute("UPDATE deadlines SET is_done = 1 WHERE id = ?", (d_id,))
+
+            elif ev_type == "clash_started":
+                conn.execute("""
+                INSERT OR REPLACE INTO clashes (
+                    id, champion_id, deadline_id, start_date, end_date, is_active, is_victorious, created_at
+                ) VALUES (?, ?, ?, ?, ?, 1, 0, ?)
+                """, (
+                    data.get("id", ev_id),
+                    data.get("champion_id"),
+                    data.get("deadline_id"),
+                    data.get("start_date", ts[:10]),
+                    data.get("end_date"),
+                    ts,
+                ))
+
+            elif ev_type == "clash_finished":
+                c_id = data.get("id")
+                is_vic = 1 if data.get("is_victorious") else 0
+                if c_id:
+                    conn.execute("UPDATE clashes SET is_active = 0, is_victorious = ? WHERE id = ?", (is_vic, c_id))
+
+            elif ev_type == "checkup_completed":
+                conn.execute("""
+                INSERT OR REPLACE INTO checkups (
+                    id, week_start, worked_note, blocked_note, change_note, prev_change_helped, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    data.get("id", ev_id),
+                    data.get("week_start", ts[:10]),
+                    data.get("worked_note", ""),
+                    data.get("blocked_note", ""),
+                    data.get("change_note", ""),
+                    data.get("prev_change_helped", "yes"),
+                    ts,
+                ))
+
             # Mark processed
             conn.execute("""
             INSERT INTO processed_events (event_id, device, event_type, timestamp)

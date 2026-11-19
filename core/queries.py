@@ -16,6 +16,7 @@ from core.seasons import get_season_for_date
 from core.guards import is_in_prime_hours, is_champion_inactive_10d
 from core.vitality import check_overload_condition
 from core.stats import is_checkup_open
+from core.deadlines import get_active_clash_info, is_in_recovery_week, get_deadlines_summary
 
 
 def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
@@ -152,6 +153,16 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
         is_overloaded = False
 
     # 5. Champions Aggregation
+    active_clash = get_active_clash_info(db_path=db_path)
+    in_recovery = is_in_recovery_week(db_path=db_path)
+
+    # Busy days in current logical week
+    busy_days_this_week = 0
+    for b in busy_dates:
+        if week_start_logical <= b < (week_start_logical + timedelta(days=7)):
+            busy_days_this_week += 1
+    free_days_this_week = max(1, 7 - busy_days_this_week)
+
     champions_rows = conn.execute("""
     SELECT id, name, role, mode, is_benched, banked_section, weekly_goal, default_duration, color, icon, created_at, is_vitality, is_retired
     FROM champions
@@ -196,8 +207,14 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
                 pass
 
         # Calculate weekly streak for this champion
-        # Build weekly records
-        effective_goal = calculate_effective_weekly_goal(champ["weekly_goal"], 7)
+        is_clash = bool(active_clash and cid == active_clash["champion_id"])
+        is_frozen = bool(active_clash and not is_clash and not is_vitality and not is_benched)
+
+        effective_goal = calculate_effective_weekly_goal(
+            champ["weekly_goal"],
+            free_days=free_days_this_week,
+            is_clash_recovery=in_recovery
+        )
         # Collect weeks
         weekly_records = []
         if weeks_activity:
@@ -246,6 +263,8 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
             "mode": champ["mode"],
             "is_benched": is_benched,
             "is_vitality": is_vitality,
+            "is_clash": is_clash,
+            "is_frozen": is_frozen,
             "is_inactive_10d": is_inactive_10d,
             "banked_section": champ["banked_section"],
             "weekly_goal": champ["weekly_goal"],
@@ -317,6 +336,17 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
 
     visible_quests = tasks_data[:1] if low_decision_mode else tasks_data[:4]
 
+    # Sort champions: if Clash active, Clash champion first
+    if active_clash:
+        champions_data.sort(key=lambda c: (0 if c["id"] == active_clash["champion_id"] else (1 if not c["is_benched"] else 2)))
+
+    daily_focus_limit_hours = (
+        rules["limits"]["daily_focus_hours_limit_clash"]
+        if active_clash else rules["limits"]["daily_focus_hours_limit"]
+    )
+
+    deadlines_summary = get_deadlines_summary(db_path=db_path)
+
     conn.close()
 
     return {
@@ -328,6 +358,10 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
         "last_shutdown_note": last_shutdown_note,
         "pinned_checkup": pinned_checkup,
         "is_checkup_ready": is_checkup_open(),
+        "clash": active_clash,
+        "is_recovery_week": in_recovery,
+        "deadlines": deadlines_summary,
+        "busy_days": [d.isoformat() for d in sorted(busy_dates)],
         "season": {
             "number": current_season.season_number,
             "theme": current_season.theme,
@@ -356,8 +390,8 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
         },
         "focus": {
             "today_minutes": daily_focus_minutes_today,
-            "daily_limit_hours": rules["limits"]["daily_focus_hours_limit"],
-            "daily_limit_minutes": int(rules["limits"]["daily_focus_hours_limit"] * 60)
+            "daily_limit_hours": daily_focus_limit_hours,
+            "daily_limit_minutes": int(daily_focus_limit_hours * 60)
         },
         "active_champions_count": active_champions_count,
         "max_active_champions": rules["limits"]["max_active_champions"],

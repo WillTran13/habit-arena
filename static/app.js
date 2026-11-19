@@ -264,6 +264,29 @@ function renderApp() {
     }
   }
 
+  // Clash Banner & Recovery Week Banner (Section 4q)
+  const clashBanner = document.getElementById('clash-active-banner');
+  if (clashBanner) {
+    if (appState.clash) {
+      clashBanner.classList.remove('hidden');
+      const cName = document.getElementById('clash-champ-name');
+      const cTitle = document.getElementById('clash-deadline-title');
+      if (cName) cName.textContent = appState.clash.champion_name;
+      if (cTitle) cTitle.textContent = `${appState.clash.deadline_title} (Due ${appState.clash.end_date})`;
+    } else {
+      clashBanner.classList.add('hidden');
+    }
+  }
+
+  const recoveryBanner = document.getElementById('recovery-active-banner');
+  if (recoveryBanner) {
+    if (appState.is_recovery_week) {
+      recoveryBanner.classList.remove('hidden');
+    } else {
+      recoveryBanner.classList.add('hidden');
+    }
+  }
+
   // 5. Today Section & Landing Strip
   const todayPlayBtn = document.getElementById('today-play-btn');
   if (todayPlayBtn && appState.is_prime_hours) {
@@ -351,6 +374,8 @@ function renderChampionsGrid() {
     // Role badge & Inactivity badge
     const roleBadge = `<span class="badge-hextech text-[10px] uppercase font-bold tracking-wider">${champ.role}</span>`;
     const benchBadge = champ.is_benched ? `<span class="px-1.5 py-0.5 rounded text-[10px] border border-white/20 text-gray-400">BENCHED</span>` : '';
+    const clashBadge = champ.is_clash ? `<span class="badge-hextech text-[10px] uppercase font-bold text-gold border-gold animate-pulse">CLASH</span>` : '';
+    const frozenBadge = champ.is_frozen ? `<span class="px-1.5 py-0.5 rounded text-[10px] border border-cyan-500/40 text-cyan-300 bg-cyan-950/40">FROZEN</span>` : '';
     const inactivityBadge = champ.is_inactive_10d ? `<span class="px-1.5 py-0.5 rounded text-[10px] border border-cyan-500/40 text-cyan-300 bg-cyan-950/40" title="No matches for 10 days">Ready when you are</span>` : '';
 
     const goalPct = Math.min(100, Math.round((champ.wins_this_week / Math.max(1, champ.weekly_goal)) * 100));
@@ -382,6 +407,8 @@ function renderChampionsGrid() {
               <h3 class="font-serif font-bold text-base text-white hover:text-gold transition cursor-pointer" onclick="openSkillTreeModal('${champ.id}')">${champ.name}</h3>
               ${roleBadge}
               ${benchBadge}
+              ${clashBadge}
+              ${frozenBadge}
               ${inactivityBadge}
             </div>
             <p class="text-xs text-muted-gold">${champ.total_hours}h lifetime &bull; Mastery ${champ.mastery_level}</p>
@@ -1294,6 +1321,7 @@ function setupKeyboardShortcuts() {
       closeShutdownModal();
       closeStatsModal();
       closeCheckupModal();
+      closeDeadlinesModal();
       document.getElementById('energy-modal').classList.add('hidden');
     }
   });
@@ -1653,4 +1681,283 @@ async function commitWeeklyCheckup() {
   } catch (err) {
     console.error('Failed to submit weekly checkup:', err);
   }
+}
+
+// DEADLINES, BUSY DAYS & CLASH (Section 4q)
+function openDeadlinesModal() {
+  if (!appState) return;
+
+  // 1. Populate champion dropdown
+  const champSelect = document.getElementById('dl-champ-select');
+  if (champSelect && appState.champions) {
+    champSelect.innerHTML = '';
+    const active = appState.champions.filter(c => !c.is_retired && !c.is_vitality);
+    active.forEach(c => {
+      champSelect.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+    });
+  }
+
+  // 2. Set min date to today
+  const dateInput = document.getElementById('dl-date-input');
+  if (dateInput) {
+    const todayStr = new Date().toISOString().split('T')[0];
+    dateInput.min = todayStr;
+    const nextWeek = new Date();
+    nextWeek.setDate(nextWeek.getDate() + 7);
+    dateInput.value = nextWeek.toISOString().split('T')[0];
+  }
+
+  // 3. Render Busy Days Strip (Next 7 days)
+  renderBusyDaysStrip();
+
+  // 4. Render Deadlines List & Capacity
+  renderDeadlinesList();
+
+  document.getElementById('deadlines-modal').classList.remove('hidden');
+}
+
+function closeDeadlinesModal() {
+  document.getElementById('deadlines-modal').classList.add('hidden');
+}
+
+function renderBusyDaysStrip() {
+  const container = document.getElementById('dl-busy-days-strip');
+  if (!container || !appState) return;
+  container.innerHTML = '';
+
+  const today = new Date();
+  const busySet = new Set(appState.busy_days || []);
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    const dStr = d.toISOString().split('T')[0];
+    const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
+    const isBusy = busySet.has(dStr);
+
+    container.innerHTML += `
+      <button type="button" onclick="toggleBusyDay('${dStr}')" class="p-2 rounded border flex flex-col items-center gap-1 transition ${isBusy ? 'border-gold bg-gold/20 text-gold shadow-[0_0_8px_rgba(200,170,110,0.3)]' : 'border-white/10 hover:border-gold/40 bg-black/40 text-gray-400'}">
+        <span class="text-[10px] font-bold uppercase">${i === 0 ? 'Today' : dayName}</span>
+        <span class="text-xs font-mono">${d.getDate()}</span>
+        <span class="text-[9px] ${isBusy ? 'text-gold font-bold' : 'text-gray-500'}">${isBusy ? 'Busy' : 'Free'}</span>
+      </button>
+    `;
+  }
+}
+
+function renderDeadlinesList() {
+  const list = document.getElementById('dl-deadlines-list');
+  const capacityText = document.getElementById('dl-capacity-text');
+  if (!list || !appState) return;
+
+  const deadlines = appState.deadlines || [];
+  const activeDeadlines = deadlines.filter(d => !d.is_done);
+
+  // Capacity check
+  let totalHabitGoals = 0;
+  (appState.champions || []).forEach(c => {
+    if (!c.is_retired && !c.is_vitality && !c.is_benched) {
+      totalHabitGoals += (c.effective_weekly_goal || c.weekly_goal || 4);
+    }
+  });
+  let totalDeadlineNeeds = activeDeadlines.reduce((acc, d) => acc + (d.pace.matches_this_week || 0), 0);
+  let totalPlanned = totalHabitGoals + totalDeadlineNeeds;
+  let capacity = 10;
+
+  if (capacityText) {
+    capacityText.textContent = `${totalPlanned} planned / ${capacity} sustainable capacity (${totalHabitGoals} habits + ${totalDeadlineNeeds} deadlines)`;
+  }
+
+  list.innerHTML = '';
+  if (deadlines.length === 0) {
+    list.innerHTML = '<p class="text-xs text-muted italic">No deadlines set. Add a dated project quest above.</p>';
+    return;
+  }
+
+  deadlines.forEach(dl => {
+    const pace = dl.pace;
+    let paceBadgeClass = 'border-gold text-gold bg-gold/10';
+    if (pace.status === 'Ahead') paceBadgeClass = 'border-emerald-500/50 text-emerald-300 bg-emerald-500/10';
+    else if (pace.status === 'Behind') paceBadgeClass = 'border-orange-500/50 text-orange-300 bg-orange-500/10';
+    else if (pace.status === 'Done') paceBadgeClass = 'border-gray-500 text-gray-400 bg-black/40';
+
+    const canClash = !appState.clash && pace.days_remaining <= 14 && !dl.is_done;
+
+    list.innerHTML += `
+      <div class="card-hextech p-4 flex flex-col gap-3 ${dl.is_done ? 'opacity-50' : 'border-gold/30'}">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <span class="text-xl">${dl.champion_icon || '🎯'}</span>
+            <div>
+              <div class="flex items-center gap-2">
+                <h4 class="font-serif font-bold text-sm text-white ${dl.is_done ? 'line-through' : ''}">${dl.title}</h4>
+                <span class="badge-hextech text-[9px] uppercase">${dl.champion_name}</span>
+                <span class="px-1.5 py-0.5 rounded text-[9px] border ${paceBadgeClass} font-bold uppercase">${pace.status}</span>
+              </div>
+              <p class="text-xs text-muted-gold mt-0.5">Due: ${dl.due_date} (${pace.days_remaining} days left &bull; 1 buffer day kept)</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            ${!dl.is_done ? `
+              <button onclick="startWarmupForDeadline('${encodeURIComponent(dl.next_action)}', '${dl.champion_id}')" class="px-2.5 py-1 rounded border border-cyan-500/40 hover:border-cyan-400 text-cyan-300 text-[11px] transition" title="10-minute warm-up match counts for pace & streak">
+                🏃 10m Warm-up
+              </button>
+            ` : ''}
+            ${canClash ? `
+              <button onclick="startClashMode('${dl.id}', '${dl.champion_id}')" class="btn-hextech-gold px-3 py-1 text-[11px]" title="Clash: 14-day crunch sprint. +50 LP on victory!">
+                ⚔️ Start Clash
+              </button>
+            ` : ''}
+            ${!dl.is_done ? `
+              <button onclick="completeDeadline('${dl.id}')" class="px-2.5 py-1 rounded border border-white/20 hover:border-emerald-400 text-gray-300 hover:text-emerald-300 text-[11px] transition">
+                ✔ Done
+              </button>
+            ` : `
+              <span class="text-emerald-400 text-xs font-semibold">Completed</span>
+            `}
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs pt-2 border-t border-white/5 gap-2">
+          <div class="flex items-center gap-1.5 text-gray-300">
+            <span class="text-gold font-bold">Physical Step:</span>
+            <span>${dl.next_action || 'Open workspace and review task'}</span>
+          </div>
+          <span class="text-muted text-[11px] font-mono">${pace.status_message}</span>
+        </div>
+      </div>
+    `;
+  });
+}
+
+async function submitNewDeadline(e) {
+  e.preventDefault();
+  const champId = document.getElementById('dl-champ-select').value;
+  const title = document.getElementById('dl-title-input').value.trim();
+  const dueDate = document.getElementById('dl-date-input').value;
+  const sizeVal = document.getElementById('dl-size-select').value;
+  const [size, estimate] = sizeVal.split(':');
+  const nextAction = document.getElementById('dl-action-input').value.trim();
+
+  try {
+    const res = await fetch('/api/deadlines', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        champion_id: champId,
+        title: title,
+        due_date: dueDate,
+        size: size,
+        estimate_matches: parseInt(estimate, 10),
+        next_action: nextAction
+      })
+    });
+    const data = await res.json();
+    if (data.state) {
+      appState = data.state;
+      renderApp();
+      renderDeadlinesList();
+      document.getElementById('dl-title-input').value = '';
+      document.getElementById('dl-action-input').value = '';
+    }
+  } catch (err) {
+    console.error('Failed to add deadline:', err);
+  }
+}
+
+async function completeDeadline(dId) {
+  try {
+    const res = await fetch('/api/deadlines/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: dId })
+    });
+    const data = await res.json();
+    if (data.state) {
+      appState = data.state;
+      renderApp();
+      renderDeadlinesList();
+    }
+  } catch (err) {
+    console.error('Failed to complete deadline:', err);
+  }
+}
+
+async function toggleBusyDay(dateStr) {
+  try {
+    const res = await fetch('/api/busy-days/toggle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: dateStr, reason: 'Busy day' })
+    });
+    const data = await res.json();
+    if (data.state) {
+      appState = data.state;
+      renderApp();
+      renderBusyDaysStrip();
+      renderDeadlinesList();
+    }
+  } catch (err) {
+    console.error('Failed to toggle busy day:', err);
+  }
+}
+
+async function startClashMode(deadlineId, champId) {
+  const confirmed = confirm('Start Clash crunch mode for this deadline?\n\n• Max 14 days\n• Other champions frozen safely (no streak or rank risk)\n• Daily focus limit rises to 5 hours\n• Finishing on time awards a Clash Victory badge and +50 LP!');
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch('/api/clash/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deadline_id: deadlineId, champion_id: champId })
+    });
+    const data = await res.json();
+    if (data.state) {
+      appState = data.state;
+      renderApp();
+      closeDeadlinesModal();
+    }
+  } catch (err) {
+    console.error('Failed to start clash:', err);
+  }
+}
+
+async function finishActiveClash(isVictorious) {
+  if (!appState || !appState.clash) return;
+  const msg = isVictorious
+    ? 'Deliver deadline on time and claim Clash Victory (+50 LP)?\n\nStarts a 7-day Recovery Week with 2x Care Points.'
+    : 'End Clash mode? Other champions will unfreeze.';
+  if (!confirm(msg)) return;
+
+  try {
+    const res = await fetch('/api/clash/finish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        clash_id: appState.clash.id,
+        is_victorious: isVictorious
+      })
+    });
+    const data = await res.json();
+    if (data.state) {
+      appState = data.state;
+      renderApp();
+      if (isVictorious && typeof playSoundFx === 'function') {
+        playSoundFx('victory');
+      }
+    }
+  } catch (err) {
+    console.error('Failed to finish clash:', err);
+  }
+}
+
+function startWarmupForDeadline(actionEnc, champId) {
+  closeDeadlinesModal();
+  const nextAction = decodeURIComponent(actionEnc);
+  const champ = (appState && appState.champions) ? appState.champions.find(c => c.id === champId) : null;
+  selectedChampion = champ;
+  selectedTask = { title: nextAction, physical_action: nextAction };
+  confirmMatchEnergy('low');
 }
