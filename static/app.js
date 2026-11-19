@@ -1312,6 +1312,16 @@ function setupKeyboardShortcuts() {
     } else if (e.key.toLowerCase() === 'n') {
       e.preventDefault();
       openAddTaskModal();
+    } else if (e.key === 'ArrowRight') {
+      const storyModal = document.getElementById('story-modal');
+      if (storyModal && !storyModal.classList.contains('hidden')) {
+        nextStoryCard();
+      }
+    } else if (e.key === 'ArrowLeft') {
+      const storyModal = document.getElementById('story-modal');
+      if (storyModal && !storyModal.classList.contains('hidden')) {
+        prevStoryCard();
+      }
     } else if (e.key === 'Escape') {
       closeCodexModal();
       closeCreateChampionModal();
@@ -1322,6 +1332,8 @@ function setupKeyboardShortcuts() {
       closeStatsModal();
       closeCheckupModal();
       closeDeadlinesModal();
+      closeSeasonModal();
+      closeStoryModal();
       document.getElementById('energy-modal').classList.add('hidden');
     }
   });
@@ -1960,4 +1972,184 @@ function startWarmupForDeadline(actionEnc, champId) {
   selectedChampion = champ;
   selectedTask = { title: nextAction, physical_action: nextAction };
   confirmMatchEnergy('low');
+}
+
+// SEASONS, RECAPS & UNLOCKS (Section 4f & 4o)
+let currentUnlocksData = null;
+let currentStoryCards = [];
+let currentStoryIndex = 0;
+
+async function openSeasonModal() {
+  if (!appState) return;
+
+  const sBadge = document.getElementById('season-current-badge');
+  const sTitle = document.getElementById('season-theme-title');
+  const sDates = document.getElementById('season-dates-label');
+
+  if (sBadge && appState.season) {
+    sBadge.textContent = `Season ${appState.season.number}: ${appState.season.theme}`;
+  }
+  if (sTitle && appState.season) {
+    sTitle.textContent = `Theme Accent: ${appState.season.accent}`;
+  }
+  if (sDates && appState.season) {
+    sDates.textContent = `${appState.season.start_date} to ${appState.season.end_date} • 17 Weeks Pace`;
+  }
+
+  try {
+    const res = await fetch('/api/unlocks');
+    currentUnlocksData = await res.json();
+    renderMilestonesGrid();
+  } catch (err) {
+    console.error('Failed to fetch unlocks:', err);
+  }
+
+  document.getElementById('season-modal').classList.remove('hidden');
+}
+
+function closeSeasonModal() {
+  document.getElementById('season-modal').classList.add('hidden');
+}
+
+function renderMilestonesGrid() {
+  const container = document.getElementById('milestones-grid-container');
+  const hoursLabel = document.getElementById('milestones-lifetime-hours');
+  if (!container || !currentUnlocksData) return;
+
+  if (hoursLabel) {
+    hoursLabel.textContent = `${currentUnlocksData.lifetime_hours} Lifetime Focus Hours`;
+  }
+
+  container.innerHTML = '';
+  currentUnlocksData.milestones.forEach(m => {
+    container.innerHTML += `
+      <div class="card-hextech p-3 flex flex-col items-center text-center gap-2 ${m.unlocked ? 'border-gold bg-gold/10' : 'opacity-60 border-white/10'}">
+        <span class="text-2xl">${m.unlocked ? '💎' : '🔒'}</span>
+        <div>
+          <span class="font-serif font-bold text-xs ${m.unlocked ? 'text-gold' : 'text-gray-400'}">${m.title}</span>
+          <p class="text-[10px] text-muted">${m.hours} Hours Milestone</p>
+        </div>
+        <div class="w-full bg-black/60 rounded-full h-1.5 overflow-hidden border border-white/5">
+          <div class="bg-gold h-full transition-all" style="width: ${m.progress_pct}%;"></div>
+        </div>
+        <span class="text-[9px] ${m.unlocked ? 'text-emerald-400 font-bold' : 'text-gray-500'}">${m.unlocked ? 'UNLOCKED' : `${m.progress_pct}%`}</span>
+      </div>
+    `;
+  });
+}
+
+// FULLSCREEN STORY VIEWER (Section 4l Level 3 & 4)
+async function launchStoryRecap(type) {
+  try {
+    const url = type === 'season'
+      ? `/api/season/recap?season=${(appState && appState.season) ? appState.season.number : 1}&year=${new Date().getFullYear()}`
+      : `/api/year/wrapped?year=${new Date().getFullYear()}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    currentStoryCards = data.cards || [];
+    currentStoryIndex = 0;
+
+    const badge = document.getElementById('story-category-badge');
+    if (badge) {
+      badge.textContent = type === 'season'
+        ? `Season ${data.season_number}: ${data.theme} Recap`
+        : `${data.year} Year Wrapped`;
+    }
+
+    renderCurrentStoryCard();
+    closeSeasonModal();
+    document.getElementById('story-modal').classList.remove('hidden');
+    if (typeof playSoundFx === 'function') {
+      playSoundFx('victory');
+    }
+  } catch (err) {
+    console.error('Failed to launch story recap:', err);
+  }
+}
+
+function closeStoryModal() {
+  document.getElementById('story-modal').classList.add('hidden');
+}
+
+function renderCurrentStoryCard() {
+  if (!currentStoryCards || currentStoryCards.length === 0) return;
+  const card = currentStoryCards[currentStoryIndex];
+
+  // 1. Counter
+  const counterEl = document.getElementById('story-counter');
+  if (counterEl) {
+    counterEl.textContent = `Card ${currentStoryIndex + 1} of ${currentStoryCards.length}`;
+  }
+
+  // 2. Progress Bars
+  const barsContainer = document.getElementById('story-progress-bars');
+  if (barsContainer) {
+    barsContainer.innerHTML = '';
+    currentStoryCards.forEach((_, idx) => {
+      let barClass = 'bg-white/20';
+      if (idx === currentStoryIndex) barClass = 'bg-gold shadow-[0_0_8px_rgba(200,170,110,0.8)]';
+      else if (idx < currentStoryIndex) barClass = 'bg-emerald-400';
+      barsContainer.innerHTML += `<div class="flex-1 h-1 rounded-full ${barClass} transition-all duration-300"></div>`;
+    });
+  }
+
+  // 3. Card Content
+  const titleEl = document.getElementById('story-card-title');
+  const statEl = document.getElementById('story-card-stat');
+  const subEl = document.getElementById('story-card-subtitle');
+  const iconEl = document.getElementById('story-icon');
+
+  if (titleEl) titleEl.textContent = card.title;
+  if (statEl) statEl.textContent = card.stat;
+  if (subEl) subEl.textContent = card.subtitle;
+
+  const visualIcons = {
+    trophy: '🏆',
+    champion: '⚔️',
+    crest: '🛡️',
+    flame: '🔥',
+    tree: '🌳',
+    vitality: '🌱',
+    clock: '⚡',
+    summary: '✨',
+    books: '📚',
+    calendar: '📅',
+    journey: '🗺️',
+    apex: '👑',
+    seasons: '🌓',
+    banked: '📝',
+    style: '🏅',
+    goal: '🎯'
+  };
+
+  if (iconEl) {
+    iconEl.textContent = visualIcons[card.visual] || '✨';
+  }
+
+  // 4. Next Button Label
+  const nextBtn = document.getElementById('story-next-btn');
+  if (nextBtn) {
+    if (currentStoryIndex === currentStoryCards.length - 1) {
+      nextBtn.innerHTML = '<span>Finish Story</span><span>✨</span>';
+    } else {
+      nextBtn.innerHTML = '<span>Next Card</span><span>&rarr;</span>';
+    }
+  }
+}
+
+function nextStoryCard() {
+  if (currentStoryIndex < currentStoryCards.length - 1) {
+    currentStoryIndex++;
+    renderCurrentStoryCard();
+  } else {
+    closeStoryModal();
+  }
+}
+
+function prevStoryCard() {
+  if (currentStoryIndex > 0) {
+    currentStoryIndex--;
+    renderCurrentStoryCard();
+  }
 }

@@ -152,6 +152,22 @@ def init_db(db_path: Optional[str] = None) -> sqlite3.Connection:
             reason TEXT NOT NULL,
             created_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS season_snapshots (
+            id TEXT PRIMARY KEY,
+            season_number INTEGER NOT NULL,
+            year INTEGER NOT NULL,
+            theme TEXT NOT NULL,
+            snapshot_data TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS year_snapshots (
+            id TEXT PRIMARY KEY,
+            year INTEGER NOT NULL,
+            snapshot_data TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
         """)
 
     return conn

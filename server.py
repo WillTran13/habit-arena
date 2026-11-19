@@ -29,6 +29,7 @@ from core.banked import export_match_to_banked
 from core.vitality import log_care_action, accept_overload_rest_day
 from core.stats import compute_stats_summary, compute_weekly_recap, submit_checkup
 from core.deadlines import get_deadlines_summary, toggle_busy_day, start_clash, finish_clash
+from core.seasons import generate_season_recap, generate_year_wrapped, get_unlocks_status, check_and_apply_season_transition
 
 STATIC_DIR = ROOT_DIR / "static"
 
@@ -60,6 +61,17 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json_response(compute_weekly_recap())
         elif path == "/api/deadlines":
             self.send_json_response({"deadlines": get_deadlines_summary()})
+        elif path == "/api/season/recap":
+            qs = urllib.parse.parse_qs(parsed.query)
+            s_num = int(qs.get("season", [1])[0])
+            yr = int(qs.get("year", [datetime.now().year])[0])
+            self.send_json_response(generate_season_recap(s_num, yr))
+        elif path == "/api/year/wrapped":
+            qs = urllib.parse.parse_qs(parsed.query)
+            yr = int(qs.get("year", [datetime.now().year])[0])
+            self.send_json_response(generate_year_wrapped(yr))
+        elif path == "/api/unlocks":
+            self.send_json_response(get_unlocks_status())
         else:
             # Fallback to index.html for SPA routing
             if path == "/" or not (STATIC_DIR / path.lstrip("/")).exists():
@@ -107,6 +119,10 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_start_clash(body)
         elif path == "/api/clash/finish":
             self.handle_finish_clash(body)
+        elif path == "/api/season/transition":
+            res = check_and_apply_season_transition()
+            res["state"] = get_current_app_state()
+            self.send_json_response(res)
         else:
             self.send_error(404, "Endpoint not found")
 
@@ -505,6 +521,12 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
 
 def run_server(port: int = 8080):
     handler = HabitArenaHandler
+    # Check season transition on launch (Section 4f)
+    try:
+        check_and_apply_season_transition()
+    except Exception as e:
+        print(f"Season check notice: {e}")
+
     # Enable address reuse
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(("", port), handler) as httpd:
