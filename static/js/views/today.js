@@ -1,7 +1,7 @@
 // Today: the task ledger first, the game board beside it (section 4e).
 import { html, raw, t, store, esc, hours, longDate, weekdayName, shortDate } from "../core.js";
 import { crest, flame, shieldPips, marks } from "../art.js";
-import { ic, rosterRow, questRow, champById, champDot, notice, paceStatus, activeChampions, daysLeftText, streakTip, bestText, paceMessage } from "../components.js";
+import { ic, rosterRow, questRow, champById, champDot, notice, paceStatus, activeChampions, daysLeftText, streakTip, bestText, paceMessage, actionRow } from "../components.js";
 
 const CARE = [
   ["workout_or_run", "run"], ["meal_outside_people", "people"], ["sleep_in_window", "moon"],
@@ -41,6 +41,7 @@ export function renderToday() {
           ${vitalitySection(s)}
           ${focusSection(s)}
           ${deadlineSection(s)}
+          ${logSection(s)}
         </div></div>
       </aside>
     </div>
@@ -286,5 +287,16 @@ function deadlineSection(s) {
       <div class="row" style="justify-content:space-between"><span class="t">${d.title}</span>${paceStatus(d.pace)}</div>
       <div class="s">${daysLeftText(d.pace.days_remaining)}. ${paceMessage(d.pace)}</div>
     </div>`)}
+  </section>`;
+}
+
+function logSection(s) {
+  const list = s.today_actions || [];
+  const shown = list.slice(0, 5);
+  return html`
+  <section class="board-sec" aria-label="${t("log.title")}">
+    <div class="board-label"><span>${t("log.title")}</span>
+      ${list.length > 5 ? html`<button class="btn btn-ghost sm" data-action="open-log">${t("log.all", { n: list.length })}</button>` : html`<span class="faint" style="font-weight:400"><kbd>⌘Z</kbd></span>`}</div>
+    ${shown.length ? html`<div class="log-list">${shown.map(actionRow)}</div>` : html`<p class="hint">${t("log.empty")}</p>`}
   </section>`;
 }

@@ -161,5 +161,35 @@ class TestUndoEngine(UndoCase):
         self.assertTrue(actions[0]["undone"])
 
 
+class TestTodaysLog(UndoCase):
+    """U3: today's log lists actions newest first, with names, from every device."""
+
+    def test_phone_match_shows_the_champion_name_and_undo_removes_it(self):
+        start = datetime.now(timezone.utc) - timedelta(minutes=30)
+        self.add("match_started", {"id": "m_phone", "champion_id": "c1", "start_time": start.isoformat(),
+                                   "planned_duration_minutes": 25}, device="iphone")
+        fin = self.add("match_finished", {"start_id": "m_phone", "champion_id": "c1",
+                                          "start_time": start.isoformat(), "duration_minutes": 25,
+                                          "outcome": "progress"}, device="iphone")
+        self.rebuild()
+        log = today_actions(init_db(self.db))
+        self.assertEqual(log[0]["kind"], "match")
+        self.assertEqual(log[0]["vars"]["champion"], "Deep Learning")
+        self.assertEqual(log[0]["device"], "iphone")
+        self.undo(fin["event_id"])
+        conn = self.rebuild()
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM matches").fetchone()[0], 0)
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM active_matches").fetchone()[0], 0)
+        conn.close()
+
+    def test_undone_actions_stay_in_the_log(self):
+        a1 = self.act("care", [("care_action_logged", {"action_type": "workout_or_run"})], type="workout_or_run")
+        a2 = self.act("shutdown_note", [("shutdown_note_saved", {"note": "Open the notebook"})])
+        self.undo(a1)
+        log = today_actions(init_db(self.db))
+        self.assertEqual([a["id"] for a in log], [a2, a1])      # newest first
+        self.assertEqual([a["undone"] for a in log], [False, True])
+
+
 if __name__ == "__main__":
     unittest.main()

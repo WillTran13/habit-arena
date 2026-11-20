@@ -159,6 +159,18 @@ export function actionLabel(a) {
   return label === key ? t("undo.labels.other") : label;
 }
 
+// One line of today's log: time, what happened, and Undo or Redo.
+export function actionRow(a) {
+  const label = actionLabel(a);
+  return html`<div class="log-row${a.undone ? " undone" : ""}">
+    <span class="log-time num">${a.time}</span>
+    <span class="log-label"><span class="l">${label}</span>${a.device && a.device !== "mac" ? html`<span class="chip">${t("log.iphone")}</span>` : ""}</span>
+    ${a.undone
+      ? html`<button class="btn btn-ghost sm" data-action="redo-action" data-id="${a.id}" aria-label="${t("common.redo")}: ${label}">${t("common.redo")}</button>`
+      : html`<button class="btn btn-ghost sm" data-action="undo-action" data-id="${a.id}" aria-label="${t("common.undo")}: ${label}">${ic("undo", "sm")}${t("common.undo")}</button>`}
+  </div>`;
+}
+
 export function daysLeftText(n) {
   if (n === 0) return t("deadlines.due_today");
   if (n < 0) return t("deadlines.late", { n: -n });

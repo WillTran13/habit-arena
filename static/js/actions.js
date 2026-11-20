@@ -58,6 +58,7 @@ export async function redoAction(id = null) {
 undoHooks.undo = (id) => attempt(() => undoAction(id));
 
 export const actions = {
+  "open-log": (el) => openOverlay({ type: "log", returnFocus: el }),
   "undo-last": () => undoAction(),
   "redo-last": () => redoAction(),
   "undo-action": (el) => undoAction(el.dataset.id),

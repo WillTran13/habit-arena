@@ -18,7 +18,7 @@ cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
 The browser opens **`http://localhost:8080`**. The first start after Revision 2 rebuilds the database from your event log; nothing is lost.
 
 ```bash
-./run.sh test     # run all 80 automated tests (they never touch your real data)
+./run.sh test     # run all 92 automated tests (they never touch your real data)
 ./run.sh --lan    # let your iPhone on the same Wi-Fi open the app (NFC tags, browser)
 python3 menubar.py   # terminal quick launcher (start ./run.sh first)
 ```
@@ -28,6 +28,7 @@ python3 menubar.py   # terminal quick launcher (start ./run.sh first)
 ## Highlights
 
 - **Anti-Discouragement Core:** No LP loss, weekly streak primacy (the current week never breaks a streak), 3 automatic shields, neutral copy without guilt words.
+- **Undo anything you logged today:** an Undo button on every message, ⌘Z / ⇧⌘Z, and Today's log. The event log is never edited; points fix themselves.
 - **One LP ledger:** every LP and CP point is computed from the event log with the rules as they were at that time, so the Mac and the iPhone always agree.
 - **70/30 Vitality Split:** Progress balanced with self-care; 60 CP daily cap, overload card, and Balanced Week bonuses.
 - **Arcane Hextech interface (Revision 2):** dark art deco, Piltover gold, hextech blue for live energy, bundled Cinzel + Inter fonts, works offline, keyboard-first (Space, N, ⌘K, ?), phone-size layout, reduce motion.

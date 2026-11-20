@@ -75,7 +75,7 @@ export function renderSettings() {
     </section>
 
     <section class="set-group"><h2>${t("keys.title")}</h2>
-      <div class="keys">${[["Space", t("keys.space")], ["N", t("keys.n")], ["⌘K", t("keys.k")], ["?", t("keys.q")], ["1–5", t("keys.digits")], ["Esc", t("keys.esc")], ["← →", t("keys.arrows")], ["G then T/C/D/S", t("keys.g")]].map(([k, d]) => html`<div><kbd>${k}</kbd><span>${d}</span></div>`)}</div>
+      <div class="keys">${[["Space", t("keys.space")], ["N", t("keys.n")], ["⌘K", t("keys.k")], ["⌘Z", t("keys.undo")], ["⇧⌘Z", t("keys.redo")], ["?", t("keys.q")], ["1–5", t("keys.digits")], ["Esc", t("keys.esc")], ["← →", t("keys.arrows")], ["G then T/C/D/S", t("keys.g")]].map(([k, d]) => html`<div><kbd>${k}</kbd><span>${d}</span></div>`)}</div>
     </section>
 
     <p class="hint" style="margin-top:34px">${t("settings.version")} · ${t("settings.timezone", { h: "04" })}</p>

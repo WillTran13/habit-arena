@@ -3,11 +3,11 @@
 import { html, raw, t, tObj, store, esc, $, $$, get, post, attempt, toast, chime, clock, hooks, matchElapsed, shortDate, reduceMotion, dayDiff, addDays, captureFields, restoreFields } from "./core.js";
 import { icon, CHAMPION_ICONS } from "./icons.js";
 import { crest, crestMask, marks, flame, dial, dialCircumference, rays } from "./art.js";
-import { ic, champById, activeChampions, champDot } from "./components.js";
+import { ic, champById, activeChampions, champDot, actionRow } from "./components.js";
 import { bars, mountCharts } from "./charts.js";
 
 const STATE = { current: null };
-const LIVE = new Set(["arena"]);           // re-render when app state changes
+const LIVE = new Set(["arena", "log"]);           // re-render when app state changes
 export const COLORS = [
   ["#3987E5", "Lapis"], ["#D95926", "Copper"], ["#199E70", "Jade"], ["#C98500", "Saffron"],
   ["#D55181", "Rose"], ["#0CA30C", "Fern"], ["#9085E9", "Violet"], ["#E66767", "Coral"],
@@ -586,6 +586,13 @@ export function storyStep(d) {
   if (i !== o.index) updateOverlay({ index: i });
 }
 
+function renderLog() {
+  const list = store.state.today_actions || [];
+  const body = html`<p class="hint" style="margin-bottom:12px">${t("log.hint")}</p>
+    ${list.length ? html`<div class="log-list">${list.map(actionRow)}</div>` : html`<p class="muted">${t("log.empty")}</p>`}`;
+  return modal(t("log.title"), body);
+}
+
 function renderMore() {
   const links = [["season", "season"], ["codex", "codex"], ["settings", "settings"]];
   return html`<div class="scrim sheet-scrim" data-action="scrim-close"><nav class="sheet" aria-label="${t("nav.more")}">
@@ -596,6 +603,7 @@ function renderMore() {
 
 const RENDER = {
   more: renderMore,
+  log: renderLog,
   start: renderStart, arena: renderArena, outcome: renderOutcome, victory: renderVictory, recall: renderRecall,
   capture: renderCapture, "champion-form": renderChampionForm, "quest-form": renderQuestForm, "deadline-form": renderDeadlineForm,
   "node-form": renderNodeForm, "busy-form": renderBusyForm, confirm: renderConfirm, propose: renderPropose,

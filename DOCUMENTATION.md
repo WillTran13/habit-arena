@@ -2,12 +2,13 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 2 (November 19, 2026): new interface, one LP ledger, 80/80 tests passing  
+> **Status:** Revision 3 in progress (November 20, 2026): Undo done; day-by-day work schedule next. 92/92 tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
 
 ## Table of Contents
+- [Revision 3: Undo and the Day-by-Day Schedule](#revision-3-undo-and-the-day-by-day-schedule)
 0. [Revision 2: What Changed and Why](#0-revision-2-what-changed-and-why)
 1. [Project Overview & Philosophy](#1-project-overview--philosophy)
 2. [Absolute File Paths](#2-absolute-file-paths)
@@ -17,6 +18,59 @@
 6. [iPhone & iCloud Sync (Section 4n)](#6-iphone--icloud-sync-section-4n)
 7. [How to Run the Application](#7-how-to-run-the-application)
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
+
+---
+
+## Revision 3: Undo and the Day-by-Day Schedule
+
+*Built in chunks, November 20, 2026. Each chunk is one commit on the `revision-2` branch.*
+
+| Chunk | What | Status |
+| :-- | :-- | :-- |
+| U1 | Undo engine: actions, undo and redo events, replay | Done |
+| U2 | Undo button on messages, ⌘Z and ⇧⌘Z, "Undo this match" | Done |
+| U3 | Today's log, Codex (Quick Start), docs, tests | Done |
+| S1 | Work schedule per day (AM, PM, Full day, Off) | Next |
+| S2 | Healthy-week check and suggested plan | Planned |
+| S3 | Week editor, Today, Weekly Checkup, Codex | Planned |
+
+### R3.1 Undo: how it works
+
+**In one sentence:** every logging click is one *action*; Undo adds an "undone" line to the event log, and the app rebuilds everything as if that action never happened.
+
+- **Actions.** A click can write several events. The Weekly Checkup, for example, writes CP, goal changes, the plan, and settings. All events from one click share an `action_id`. One more event, `action_logged`, names the action (kind and details such as the quest title), so today's log can show it.
+- **Undo and redo.** Undo appends `action_undone`; Redo appends `action_restored`. The log is append-only, so nothing is ever deleted.
+- **Replay.** On each rebuild, the app reads the undo and redo lines and finds the events to skip. When that set changes, it empties the tables the log fills and replays the whole log without the skipped events. Points, streaks, ranks, and stats then recompute. On 11 weeks of demo data (285 events) this takes about 0.07 seconds. Season snapshots and the last sync time are kept, because they are not built from the log.
+- **Matches.** Undoing a finished match also skips its start, so the whole match disappears and no timer comes back.
+- **iPhone.** A phone event has no `action_id`; it is its own action. It shows in today's log with an "iPhone" tag and can be undone from the Mac.
+- **Limits.** Only actions from today's logical day (since 04:00) can be undone. Settings, starting a match, and creating a Champion are not actions: change them directly, use End match, or retire the Champion.
+
+### R3.2 Undo: where you use it
+
+| Place | What it does |
+| :-- | :-- |
+| Message after a click | An **Undo** button for 7 seconds. After Undo, the message says "Undone: …" with **Redo**. |
+| ⌘Z / ⇧⌘Z | Undo your newest action today / bring back the last one you undid. Inside a text field, ⌘Z stays the normal text undo. |
+| Victory screen | **Undo this match**, for a wrong outcome or a match logged by mistake. |
+| Today → Today's log | The 5 newest actions with Undo or Redo; **All N** opens the full list for today. |
+
+### R3.3 Undo: files and API
+
+- `core/events.py`: `user_action()` groups events; `compute_voided()` finds what to skip; the replay in `rebuild_database()`.
+- `core/undo.py`: `today_actions()`, `undo_action()`, `redo_action()`.
+- `core/database.py`: the `actions` table; schema version 3 (the first start rebuilds once).
+- `server.py`: `ACTION_KINDS` says which requests are actions; `POST /api/actions/undo` and `POST /api/actions/redo` (no `action_id` means the newest, like ⌘Z); the app state has `today_actions`.
+- `static/js`: Undo on messages (`core.js`), labels (`components.js`, `undo.labels` in `en.json`), ⌘Z (`main.js`), today's log (`views/today.js`, `overlays.js`).
+- Tests: `tests/test_undo.py` (engine, phone events, today only, redo order, append-only log) and `TestUndoOverHttp` in `tests/test_api_flow.py`.
+
+### R3.4 Work schedule (chunks S1–S3, next)
+
+Agreed with Will on November 20, 2026:
+- Each day is **AM** (07:30–16:00), **PM** (15:00–23:30), **Full day** (07:30–23:30), or **Off**. Times can be edited for any single day.
+- You enter a week at a time and can edit it later.
+- A healthy week means: **enough sleep** (7.5 hours between bedtime and waking), **no short nights** (a late shift followed by an early one), and **one rest day** with no matches.
+- When a week looks unhealthy, the app **suggests** changes; nothing changes until you tap Apply.
+- Sleep math uses **1 hour** from waking up to the start of a shift, and a **1-hour** wind-down target after a late shift (both editable). "Slept in my window" (+15 CP) will use the bedtime from your schedule, so it rewards going to sleep on time.
 
 ---
 
@@ -78,7 +132,7 @@ Smaller fixes: prime hours are your own window per shift (spec 4e.6 and 4e "Prim
 
 **Other overlays.** Capture (⌘K) shows where the quest will go before you press Enter. Forms for quests, Champions, deadlines, skill nodes, busy days. The 4-step Weekly Checkup (Look, Reflect, Plan, Commit) with a live capacity check and suggestions you can apply. Season Recap (8 cards) and Year Wrapped (12 cards) with the roster plan and next year's goal.
 
-**Keyboard.** Space start match · N add quest · ⌘K capture · ? Codex · 1–5 start a match on that Champion · Esc close · ← → recap cards · G then T, C, D, or S to jump to Today, Champions, Deadlines, Stats.
+**Keyboard.** Space start match · N add quest · ⌘K capture · ⌘Z undo · ⇧⌘Z redo · ? Codex · 1–5 start a match on that Champion · Esc close · ← → recap cards · G then T, C, D, or S to jump to Today, Champions, Deadlines, Stats.
 
 **Quality.** Visible keyboard focus. Reduce motion (a setting, and it also follows the Mac setting). Chart colors checked for color-blind readers; numbers never rely on color alone. Typed text survives the 20-second auto-refresh (the refresh picks up iPhone events and day changes). Works from a wide Mac window down to phone width (a bottom tab bar with a More sheet). Server errors arrive with a code, and the wording comes from `en.json`.
 
@@ -96,7 +150,7 @@ Smaller fixes: prime hours are your own window per shift (spec 4e.6 and 4e "Prim
 
 ### 0.6 How it was checked
 
-- 80 automated tests pass (`./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
+- 80 automated tests passed at the end of Revision 2 (92 after Revision 3's Undo; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
 - A headless browser ran every screen and overlay at 1440×900 and 390×844 (phone size) on 11 weeks of demo data: start → arena → outcome → victory with a promotion → recall; capture; every form; Weekly Checkup; Clash start and finish; recap stories; keyboard shortcuts; auto-refresh while typing. No console errors.
 
 ### 0.7 Front-end files (new)
@@ -297,7 +351,7 @@ static/
 │   ├── README.md               # Apple Shortcuts recipes and Siri triggers
 │   └── generate_shortcuts.py   # Shortcut definitions and test simulation
 ├── static/                     # (R2) The interface: see section 0.7
-├── tests/                      # 25 test files, 80 tests; _sandbox.py keeps real data safe
+├── tests/                      # 26 test files, 92 tests; _sandbox.py keeps real data safe
 ├── menubar.py                  # Terminal quick launcher
 ├── run.sh                      # Start the app, or run the tests
 ├── server.py                   # HTTP server and API
@@ -373,7 +427,7 @@ The server starts at **`http://localhost:8080`** and the browser opens. The firs
 
 Other forms:
 ```bash
-./run.sh test     # run the 80 automated tests
+./run.sh test     # run the 92 automated tests
 ./run.sh --lan    # also allow your iPhone on the same Wi-Fi
 ```
 
@@ -394,7 +448,7 @@ Shows the weekly streak, the running match, and lets you start or finish a match
 
 ## 8. Automated Test Suite & Verification
 
-25 test files cover the formulas, boundaries, the ledger, and end-to-end flows. Every run uses a temporary data folder and UTC time (`tests/_sandbox.py`), so tests never touch your real events.
+26 test files cover the formulas, boundaries, the ledger, and end-to-end flows. Every run uses a temporary data folder and UTC time (`tests/_sandbox.py`), so tests never touch your real events.
 
 ```bash
 cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
@@ -403,9 +457,9 @@ cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
 
 **Output:**
 ```text
-Ran 80 tests
+Ran 92 tests
 
 OK
 ```
 
-Revision 2 test additions: `tests/test_revision_engine.py` (local day boundary, open week, ledger caps and bonuses, Balanced Week timing, CP cap, season carry-over and placements, settings that never rewrite the past, deadline match counting, quick capture, iPhone pull) and `tests/test_api_flow.py` (start, finish, cancel, and victory over HTTP).
+Revision 2 test additions: `tests/test_revision_engine.py` (local day boundary, open week, ledger caps and bonuses, Balanced Week timing, CP cap, season carry-over and placements, settings that never rewrite the past, deadline match counting, quick capture, iPhone pull) and `tests/test_api_flow.py` (start, finish, cancel, and victory over HTTP). Revision 3 adds `tests/test_undo.py` and the HTTP undo tests.

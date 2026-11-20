@@ -749,7 +749,9 @@
           "Press Start match (or Space). The default match is {match_default} minutes.",
           "Work until the ring closes. A match of {min_win} minutes or more is a win.",
           "Tap one outcome: Shipped, Progress, or Stuck.",
-          "Your LP counts up, marks fill, and your weekly streak grows. Take the {recall}-minute Recall break."
+          "Your LP counts up, marks fill, and your weekly streak grows. Take the {recall}-minute Recall break.",
+          "Logged something by mistake? Press Undo on the message, or press Cmd+Z. Shift+Cmd+Z brings it back.",
+          "Today's log on the Today screen lists every action since {day_start}, also from your iPhone. Undo or redo any of them. Points, streaks, and stats fix themselves; nothing is deleted from your event log."
         ],
         "numbers": [
           {
@@ -763,6 +765,10 @@
           {
             "item": "Recall break",
             "value": "{recall} minutes"
+          },
+          {
+            "item": "Undo",
+            "value": "Cmd+Z, today since {day_start}"
           }
         ],
         "example": "Start a match on Deep Learning, finish question 1, tap Shipped: +{lp_shipped} LP, +{first_win} LP for the first win today.",
@@ -1253,7 +1259,9 @@
     "digits": "Start match on Champion 1 to 5",
     "esc": "Close",
     "arrows": "Next and previous recap card",
-    "g": "Go to: T Today, C Champions, D Deadlines, S Stats"
+    "g": "Go to: T Today, C Champions, D Deadlines, S Stats",
+    "undo": "Undo your last action today",
+    "redo": "Redo"
   },
   "errors": {
     "sync_failed": "Can't reach iCloud. Your data is safe on this Mac. We'll sync later.",
@@ -1339,7 +1347,7 @@
     "redone": "Back: {label}",
     "undo_match": "Undo this match",
     "labels": {
-      "care": "{what} logged",
+      "care": "Care: {what}",
       "match": "{champion} match: {outcome}",
       "quest_added": "Quest added: {title}",
       "quest_edited": "Quest edited: {title}",
@@ -1368,5 +1376,13 @@
       "champion_activated": "{name} activated",
       "other": "Action"
     }
+  },
+  "log": {
+    "title": "Today's log",
+    "empty": "Nothing logged today yet.",
+    "all": "All {n}",
+    "hint": "Undo works on anything you logged today (since 04:00), on this Mac or your iPhone.",
+    "iphone": "iPhone",
+    "undone": "Undone"
   }
 }
