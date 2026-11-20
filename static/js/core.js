@@ -58,7 +58,9 @@ export async function post(path, body = {}) {
     res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   } catch { throw new ApiError(t("common.offline"), "offline"); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.success === false) throw new ApiError(errorText(data), data.code);
+  if (!res.ok || data.success === false) { store.pendingUndo = null; throw new ApiError(errorText(data), data.code); }
+  // A logging click returns its action; the toast that follows offers Undo.
+  store.pendingUndo = data.action ? { action: data.action, at: Date.now() } : null;
   if (data.state) setState(data.state);
   return data;
 }
@@ -68,9 +70,16 @@ export async function attempt(fn) {
 }
 
 // ── Toasts ─────────────────────────────────────────────────────────────
-export function toast(message, { error = false, action = null, timeout = 3800 } = {}) {
+export const undoHooks = { undo: null };
+export function toast(message, { error = false, action = null, timeout = 3800, undo = true } = {}) {
   const root = $("#toasts");
   if (!root) return;
+  const pending = store.pendingUndo;
+  store.pendingUndo = null;
+  if (!error && undo && !action && pending && Date.now() - pending.at < 2500 && undoHooks.undo) {
+    action = { label: t("common.undo"), run: () => undoHooks.undo(pending.action.id) };
+    timeout = Math.max(timeout, 7000);
+  }
   const el = document.createElement("div");
   el.className = "toast" + (error ? " err" : "");
   el.setAttribute("role", error ? "alert" : "status");

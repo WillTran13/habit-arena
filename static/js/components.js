@@ -1,5 +1,5 @@
 // Shared UI pieces used by several screens.
-import { html, raw, t, store, dueLabel, esc } from "./core.js";
+import { html, raw, t, store, dueLabel, esc, shortDate } from "./core.js";
 import { icon } from "./icons.js";
 import { crest, marks, flame } from "./art.js";
 
@@ -143,6 +143,20 @@ export function paceMessage(pace) {
   if (pace.status === "Done") return t("deadlines.done");
   const n = pace.matches_this_week || 0;
   return n === 0 ? t("deadlines.week_done") : n === 1 ? t("deadlines.week_one") : t("deadlines.week_n", { n });
+}
+
+// "Workout or run logged", "Reading match: Shipped" — from the action's kind and details.
+export function actionLabel(a) {
+  if (!a) return "";
+  const v = { ...(a.vars || {}) };
+  if (a.kind === "care") v.what = t(`care_actions.${v.type || "recall_break_finished"}`);
+  if (v.outcome) v.outcome = t(`outcomes.${v.outcome}`);
+  if (v.state) v.state = t(`tree.${v.state}`);
+  if (v.date) v.date = shortDate(v.date);
+  for (const k of ["title", "name", "champion"]) if (v[k] === undefined) v[k] = "";
+  const key = `undo.labels.${a.kind}`;
+  const label = t(key, v);
+  return label === key ? t("undo.labels.other") : label;
 }
 
 export function daysLeftText(n) {

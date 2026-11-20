@@ -1,7 +1,7 @@
 // Every button (data-action), form (data-submit), and control change
 // (data-change / data-input) in the app is handled here.
-import { store, get, post, attempt, t, toast, chime, hooks, navigate, matchElapsed, $, $$ } from "./core.js";
-import { activeChampions, champById } from "./components.js";
+import { store, get, post, attempt, t, toast, chime, hooks, navigate, matchElapsed, $, $$, undoHooks } from "./core.js";
+import { activeChampions, champById, actionLabel } from "./components.js";
 import { openOverlay, closeOverlay, updateOverlay, currentOverlay, renderOverlay, finishVictory, storyStep } from "./overlays.js";
 
 const MIN = () => store.rules?.match?.min_win_minutes || 10;
@@ -40,7 +40,34 @@ async function beginMatch({ warmup, energy }) {
   if (res) openOverlay({ type: "arena" });
 }
 
+// ── Undo and redo (today's actions) ─────────────────────────────────────
+export async function undoAction(id = null) {
+  const res = await post("/api/actions/undo", id ? { action_id: id } : {});
+  const a = res.action;
+  toast(t("undo.undone", { label: actionLabel(a) }), { undo: false, timeout: 7000,
+    action: { label: t("common.redo"), run: () => attempt(() => redoAction(a.id)) } });
+  await hooks.reload();
+  return a;
+}
+export async function redoAction(id = null) {
+  const res = await post("/api/actions/redo", id ? { action_id: id } : {});
+  toast(t("undo.redone", { label: actionLabel(res.action) }), { undo: false });
+  await hooks.reload();
+  return res.action;
+}
+undoHooks.undo = (id) => attempt(() => undoAction(id));
+
 export const actions = {
+  "undo-last": () => undoAction(),
+  "redo-last": () => redoAction(),
+  "undo-action": (el) => undoAction(el.dataset.id),
+  "redo-action": (el) => redoAction(el.dataset.id),
+  "undo-match": async () => {
+    const o = currentOverlay();
+    const id = o && o.actionId;
+    closeOverlay();
+    if (id) await undoAction(id);
+  },
   "start-match": startMatch,
   "start-pick": (el) => updateOverlay({ champion: el.dataset.champion, task: null, deadline: null }),
   "start-energy": async (el) => {
@@ -101,7 +128,7 @@ export const actions = {
     if (el.classList.contains("check")) el.setAttribute("aria-checked", "true");
     await post("/api/tasks/complete", { id });
     if (currentOverlay()?.type === "quest-form") closeOverlay();
-    toast(t("quests.done"), { action: { label: t("common.undo"), run: () => attempt(() => post("/api/tasks/reopen", { id })) } });
+    toast(t("quests.done"));
   },
   "make-main": async (el) => { await post("/api/tasks/main", { id: el.dataset.id }); toast(t("quests.main_set")); },
   "archive-quest": async (el) => {
@@ -355,7 +382,7 @@ export const submits = {
     const res = await post("/api/matches/finish", {
       outcome: o.outcome, note: data.note || "", blocker_note: data.blocker_note || "", complete_task: data.complete_task === "1",
     });
-    if (res && res.victory) openOverlay({ type: "victory", victory: res.victory, final: false });
+    if (res && res.victory) openOverlay({ type: "victory", victory: res.victory, final: false, actionId: res.action?.id });
     else closeOverlay();
   },
   capture: async (form, data) => {

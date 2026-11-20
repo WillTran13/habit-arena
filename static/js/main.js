@@ -175,6 +175,13 @@ function onKey(e) {
   const tag = (e.target.tagName || "").toUpperCase();
   const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(tag) || e.target.isContentEditable;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); actions["open-capture"](); return; }
+  // Cmd+Z undoes your last action today; Shift+Cmd+Z brings it back.
+  // Inside a text field, the browser's own text undo keeps working.
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "z" && !typing && !overlayOpen()) {
+    e.preventDefault();
+    attempt(() => actions[e.shiftKey ? "redo-last" : "undo-last"]());
+    return;
+  }
   if (e.key === "Escape") { if (overlays.escape()) e.preventDefault(); return; }
   if (overlays.key(e, typing)) return;
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;

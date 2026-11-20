@@ -130,7 +130,8 @@
     "saved": "Saved",
     "offline": "Can't reach the app server. Start it with ./run.sh. Your data is safe.",
     "error": "Something went wrong. Your progress is saved.",
-    "keyboard": "Keyboard"
+    "keyboard": "Keyboard",
+    "redo": "Redo"
   },
   "home": {
     "title": "Today",
@@ -1332,5 +1333,40 @@
     "care": "+{cp} CP. {action}.",
     "match_started": "Match started. {min} minutes.",
     "undo": "Undo"
+  },
+  "undo": {
+    "undone": "Undone: {label}",
+    "redone": "Back: {label}",
+    "undo_match": "Undo this match",
+    "labels": {
+      "care": "{what} logged",
+      "match": "{champion} match: {outcome}",
+      "quest_added": "Quest added: {title}",
+      "quest_edited": "Quest edited: {title}",
+      "quest_done": "Quest done: {title}",
+      "quest_reopened": "Quest reopened: {title}",
+      "quest_archived": "Quest archived: {title}",
+      "main_quest": "Main Quest set: {title}",
+      "rest_day": "Rest day planned",
+      "node_added": "Node added: {title}",
+      "node_state": "{title}: {state}",
+      "node_edited": "Node edited: {title}",
+      "shutdown_note": "Shutdown note saved",
+      "checkup": "Weekly Checkup committed",
+      "deadline_added": "Deadline added: {title}",
+      "deadline_edited": "Deadline edited: {title}",
+      "deadline_done": "Deadline delivered: {title}",
+      "busy_day": "Busy day: {date}",
+      "busy_day_off": "Busy day removed: {date}",
+      "clash_started": "Clash started: {title}",
+      "clash_finished": "Clash finished: {title}",
+      "rule_proposed": "Rule proposed: {title}",
+      "trello_import": "Trello cards imported: {n}",
+      "champion_changed": "{name} edited",
+      "champion_retired": "{name} retired",
+      "champion_benched": "{name} moved to the Bench",
+      "champion_activated": "{name} activated",
+      "other": "Action"
+    }
   }
 }

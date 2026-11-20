@@ -223,7 +223,8 @@ function renderVictory(o) {
   if (!v.is_win) {
     return html`<div class="victory" data-action="victory-skip"><div class="victory-card">
       <p class="victory-note">${t("victory.not_win")}</p>
-      <button class="btn" data-action="victory-continue">${t("victory.continue")}</button></div></div>`;
+      <button class="btn" data-action="victory-continue">${t("victory.continue")}</button>
+      ${o.actionId ? html`<button class="btn btn-ghost sm" data-action="undo-match">${ic("undo", "sm")}${t("undo.undo_match")}</button>` : ""}</div></div>`;
   }
   const nr = v.new_rank, pr = v.prev_rank;
   const promo = v.is_promoted;
@@ -248,6 +249,7 @@ function renderVictory(o) {
       ${weekly && weekly.goal ? html`<p class="victory-note">${weekly.met ? t("victory.weekly_met", { wins: weekly.wins, goal: weekly.goal }) : t("victory.weekly", { wins: weekly.wins, goal: weekly.goal })}${v.daily_streak_after > v.daily_streak_before ? ` · ${t("victory.streak", { n: v.daily_streak_after })}` : ""}</p>` : ""}
       ${v.banked_exported ? html`<p class="hint">${t("victory.banked")}</p>` : ""}
       <button class="btn btn-gold" data-action="victory-continue" style="margin-top:10px">${t("victory.continue")}<kbd>Enter</kbd></button>
+      ${o.actionId ? html`<button class="btn btn-ghost sm" data-action="undo-match">${ic("undo", "sm")}${t("undo.undo_match")}</button>` : ""}
     </div></div>`;
 }
 function mountVictory(o) {
