@@ -1,27 +1,43 @@
 """
-Event Sourcing Engine for Habit Arena.
-Appends events to per-device JSONL files (source of truth).
-Rebuilds SQLite state idempotently.
+Event sourcing engine for Habit Arena (section 4n).
+
+Each device appends events to its own file: events/<device>.jsonl.
+rebuild_database() replays new events into SQLite (skipping event ids it
+has seen), then recomputes the LP ledger. Point values inside events are
+never trusted: core/ledger.py computes every point from the facts.
 """
 
 import json
+import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 import sqlite3
 
+from core import paths
+from core.clock import now_utc, parse_ts, parse_local, utc_iso
 from core.database import init_db, get_db_path
-from core.scoring import score_match, calculate_rank, calculate_mastery, load_rules
+from core.scoring import load_rules
+
+TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired"]
+UPDATABLE_CHAMPION_KEYS = ["name", "role", "icon", "color", "mode", "is_benched", "weekly_goal",
+                           "default_duration", "is_retired", "banked_section"]
+UPDATABLE_TASK_KEYS = ["title", "champion_id", "size", "due_date", "physical_action", "priority",
+                       "node_id", "is_archived"]
 
 
 def get_events_dir(custom_path: Optional[str] = None) -> Path:
     if custom_path:
         p = Path(custom_path)
-    else:
-        p = Path(__file__).parent.parent / "events"
-    p.mkdir(parents=True, exist_ok=True)
-    return p
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+    return paths.events_dir()
+
+
+def new_id(prefix: str) -> str:
+    """Short unique id, readable in the event log, for example "m_1a2b3c4d5e"."""
+    return f"{prefix}_{uuid.uuid4().hex[:10]}"
 
 
 def create_event(
@@ -31,20 +47,12 @@ def create_event(
     event_id: Optional[str] = None,
     timestamp: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """
-    Creates a standard event structure.
-    All timestamps are in UTC.
-    """
-    if event_id is None:
-        event_id = str(uuid.uuid4())
-    if timestamp is None:
-        timestamp = datetime.now(timezone.utc).isoformat()
-
+    """One event: unique id, device, UTC timestamp, type, and data."""
     return {
-        "event_id": event_id,
+        "event_id": event_id or str(uuid.uuid4()),
         "device": device,
         "event_type": event_type,
-        "timestamp": timestamp,
+        "timestamp": timestamp or now_utc().isoformat(),
         "data": data,
     }
 
@@ -54,59 +62,368 @@ def append_event(
     device: str = "mac",
     events_dir: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """
-    Appends an event to the device's event log file.
-    """
-    e_dir = get_events_dir(events_dir)
-    file_path = e_dir / f"{device}.jsonl"
-
-    line = json.dumps(event, ensure_ascii=False)
+    """Append one event to this device's own file. Devices never share a file."""
+    file_path = get_events_dir(events_dir) / f"{device}.jsonl"
     with open(file_path, "a", encoding="utf-8") as f:
-        f.write(line + "\n")
-
+        f.write(json.dumps(event, ensure_ascii=False) + "\n")
     return event
 
 
-def ensure_vitality_champion(conn: sqlite3.Connection):
-    """
-    Section 4i: Vitality Champion is a fixed champion that cannot be benched or retired.
-    """
+def log_event(event_type: str, data: Dict[str, Any], device: str = "mac",
+              events_dir: Optional[str] = None, db_path: Optional[str] = None,
+              rebuild: bool = True) -> Dict[str, Any]:
+    """Create, append, and (by default) apply one event."""
+    ev = create_event(event_type, data, device=device)
+    append_event(ev, device=device, events_dir=events_dir)
+    if rebuild:
+        rebuild_database(events_dir=events_dir, db_path=db_path)
+    return ev
+
+
+def ensure_vitality_champion(conn: sqlite3.Connection, created_at: Optional[str] = None):
+    """Section 4i: Vitality is a fixed Champion. It cannot be benched or retired."""
     with conn:
         row = conn.execute("SELECT id FROM champions WHERE id = 'vitality'").fetchone()
         if not row:
+            when = created_at or now_utc().isoformat()
             conn.execute("""
             INSERT INTO champions (
                 id, name, role, mode, is_benched, banked_section,
                 weekly_goal, default_duration, color, icon, created_at, is_vitality
-            ) VALUES (
-                'vitality', 'Vitality', 'Health', 'ranked', 0, 'life',
-                7, 20, '#50E3C2', 'heart', ?, 1
-            )
-            """, (datetime.now(timezone.utc).isoformat(),))
+            ) VALUES ('vitality', 'Vitality', 'Health', 'ranked', 0, 'life', 1, 20, '#8FB89A', 'leaf', ?, 1)
+            """, (when,))
 
 
-def rebuild_database(
-    events_dir: Optional[str] = None,
-    db_path: Optional[str] = None,
-) -> int:
-    """
-    Rebuilds SQLite database from all device event files (*.jsonl).
-    Skips already processed event_ids for idempotence.
-    Returns the count of newly processed events.
-    """
-    e_dir = get_events_dir(events_dir)
-    conn = init_db(db_path)
-    ensure_vitality_champion(conn)
+def _record_champion_history(conn, cid: str, data: Dict[str, Any], ts: str, keys: List[str]):
+    for key in keys:
+        if key in data:
+            conn.execute(
+                "INSERT INTO champion_history (champion_id, key, value, effective_at) VALUES (?, ?, ?, ?)",
+                (cid, key, str(data[key]), ts))
 
-    # 1. Fetch already processed event IDs
-    processed_ids = set()
-    cursor = conn.execute("SELECT event_id FROM processed_events")
-    for r in cursor.fetchall():
-        processed_ids.add(r["event_id"])
 
-    # 2. Collect all raw events from all jsonl files
-    raw_events: List[Dict[str, Any]] = []
-    for file_path in e_dir.glob("*.jsonl"):
+PRIORITY_WORDS = {"high": 2, "urgent": 3, "normal": 1, "medium": 1, "low": 0}
+SIZE_WORDS = {"1": "small", "s": "small", "small": "small", "2": "medium", "3": "medium", "m": "medium",
+              "medium": "medium", "l": "large", "large": "large"}
+
+
+def _int(v: Any, default: int = 0) -> int:
+    """Lenient integer: numbers, numeric strings, or priority words (high, normal, low)."""
+    if v is None or v == "":
+        return default
+    if isinstance(v, bool):
+        return int(v)
+    if isinstance(v, (int, float)):
+        return int(v)
+    text = str(v).strip().lower()
+    if text in PRIORITY_WORDS:
+        return PRIORITY_WORDS[text]
+    try:
+        return int(float(text))
+    except ValueError:
+        return default
+
+
+def _size(v: Any) -> str:
+    text = str(v).strip().lower() if v is not None else "small"
+    if text in SIZE_WORDS:
+        return SIZE_WORDS[text]
+    n = _int(text, 1)
+    return "small" if n <= 1 else "medium" if n <= 3 else "large"
+
+
+def _bool_int(v: Any) -> int:
+    if isinstance(v, str):
+        return 1 if v.strip().lower() in ("1", "true", "yes") else 0
+    return 1 if v else 0
+
+
+def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, Any]):
+    ev_id = ev.get("event_id")
+    device = ev.get("device", "mac")
+    ev_type = ev.get("event_type")
+    ts = ev.get("timestamp") or now_utc().isoformat()
+    data = ev.get("data", {}) or {}
+
+    if ev_type == "champion_created":
+        cid = data.get("id", ev_id)
+        conn.execute("""
+        INSERT OR REPLACE INTO champions (
+            id, name, role, mode, is_benched, banked_section,
+            weekly_goal, default_duration, color, icon, created_at, is_vitality
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            cid,
+            data.get("name", "Untitled Champion"),
+            data.get("role", "Personal"),
+            data.get("mode", "ranked"),
+            _bool_int(data.get("is_benched")),
+            data.get("banked_section", "life"),
+            _int(data.get("weekly_goal"), 4),
+            _int(data.get("default_duration"), rules["match"]["default_duration_minutes"]),
+            data.get("color", "#C8AA6E"),
+            data.get("icon", "shield"),
+            ts,
+            _bool_int(data.get("is_vitality")),
+        ))
+        hist = {"weekly_goal": _int(data.get("weekly_goal"), 4), "mode": data.get("mode", "ranked"),
+                "is_benched": _bool_int(data.get("is_benched")), "is_retired": 0}
+        _record_champion_history(conn, cid, hist, ts, TRACKED_CHAMPION_KEYS)
+
+    elif ev_type == "champion_updated":
+        cid = data.get("id")
+        if cid:
+            if cid == "vitality":
+                # Vitality cannot be benched or retired (section 4i).
+                data = {k: v for k, v in data.items() if k not in ("is_benched", "is_retired", "mode")}
+            updates, params = [], []
+            for key in UPDATABLE_CHAMPION_KEYS:
+                if key in data:
+                    value = data[key]
+                    if key in ("is_benched", "is_retired"):
+                        value = _bool_int(value)
+                    elif key in ("weekly_goal", "default_duration"):
+                        value = _int(value, 1)
+                    updates.append(f"{key} = ?")
+                    params.append(value)
+            if updates:
+                params.append(cid)
+                conn.execute(f"UPDATE champions SET {', '.join(updates)} WHERE id = ?", params)
+                tracked = {k: (_bool_int(data[k]) if k in ("is_benched", "is_retired") else data[k])
+                           for k in TRACKED_CHAMPION_KEYS if k in data}
+                _record_champion_history(conn, cid, tracked, ts, TRACKED_CHAMPION_KEYS)
+
+    elif ev_type == "match_started":
+        mid = data.get("id", ev_id)
+        conn.execute("""
+        INSERT OR REPLACE INTO active_matches (
+            id, champion_id, task_id, deadline_id, start_time, planned_minutes, is_warmup, energy, device, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            mid, data.get("champion_id"), data.get("task_id"), data.get("deadline_id"),
+            data.get("start_time", ts),
+            _int(data.get("planned_duration_minutes", data.get("planned_minutes")),
+                 rules["match"]["default_duration_minutes"]),
+            _bool_int(data.get("is_warmup")), data.get("energy"), device, ts,
+        ))
+
+    elif ev_type == "match_canceled":
+        conn.execute("DELETE FROM active_matches WHERE id = ?", (data.get("id"),))
+
+    elif ev_type == "match_finished":
+        mid = data.get("id", ev_id)
+        start = data.get("start_time")
+        end = data.get("end_time", ts)
+        duration = data.get("duration_minutes")
+        if duration is None:
+            s_dt, e_dt = parse_ts(start), parse_ts(end)
+            duration = int((e_dt - s_dt).total_seconds() // 60) if s_dt and e_dt else 0
+        if not start:
+            e_dt = parse_ts(end) or now_utc()
+            start = (e_dt - timedelta(minutes=int(duration))).isoformat()
+        duration = _int(duration, 0)
+        conn.execute("""
+        INSERT OR REPLACE INTO matches (
+            id, champion_id, start_time, end_time, duration_minutes, planned_minutes,
+            outcome, note, blocker_note, task_id, deadline_id, is_warmup, energy, device,
+            lp_earned, is_win, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
+        """, (
+            mid, data.get("champion_id"), start, end, int(duration),
+            data.get("planned_minutes"), (data.get("outcome") or "progress").lower(),
+            data.get("note", ""), data.get("blocker_note", ""), data.get("task_id"),
+            data.get("deadline_id"), _bool_int(data.get("is_warmup")), data.get("energy"), device, ts,
+        ))
+        # A finished match closes the active match with the same id (or the
+        # start id the phone sent along).
+        conn.execute("DELETE FROM active_matches WHERE id = ? OR id = ?", (mid, data.get("start_id")))
+
+    elif ev_type == "task_created":
+        if not data.get("title") and data.get("capture_text"):
+            # The iPhone Quick Capture sends raw text; parse it like the Mac bar does.
+            from core.tree import parse_quick_capture
+            from core.streaks import to_logical_day
+            champs = [dict(r) for r in conn.execute(
+                "SELECT id, name, is_vitality, is_benched FROM champions WHERE is_retired = 0 "
+                "ORDER BY is_vitality ASC, is_benched ASC, created_at ASC")]
+            ev_dt = parse_ts(ts) or now_utc()
+            parsed = parse_quick_capture(data["capture_text"], champs, today=to_logical_day(ev_dt))
+            data = {**data, "title": parsed["title"] or data["capture_text"],
+                    "champion_id": data.get("champion_id") or parsed["champion_id"],
+                    "due_date": data.get("due_date") or parsed["due_date"], "size": parsed["size"]}
+        if not data.get("champion_id"):
+            row = conn.execute("SELECT id FROM champions WHERE is_retired = 0 ORDER BY is_vitality ASC, "
+                               "is_benched ASC, created_at ASC LIMIT 1").fetchone()
+            data = {**data, "champion_id": row["id"] if row else "vitality"}
+        conn.execute("""
+        INSERT OR REPLACE INTO tasks (
+            id, champion_id, node_id, title, size, priority,
+            due_date, is_done, is_main_quest, physical_action, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+        """, (
+            data.get("id", ev_id), data.get("champion_id"), data.get("node_id"),
+            data.get("title", "New quest"), _size(data.get("size", "small")), _int(data.get("priority"), 0),
+            data.get("due_date"), _bool_int(data.get("is_main_quest")), data.get("physical_action", ""), ts,
+        ))
+        if _bool_int(data.get("is_main_quest")):
+            conn.execute("UPDATE tasks SET is_main_quest = 0 WHERE id != ?", (data.get("id", ev_id),))
+
+    elif ev_type == "task_updated":
+        tid = data.get("id")
+        if tid:
+            updates, params = [], []
+            for key in UPDATABLE_TASK_KEYS:
+                if key in data:
+                    updates.append(f"{key} = ?")
+                    params.append(_bool_int(data[key]) if key == "is_archived" else data[key])
+            if updates:
+                params.append(tid)
+                conn.execute(f"UPDATE tasks SET {', '.join(updates)} WHERE id = ?", params)
+
+    elif ev_type == "main_quest_set":
+        tid = data.get("id")
+        conn.execute("UPDATE tasks SET is_main_quest = 0")
+        if tid:
+            conn.execute("UPDATE tasks SET is_main_quest = 1 WHERE id = ?", (tid,))
+
+    elif ev_type == "task_completed":
+        tid = data.get("id")
+        if tid:
+            conn.execute("UPDATE tasks SET is_done = 1, done_at = ?, is_main_quest = 0 WHERE id = ?",
+                         (data.get("done_at", ts), tid))
+
+    elif ev_type == "task_reopened":
+        conn.execute("UPDATE tasks SET is_done = 0, done_at = NULL WHERE id = ?", (data.get("id"),))
+
+    elif ev_type == "care_action_logged":
+        conn.execute("""
+        INSERT OR REPLACE INTO care_actions (id, action_type, base_cp, cp_earned, device, created_at)
+        VALUES (?, ?, ?, 0, ?, ?)
+        """, (
+            data.get("id", ev_id), data.get("action_type", "recall_break_finished"),
+            int(data.get("base_cp", data.get("cp_earned", 0)) or 0), device, data.get("at", ts),
+        ))
+
+    elif ev_type == "shield_granted":
+        conn.execute("INSERT OR REPLACE INTO shield_grants (id, reason, granted_at) VALUES (?, ?, ?)",
+                     (data.get("id", ev_id), data.get("reason", ""), ts))
+
+    elif ev_type == "busy_day_marked":
+        if data.get("date"):
+            conn.execute("INSERT OR REPLACE INTO busy_days (date, reason, created_at) VALUES (?, ?, ?)",
+                         (data["date"], data.get("reason", ""), ts))
+
+    elif ev_type == "busy_day_removed":
+        if data.get("date"):
+            conn.execute("DELETE FROM busy_days WHERE date = ?", (data["date"],))
+
+    elif ev_type == "tree_node_created":
+        conn.execute("""
+        INSERT OR REPLACE INTO tree_nodes (
+            id, champion_id, branch_name, parent_id, title, state, order_index, created_at, done_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get("id", ev_id), data.get("champion_id"), data.get("branch_name", "Core"),
+            data.get("parent_id"), data.get("title", "New node"), data.get("state", "ready"),
+            _int(data.get("order_index"), 0), ts, data.get("done_at"),
+        ))
+
+    elif ev_type == "tree_node_updated":
+        nid = data.get("id")
+        if nid:
+            updates, params = [], []
+            for key in ["state", "done_at", "title", "branch_name", "parent_id", "order_index"]:
+                if key in data:
+                    updates.append(f"{key} = ?")
+                    params.append(data[key])
+            if updates:
+                params.append(nid)
+                conn.execute(f"UPDATE tree_nodes SET {', '.join(updates)} WHERE id = ?", params)
+
+    elif ev_type == "settings_updated":
+        for k, v in data.items():
+            value = v if isinstance(v, str) else json.dumps(v) if isinstance(v, (dict, list)) else str(v)
+            conn.execute("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, ?)", (k, value, ts))
+            conn.execute("INSERT INTO settings_history (key, value, effective_at) VALUES (?, ?, ?)", (k, value, ts))
+
+    elif ev_type == "shutdown_note_saved":
+        conn.execute("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('last_shutdown_note', ?, ?)",
+                     (data.get("note", ""), ts))
+        conn.execute("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('last_shutdown_at', ?, ?)",
+                     (ts, ts))
+        conn.execute("""
+        INSERT OR REPLACE INTO care_actions (id, action_type, base_cp, cp_earned, device, created_at)
+        VALUES (?, 'shutdown_note', ?, 0, ?, ?)
+        """, (f"care_shutdown_{ev_id}", int(rules["care_points"].get("shutdown_note", 5)), device, ts))
+
+    elif ev_type == "deadline_created":
+        conn.execute("""
+        INSERT OR REPLACE INTO deadlines (
+            id, champion_id, title, due_date, size, estimate_matches, next_action, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get("id", ev_id), data.get("champion_id"), data.get("title", ""), data.get("due_date", ""),
+            data.get("size", "medium"), _int(data.get("estimate_matches"), 6) or 6, data.get("next_action", ""), ts,
+        ))
+
+    elif ev_type == "deadline_updated":
+        did = data.get("id")
+        if did:
+            updates, params = [], []
+            for key in ["title", "due_date", "size", "estimate_matches", "next_action", "champion_id"]:
+                if key in data:
+                    updates.append(f"{key} = ?")
+                    params.append(data[key])
+            if updates:
+                params.append(did)
+                conn.execute(f"UPDATE deadlines SET {', '.join(updates)} WHERE id = ?", params)
+
+    elif ev_type == "deadline_completed":
+        if data.get("id"):
+            conn.execute("UPDATE deadlines SET is_done = 1, completed_at = ? WHERE id = ?", (ts, data["id"]))
+
+    elif ev_type == "clash_started":
+        conn.execute("""
+        INSERT OR REPLACE INTO clashes (
+            id, champion_id, deadline_id, start_date, end_date, is_active, is_victorious, created_at
+        ) VALUES (?, ?, ?, ?, ?, 1, 0, ?)
+        """, (
+            data.get("id", ev_id), data.get("champion_id"), data.get("deadline_id"),
+            data.get("start_date", ts[:10]), data.get("end_date") or data.get("start_date", ts[:10]), ts,
+        ))
+
+    elif ev_type == "clash_finished":
+        if data.get("id"):
+            conn.execute("UPDATE clashes SET is_active = 0, is_victorious = ?, finished_at = ? WHERE id = ?",
+                         (_bool_int(data.get("is_victorious")), ts, data["id"]))
+
+    elif ev_type == "checkup_completed":
+        conn.execute("""
+        INSERT OR REPLACE INTO checkups (
+            id, week_start, worked_note, blocked_note, change_note, prev_change_helped, main_quest_id,
+            main_quest_title, plan_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get("id", ev_id), data.get("week_start", ts[:10]), data.get("worked_note", ""),
+            data.get("blocked_note", ""), data.get("change_note", ""), data.get("prev_change_helped", ""),
+            data.get("main_quest_id"), data.get("main_quest_title", ""),
+            json.dumps(data.get("champion_plans", [])), ts,
+        ))
+
+    elif ev_type == "changelog_entry":
+        conn.execute("INSERT OR REPLACE INTO changelog (id, date, rule_name, reason, created_at) VALUES (?, ?, ?, ?, ?)",
+                     (data.get("id", ev_id), data.get("date", ts[:10]), data.get("rule_name", ""),
+                      data.get("reason", ""), ts))
+
+    conn.execute(
+        "INSERT INTO processed_events (event_id, device, event_type, timestamp) VALUES (?, ?, ?, ?)",
+        (ev_id, device, ev_type or "unknown", ts),
+    )
+
+
+def _read_events(e_dir: Path, skip_ids: set) -> List[Dict[str, Any]]:
+    events: List[Dict[str, Any]] = []
+    for file_path in sorted(e_dir.glob("*.jsonl")):
         try:
             with open(file_path, "r", encoding="utf-8") as f:
                 for line in f:
@@ -115,251 +432,104 @@ def rebuild_database(
                         continue
                     try:
                         ev = json.loads(line)
-                        if ev.get("event_id") not in processed_ids:
-                            raw_events.append(ev)
                     except json.JSONDecodeError:
-                        continue
-        except Exception:
+                        continue  # a half-written line from a sync; the next sync completes it
+                    if isinstance(ev, dict) and ev.get("event_id") and ev.get("event_id") not in skip_ids:
+                        events.append(ev)
+        except OSError:
             continue
+    return events
 
-    if not raw_events:
-        conn.close()
-        return 0
 
-    # 3. Sort by timestamp ascending
-    raw_events.sort(key=lambda x: x.get("timestamp", ""))
+def _event_sort_key(ev: Dict[str, Any]):
+    dt = parse_ts(ev.get("timestamp"))
+    if dt is None:
+        return (1, "")
+    if dt.tzinfo is None:
+        return (0, utc_iso(dt))
+    return (0, dt.astimezone(timezone.utc).isoformat())
+
+
+_REBUILD_LOCK = threading.RLock()
+
+
+def rebuild_database(
+    events_dir: Optional[str] = None,
+    db_path: Optional[str] = None,
+    force_ledger: bool = False,
+) -> int:
+    """Thread-safe wrapper: the server answers requests on several threads."""
+    with _REBUILD_LOCK:
+        return _rebuild_database(events_dir, db_path, force_ledger)
+
+
+def _rebuild_database(
+    events_dir: Optional[str] = None,
+    db_path: Optional[str] = None,
+    force_ledger: bool = False,
+) -> int:
+    """
+    Replay new events into SQLite, then refresh the LP ledger.
+    Idempotent: an event id is applied once. Returns the count of new events.
+    The ledger also refreshes when the logical day changes (a week can close
+    or a season can start with no new events).
+    """
+    from core.ledger import recompute_ledger
+    from core.streaks import to_logical_day
+
+    e_dir = get_events_dir(events_dir)
+    conn = init_db(db_path)
+    rules = load_rules()
+
+    processed_ids = {r["event_id"] for r in conn.execute("SELECT event_id FROM processed_events")}
+    raw_events = _read_events(e_dir, processed_ids)
+    raw_events.sort(key=_event_sort_key)
+
+    first_ts = None
+    if raw_events:
+        first_ts = raw_events[0].get("timestamp")
+    ensure_vitality_champion(conn, created_at=first_ts)
 
     new_count = 0
-    with conn:
-        for ev in raw_events:
-            ev_id = ev.get("event_id")
-            if not ev_id or ev_id in processed_ids:
-                continue
+    if raw_events:
+        with conn:
+            conn.execute("BEGIN")  # one transaction; each event gets its own savepoint
+            for ev in raw_events:
+                if ev["event_id"] in processed_ids:
+                    continue
+                try:
+                    conn.execute("SAVEPOINT ev")
+                    _apply_event(conn, ev, rules)
+                    conn.execute("RELEASE SAVEPOINT ev")
+                except (sqlite3.Error, ValueError, TypeError, KeyError) as err:
+                    # One broken line must never block the whole log. Keep it
+                    # marked as seen, with the error, and go on.
+                    conn.execute("ROLLBACK TO SAVEPOINT ev")
+                    conn.execute("RELEASE SAVEPOINT ev")
+                    conn.execute(
+                        "INSERT OR IGNORE INTO processed_events (event_id, device, event_type, timestamp) "
+                        "VALUES (?, ?, ?, ?)",
+                        (ev["event_id"], ev.get("device", "?"), f"error:{ev.get('event_type')}:{err}"[:200],
+                         str(ev.get("timestamp", ""))))
+                processed_ids.add(ev["event_id"])
+                new_count += 1
+            # Vitality exists from the first event on, so its weeks start then.
+            row = conn.execute("SELECT MIN(timestamp) AS t FROM processed_events").fetchone()
+            if row and row["t"]:
+                conn.execute("UPDATE champions SET created_at = ? WHERE id = 'vitality' AND created_at > ?",
+                             (row["t"], row["t"]))
 
-            device = ev.get("device", "mac")
-            ev_type = ev.get("event_type")
-            ts = ev.get("timestamp", datetime.now(timezone.utc).isoformat())
-            data = ev.get("data", {})
-
-            # Process event based on type
-            if ev_type == "champion_created":
-                conn.execute("""
-                INSERT OR REPLACE INTO champions (
-                    id, name, role, mode, is_benched, banked_section,
-                    weekly_goal, default_duration, color, icon, created_at, is_vitality
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    data.get("id", ev_id),
-                    data.get("name", "Untitled Champion"),
-                    data.get("role", "Personal"),
-                    data.get("mode", "ranked"),
-                    1 if data.get("is_benched") else 0,
-                    data.get("banked_section", "life"),
-                    data.get("weekly_goal", 4),
-                    data.get("default_duration", 25),
-                    data.get("color", "#C8AA6E"),
-                    data.get("icon", "shield"),
-                    ts,
-                    1 if data.get("is_vitality") else 0,
-                ))
-
-            elif ev_type == "champion_updated":
-                c_id = data.get("id")
-                if c_id:
-                    updates = []
-                    params = []
-                    for key in ["mode", "is_benched", "weekly_goal", "default_duration", "is_retired", "banked_section", "color"]:
-                        if key in data:
-                            updates.append(f"{key} = ?")
-                            params.append(data[key])
-                    if updates:
-                        params.append(c_id)
-                        conn.execute(f"UPDATE champions SET {', '.join(updates)} WHERE id = ?", params)
-
-            elif ev_type == "match_finished":
-                conn.execute("""
-                INSERT OR REPLACE INTO matches (
-                    id, champion_id, start_time, end_time, duration_minutes,
-                    outcome, note, blocker_note, lp_earned, is_win, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    data.get("id", ev_id),
-                    data.get("champion_id"),
-                    data.get("start_time", ts),
-                    data.get("end_time", ts),
-                    data.get("duration_minutes", 0),
-                    data.get("outcome", "progress"),
-                    data.get("note", ""),
-                    data.get("blocker_note", ""),
-                    data.get("lp_earned", 0),
-                    1 if data.get("is_win") else 0,
-                    ts,
-                ))
-
-            elif ev_type == "task_created":
-                conn.execute("""
-                INSERT OR REPLACE INTO tasks (
-                    id, champion_id, node_id, title, size, priority,
-                    due_date, is_done, is_main_quest, physical_action, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    data.get("id", ev_id),
-                    data.get("champion_id"),
-                    data.get("node_id"),
-                    data.get("title", "New Task"),
-                    data.get("size", "small"),
-                    data.get("priority", 0),
-                    data.get("due_date"),
-                    0,
-                    1 if data.get("is_main_quest") else 0,
-                    data.get("physical_action", ""),
-                    ts,
-                ))
-
-            elif ev_type == "task_completed":
-                t_id = data.get("id")
-                done_time = data.get("done_at", ts)
-                if t_id:
-                    conn.execute("UPDATE tasks SET is_done = 1, done_at = ? WHERE id = ?", (done_time, t_id))
-
-            elif ev_type == "care_action_logged":
-                conn.execute("""
-                INSERT OR REPLACE INTO care_actions (
-                    id, action_type, cp_earned, created_at
-                ) VALUES (?, ?, ?, ?)
-                """, (
-                    data.get("id", ev_id),
-                    data.get("action_type", "recall_break_finished"),
-                    data.get("cp_earned", 2),
-                    ts,
-                ))
-
-            elif ev_type == "busy_day_marked":
-                b_date = data.get("date")
-                if b_date:
-                    conn.execute("""
-                    INSERT OR REPLACE INTO busy_days (date, reason, created_at)
-                    VALUES (?, ?, ?)
-                    """, (b_date, data.get("reason", ""), ts))
-
-            elif ev_type == "busy_day_removed":
-                b_date = data.get("date")
-                if b_date:
-                    conn.execute("DELETE FROM busy_days WHERE date = ?", (b_date,))
-
-            elif ev_type == "tree_node_created":
-                conn.execute("""
-                INSERT OR REPLACE INTO tree_nodes (
-                    id, champion_id, branch_name, parent_id, title, state, order_index, created_at, done_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    data.get("id", ev_id),
-                    data.get("champion_id"),
-                    data.get("branch_name", "Core"),
-                    data.get("parent_id"),
-                    data.get("title", "New Node"),
-                    data.get("state", "ready"),
-                    data.get("order_index", 0),
-                    ts,
-                    data.get("done_at")
-                ))
-
-            elif ev_type == "tree_node_updated":
-                n_id = data.get("id")
-                if n_id:
-                    updates = []
-                    params = []
-                    for key in ["state", "done_at", "title", "branch_name"]:
-                        if key in data:
-                            updates.append(f"{key} = ?")
-                            params.append(data[key])
-                    if updates:
-                        params.append(n_id)
-                        conn.execute(f"UPDATE tree_nodes SET {', '.join(updates)} WHERE id = ?", params)
-
-            elif ev_type == "settings_updated":
-                for k, v in data.items():
-                    conn.execute("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, ?)", (k, str(v), ts))
-
-            elif ev_type == "shutdown_note_saved":
-                note_text = data.get("note", "")
-                conn.execute("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('last_shutdown_note', ?, ?)", (note_text, ts))
-                # Also log +5 CP care action (section 4i)
-                conn.execute("""
-                INSERT OR REPLACE INTO care_actions (id, action_type, cp_earned, created_at)
-                VALUES (?, 'shutdown_note', 5, ?)
-                """, (f"care_shutdown_{ev_id}", ts))
-
-            elif ev_type == "deadline_created":
-                conn.execute("""
-                INSERT OR REPLACE INTO deadlines (
-                    id, champion_id, title, due_date, size, estimate_matches, next_action, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    data.get("id", ev_id),
-                    data.get("champion_id"),
-                    data.get("title", ""),
-                    data.get("due_date", ""),
-                    data.get("size", "medium"),
-                    data.get("estimate_matches", 6),
-                    data.get("next_action", ""),
-                    ts,
-                ))
-
-            elif ev_type == "deadline_completed":
-                d_id = data.get("id")
-                if d_id:
-                    conn.execute("UPDATE deadlines SET is_done = 1 WHERE id = ?", (d_id,))
-
-            elif ev_type == "clash_started":
-                conn.execute("""
-                INSERT OR REPLACE INTO clashes (
-                    id, champion_id, deadline_id, start_date, end_date, is_active, is_victorious, created_at
-                ) VALUES (?, ?, ?, ?, ?, 1, 0, ?)
-                """, (
-                    data.get("id", ev_id),
-                    data.get("champion_id"),
-                    data.get("deadline_id"),
-                    data.get("start_date", ts[:10]),
-                    data.get("end_date"),
-                    ts,
-                ))
-
-            elif ev_type == "clash_finished":
-                c_id = data.get("id")
-                is_vic = 1 if data.get("is_victorious") else 0
-                if c_id:
-                    conn.execute("UPDATE clashes SET is_active = 0, is_victorious = ? WHERE id = ?", (is_vic, c_id))
-
-            elif ev_type == "checkup_completed":
-                conn.execute("""
-                INSERT OR REPLACE INTO checkups (
-                    id, week_start, worked_note, blocked_note, change_note, prev_change_helped, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    data.get("id", ev_id),
-                    data.get("week_start", ts[:10]),
-                    data.get("worked_note", ""),
-                    data.get("blocked_note", ""),
-                    data.get("change_note", ""),
-                    data.get("prev_change_helped", "yes"),
-                    ts,
-                ))
-
-            # Mark processed
-            conn.execute("""
-            INSERT INTO processed_events (event_id, device, event_type, timestamp)
-            VALUES (?, ?, ?, ?)
-            """, (ev_id, device, ev_type, ts))
-            processed_ids.add(ev_id)
-            new_count += 1
-
+    today = to_logical_day(now_utc()).isoformat()
+    ledger_row = conn.execute("SELECT value FROM meta WHERE key = 'ledger_day'").fetchone()
+    if new_count > 0 or force_ledger or not ledger_row or ledger_row["value"] != today:
+        recompute_ledger(conn)
     conn.close()
 
-    if new_count > 0:
+    if new_count > 0 and events_dir is None and db_path is None:
+        # Only the real app writes the iPhone summary (tests use their own folders).
         try:
             from core.sync import export_summary_json
-            export_summary_json(db_path=db_path)
+            export_summary_json()
         except Exception:
             pass
 

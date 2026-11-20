@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Habit Arena - Quick Launch Script
-
+# Habit Arena: start the app.
+#   ./run.sh          start on http://localhost:8080 (this Mac only)
+#   ./run.sh test     run the automated tests
+#   ./run.sh --lan    also allow other devices on your Wi-Fi to open it
 set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 cd "$DIR"
 
-# Choose python3 binary
 if command -v /opt/homebrew/bin/python3 &> /dev/null; then
     PY="/opt/homebrew/bin/python3"
 elif command -v python3 &> /dev/null; then
@@ -15,23 +16,13 @@ else
     exit 1
 fi
 
-echo "=========================================================="
-echo "          HABIT ARENA — Personal Habit Tracker"
-echo "=========================================================="
-echo "Running tests to verify scoring, streaks, and rules..."
-$PY -m unittest discover tests
+if [ "$1" = "test" ]; then
+    exec $PY -m unittest discover tests
+fi
 
 PORT=8080
-
-echo ""
-echo "Starting Habit Arena server on port $PORT..."
-echo "Open in your browser: http://localhost:$PORT"
-echo "Press Ctrl+C to stop."
-echo ""
-
-# Attempt to open browser automatically on macOS
+echo "Habit Arena: http://localhost:$PORT  (Ctrl+C to stop)"
 if command -v open &> /dev/null; then
     (sleep 1 && open "http://localhost:$PORT") &
 fi
-
-exec $PY server.py "$PORT"
+exec $PY server.py "$PORT" "$@"

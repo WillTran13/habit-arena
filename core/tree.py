@@ -1,166 +1,188 @@
 """
-Skill Tree and Task Management Engine for Habit Arena.
-Handles node hierarchies, unlocking, WIP limit of 1, and quick-add parsing.
+Skill trees, quests, and quick capture (sections 4d, 4e, 4g).
 """
 
 import re
-from datetime import datetime, timezone, timedelta
-from typing import Dict, Any, List, Optional, Tuple
-import sqlite3
+from datetime import date, timedelta
+from typing import Any, Dict, List, Optional, Tuple
 
+from core.clock import now_utc
 from core.database import init_db
-from core.events import create_event, append_event, rebuild_database
+from core.events import append_event, create_event, rebuild_database
 from core.scoring import load_rules
+from core.streaks import to_logical_day
 
 
 def can_set_in_progress(db_path: Optional[str] = None) -> Tuple[bool, Optional[str]]:
-    """
-    Section 4g: WIP limit of 1: only 1 quest/node can be In Progress at a time.
-    """
+    """Section 4g: WIP limit of 1. Only one node can be In Progress at a time."""
     conn = init_db(db_path)
-    in_prog_node = conn.execute("SELECT id, title FROM tree_nodes WHERE state = 'in_progress'").fetchone()
-    if in_prog_node:
-        conn.close()
-        return False, f"Node: {in_prog_node['title']}"
-
-    in_prog_task = conn.execute("SELECT id, title FROM tasks WHERE is_done = 0 AND priority = 999").fetchone()
-    if in_prog_task:
-        conn.close()
-        return False, f"Task: {in_prog_task['title']}"
-
+    node = conn.execute("SELECT id, title FROM tree_nodes WHERE state = 'in_progress'").fetchone()
     conn.close()
+    if node:
+        return False, f"Node: {node['title']}"
     return True, None
 
 
-def update_node_state(
-    node_id: str,
-    new_state: str,
-    events_dir: Optional[str] = None,
-    db_path: Optional[str] = None
-) -> Dict[str, Any]:
+def update_node_state(node_id: str, new_state: str, events_dir: Optional[str] = None,
+                      db_path: Optional[str] = None) -> Dict[str, Any]:
     """
-    Updates the state of a skill tree node.
-    - If transitioning to 'in_progress', enforces WIP limit of 1.
-    - If transitioning to 'done', awards +40 LP bonus to the champion
-      and automatically unlocks dependent child nodes (locked -> ready).
+    Change a node's state.
+    - In progress: only one node at a time (WIP limit of 1).
+    - Done: the ledger adds +40 LP once per node, and the next locked
+      node in the branch unlocks.
     """
+    if new_state not in ("locked", "ready", "in_progress", "done"):
+        return {"success": False, "error": "Unknown state"}
     conn = init_db(db_path)
     node = conn.execute("SELECT * FROM tree_nodes WHERE id = ?", (node_id,)).fetchone()
     if not node:
         conn.close()
         return {"success": False, "error": "Node not found"}
 
-    cid = node["champion_id"]
     prev_state = node["state"]
-
     if new_state == "in_progress" and prev_state != "in_progress":
-        allowed, current_wip = can_set_in_progress(db_path)
+        allowed, current = can_set_in_progress(db_path)
         if not allowed:
             conn.close()
-            return {"success": False, "error": f"WIP limit reached: {current_wip} is already in progress"}
+            return {"success": False, "error": f"WIP limit reached: {current} is already in progress",
+                    "code": "wip_limit"}
 
     rules = load_rules()
-    node_bonus = rules["scoring"]["node_completed_bonus_lp"]
+    now_iso = now_utc().isoformat()
     lp_awarded = 0
-    unlocked_ids = []
+    unlocked: List[str] = []
 
-    now_iso = datetime.now(timezone.utc).isoformat()
+    data = {"id": node_id, "champion_id": node["champion_id"], "state": new_state}
+    if new_state == "done":
+        data["done_at"] = node["done_at"] or now_iso
+    append_event(create_event("tree_node_updated", data), events_dir=events_dir)
 
-    # 1. Update this node
-    ev_update = create_event("tree_node_updated", {
-        "id": node_id,
-        "champion_id": cid,
-        "state": new_state,
-        "done_at": now_iso if new_state == "done" else None
-    }, device="mac")
-    append_event(ev_update, device="mac", events_dir=events_dir)
-
-    # 2. If node is done, award bonus and unlock children
     if new_state == "done" and prev_state != "done":
-        lp_awarded = node_bonus
-        # Log node bonus as a match/win event
-        m_ev = create_event("match_finished", {
-            "id": f"node_bonus_{node_id}",
-            "champion_id": cid,
-            "start_time": now_iso,
-            "end_time": now_iso,
-            "duration_minutes": 10,
-            "outcome": "shipped",
-            "note": f"Completed skill tree node: {node['title']}",
-            "lp_earned": node_bonus,
-            "is_win": True
-        }, device="mac")
-        append_event(m_ev, device="mac", events_dir=events_dir)
-
-        # Unlock dependent children
-        children = conn.execute("SELECT id FROM tree_nodes WHERE parent_id = ? AND state = 'locked'", (node_id,)).fetchall()
+        lp_awarded = rules["scoring"]["node_completed_bonus_lp"]
+        children = conn.execute("SELECT id FROM tree_nodes WHERE parent_id = ? AND state = 'locked'",
+                                (node_id,)).fetchall()
+        if not children and node["parent_id"] is None:
+            # No explicit child: unlock the next locked node in the same branch.
+            children = conn.execute("""
+                SELECT id FROM tree_nodes WHERE champion_id = ? AND branch_name = ? AND state = 'locked'
+                AND order_index > ? ORDER BY order_index ASC LIMIT 1""",
+                (node["champion_id"], node["branch_name"], node["order_index"])).fetchall()
         for child in children:
-            child_id = child["id"]
-            unlocked_ids.append(child_id)
-            ev_unlock = create_event("tree_node_updated", {
-                "id": child_id,
-                "champion_id": cid,
-                "state": "ready"
-            }, device="mac")
-            append_event(ev_unlock, device="mac", events_dir=events_dir)
-
+            unlocked.append(child["id"])
+            append_event(create_event("tree_node_updated", {"id": child["id"], "champion_id": node["champion_id"],
+                                                            "state": "ready"}), events_dir=events_dir)
     conn.close()
     rebuild_database(events_dir=events_dir, db_path=db_path)
-
-    return {
-        "success": True,
-        "new_state": new_state,
-        "lp_awarded": lp_awarded,
-        "unlocked_node_ids": unlocked_ids
-    }
+    return {"success": True, "new_state": new_state, "lp_awarded": lp_awarded, "unlocked_node_ids": unlocked}
 
 
-def parse_quick_capture(text: str, champions_list: List[Dict[str, Any]]) -> Dict[str, Any]:
+WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+
+
+def resolve_due_hint(hint: Optional[str], today: Optional[date] = None) -> Optional[str]:
+    """Turn a date word into an ISO date: today, tonight, tomorrow, a weekday, next week, in 3 days, dec 5."""
+    if not hint:
+        return None
+    if today is None:
+        today = to_logical_day(now_utc())
+    h = hint.strip().lower()
+    if h in ("today", "tonight"):
+        return today.isoformat()
+    if h == "tomorrow":
+        return (today + timedelta(days=1)).isoformat()
+    if h == "next week":
+        return (today + timedelta(days=7 - today.weekday())).isoformat()
+    m = re.fullmatch(r"in (\d{1,3}) days?", h)
+    if m:
+        return (today + timedelta(days=int(m.group(1)))).isoformat()
+    for i, name in enumerate(WEEKDAYS):
+        if h in (name, name[:3]):
+            delta = (i - today.weekday()) % 7 or 7
+            return (today + timedelta(days=delta)).isoformat()
+    m = re.fullmatch(r"([a-z]{3})[a-z]* (\d{1,2})", h)
+    if m and m.group(1) in MONTHS:
+        month = MONTHS.index(m.group(1)) + 1
+        try:
+            d = date(today.year, month, int(m.group(2)))
+            if d < today:
+                d = date(today.year + 1, month, int(m.group(2)))
+            return d.isoformat()
+        except ValueError:
+            return None
+    try:
+        return date.fromisoformat(h).isoformat()
+    except ValueError:
+        return None
+
+
+DATE_PATTERNS = [
+    r"\bin \d{1,3} days?\b",
+    r"\bnext week\b",
+    r"\b(?:today|tonight|tomorrow)\b",
+    r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
+    r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}\b",
+    r"\b\d{4}-\d{2}-\d{2}\b",
+]
+
+
+def default_champion_id(champions_list: List[Dict[str, Any]]) -> Optional[str]:
+    """The first active Champion that is not Vitality, else the first one."""
+    for c in champions_list:
+        if not c.get("is_vitality") and not c.get("is_benched") and c.get("id") != "vitality":
+            return c["id"]
+    return champions_list[0]["id"] if champions_list else None
+
+
+def parse_quick_capture(text: str, champions_list: List[Dict[str, Any]], today: Optional[date] = None) -> Dict[str, Any]:
     """
-    Parses natural input for fast capture (Section 4e):
-    e.g. 'read ch 4 #DL tomorrow'
-    - Extracts #tag
-    - Matches tag with champion name/id/initials
-    - Extracts date hint ('tomorrow', 'today', 'next week')
-    - Returns cleaned title and target champion
+    Fast capture (section 4e): "read ch 4 #DL tomorrow"
+    - #tag picks a Champion by id, name, a word of the name, or initials (DL = Deep Learning)
+    - a date word sets the due date
+    - !main makes it the Main Quest; "s", "m", "l" sizes come from "~s", "~m", "~l"
     """
     raw = text.strip()
-    tag_match = re.search(r'#([A-Za-z0-9_-]+)', raw)
-
-    target_champ_id = None
+    target = None
+    tag_match = re.search(r"#([\w-]+)", raw)
     if tag_match:
         tag = tag_match.group(1).lower()
-        # Find matching champion
         for c in champions_list:
-            c_name = c["name"].lower()
-            c_id = c["id"].lower()
-            # Check initials (e.g. "dl" for "Deep Learning")
-            words = c_name.split()
-            initials = "".join(w[0] for w in words if w)
-            if tag == c_id or tag in c_name or tag == initials:
-                target_champ_id = c["id"]
+            name = c["name"].lower()
+            initials = "".join(w[0] for w in name.split() if w)
+            if tag in (c["id"].lower(), initials) or name.replace(" ", "").startswith(tag) or tag in name.split():
+                target = c["id"]
                 break
+        if target is None:
+            for c in champions_list:
+                if tag in c["name"].lower():
+                    target = c["id"]
+                    break
+        raw = re.sub(r"#[\w-]+", "", raw).strip()
 
-        # Remove the tag from text
-        raw = re.sub(r'#([A-Za-z0-9_-]+)', '', raw).strip()
+    size = "small"
+    size_match = re.search(r"(?:^|\s)~([sml])\b", raw, re.IGNORECASE)
+    if size_match:
+        size = {"s": "small", "m": "medium", "l": "large"}[size_match.group(1).lower()]
+        raw = re.sub(r"(?:^|\s)~[sml]\b", " ", raw, flags=re.IGNORECASE).strip()
 
-    if not target_champ_id and champions_list:
-        target_champ_id = champions_list[0]["id"]
+    is_main = bool(re.search(r"(?:^|\s)!main\b", raw, re.IGNORECASE))
+    raw = re.sub(r"(?:^|\s)!main\b", " ", raw, flags=re.IGNORECASE).strip()
 
-    # Extract date hint
-    date_hint = None
-    for kw in ["tomorrow", "today", "tonight", "next week", "monday", "friday"]:
-        if re.search(rf'\b{kw}\b', raw, re.IGNORECASE):
-            date_hint = kw
-            raw = re.sub(rf'\b{kw}\b', '', raw, flags=re.IGNORECASE).strip()
+    hint = None
+    for pat in DATE_PATTERNS:
+        m = re.search(pat, raw, re.IGNORECASE)
+        if m:
+            hint = m.group(0).lower()
+            raw = (raw[:m.start()] + raw[m.end():]).strip()
             break
 
-    # Clean double spaces
-    clean_title = re.sub(r'\s+', ' ', raw).strip()
-
+    title = re.sub(r"\s+", " ", raw).strip(" ,.-")
     return {
-        "title": clean_title,
-        "champion_id": target_champ_id,
-        "due_date_hint": date_hint,
-        "size": "small"
+        "title": title,
+        "champion_id": target or default_champion_id(champions_list),
+        "champion_matched": target is not None,
+        "due_date_hint": hint,
+        "due_date": resolve_due_hint(hint, today),
+        "size": size,
+        "is_main_quest": is_main,
     }

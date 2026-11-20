@@ -1,13 +1,14 @@
 # Habit Arena — System Architecture & Complete Build Documentation
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
-> **Theme:** Option C: The Arcane Hextech (Dark Art Deco with Piltover Gold & Hextech Cyan)  
-> **Status:** All 10 Build Stages Complete & Verified (62/62 Tests Passing)  
-> **Architecture:** Zero-dependency, Local-first, Append-only Event Sourcing + SQLite  
+> **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
+> **Status:** Revision 2 (November 19, 2026): new interface, one LP ledger, 80/80 tests passing  
+> **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
 
 ## Table of Contents
+0. [Revision 2: What Changed and Why](#0-revision-2-what-changed-and-why)
 1. [Project Overview & Philosophy](#1-project-overview--philosophy)
 2. [Absolute File Paths](#2-absolute-file-paths)
 3. [Full Summary of What Was Built (Stages 1 – 10)](#3-full-summary-of-what-was-built-stages-1--10)
@@ -19,15 +20,117 @@
 
 ---
 
+## 0. Revision 2: What Changed and Why
+
+*Revision by Claude, November 19, 2026. Sections 1 to 8 below are the original build notes, corrected where Revision 2 changed a fact.*
+
+### 0.1 In one minute
+
+- **The interface was broken.** `static/index.html` used Tailwind CSS class names (`flex`, `bg-black/60`, `max-w-7xl` and so on), but Tailwind was never loaded. Most layout and color rules did nothing. Revision 2 replaces the whole interface.
+- **The engine design was good; some rules were wrong.** The event log, the SQLite rebuild, and the rules in `config/rules.json` stay. Revision 2 fixes the time, scoring, and streak bugs listed in 0.3.
+- **Your data is safe.** The event log format did not change. On the first start, the app sees the old database version (`schema_version` in the `meta` table) and rebuilds SQLite from `events/*.jsonl`. Nothing is deleted.
+
+### 0.2 What stayed the same
+
+- Python 3 standard library server + SQLite + plain browser code. No install, no build step, no accounts.
+- `events/<device>.jsonl` is the source of truth; SQLite is rebuilt from it.
+- Every number lives in `config/rules.json`; every user-facing word lives in `locales/en.json`.
+- Day boundary 04:00 local time, week boundary Monday 04:00, timestamps stored in UTC.
+- Obsidian `Banked.md` export, weekly backups, iCloud sync, the 4 Apple Shortcuts, Trello import, Codex, seasons, the menu bar launcher.
+
+### 0.3 Engine fixes
+
+| # | Problem in the first build | What you would see | Fix in Revision 2 |
+| :-- | :-- | :-- | :-- |
+| 1 | The 04:00 day boundary ran on UTC time, not local time. | A match at 9 PM in Santa Clara (05:00 UTC) counted for the next day. Daily streaks and caps split days in the wrong place. | `core/clock.py` turns every stored UTC time into local time first. `HABIT_ARENA_TZ` can force a time zone. |
+| 2 | LP was saved once, when an event was written. Bonuses were saved as fake matches (`node_bonus_…`, `balanced_bonus_…`, `clash_bonus_…`). | Extra "wins" from skill nodes and bonuses. Streaks, stats, and the first-win bonus counted things that were not matches. iPhone events could score differently from Mac events. | One **LP ledger** (`core/ledger.py`) computes every LP and CP point from the facts during each rebuild. Bonuses are ledger rows with a source (`match`, `weekly_goal`, `balanced_week`, `node`, `clash_victory`, `season_carry`, `care`). The same rules run for every device. |
+| 3 | The current week counted as a missed week. | The weekly streak showed 0 every Monday. | The open week can extend a streak, never break it. |
+| 4 | A match had no clear life cycle. | Ending early, closing the window, or a phone start could leave a match half-counted. | Events `match_started`, `match_canceled`, `match_finished`. Under 10 minutes: "End match" removes it, no penalty. Counted length = the shorter of planned time and real time. The timer uses the clock, so Mac sleep does not break it. |
+| 5 | Caps and limits were hard to see. | 0 LP with no reason. | The ledger stores a reason ("guard"): daily LP cap, 4-hour focus limit, sleep window. The Victory screen and match history show it. The match still counts as a win for streaks. |
+| 6 | A settings change rewrote the past. *(Found and fixed during this revision.)* | Changing bedtime today gave LP to an old sleep-window match. | Settings and Champion goals are applied "as they were" at the time of each match (`settings_history`, `champion_history`). |
+| 7 | Deadline pace counted one free win for every deadline of that Champion, and counted earlier matches from the same day. | Pace looked better than it was; a new deadline started at "1 of 5". | A win linked to a deadline counts for it. A free win counts once, for the Champion's most urgent open deadline that existed when the match started. |
+| 8 | Season reset, placements, and carry-over ran outside the scoring path. | Recaps and ranks could disagree. | The ledger applies season carry-over (by activity in the last 8 weeks), the yearly reset, and placements (2x LP for the first 5 wins). |
+| 9 | Ranks did not match the spec's curve (section 4m). | Too fast or too slow climbs. | `core/curve_check.py` simulates a season with the real ledger. Tier thresholds are scaled ×1.32, the closest fit possible (see 0.5). |
+| 10 | The server listened on every network. | Anyone on the same Wi-Fi could open the app. | It listens only on this Mac (127.0.0.1). Use `./run.sh --lan` when the iPhone needs to reach it. |
+| 11 | Tests could write into the real `events/` and `data/` folders. | Test data mixed with real data. | `tests/_sandbox.py` gives every test run a temporary folder and a fixed time zone. |
+| 12 | iPhone events were read only when you pressed Sync. | A run logged on the phone did not show up on the Mac. | Spec 4n.3: the Mac reads the iPhone file on launch and whenever it changes (checked on each refresh, about every 20 seconds). |
+
+Smaller fixes: prime hours are your own window per shift (spec 4e.6 and 4e "Prime hours follow the shift"); bedtime is per shift; the Weekly Checkup pins your plan on Today; Vitality's weekly goal is a Balanced Week; Recovery week (after a Clash) halves goals in any week it touches; quick capture parses `#tag`, dates, `~s ~m ~l`, and `!main`; streak messages use correct singular and plural.
+
+### 0.4 The new interface
+
+**Design.** Dark art deco. Navy surfaces with stepped "deco" corners, Piltover gold for actions and ranks, hextech blue only for live things (a running match, shields). Amber means "look at this"; the app never uses red, so nothing reads as failure. Titles and ranks use Cinzel; everything else uses Inter. Both fonts are bundled in `static/fonts` (OFL license), so the app works offline. The first build loaded fonts from Google on every start.
+
+**Screens.**
+
+| Screen | What it is for |
+| :-- | :-- |
+| Today | The Main Quest with its first physical step and one Start button (glows in prime hours). Up next (or one quest only on hard days). Shutdown note in the evening. Your Champions as compact rows. A side board: weekly streak, daily streak, shields, Balance (LP vs CP), Vitality care buttons, focus today, deadlines. Notices for Checkup, Clash, Recovery, overload, Finals. |
+| Champions | Active Champions as medallions (crest, rank, marks, weekly goal, streak, mastery), Vitality, the Bench. |
+| Champion profile | Rank crest and LP, weekly goal, streak, mastery, where the LP came from, the skill tree (start, finish, reopen nodes; add branches), quests, deadlines, weekly hours, a 26-week heatmap, match history with reasons, blocker log, seasons, mastery path. Vitality has its own profile with weekly CP and a care log. |
+| Deadlines | Each deadline against its plan line (ahead, on pace, behind), "N matches this week keep you on pace", capacity check, Clash start and finish, a 14-day busy-day strip with reasons. |
+| Stats | Week, month, season, year, all time, for all or one Champion: focus hours, ship rate, prime-time hit rate, balance; weekly bars, heatmap, LP per Champion, time of day, weekday, outcomes, care share with the Balanced Week line, top blockers, play style. Every chart has a table view. |
+| Season | Season progress, the unlock calendar, lifetime milestones, past seasons, Season Recap and Year Wrapped stories. |
+| Codex | Every rule with live numbers from `rules.json`, search, related rules, "Propose change" into the Changelog. |
+| Settings | Shift, prime hours, bedtime, capacity, one-quest mode, sound, reduce motion, macOS Focus, Obsidian and iCloud folders, Trello, iPhone (sync, Shortcut recipes with the exact event line, NFC links), backups and restore, keyboard map. |
+
+**The match loop.** Start (energy check; low energy offers a 10-minute warm-up) → Arena (a dial timer; Hide keeps it running in the sidebar) → Outcome (Shipped, Progress, Stuck; "Quest is done" counts as Shipped) → Victory (LP count-up, marks, promotion; under 3 seconds; click or Enter skips) → Recall break (+2 CP when finished; a long break after 3 matches in a row).
+
+**Other overlays.** Capture (⌘K) shows where the quest will go before you press Enter. Forms for quests, Champions, deadlines, skill nodes, busy days. The 4-step Weekly Checkup (Look, Reflect, Plan, Commit) with a live capacity check and suggestions you can apply. Season Recap (8 cards) and Year Wrapped (12 cards) with the roster plan and next year's goal.
+
+**Keyboard.** Space start match · N add quest · ⌘K capture · ? Codex · 1–5 start a match on that Champion · Esc close · ← → recap cards · G then T, C, D, or S to jump to Today, Champions, Deadlines, Stats.
+
+**Quality.** Visible keyboard focus. Reduce motion (a setting, and it also follows the Mac setting). Chart colors checked for color-blind readers; numbers never rely on color alone. Typed text survives the 20-second auto-refresh (the refresh picks up iPhone events and day changes). Works from a wide Mac window down to phone width (a bottom tab bar with a More sheet). Server errors arrive with a code, and the wording comes from `en.json`.
+
+**Removed.** The first build had an in-browser imitation of iPhone widgets. It did not connect to anything, so it is gone. The real iPhone path is Apple Shortcuts + `summary.json` (section 6); Settings → iPhone lists each Shortcut's steps, the exact line it writes, and the NFC links.
+
+### 0.5 Decisions to confirm
+
+1. **Prime hours defaults.** Morning shift 07:00–09:30, evening shift 09:30–13:00. Change them in Settings.
+2. **Rank curve.** No single scale hits every target in spec 4m.7, so the tiers use the closest fit (×1.32): 7 wins a week lands exactly on Diamond II; 4 a week is 1 division above Emerald IV; 2 a week is 2 divisions above Gold II; 10 and 14 a week are 1 division under Grandmaster and Challenger. New thresholds: Iron 0, Bronze 265, Silver 660, Gold 1320, Platinum 1980, Emerald 2840, Diamond 3895, Master 5080, Grandmaster 5940, Challenger 7390 LP. Run `python3 -m core.curve_check` to see the table.
+3. **Account weekly streak.** A week counts when at least one non-Vitality Champion meets its goal.
+4. **Recovery week.** Any calendar week that touches a recovery day gets 50% goals.
+5. **Free wins and deadlines.** A free win counts for the most urgent open deadline only (fix 7).
+6. **Tech stack.** Spec section 8 names Tauri + React. Revision 2 keeps Python + the browser: nothing to install, and the same server can sit behind a Tauri window later.
+7. **Network.** This Mac only by default; `--lan` opens it to your Wi-Fi.
+
+### 0.6 How it was checked
+
+- 80 automated tests pass (`./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
+- A headless browser ran every screen and overlay at 1440×900 and 390×844 (phone size) on 11 weeks of demo data: start → arena → outcome → victory with a promotion → recall; capture; every form; Weekly Checkup; Clash start and finish; recap stories; keyboard shortcuts; auto-refresh while typing. No console errors.
+
+### 0.7 Front-end files (new)
+
+```text
+static/
+├── index.html          # Shell: loads app.css and js/main.js
+├── app.css             # Design system: tokens, components, screens, motion, responsive
+├── fonts/              # Cinzel + Inter (woff2) with OFL licenses
+├── icon.svg            # App icon (shield + gold gem)
+├── manifest.json       # Add to Home Screen
+└── js/
+    ├── main.js         # Shell, router (#/today …), keyboard, auto-refresh, timers
+    ├── core.js         # Escaped HTML templates, API calls, store, wording, toasts, sound
+    ├── actions.js      # Every button (data-action), form (data-submit), control change
+    ├── overlays.js     # Start, Arena, Outcome, Victory, Recall, Capture, forms, Checkup, stories
+    ├── components.js   # Shared pieces: roster rows, medallions, quest rows, pace bars
+    ├── charts.js       # Bars, lines, heatmap, split bar, table views
+    ├── art.js          # Rank crests, marks, flame, shields, the match dial
+    ├── icons.js        # Line icons
+    └── views/          # today, champions (and profile), deadlines, stats, season, codex, settings
+```
+
+---
+
 ## 1. Project Overview & Philosophy
 
 **Habit Arena** turns skills, habits, and coursework into an engaging game inspired by Strava's weekly streak primacy and League of Legends' competitive rank climb, while strictly upholding **anti-discouragement principles**:
 - **No LP Loss:** Points never go down. Being honest about getting stuck never breaks your streak.
-- **Weekly Streak Primacy:** Missing one busy day does not break your climb; meeting your weekly target keeps your streak intact.
-- **Shields System:** Earn 1 shield for every 7 daily wins (up to 3 max) to automatically cover missed days.
-- **70/30 Vitality Rule:** Progress requires sustainability. Self-care actions (water, walks, sleep, rest) earn Care Points (CP) to balance focus work.
-- **Zero External Dependencies:** Built entirely with Python 3 standard library (`http.server`, `sqlite3`, `json`, `datetime`, `urllib`) on the backend, and vanilla modern HTML5, ES6, and CSS with inline SVGs on the frontend.
-- **Local-First & Private:** Source of truth is an append-only JSONL event log in iCloud Drive (`events/<device>.jsonl`). SQLite is rebuilt idempotently from these logs. No accounts, no cloud database, no tracking.
+- **Weekly Streak Primacy:** Missing one busy day does not break your climb; meeting your weekly target keeps your streak intact. The current week never breaks a streak.
+- **Shields System:** Earn 1 shield for every 7th day with a win (up to 3) to automatically cover missed days.
+- **70/30 Vitality Rule:** Progress requires sustainability. Self-care actions (breaks, sleep, workouts, meals outside, rest days) earn Care Points (CP) to balance focus work.
+- **Zero External Dependencies:** Python 3 standard library (`http.server`, `sqlite3`, `json`, `datetime`, `urllib`) on the backend; plain HTML, JavaScript modules, and CSS with inline SVG on the frontend; fonts bundled.
+- **Local-First & Private:** Source of truth is an append-only JSONL event log (`events/<device>.jsonl`). SQLite is rebuilt from these logs. No accounts, no cloud database, no tracking. The server only listens on this Mac unless you start it with `--lan`.
 
 ---
 
@@ -57,6 +160,10 @@
   ```text
   /Users/willtran/.gemini/antigravity/scratch/habit-arena/locales/en.json
   ```
+- **Interface (Revision 2):**
+  ```text
+  /Users/willtran/.gemini/antigravity/scratch/habit-arena/static/
+  ```
 - **Apple Shortcuts Guides & Definitions:**
   ```text
   /Users/willtran/.gemini/antigravity/scratch/habit-arena/shortcuts/README.md
@@ -66,89 +173,87 @@
 
 ## 3. Full Summary of What Was Built (Stages 1 – 10)
 
+*Items marked **(R2)** changed in Revision 2.*
+
 ### Stage 1: Core Loop (Events & Database Rebuilder)
-- Append-only event sourcing (`core/events.py`). Every action (match started, match finished, quest created, care action logged) is stored as a UUID JSON event in `events/<device>.jsonl`.
-- SQLite database schema (`core/database.py`) rebuilt idempotently by reading all event files.
-- Laptop sleep-resilient match timer calculating elapsed duration from start and end clock times.
+- Append-only event sourcing (`core/events.py`). Every action (match started, match finished, quest created, care action logged) is stored as a JSON event in `events/<device>.jsonl`.
+- SQLite database schema (`core/database.py`) rebuilt idempotently by reading all event files. **(R2)** A schema version in the `meta` table; an old database is rebuilt from events automatically.
+- Laptop sleep-resilient match timer calculating elapsed duration from start and end clock times. **(R2)** Start, cancel (under 10 minutes), and finish events.
 - Outcome selection screen: **Shipped** (win + bonus), **Progress** (win), **Stuck** (win + blocker log).
 - Permanent Vitality champion auto-seeded into SQLite.
 
 ### Stage 2: Scoring, Ranks, Marks & Streaks
-- LP calculation (`core/scoring.py`): Iron (0 LP) to Challenger (5600+ LP).
+- LP calculation: Iron (0 LP) to Challenger. **(R2)** All LP and CP now come from one ledger (`core/ledger.py`); thresholds scaled ×1.32 (Challenger at 7390 LP).
 - 4 diamond marks per division (Wild Rift style).
-- Apex tier gate: Master, Grandmaster, and Challenger require $\ge 6$ consecutive weekly streaks.
+- Apex tier gate: Master, Grandmaster, and Challenger require a weekly streak of 6 or more.
 - Lifetime Champion Mastery levels M1 to M7 based on total focus hours.
 - Daily LP cap: max 3 wins per champion per day earn LP (stops grinding).
 - Daily 4-hour focus limit guard.
-- 04:00 local day boundary and Monday 04:00 week boundary (`core/streaks.py`).
-- Automatic shield replenishment (1 shield per 7 daily wins, max 3) and auto-consumption on missed days.
+- 04:00 local day boundary and Monday 04:00 week boundary (`core/streaks.py`). **(R2)** Computed in local time (`core/clock.py`).
+- Automatic shield replenishment (1 shield per 7th win day, max 3) and auto-consumption on missed days.
 
 ### Stage 3: Home & Style — Option C: The Arcane Hextech
-- Arcane Hextech art deco theme (`static/style.css`): dark navy background (`#070A11`), Piltover gold borders (`#C8AA6E`), Hextech cyan glows, and custom SVG rank crests.
+- **(R2)** Rebuilt: `static/app.css` + `static/js/` (section 0.4). The first build's `style.css` relied on Tailwind classes that never loaded.
 - Skill tree hierarchy (`core/tree.py`): branches and nodes with unlock dependencies.
-- Strict WIP limit of 1: only 1 quest can be active / In Progress at a time.
-- Natural quick capture bar (<kbd>⌘K</kbd>) parsing `#champion`, `!priority`, `@duration`, `^due_date`, and `-> physical_action`.
+- WIP limit of 1: only 1 skill-tree node can be In Progress at a time.
+- Quick capture bar (<kbd>⌘K</kbd>). **(R2)** Parses `#tag` (Champion by id, name, a word, or initials), dates (`today`, `tomorrow`, `friday`, `dec 5`, `in 3 days`, ISO), sizes `~s ~m ~l`, and `!main`. A live preview shows the result before saving.
 - Energy check: High, Medium, or Low (suggests 10-minute warm-up matches).
-- Daily shutdown note (+5 CP and landing strip prompt for next physical actions).
+- Daily shutdown note (+5 CP before bedtime) and the next morning's first step.
 - 10-day inactivity soft dimming on Champion cards.
 
 ### Stage 4: Victory Screen & Animations
-- Digital count-up animation for LP gains.
-- Rank promotion ascension animation (crest transitions).
-- Sequential glowing pulse across the 4 diamond marks.
-- Dynamic streak flame scaling: `flame-sm` (1–6d), `flame-md` (7–13d), `flame-lg` (14–27d), `flame-blaze` (28d+).
-- Web Audio synthesizer generating calm art deco harmonic chimes (toggleable, off by default).
-- Automatic export of `shipped` matches to `Banked.md` in the user's Obsidian vault under `data`, `school`, `social`, or `life`.
+- LP count-up animation.
+- Rank promotion animation (the old crest splits, the new crest rises).
+- Marks fill with a pop; a flame grows with the weekly streak.
+- Web Audio chimes (toggleable, off by default).
+- Automatic export of `shipped` matches to `Banked.md` in the Obsidian vault under `data`, `school`, `social`, or `life`.
+- **(R2)** The Victory screen lists where the LP came from (base, first win, placement, weekly goal) and explains 0 LP (cap, focus limit, sleep window). It stays under 3 seconds and any click or Enter skips it.
 
 ### Stage 5: Vitality & Balance (Section 4i)
 - 70/30 pursuit vs self-care balance meter (`core/vitality.py`).
-- 60 CP daily cap with 6 care actions (+2 to +20 CP each).
-- Balanced Week bonus: +20 LP for each Champion that met its goal when weekly CP share is $\ge 25\%$.
-- 2-week overload detection (*"Heavy two weeks. Plan a rest day?"*) when CP share stays $< 15\%$, offering a 1-tap rest day that grants a free shield and +10 CP.
+- 60 CP daily cap with care actions (+2 to +20 CP each); the Weekly Checkup's +10 CP is outside the cap.
+- Balanced Week bonus: +20 LP for each Champion that met its goal when weekly CP share is 25% or more. **(R2)** Awarded when the week closes.
+- 2-week overload detection (*"Heavy two weeks. Plan a rest day?"*) when CP share stays under 15%, offering a 1-tap rest day that grants a free shield and +10 CP.
 
 ### Stage 6: Stats & Weekly Checkup (Sections 4l & 4p)
-- Level 1 Stats page (`core/stats.py`): 12-week SVG focus bars, 28-day calendar heatmap, 24-hour time-of-day distribution, and top Stuck blocker patterns.
+- Stats page (`core/stats.py`): 12-week focus bars, calendar heatmap, time-of-day and weekday distribution, LP per Champion, outcomes, care share, and top Stuck blockers. **(R2)** Period and Champion filters; a table view for every chart.
 - 7 Play Style classifications: *The Marathoner*, *The Balanced Monk*, *The Early Riser*, *The Night Owl*, *The Specialist*, *The Explorer*, *The Sprinter*.
-- 4-step Weekly Checkup wizard (*Look $\to$ Reflect $\to$ Plan $\to$ Commit*) available Sunday 16:00 to Monday 23:59. Awards +10 CP outside daily cap and pins the commitment card to the Home screen.
+- 4-step Weekly Checkup wizard (*Look → Reflect → Plan → Commit*) available Sunday 16:00 to Monday 23:59. Awards +10 CP outside the daily cap and pins the plan to Today.
 
 ### Stage 7: Deadlines & Real Life (Section 4q)
-- Pace line calculator (`core/deadlines.py`): backwards planning with 1 buffer day and weekly pace recommendations.
-- Busy days scaling: automatically reduces required weekly wins via $\lceil \text{goal} \times \text{free\_days} / 7 \rceil$.
-- Sustainable capacity warning if total planned weekly matches exceed 10.
-- Clash crunch mode: 14-day maximum deadline sprint. Benches/freezes other champions, expands daily focus limit to 5 hours, and awards a Clash Victory badge + 50 LP bonus.
-- 7-day Recovery week following Clash: 2x Care Points and 50% weekly goal reduction.
+- Pace line calculator (`core/deadlines.py`): a plan line with 1 buffer day and a weekly pace. **(R2)** Each free win counts once.
+- Busy days: weekly goals shrink with $\lceil \text{goal} \times \text{free\_days} / 7 \rceil$; streaks stay safe.
+- Capacity warning when planned weekly matches exceed your capacity (default 10; Settings).
+- Clash crunch mode: up to 14 days for one deadline. Other Champions freeze (no goals, nothing lost), the focus limit rises to 5 hours, and Clash Victory gives +50 LP.
+- 7-day Recovery week after a Clash: 2x Care Points and 50% weekly goals.
 
 ### Stage 8: Seasons Lifecycle & Unlocks (Sections 4f, 4l, 4o)
 - 3 seasons per calendar year (Dawn: Jan–Apr, Zenith: May–Aug, Dusk: Sep–Dec).
-- Automatic season change check on launch at 04:00 boundary dates.
-- Activity-based resets: Active Champions retain 60% LP (capped at Emerald IV); Light Champions retain 30%; Inactive Champions reset to 0 LP.
+- Automatic season change check on launch.
+- Activity-based resets: active Champions keep 60% LP (capped at Emerald IV, 2840 LP); light Champions keep 30%; inactive Champions reset to 0 LP. A yearly reset keeps 25% (capped at Gold IV, 1320 LP).
 - Placement matches: first 5 wins after reset earn 2x match LP.
 - Frozen historical snapshots saved to `season_snapshots` and `year_snapshots`.
-- 8-card Season Recap story viewer and 12-card Year Wrapped story viewer.
-- Cosmetic unlocks schedule: Dawn, Zenith, and Dusk themes; milestone crest gems at 10, 25, 50, 100, 250, and 500 lifetime focus hours.
+- 8-card Season Recap and 12-card Year Wrapped story viewers. **(R2)** Recaps for any season by key (`/api/season/recap?key=2026-S3`).
+- Unlock calendar (season theme, timer ring, mid-season event, victory animation, profile border, Finals) and milestone gems and titles at 10, 25, 50, 100, 250, and 500 lifetime focus hours.
 
 ### Stage 9: Codex & Polish (Sections 4g & 4h)
-- 11-chapter interactive Codex viewer (<kbd>?</kbd>) dynamically reading values from `config/rules.json`.
-- Automatic weekly JSON backup engine (`core/backup.py`) maintaining a strict 12-backup rotation.
-- Settings screen for shift schedule (Morning vs Evening prime hours), bedtime cutoff, Obsidian vault folder, and sound FX.
-- NFC desk tag URL scheme handler (`habitarena://start?champion=ID`).
+- 11-chapter Codex viewer (<kbd>?</kbd>) reading values from `config/rules.json`, with search and a Changelog.
+- Automatic weekly JSON backup engine (`core/backup.py`) keeping the newest 12. Restore makes a safety backup first.
+- Settings for shift, prime hours, bedtime, capacity, Obsidian vault folder, sound, and motion.
+- NFC desk tag: **(R2)** a Shortcut opens `http://localhost:8080/start?champion=ID`, which opens the Start sheet for that Champion.
 
 ### Stage 10: iPhone & iCloud Sync (Section 4n)
 - Conflict-free multi-device synchronization engine (`core/sync.py`). Mac writes to `mac.jsonl`, iPhone writes to `iphone.jsonl`.
 - Read-only `summary.json` exporter written to iCloud Drive after every rebuild for iOS consumption.
-- Complete specifications and generators for the 4 official Apple Shortcuts (*Start Match*, *Finish Match*, *Log Care*, *Quick Capture*).
-- Interactive iPhone Companion Simulator in the web UI featuring:
-  - **Dynamic Island / Live Activity** running match timer.
-  - **Lock Screen Small Widget** (weekly streak flame).
-  - **Lock Screen Medium Widget** (Today's Main Quest with 1-tap start).
-  - **Read-Only Ranks View** and raw `summary.json` live inspector.
-- Trello Integration helper (`core/trello.py`) to import cards from Trello "In Progress" lists as quests.
-- PWA manifest (`static/manifest.json`), custom SVG icon (`static/icon.svg`), and iOS safe-area styling.
+- Specifications for the 4 Apple Shortcuts (*Start Match*, *Finish Match*, *Log Care*, *Quick Capture*). **(R2)** Phone events carry facts only (outcome, time, action); the Mac ledger computes every point.
+- Trello helper (`core/trello.py`) to import cards from Trello "In Progress" lists as quests.
+- PWA manifest (`static/manifest.json`), SVG icon (`static/icon.svg`), and iOS safe-area styling.
+- **(R2)** The in-browser widget imitation was removed (section 0.4).
 
 ### Extra macOS Polish & Curve Verification
-- **macOS Focus Mode Integration (`core/focus.py`):** Suppresses notifications during matches via Apple Shortcuts CLI or system notifications.
-- **Section 4m Curve Check (`core/curve_check.py`):** Verifies the 17-week season LP curve against all bonus sources.
-- **Menu Bar Quick Launch (`menubar.py`):** Standalone terminal/menu bar companion to track streaks and trigger matches without opening a browser.
+- **macOS Focus Mode Integration (`core/focus.py`):** runs the Shortcuts "Habit Arena Focus On" and "Habit Arena Focus Off" during matches (off by default).
+- **Section 4m Curve Check (`core/curve_check.py`):** simulates a season with the real ledger and finds the closest tier scale (`--apply` writes it).
+- **Menu Bar Quick Launch (`menubar.py`):** terminal companion that talks to the running app, so it uses the same rules.
 
 ---
 
@@ -157,71 +262,47 @@
 ```text
 /Users/willtran/.gemini/antigravity/scratch/habit-arena/
 ├── config/
-│   └── rules.json              # All numeric rules, LP curves, caps, and season dates
+│   └── rules.json              # All numeric rules, LP curves, caps, prime hours, shifts, unlocks
 ├── locales/
-│   └── en.json                 # UI strings, glossaries, tooltips (strict neutral copy)
+│   └── en.json                 # Every user-facing word, glossary, Codex chapters
 ├── core/
-│   ├── backup.py               # 12-backup automatic rotation engine
-│   ├── banked.py               # Obsidian vault Banked.md export engine
-│   ├── codex.py                # 11 Codex chapters with live data binding
-│   ├── curve_check.py          # Section 4m 17-week season curve simulator
-│   ├── database.py             # SQLite schema and tables initialization
-│   ├── deadlines.py            # Pace lines, busy days, Clash crunch mode, recovery
-│   ├── events.py               # JSONL event append engine & idempotent rebuilder
-│   ├── focus.py                # macOS Focus mode integration
-│   ├── guards.py               # Prime hours and 10-day inactivity checks
-│   ├── promotions.py           # Rank promotion and diamond mark progression checks
-│   ├── queries.py              # Central application state aggregator
-│   ├── scoring.py              # Match LP scoring, ranks, marks, and mastery logic
-│   ├── seasons.py              # Season lifecycle, resets, recaps, and unlocks
-│   ├── stats.py                # Stats metrics, play style labels, weekly checkup
-│   ├── streaks.py              # Logical day (04:00) & week boundaries, shields
-│   ├── sync.py                 # iCloud Drive multi-device sync & summary exporter
-│   ├── tree.py                 # Skill trees, WIP limit 1, quick capture parser
+│   ├── backup.py               # Weekly backups (newest 12) and restore
+│   ├── banked.py               # Obsidian vault Banked.md export
+│   ├── clock.py                # (R2) Local time zone, UTC parsing
+│   ├── codex.py                # Codex chapters with live numbers
+│   ├── curve_check.py          # Section 4m season curve simulator
+│   ├── database.py             # SQLite schema (version 2)
+│   ├── deadlines.py            # Pace lines, busy days, Clash, recovery
+│   ├── events.py               # Event log append and idempotent rebuild
+│   ├── focus.py                # macOS Focus via Shortcuts
+│   ├── guards.py               # Prime hours, bedtime, sleep window, inactivity
+│   ├── ledger.py               # (R2) Every LP and CP point, computed from facts
+│   ├── paths.py                # (R2) Data folders (HABIT_ARENA_HOME for tests and demos)
+│   ├── profile.py              # (R2) One Champion's profile and season history
+│   ├── promotions.py           # Rank promotion and mark checks
+│   ├── queries.py              # The app state sent to the interface
+│   ├── scoring.py              # Ranks, marks, mastery
+│   ├── seasons.py              # Season life cycle, recaps, Year Wrapped, unlocks
+│   ├── seasons_calc.py         # (R2) Season dates, keys, and reset math
+│   ├── stats.py                # Stats, play styles, Weekly Checkup
+│   ├── streaks.py              # Logical day and week, daily and weekly streaks, shields
+│   ├── sync.py                 # iCloud Drive sync and summary.json
+│   ├── tree.py                 # Skill trees and quick capture parser
 │   ├── trello.py               # Trello In Progress card importer
-│   └── vitality.py             # 70/30 balance meter, 60 CP cap, overload card
-├── events/
-│   ├── .gitkeep
-│   ├── mac.jsonl               # Mac device event log (source of truth)
-│   ├── iphone.jsonl            # iPhone device event log (populated by shortcuts)
-│   └── summary.json            # Read-only summary exported for iOS companion
+│   └── vitality.py             # Balance meter, CP cap, overload card
+├── events/                     # mac.jsonl, iphone.jsonl, summary.json (your data; not in git)
+├── data/                       # habit_arena.db, rebuilt from events (not in git)
+├── backups/                    # Weekly backups (not in git)
 ├── shortcuts/
-│   ├── README.md               # Apple Shortcuts setup recipes and Siri triggers
-│   └── generate_shortcuts.py   # Shortcut definitions and simulation engine
-├── static/
-│   ├── app.js                  # Vanilla ES6 application controller
-│   ├── icon.svg                # Original Arcane Hextech SVG app icon
-│   ├── index.html              # Modern semantic HTML5 single-page application
-│   ├── manifest.json           # Web app manifest for iOS Add to Home Screen
-│   └── style.css               # Option C Arcane Hextech dark art deco design system
-├── tests/
-│   ├── test_api_server.py
-│   ├── test_backup_and_settings.py
-│   ├── test_deadlines_clash.py
-│   ├── test_event_rebuilder.py
-│   ├── test_focus_and_curve_check.py
-│   ├── test_prime_and_guards.py
-│   ├── test_scoring.py
-│   ├── test_season_lifecycle.py
-│   ├── test_seasons.py
-│   ├── test_shortcuts_and_trello.py
-│   ├── test_skill_tree.py
-│   ├── test_stage3_e2e.py
-│   ├── test_stage4_e2e.py
-│   ├── test_stage5_e2e.py
-│   ├── test_stage6_e2e.py
-│   ├── test_stage7_e2e.py
-│   ├── test_stage8_e2e.py
-│   ├── test_stage10_e2e.py
-│   ├── test_stats_and_checkup.py
-│   ├── test_streaks.py
-│   ├── test_sync_engine.py
-│   ├── test_victory_and_banked.py
-│   └── test_vitality_and_balance.py
-├── menubar.py                  # Standalone Menu Bar / Terminal Quick-Launch
-├── run.sh                      # Test and launch script
-├── server.py                   # Python 3 standard library HTTP REST server
-├── DOCUMENTATION.md            # Complete architecture & build guide (this file)
+│   ├── README.md               # Apple Shortcuts recipes and Siri triggers
+│   └── generate_shortcuts.py   # Shortcut definitions and test simulation
+├── static/                     # (R2) The interface: see section 0.7
+├── tests/                      # 25 test files, 80 tests; _sandbox.py keeps real data safe
+├── menubar.py                  # Terminal quick launcher
+├── run.sh                      # Start the app, or run the tests
+├── server.py                   # HTTP server and API
+├── SPEC.md                     # The build specification
+├── DOCUMENTATION.md            # This file
 └── README.md                   # Repository overview
 ```
 
@@ -232,26 +313,35 @@
 ### Point Values Table (`config/rules.json`)
 | Source | Value | Rule / Condition |
 | :--- | :--- | :--- |
-| **Win: Progress** | +20 LP | Completed match reached planned length ($\ge 10$m) |
-| **Win: Shipped** | +35 LP | Match completed work/node, exports to `Banked.md` |
-| **Win: Stuck** | +10 LP | Counted as a win for streaks; adds note to blocker log |
-| **First Win of Day** | +5 LP | Per Champion, awarded once per logical day |
-| **Weekly Goal Met** | +30 LP | Champion met or exceeded its weekly matches target |
-| **Balanced Week** | +20 LP | Awarded to Champions meeting goal when weekly CP $\ge 25\%$ |
-| **Tree Node Done** | +40 LP | Awarded once per conquered skill tree node |
-| **Clash Victory** | +50 LP | Delivered milestone on time during Clash crunch mode |
-| **Placements** | 2x LP | First 5 wins following any season reset |
-| **Recall Break** | +2 CP | 5-minute break following a match |
-| **Good Sleep** | +15 CP | Sleep within designated sleep window |
+| **Win: Progress** | +20 LP | A match of 10 minutes or more |
+| **Win: Shipped** | +35 LP | Something finished; includes the +15 Shipped bonus; exports to `Banked.md` |
+| **Win: Stuck** | +10 LP | Counts as a win for streaks; the note goes to the blocker log |
+| **First Win of Day** | +5 LP | Per Champion, once per logical day |
+| **Weekly Goal Met** | +30 LP | Once per week, on the win that meets the goal |
+| **Balanced Week** | +20 LP | For each Champion that met its goal, when the week's CP share is 25% or more |
+| **Tree Node Done** | +40 LP | Once per finished skill tree node (not a match, not a win) |
+| **Clash Victory** | +50 LP | Deadline delivered on time during a Clash |
+| **Placements** | 2x LP | First 5 wins after a season reset |
+| **Recall Break** | +2 CP | 5-minute break after a match, when finished |
+| **Slept in my window** | +15 CP | Sleep within your window |
 | **Workout / Run** | +20 CP | Physical exercise |
-| **Walk / Outside** | +10 CP | Movement or eating meal outside |
-| **Planned Rest Day**| +10 CP | Recovery rest day (grants free shield) |
-| **Weekly Checkup** | +10 CP | Completed weekly review (outside daily 60 CP cap) |
+| **Meal, outside, or people** | +10 CP | Movement, a meal outside, or time with people |
+| **Planned Rest Day**| +10 CP | Recovery rest day |
+| **Shutdown note** | +5 CP | Written before bedtime |
+| **Weekly Checkup** | +10 CP | Completed weekly review (outside the daily 60 CP cap) |
+
+### When a win earns 0 LP (it still counts for streaks)
+- **Daily LP cap:** the 4th and later wins on one Champion in one day.
+- **Focus limit:** after 4 hours of focus in a day (5 hours during a Clash).
+- **Sleep window:** the match started less than 1 hour before bedtime (morning shift 23:00, evening shift 01:30; Settings).
+
+### Rank thresholds (Revision 2, ×1.32)
+Iron 0 · Bronze 265 · Silver 660 · Gold 1320 · Platinum 1980 · Emerald 2840 · Diamond 3895 · Master 5080 · Grandmaster 5940 · Challenger 7390 LP. Iron to Diamond have 4 divisions with 4 marks each.
 
 ### Logical Boundaries
 - **Day Boundary:** 04:00 local time. Hours from 00:00 to 03:59 belong to the previous day.
 - **Week Boundary:** Monday 04:00 local time.
-- **Weekly Streak:** The primary streak. Increments every week the Champion's goal is met.
+- **Weekly Streak:** The primary streak. Grows every week the Champion's goal is met; the current week never breaks it.
 - **Daily Streak:** Secondary streak. Covered by shields when a day has zero wins.
 
 ---
@@ -261,25 +351,31 @@
 ### Two-Way Event Sourcing Workflow
 1. **At the Desk (Mac):**
    - Work is logged into `events/mac.jsonl`.
-   - SQLite updates idempotently and exports `events/summary.json`.
+   - SQLite updates and exports `summary.json`.
 2. **Away from Desk (iPhone):**
    - The user runs one of the 4 Apple Shortcuts.
-   - The shortcut appends a JSON line to `iCloud Drive/HabitArena/events/iphone.jsonl`.
-   - The shortcut starts a 25-minute iOS timer or logs self-care.
+   - The shortcut appends one JSON line to `iCloud Drive/HabitArena/events/iphone.jsonl`. Settings → iPhone shows the exact line for each Shortcut.
+   - The shortcut starts an iOS timer or logs self-care.
 3. **Reconciliation:**
-   - When the Mac app launches or syncs (`/api/sync/pull`), it reads `iphone.jsonl`, applies new events to SQLite, updates streaks/LP, and exports fresh `summary.json`.
+   - When the Mac app starts, refreshes, or syncs (`/api/sync/pull`), it reads `iphone.jsonl`, applies new events, runs the ledger, and exports a fresh `summary.json`.
+4. **NFC desk tag or iPhone browser:** start the server with `./run.sh --lan`, then open `http://<your-mac-name>.local:8080/start?champion=ID`.
 
 ---
 
 ## 7. How to Run the Application
 
 ### Option A: Complete Web App (Recommended)
-Open a terminal and run:
 ```bash
 cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
 ./run.sh
 ```
-This script runs the automated test suite, verifies database state, and launches the server at **`http://localhost:8080`**.
+The server starts at **`http://localhost:8080`** and the browser opens. The first start after Revision 2 rebuilds the database from your events (a second or two).
+
+Other forms:
+```bash
+./run.sh test     # run the 80 automated tests
+./run.sh --lan    # also allow your iPhone on the same Wi-Fi
+```
 
 ### Option B: Python Server Directly
 ```bash
@@ -292,24 +388,24 @@ python3 server.py 8080
 cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
 python3 menubar.py
 ```
-Provides an interactive status bar showing live streak flame, active clash status, and lets you trigger matches or log self-care with a single keypress.
+Shows the weekly streak, the running match, and lets you start or finish a match or log self-care with one key. It talks to the running app, so start `./run.sh` first.
 
 ---
 
 ## 8. Automated Test Suite & Verification
 
-The project includes 22 test files covering every mathematical formula, boundary check, and end-to-end integration flow:
+25 test files cover the formulas, boundaries, the ledger, and end-to-end flows. Every run uses a temporary data folder and UTC time (`tests/_sandbox.py`), so tests never touch your real events.
 
 ```bash
 cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
-python3 -m unittest discover tests
+./run.sh test
 ```
 
 **Output:**
 ```text
-Ran 62 tests in 0.773s
+Ran 80 tests
 
 OK
 ```
 
-All 62 tests pass with zero external dependencies.
+Revision 2 test additions: `tests/test_revision_engine.py` (local day boundary, open week, ledger caps and bonuses, Balanced Week timing, CP cap, season carry-over and placements, settings that never rewrite the past, deadline match counting, quick capture, iPhone pull) and `tests/test_api_flow.py` (start, finish, cancel, and victory over HTTP).

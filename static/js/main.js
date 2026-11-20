@@ -1,0 +1,260 @@
+// App entry: shell, router, actions, keyboard, refresh.
+import { store, setState, onState, get, attempt, t, $, esc, initTooltips, clock, hooks, navigate, matchElapsed, captureFields, restoreFields } from "./core.js";
+import { icon } from "./icons.js";
+import { renderToday } from "./views/today.js";
+import { renderChampions, renderProfile, loadProfile } from "./views/champions.js";
+import { renderDeadlines } from "./views/deadlines.js";
+import { renderStats, loadStats } from "./views/stats.js";
+import { renderSeason, loadSeason } from "./views/season.js";
+import { renderCodex, loadCodex } from "./views/codex.js";
+import { renderSettings, loadSettings } from "./views/settings.js";
+import { overlays, openOverlay, overlayOpen, renderOverlay, tickOverlay } from "./overlays.js";
+import { actions, submits, changes, inputs } from "./actions.js";
+import { mountCharts } from "./charts.js";
+
+const ROUTES = {
+  today: { render: renderToday, nav: "today" },
+  champions: { render: renderChampions, nav: "champions" },
+  champion: { render: renderProfile, load: loadProfile, nav: "champions" },
+  deadlines: { render: renderDeadlines, nav: "deadlines" },
+  stats: { render: renderStats, load: loadStats, nav: "stats" },
+  season: { render: renderSeason, load: loadSeason, nav: "season" },
+  codex: { render: renderCodex, load: loadCodex, nav: "codex" },
+  settings: { render: renderSettings, load: loadSettings, nav: "settings" },
+};
+const NAV = [
+  ["today", "today"], ["champions", "champions"], ["deadlines", "deadlines"], ["stats", "stats"],
+  ["season", "season"], ["codex", "codex"], ["settings", "settings"],
+];
+
+function parseHash() {
+  const h = location.hash.replace(/^#\/?/, "");
+  const [name, ...rest] = h.split("/");
+  const route = ROUTES[name] ? name : "today";
+  return { name: route, params: { id: rest.length ? decodeURIComponent(rest.join("/")) : null } };
+}
+
+// ── Shell ───────────────────────────────────────────────────────────────
+function renderShell() {
+  document.body.innerHTML = `
+  <div class="shell">
+    <nav class="rail" aria-label="Main">
+      <a class="wordmark" href="#/today" aria-label="Habit Arena">
+        <svg width="30" height="34" viewBox="0 0 30 34" aria-hidden="true"><path d="M15 1 L28 6 V17 C28 25 22 30.5 15 33 C8 30.5 2 25 2 17 V6 Z" fill="none" stroke="#C8AA6E" stroke-width="1.4"/><path d="M15 9 L20 17 L15 25 L10 17 Z" fill="#C8AA6E"/></svg>
+        <span class="wordmark-text">HABIT ARENA<span class="wordmark-sub">Local · Season play</span></span>
+      </a>
+      <div class="nav" id="nav"></div>
+      <div class="rail-foot" id="rail-foot"></div>
+    </nav>
+    <main class="main" id="view" tabindex="-1"></main>
+  </div>
+  <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+  <div id="overlay-root"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>`;
+  $(".wordmark-sub").textContent = t("tagline");
+}
+
+function renderRail() {
+  const s = store.state;
+  const current = ROUTES[store.route.name].nav;
+  const badges = { today: s.is_checkup_ready ? "1" : "", deadlines: s.deadlines.filter((d) => !d.is_done && d.pace.status === "Behind").length || "" };
+  $("#nav").innerHTML = NAV.map(([key, ico]) => `<a href="#/${key}" ${current === key ? 'aria-current="page"' : ""}>${icon(ico)}<span class="lbl">${esc(t(`nav.${key}`))}</span>${badges[key] ? `<span class="badge">${badges[key]}</span>` : ""}</a>`).join("");
+  const m = s.active_match;
+  const left = m ? Math.max(0, m.planned_minutes * 60 - matchElapsed(m)) : 0;
+  $("#rail-foot").innerHTML = `
+    ${m && !overlayOpen("arena") ? `<button class="match-pill" data-action="open-arena">${icon("timer")}<span><span class="t" id="pill-time">${clock(left)}</span><span class="n" style="display:block">${esc(m.champion_name)}</span></span></button>` : ""}
+    <a class="season-chip" href="#/season" aria-label="${esc(t("season.current", { n: s.season.number, theme: s.season.theme }))}">
+      <span class="s-text"><span class="s-name">${esc(t("season.current", { n: s.season.number, theme: s.season.theme }))}</span>
+      <span class="s-week" style="display:block">${esc(t("season.week", { week: s.season.week_number, total: s.season.total_weeks }))}</span></span>
+      <span class="meter" style="display:block"><i style="width:${Math.min(100, (s.season.week_number / s.season.total_weeks) * 100).toFixed(0)}%;background:var(--accent-2)"></i></span>
+    </a>
+    <div class="level-row" data-tip="${esc(t("board.level_help", { points: s.account_points }))}"><span>${esc(t("board.level", { n: "" }).trim())}</span><strong class="num">${s.account_level}</strong></div>`;
+  const tabs = [["today", "today"], ["champions", "champions"], ["deadlines", "deadlines"], ["stats", "stats"]];
+  const moreOn = ["season", "codex", "settings"].includes(current);
+  $("#tabbar").innerHTML = tabs.map(([key, ico]) => `<a href="#/${key}" ${current === key ? 'aria-current="page"' : ""}>${icon(ico)}<span>${esc(t(`nav.${key}`))}</span></a>`).join("")
+    + `<button data-action="open-more" ${moreOn ? 'aria-current="page"' : ""}>${icon("menu")}<span>${esc(t("nav.more"))}</span></button>`;
+}
+
+// ── Views ───────────────────────────────────────────────────────────────
+let lastRouteKey = "";
+function renderView({ keepScroll = true } = {}) {
+  const route = ROUTES[store.route.name];
+  const view = $("#view");
+  if (!view || !store.state) return;
+  // Keep what the person is typing: values, focus, and caret survive a re-render.
+  const typed = captureFields(view);
+  const active = document.activeElement;
+  const focusKey = active && view.contains(active) ? active.id || active.name : null;
+  const caret = focusKey && typeof active.selectionStart === "number" ? [active.selectionStart, active.selectionEnd] : null;
+  const y = window.scrollY;
+  view.innerHTML = String(route.render(store.route.params));
+  restoreFields(view, typed);
+  if (focusKey) {
+    const el = view.querySelector(`#${CSS.escape(focusKey)}`) || view.querySelector(`[name="${CSS.escape(focusKey)}"]`);
+    if (el) { el.focus({ preventScroll: true }); if (caret && el.setSelectionRange) try { el.setSelectionRange(caret[0], caret[1]); } catch { /* not a text field */ } }
+  }
+  if (keepScroll) window.scrollTo(0, y);
+  mountCharts(view);
+}
+
+async function onRoute() {
+  store.route = parseHash();
+  const key = `${store.route.name}/${store.route.params.id || ""}`;
+  const changed = key !== lastRouteKey;
+  lastRouteKey = key;
+  renderRail();
+  renderView({ keepScroll: !changed });
+  if (changed) { window.scrollTo(0, 0); $("#view").focus({ preventScroll: true }); }
+  const route = ROUTES[store.route.name];
+  if (route.load) { await attempt(() => route.load(store.route.params)); renderView(); }
+  document.title = titleFor();
+}
+
+function titleFor() {
+  const m = store.state?.active_match;
+  if (m) {
+    const left = Math.max(0, m.planned_minutes * 60 - matchElapsed(m));
+    return t("match.title_tag", { time: clock(left), name: m.champion_name });
+  }
+  return `${t(`nav.${ROUTES[store.route.name].nav}`)} — Habit Arena`;
+}
+
+// ── Theme ─────────────────────────────────────────────────────────────────
+function applyTheme() {
+  const s = store.state;
+  document.documentElement.dataset.season = s.season.theme;
+  document.documentElement.classList.toggle("reduce-motion", !!s.reduce_motion);
+}
+
+// ── Events ───────────────────────────────────────────────────────────────
+function bindEvents() {
+  document.addEventListener("click", async (e) => {
+    if (store.ui.nodeMenu && !e.target.closest(".node-menu, [data-action='node-menu']")) {
+      store.ui.nodeMenu = null;
+      renderView();
+    }
+    const el = e.target.closest("[data-action]");
+    if (!el || el.disabled) return;
+    const fn = actions[el.dataset.action];
+    if (!fn) return;
+    // A click on a field, link, or submit button inside an action container
+    // (the scrim, a story card) belongs to that control, not the container.
+    const inner = e.target.closest("button, a, input, select, textarea, label");
+    if (inner && inner !== el && el.contains(inner)) return;
+    if (el.tagName === "A" && !el.getAttribute("href")) e.preventDefault();
+    await attempt(() => fn(el, e));
+  });
+  document.addEventListener("change", async (e) => {
+    const el = e.target.closest("[data-change]");
+    const fn = el && changes[el.dataset.change];
+    if (fn) await attempt(() => fn(el, e));
+  });
+  document.addEventListener("input", (e) => {
+    const el = e.target.closest("[data-input]");
+    const fn = el && inputs[el.dataset.input];
+    if (fn) fn(el, e);
+  });
+  document.addEventListener("submit", async (e) => {
+    const form = e.target.closest("form[data-submit]");
+    if (!form) return;
+    e.preventDefault();
+    const fn = submits[form.dataset.submit];
+    if (!fn) return;
+    const data = Object.fromEntries(new FormData(form).entries());
+    form.querySelectorAll("button[type=submit]").forEach((b) => (b.disabled = true));
+    await attempt(() => fn(form, data));
+    form.querySelectorAll("button[type=submit]").forEach((b) => (b.disabled = false));
+  });
+  document.addEventListener("keydown", onKey);
+  window.addEventListener("hashchange", onRoute);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+}
+
+let gPressed = 0;
+function onKey(e) {
+  const tag = (e.target.tagName || "").toUpperCase();
+  const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(tag) || e.target.isContentEditable;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); actions["open-capture"](); return; }
+  if (e.key === "Escape") { if (overlays.escape()) e.preventDefault(); return; }
+  if (overlays.key(e, typing)) return;
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (overlayOpen()) return;
+  const k = e.key;
+  if (k === " ") { e.preventDefault(); actions["start-match"](null); return; }
+  if (k === "n" || k === "N") { e.preventDefault(); actions["add-quest"](); return; }
+  if (k === "?") { e.preventDefault(); navigate("#/codex"); return; }
+  if (/^[1-5]$/.test(k)) {
+    const champs = store.state.champions.filter((c) => !c.is_vitality && !c.is_benched);
+    const c = champs[Number(k) - 1];
+    if (c) { e.preventDefault(); actions["start-match"](null, null, { champion: c.id }); }
+    return;
+  }
+  if (k === "g") { gPressed = Date.now(); return; }
+  if (Date.now() - gPressed < 900) {
+    const map = { t: "#/today", c: "#/champions", d: "#/deadlines", s: "#/stats" };
+    if (map[k]) { e.preventDefault(); navigate(map[k]); }
+    gPressed = 0;
+  }
+}
+
+// ── Refresh: catch iPhone events, day changes, Checkup window ───────────
+async function refresh() {
+  try {
+    const s = await get("/api/state");
+    setState(s);
+  } catch { /* offline: keep the last state */ }
+}
+
+function startTimers() {
+  setInterval(() => { if (!document.hidden && !overlayOpen("form")) refresh(); }, 20000);
+  setInterval(() => {
+    const m = store.state?.active_match;
+    if (m) {
+      const pill = $("#pill-time");
+      const left = Math.max(0, m.planned_minutes * 60 - matchElapsed(m));
+      if (pill) pill.textContent = clock(left);
+      document.title = titleFor();
+    }
+    tickOverlay();
+  }, 1000);
+}
+
+async function boot() {
+  try {
+    store.locale = await get("/api/locales");
+    store.rules = await get("/api/rules");
+    setState(await get("/api/state"));
+  } catch (err) {
+    document.body.innerHTML = `<div style="padding:40px;max-width:560px;font:16px/1.5 -apple-system,sans-serif;color:#ECE6D8">${esc(err.message || "Can't reach the app server. Start it with ./run.sh.")}</div>`;
+    return;
+  }
+  renderShell();
+  hooks.rerender = () => renderView();
+  hooks.refresh = refresh;
+  hooks.rail = () => renderRail();
+  hooks.reload = async () => {
+    const route = ROUTES[store.route.name];
+    if (route.load) await attempt(() => route.load(store.route.params));
+    renderView();
+  };
+  initTooltips();
+  bindEvents();
+  applyTheme();
+  onState(() => { applyTheme(); renderRail(); renderView(); renderOverlay(); });
+  await onRoute();
+  startTimers();
+  get("/api/unlocks").then((u) => {
+    const on = (id) => !!(u.calendar || []).find((x) => x.id === id && x.unlocked);
+    store.ui.unlocks = { timerRing: on("timer_ring"), victory: on("victory_animation"), border: on("profile_border") };
+  }).catch(() => {});
+  // An NFC tag or Shortcut can open /start?champion=ID
+  const startId = new URLSearchParams(location.search).get("start");
+  if (startId) {
+    history.replaceState(null, "", location.pathname + location.hash);
+    actions["start-match"](null, null, { champion: startId, skipEnergy: false });
+  } else if (store.state.active_match) {
+    openOverlay({ type: "arena" });
+  }
+}
+
+boot();

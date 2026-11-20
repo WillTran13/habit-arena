@@ -1,3 +1,4 @@
+import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
 import unittest
 import tempfile
 import shutil
@@ -8,6 +9,13 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.banked import export_match_to_banked
 from core.promotions import check_promotion
+
+
+from core.scoring import load_rules
+
+
+def _tier(name):
+    return next(t for t in load_rules()["tiers"] if t["name"] == name)
 
 
 class TestStage4E2E(unittest.TestCase):
@@ -34,13 +42,13 @@ class TestStage4E2E(unittest.TestCase):
         self.assertIn("Deep Learning: Completed backpropagation derivation (+35 LP)", content)
 
         # 2. Division promotion Bronze IV -> Bronze III
-        promo = check_promotion(prev_lp=260, new_lp=280, weekly_streak=6)
+        promo = check_promotion(prev_lp=int(_tier('Bronze')['start_lp'] + _tier('Bronze')['division_size'] - 10), new_lp=int(_tier('Bronze')['start_lp'] + _tier('Bronze')['division_size'] + 10), weekly_streak=6)
         self.assertTrue(promo.is_promoted)
         self.assertEqual(promo.animation_type, "division_promo")
         self.assertEqual(promo.new_rank.division, "III")
 
         # 3. Apex ascension Diamond I -> Master
-        promo_apex = check_promotion(prev_lp=3840, new_lp=3865, weekly_streak=6)
+        promo_apex = check_promotion(prev_lp=_tier('Master')['start_lp'] - 10, new_lp=_tier('Master')['start_lp'] + 15, weekly_streak=6)
         self.assertTrue(promo_apex.is_promoted)
         self.assertEqual(promo_apex.animation_type, "apex_promo")
         self.assertEqual(promo_apex.new_rank.tier, "Master")

@@ -1,0 +1,108 @@
+// Settings: schedule, today view, sound and motion, links, iPhone, data.
+import { html, t, store, esc, get } from "../core.js";
+import { ic, champDot } from "../components.js";
+
+export async function loadSettings() {
+  const [backups, sync, recipes] = await Promise.all([
+    get("/api/backups").catch(() => ({ backups: [] })),
+    get("/api/sync/status").catch(() => null),
+    get("/api/shortcuts/recipes").catch(() => ({ shortcuts: [] })),
+  ]);
+  store.ui.backups = backups.backups || [];
+  store.ui.sync = sync;
+  store.ui.recipes = recipes.shortcuts || [];
+}
+
+const toggle = (key, on, label) => html`<button class="toggle" role="switch" aria-checked="${!!on}" data-action="toggle-setting" data-key="${key}" aria-label="${label}"></button>`;
+const row = (label, hint, ctl, id = "") => html`<div class="set-row"${id ? html` id="${id}"` : ""}><div><span class="label">${label}</span>${hint ? html`<span class="hint">${hint}</span>` : ""}</div><div class="ctl">${ctl}</div></div>`;
+const timeInput = (name, value, label) => html`<input class="input time" type="time" name="${name}" value="${value || ""}" data-change="setting" aria-label="${label}">`;
+
+export function renderSettings() {
+  const s = store.state;
+  const st = s.settings;
+  const champs = s.champions.filter((c) => !c.is_vitality);
+  const origin = location.origin;
+  return html`
+  <div class="page settings">
+    <header class="page-head"><div><h1 class="page-title">${t("settings.title")}</h1><p class="page-sub">${t("settings.subtitle")}</p></div></header>
+
+    <section class="set-group"><h2>${t("settings.schedule")}</h2>
+      ${row(t("settings.shift"), t("settings.shift_hint"), html`<div class="seg">${["morning", "evening"].map((sh) => html`<button data-action="set-shift" data-shift="${sh}" aria-pressed="${s.shift === sh}">${t(`checkup.shift_${sh}`)}</button>`)}</div>`)}
+      ${row(t("settings.prime"), t("settings.prime_hint"), html`
+        <div class="time-grid">
+          <span class="faint">${t("settings.prime_morning")}</span>${timeInput("prime_morning_start", st.prime_morning_start, `${t("settings.prime_morning")} ${t("settings.from")}`)}<span class="faint">${t("settings.to")}</span>${timeInput("prime_morning_end", st.prime_morning_end, `${t("settings.prime_morning")} ${t("settings.to")}`)}
+          <span class="faint">${t("settings.prime_evening")}</span>${timeInput("prime_evening_start", st.prime_evening_start, `${t("settings.prime_evening")} ${t("settings.from")}`)}<span class="faint">${t("settings.to")}</span>${timeInput("prime_evening_end", st.prime_evening_end, `${t("settings.prime_evening")} ${t("settings.to")}`)}
+        </div>`)}
+      ${row(t("settings.bedtime"), t("settings.bedtime_hint"), html`
+        <div class="time-grid two">
+          <span class="faint">${t("settings.prime_morning")}</span>${timeInput("bedtime_morning", st.bedtime_morning, `${t("settings.bedtime")} ${t("settings.prime_morning")}`)}
+          <span class="faint">${t("settings.prime_evening")}</span>${timeInput("bedtime_evening", st.bedtime_evening, `${t("settings.bedtime")} ${t("settings.prime_evening")}`)}
+        </div>`)}
+      ${row(t("settings.capacity"), t("settings.capacity_hint"), html`<input class="input" style="width:100px" type="number" min="1" max="80" name="capacity" value="${st.capacity}" data-change="setting" aria-label="${t("settings.capacity")}"><span class="faint">${t("common.matches")}</span>`)}
+    </section>
+
+    <section class="set-group"><h2>${t("settings.focus")}</h2>
+      ${row(t("settings.low_decision"), t("settings.low_decision_hint"), toggle("low_decision_mode", s.low_decision_mode, t("settings.low_decision")))}
+    </section>
+
+    <section class="set-group"><h2>${t("settings.experience")}</h2>
+      ${row(t("settings.sound"), t("settings.sound_hint"), toggle("sound", st.sound, t("settings.sound")))}
+      ${row(t("settings.reduce_motion"), t("settings.reduce_motion_hint"), toggle("reduce_motion", s.reduce_motion, t("settings.reduce_motion")))}
+      ${row(t("settings.macos_focus"), t("settings.macos_focus_hint"), toggle("focus_mode", st.focus_mode, t("settings.macos_focus")))}
+      ${row(t("settings.notifications"), t("settings.notifications_hint"), html`<span class="chip">${t("common.no")}</span>`)}
+    </section>
+
+    <section class="set-group"><h2>${t("settings.links")}</h2>
+      ${row(t("settings.obsidian"), t("settings.obsidian_hint"), html`<input class="input" name="obsidian_vault" value="${st.obsidian_vault || ""}" placeholder="~/Obsidian/Vault" data-change="setting" aria-label="${t("settings.obsidian")}">`)}
+      ${row(t("settings.icloud"), t("settings.icloud_hint"), html`<input class="input" name="icloud_folder" value="${st.icloud_folder || ""}" placeholder="iCloud Drive/HabitArena" data-change="setting" aria-label="${t("settings.icloud")}">`)}
+      <div class="set-row"><div><span class="label">${t("settings.trello")}</span><span class="hint">${t("settings.trello_hint")}</span></div>
+        <form class="ctl stack" data-submit="trello" autocomplete="off">
+          <input class="input" name="trello_api_key" placeholder="${st.trello_configured ? t("settings.trello_saved") : t("settings.trello_key")}" aria-label="${t("settings.trello_key")}">
+          <input class="input" name="trello_token" type="password" placeholder="${st.trello_configured ? t("settings.trello_saved") : t("settings.trello_token")}" aria-label="${t("settings.trello_token")}">
+          <input class="input" name="trello_list_id" placeholder="${t("settings.trello_list")}" aria-label="${t("settings.trello_list")}">
+          <select class="input" name="trello_champion_id" aria-label="${t("settings.trello_champion")}">${champs.map((c) => html`<option value="${c.id}">${c.name}</option>`)}</select>
+          <div class="row" style="gap:8px;justify-content:flex-end;width:100%"><button class="btn sm" type="submit">${t("common.save")}</button><button class="btn sm" type="button" data-action="trello-import" ${st.trello_configured ? "" : "disabled"}>${ic("down", "sm")}${t("settings.trello_import")}</button></div>
+        </form></div>
+    </section>
+
+    ${iphoneSection(s, champs, origin)}
+
+    <section class="set-group"><h2>${t("settings.data")}</h2>
+      ${row(t("settings.backups"), t("settings.backups_hint"), html`<button class="btn sm" data-action="backup-now">${ic("archive", "sm")}${t("settings.backup_now")}</button>`)}
+      ${(store.ui.backups || []).length ? html`<div class="ledger" style="border-top:0">${store.ui.backups.slice(0, 6).map((b) => html`<div class="ledger-row" style="min-height:44px">
+        <div class="grow"><div class="l-title" style="font-size:13.5px">${b.modified.replace("T", " ")}</div><div class="l-meta">${b.file_name} · ${b.size_kb} KB</div></div>
+        <button class="btn btn-ghost sm" data-action="restore-backup" data-name="${b.file_name}">${ic("undo", "sm")}${t("settings.restore")}</button></div>`)}</div>` : ""}
+    </section>
+
+    <section class="set-group"><h2>${t("keys.title")}</h2>
+      <div class="keys">${[["Space", t("keys.space")], ["N", t("keys.n")], ["⌘K", t("keys.k")], ["?", t("keys.q")], ["1–5", t("keys.digits")], ["Esc", t("keys.esc")], ["← →", t("keys.arrows")], ["G then T/C/D/S", t("keys.g")]].map(([k, d]) => html`<div><kbd>${k}</kbd><span>${d}</span></div>`)}</div>
+    </section>
+
+    <p class="hint" style="margin-top:34px">${t("settings.version")} · ${t("settings.timezone", { h: "04" })}</p>
+  </div>`;
+}
+
+function iphoneSection(s, champs, origin) {
+  const sync = store.ui.sync;
+  const recipes = store.ui.recipes || [];
+  return html`<section class="set-group"><h2>${t("settings.iphone")}</h2>
+    <p class="hint" style="max-width:70ch;margin-bottom:6px">${t("settings.iphone_hint")}</p>
+    ${row(t("settings.sync_now"), sync ? `${t("settings.last_sync", { time: sync.last_sync ? sync.last_sync.replace("T", " ").slice(0, 16) : t("settings.never") })} · ${t("settings.devices")}: ${(sync.known_devices || []).join(", ") || "mac"}` : "",
+      html`<button class="btn sm" data-action="sync-now">${ic("sync", "sm")}${t("settings.sync_now")}</button>`)}
+    ${row(t("settings.summary"), sync && sync.has_summary_file ? sync.icloud_path : "", html`<a class="btn btn-ghost sm" href="/api/sync/summary" target="_blank" rel="noopener">${ic("note", "sm")}summary.json</a>`)}
+    <div class="set-row" style="grid-template-columns:minmax(0, 1fr)"><div><span class="label">${t("settings.shortcuts")}</span></div>
+      <div>${recipes.map((r) => html`<details class="recipe">
+        <summary><span class="label" style="display:inline">${r.name}</span> <span class="hint">· ${r.voice_trigger || ""}</span></summary>
+        <p class="hint" style="margin-top:6px">${r.description}</p>
+        <ol>${(r.steps || []).map((st) => html`<li>${typeof st === "string" ? st : st.text || st.action || JSON.stringify(st)}</li>`)}</ol>
+        <div class="label" style="margin:10px 0 6px">${t("settings.event_line")}</div>
+        <div class="code" id="recipe-${r.id}">${r.event_line}</div>
+        <button class="btn btn-ghost sm" style="margin-top:6px" data-action="copy" data-target="#recipe-${r.id}">${t("settings.copy")}</button>
+      </details>`)}</div></div>
+    <div class="set-row" style="grid-template-columns:minmax(0, 1fr)"><div><span class="label">${t("settings.nfc")}</span><span class="hint">${t("settings.nfc_hint")}</span></div>
+      <div class="ledger" style="border-top:0">${champs.filter((c) => !c.is_benched).map((c) => {
+        const url = `${origin}/start?champion=${encodeURIComponent(c.id)}`;
+        return html`<div class="ledger-row" style="min-height:42px"><span class="row" style="gap:8px;min-width:160px">${champDot(c)}${c.name}</span><code class="grow faint" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${url}</code><button class="btn btn-ghost sm" data-action="copy" data-copy="${url}">${t("settings.copy")}</button></div>`;
+      })}</div></div>
+  </section>`;
+}

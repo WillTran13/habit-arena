@@ -1,12 +1,12 @@
 {
   "name": "Habit Arena",
   "short_name": "HabitArena",
-  "description": "Gamified Habit Tracker with Strava Streaks and League of Legends Ranks",
+  "description": "Your projects and skills, played as a game. Local-first.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0A0D14",
-  "theme_color": "#0A0D14",
-  "orientation": "portrait-primary",
+  "background_color": "#0A0F1C",
+  "theme_color": "#0A0F1C",
+  "orientation": "any",
   "icons": [
     {
       "src": "/icon.svg",

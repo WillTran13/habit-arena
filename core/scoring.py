@@ -3,7 +3,9 @@ Scoring and Rank Engine for Habit Arena.
 All constants, tier cutoffs, bonuses, and limits are loaded from config/rules.json.
 """
 
+import copy
 import json
+import math
 from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 from dataclasses import dataclass
@@ -11,9 +13,29 @@ from dataclasses import dataclass
 RULES_PATH = Path(__file__).parent.parent / "config" / "rules.json"
 
 
+_RULES_CACHE: Dict[str, Any] = {"mtime": None, "rules": None}
+
+
 def load_rules() -> Dict[str, Any]:
-    with open(RULES_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+    """
+    Read config/rules.json. The parsed file is cached until the file changes,
+    because date helpers call this for every timestamp.
+    Returns a fresh copy so callers can change it safely.
+    """
+    mtime = RULES_PATH.stat().st_mtime
+    if _RULES_CACHE["rules"] is None or _RULES_CACHE["mtime"] != mtime:
+        with open(RULES_PATH, "r", encoding="utf-8") as f:
+            _RULES_CACHE["rules"] = json.load(f)
+        _RULES_CACHE["mtime"] = mtime
+    return copy.deepcopy(_RULES_CACHE["rules"])
+
+
+def rules_readonly() -> Dict[str, Any]:
+    """Cached rules without a copy, for hot paths. Callers must not change it."""
+    load_rules_mtime = RULES_PATH.stat().st_mtime
+    if _RULES_CACHE["rules"] is None or _RULES_CACHE["mtime"] != load_rules_mtime:
+        load_rules()
+    return _RULES_CACHE["rules"]
 
 
 @dataclass
@@ -235,3 +257,72 @@ def score_match(
         applied_sleep_limit=applied_sleep_limit,
         reason=reason
     )
+
+
+def rank_progress(season_lp: int, current_weekly_streak: int = 0) -> Dict[str, Any]:
+    """
+    Everything the UI needs to draw a rank: crest tier, division, marks,
+    and how much LP is left to the next mark and the next division.
+    """
+    rules = rules_readonly()
+    tiers = rules["tiers"]
+    marks_per_division = rules["marks_per_division"]
+    lp = max(0, int(season_lp))
+    info = calculate_rank(lp, current_weekly_streak=current_weekly_streak)
+
+    tier_index = next((i for i, t in enumerate(tiers) if t["name"] == info.tier), 0)
+    tier = tiers[tier_index]
+    out: Dict[str, Any] = {
+        "lp": lp,
+        "tier": info.tier,
+        "tier_index": tier_index,
+        "division": info.division,
+        "marks": info.marks,
+        "marks_total": info.marks_total,
+        "display_name": info.display_name,
+        "sub_label": info.sub_label,
+        "is_apex": info.is_apex,
+        "is_master_ready": info.is_master_ready,
+        "lp_above_tier": info.lp_above_tier,
+        "crest_tier": info.crest_tier,
+    }
+
+    if info.is_master_ready:
+        # Held at Diamond I by the apex gate: show the streak, not LP.
+        out.update({"mark_size": 0, "lp_in_mark": 0, "lp_to_next_mark": 0, "mark_progress": 1.0,
+                    "next_name": "Master", "lp_to_next": 0})
+        return out
+
+    if tier["has_divisions"]:
+        div_size = tier["division_size"]
+        mark_size = div_size / marks_per_division
+        lp_in_tier = lp - tier["start_lp"]
+        div_index = min(int(lp_in_tier // div_size), 3)
+        lp_in_div = lp_in_tier - div_index * div_size
+        lp_in_mark = lp_in_div - info.marks * mark_size
+        to_next_mark = max(1, math.ceil(mark_size - lp_in_mark))
+        to_next_div = max(1, math.ceil(div_size - lp_in_div))
+        if div_index < 3:
+            next_name = f"{info.tier} {rules['divisions'][div_index + 1]}"
+        else:
+            next_name = tiers[tier_index + 1]["name"] if tier_index + 1 < len(tiers) else info.tier
+        out.update({
+            "mark_size": int(round(mark_size)),
+            "lp_in_mark": int(lp_in_mark),
+            "lp_to_next_mark": to_next_mark,
+            "mark_progress": round(min(1.0, lp_in_mark / mark_size), 3) if mark_size else 0.0,
+            "next_name": next_name,
+            "lp_to_next": to_next_div,
+        })
+    else:
+        if tier_index + 1 < len(tiers):
+            nxt = tiers[tier_index + 1]
+            to_next = nxt["start_lp"] - lp
+            progress = (lp - tier["start_lp"]) / max(1, nxt["start_lp"] - tier["start_lp"])
+            out.update({"mark_size": 0, "lp_in_mark": 0, "lp_to_next_mark": 0,
+                        "mark_progress": round(min(1.0, progress), 3),
+                        "next_name": nxt["name"], "lp_to_next": max(1, to_next)})
+        else:
+            out.update({"mark_size": 0, "lp_in_mark": 0, "lp_to_next_mark": 0, "mark_progress": 1.0,
+                        "next_name": None, "lp_to_next": 0})
+    return out

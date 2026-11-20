@@ -1,404 +1,452 @@
 """
-State and Query Aggregator for Habit Arena.
-Calculates real-time ranks, marks, streaks, balance, and quests from SQLite and event log.
+Live state for the app (Home, cards, header, iPhone summary).
+
+All points come from the LP ledger (core/ledger.py). This module only
+reads and shapes them for the screens.
 """
 
-from datetime import datetime, timezone, date, timedelta
-from typing import Dict, Any, List, Optional
-import sqlite3
 import json
+import sqlite3
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+from typing import Any, Dict, List, Optional
 
-from core.database import get_db_path, init_db
+from core.clock import now_local, now_utc, parse_local
+from core.database import init_db
+from core.deadlines import get_active_clash_info, get_deadlines_summary, recovery_info
 from core.events import rebuild_database
-from core.scoring import load_rules, calculate_rank, calculate_mastery, score_match, RankInfo
-from core.streaks import to_logical_day, to_logical_week_start, compute_daily_streaks, compute_weekly_streaks, calculate_effective_weekly_goal
-from core.seasons import get_season_for_date
-from core.guards import is_in_prime_hours, is_champion_inactive_10d
+from core.guards import bedtime_for, is_champion_inactive_10d, is_in_prime_hours, is_in_sleep_window, prime_window
+from core.scoring import calculate_mastery, load_rules, rank_progress
+from core.seasons_calc import season_bounds, season_key, season_number, season_week_number
+from core.streaks import (compute_daily_streaks, compute_weekly_streaks, to_logical_day, week_start_of)
 from core.vitality import check_overload_condition
-from core.stats import is_checkup_open
-from core.deadlines import get_active_clash_info, is_in_recovery_week, get_deadlines_summary
+
+VITALITY_ID = "vitality"
 
 
-def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
-    """
-    Computes full live state for the frontend.
-    """
-    # Ensure DB is up to date with any newly written events
-    rebuild_database(db_path=db_path)
+def _settings(conn: sqlite3.Connection) -> Dict[str, str]:
+    return {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")}
 
-    conn = init_db(db_path)
-    now_utc = datetime.now(timezone.utc)
-    today_logical = to_logical_day(now_utc)
-    week_start_logical = to_logical_week_start(now_utc)
-    current_season = get_season_for_date(today_logical)
+
+def _bool(v: Any) -> bool:
+    return str(v).strip().lower() in ("1", "true", "yes")
+
+
+def weekly_records(conn: sqlite3.Connection, champion_id: str) -> List[Dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT * FROM weeks WHERE champion_id = ? ORDER BY week_start ASC", (champion_id,)).fetchall()
+    return [{
+        "week_start": date.fromisoformat(r["week_start"]),
+        "goal": r["goal"], "wins": r["wins"],
+        "goal_met": bool(r["goal_met"]), "is_frozen": bool(r["frozen"]),
+        "in_progress": bool(r["in_progress"]),
+    } for r in rows]
+
+
+def account_weekly_records(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
+    """A week counts when at least one Champion (not Vitality) met its goal."""
+    by_week: Dict[str, Dict[str, Any]] = {}
+    for r in conn.execute("""
+        SELECT w.* FROM weeks w JOIN champions c ON c.id = w.champion_id
+        WHERE c.is_vitality = 0 ORDER BY w.week_start ASC"""):
+        rec = by_week.setdefault(r["week_start"], {"week_start": date.fromisoformat(r["week_start"]),
+                                                   "goal_met": False, "is_frozen": True})
+        if not r["frozen"]:
+            rec["is_frozen"] = False
+            if r["goal_met"]:
+                rec["goal_met"] = True
+    return [by_week[k] for k in sorted(by_week)]
+
+
+def season_points(conn: sqlite3.Connection, champion_id: str, skey: str) -> int:
+    row = conn.execute("SELECT COALESCE(SUM(points), 0) AS p FROM lp_ledger WHERE champion_id = ? AND season_key = ?",
+                       (champion_id, skey)).fetchone()
+    return int(row["p"] or 0)
+
+
+def best_rank_ever(conn: sqlite3.Connection, champion_id: str, current_lp: int, current_streak: int) -> Dict[str, Any]:
+    best_lp, best_streak, best_key = current_lp, current_streak, None
+    for r in conn.execute("SELECT season_key, final_lp, end_streak FROM season_results WHERE champion_id = ?",
+                          (champion_id,)):
+        if r["final_lp"] > best_lp:
+            best_lp, best_streak, best_key = r["final_lp"], r["end_streak"] or 0, r["season_key"]
+    rp = rank_progress(best_lp, best_streak)
+    return {"display_name": rp["display_name"], "tier": rp["crest_tier"], "lp": best_lp, "season_key": best_key}
+
+
+def get_current_app_state(db_path: Optional[str] = None, events_dir: Optional[str] = None) -> Dict[str, Any]:
+    """Compute the full live state for the screens."""
+    rebuild_database(events_dir=events_dir, db_path=db_path)
     rules = load_rules()
+    conn = init_db(db_path)
+    try:
+        return _build_state(conn, rules, db_path)
+    finally:
+        conn.close()
 
-    # 1. Fetch settings and busy days
-    settings_rows = conn.execute("SELECT key, value FROM settings").fetchall()
-    settings_dict = {r["key"]: r["value"] for r in settings_rows}
-    shift = settings_dict.get("shift", "morning")
-    low_decision_mode = (settings_dict.get("low_decision_mode", "false").lower() == "true")
-    last_shutdown_note = settings_dict.get("last_shutdown_note", "")
-    pinned_checkup_raw = settings_dict.get("pinned_checkup")
-    pinned_checkup = None
-    if pinned_checkup_raw:
-        try:
-            pinned_checkup = json.loads(pinned_checkup_raw)
-        except Exception:
-            pass
-    prime_active = is_in_prime_hours(datetime.now(), shift=shift)
 
-    busy_days_rows = conn.execute("SELECT date FROM busy_days").fetchall()
-    busy_dates = {date.fromisoformat(r["date"]) for r in busy_days_rows}
+def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optional[str]) -> Dict[str, Any]:
+    dsh = rules.get("day_start_hour", 4)
+    local_now = now_local()
+    today = to_logical_day(now_utc())
+    week = week_start_of(today)
+    skey = season_key(today, rules)
+    s_start, s_end = season_bounds(today, rules)
+    settings = _settings(conn)
 
-    # Fetch tree nodes
-    tree_nodes_rows = conn.execute("""
-    SELECT id, champion_id, branch_name, parent_id, title, state, order_index, created_at, done_at
-    FROM tree_nodes
-    ORDER BY order_index ASC
-    """).fetchall()
+    shift = settings.get("shift", "morning")
+    prime_start, prime_end = prime_window(shift, settings)
+    bedtime = bedtime_for(shift, settings)
 
-    # 2. Fetch all finished matches
-    matches_rows = conn.execute("""
-    SELECT id, champion_id, start_time, end_time, duration_minutes, outcome, note, blocker_note, lp_earned, is_win, created_at
-    FROM matches
-    ORDER BY created_at DESC
-    """).fetchall()
-
-    # Pre-aggregate matches by champion and by date
-    all_win_dates = []
-    champion_matches: Dict[str, List[sqlite3.Row]] = {}
-    champion_today_wins: Dict[str, int] = {}
-    daily_focus_minutes_today = 0
-    weekly_lp_total = 0
-
-    for m in matches_rows:
-        cid = m["champion_id"]
-        champion_matches.setdefault(cid, []).append(m)
-
-        try:
-            m_time_str = m["end_time"] if m["end_time"] else m["start_time"]
-            m_dt = datetime.fromisoformat(m_time_str)
-            m_logical_day = to_logical_day(m_dt)
-            m_logical_week = to_logical_week_start(m_dt)
-        except Exception:
+    # ---------------------------------------------------------------- matches
+    matches = [dict(r) for r in conn.execute("SELECT * FROM matches ORDER BY start_time DESC")]
+    win_days = set()
+    focus_today = 0
+    today_wins_by_champ: Dict[str, int] = defaultdict(int)
+    last_match_by_champ: Dict[str, datetime] = {}
+    minutes_by_champ: Dict[str, int] = defaultdict(int)
+    today_matches = []
+    for m in matches:
+        st = parse_local(m["start_time"])
+        if st is None:
             continue
-
+        d = (st - timedelta(hours=dsh)).date()
+        m["_local"] = st
+        m["_day"] = d
+        if m["champion_id"] not in last_match_by_champ:
+            last_match_by_champ[m["champion_id"]] = st
         if m["is_win"]:
-            all_win_dates.append(m_logical_day)
-            if m_logical_day == today_logical:
-                champion_today_wins[cid] = champion_today_wins.get(cid, 0) + 1
-                daily_focus_minutes_today += m["duration_minutes"]
+            win_days.add(d)
+            minutes_by_champ[m["champion_id"]] += int(m["duration_minutes"] or 0)
+            if d == today:
+                focus_today += int(m["duration_minutes"] or 0)
+                today_wins_by_champ[m["champion_id"]] += 1
+                today_matches.append(m)
 
-            if m_logical_week == week_start_logical:
-                weekly_lp_total += m["lp_earned"]
-
-    # 3. Overall Daily Streak
-    daily_streak_res = compute_daily_streaks(all_win_dates, busy_dates, today_logical)
-
-    # 4. Care Actions & Balance Meter
-    care_rows = conn.execute("""
-    SELECT id, action_type, cp_earned, created_at
-    FROM care_actions
-    ORDER BY created_at DESC
-    """).fetchall()
-
-    weekly_cp_total = 0
-    today_cp_total = 0
-
-    for c in care_rows:
+    busy = set()
+    busy_rows = conn.execute("SELECT date, reason FROM busy_days ORDER BY date").fetchall()
+    for r in busy_rows:
         try:
-            c_dt = datetime.fromisoformat(c["created_at"])
-            c_logical_day = to_logical_day(c_dt)
-            c_logical_week = to_logical_week_start(c_dt)
-        except Exception:
-            continue
-
-        if c_logical_week == week_start_logical:
-            weekly_cp_total += c["cp_earned"]
-        if c_logical_day == today_logical:
-            today_cp_total += c["cp_earned"]
-
-    # Balance calculation
-    total_points = weekly_lp_total + weekly_cp_total
-    cp_percent = (weekly_cp_total / total_points * 100.0) if total_points > 0 else 0.0
-    is_balanced_week = cp_percent >= rules["balance"]["balanced_week_min_cp_percent"]
-
-    # Overload detection (Section 4i): CP share < 15% for 2 weeks in a row
-    past_weeks_lp: Dict[date, int] = {}
-    for m in matches_rows:
-        try:
-            m_time_str = m["end_time"] if m["end_time"] else m["start_time"]
-            m_dt = datetime.fromisoformat(m_time_str)
-            w = to_logical_week_start(m_dt)
-            past_weeks_lp[w] = past_weeks_lp.get(w, 0) + m["lp_earned"]
-        except Exception:
+            busy.add(date.fromisoformat(r["date"]))
+        except ValueError:
             pass
+    shield_days = []
+    for r in conn.execute("SELECT granted_at FROM shield_grants"):
+        at = parse_local(r["granted_at"])
+        if at:
+            shield_days.append((at - timedelta(hours=dsh)).date())
+    daily = compute_daily_streaks(win_days, busy, today, bonus_shield_dates=shield_days)
 
-    past_weeks_cp: Dict[date, int] = {}
-    for c in care_rows:
-        try:
-            c_dt = datetime.fromisoformat(c["created_at"])
-            w = to_logical_week_start(c_dt)
-            past_weeks_cp[w] = past_weeks_cp.get(w, 0) + c["cp_earned"]
-        except Exception:
-            pass
+    acc_weeks = account_weekly_records(conn)
+    acc_streak = compute_weekly_streaks(acc_weeks, current_week_start=week)
 
-    w1 = week_start_logical - timedelta(days=7)
-    w2 = week_start_logical - timedelta(days=14)
-    past_two_weeks = [
-        {"lp": past_weeks_lp.get(w2, 0), "cp": past_weeks_cp.get(w2, 0)},
-        {"lp": past_weeks_lp.get(w1, 0), "cp": past_weeks_cp.get(w1, 0)},
-    ]
-    is_overloaded = check_overload_condition(past_two_weeks)
-    if today_logical in busy_dates:
-        is_overloaded = False
+    # Matches in a row today (long break suggestion after 3, section 4b).
+    in_row = 0
+    gap_limit = rules["match"].get("in_row_gap_minutes", 45)
+    prev_end = None
+    for m in sorted(today_matches, key=lambda x: x["_local"]):
+        end = parse_local(m["end_time"]) or m["_local"]
+        if prev_end is not None and (m["_local"] - prev_end).total_seconds() / 60 <= gap_limit:
+            in_row += 1
+        else:
+            in_row = 1
+        prev_end = end
+    if prev_end is not None and (local_now - prev_end).total_seconds() / 60 > gap_limit:
+        in_row = 0
 
-    # 5. Champions Aggregation
-    active_clash = get_active_clash_info(db_path=db_path)
-    in_recovery = is_in_recovery_week(db_path=db_path)
+    # ---------------------------------------------------------------- balance
+    week_end = week + timedelta(days=6)
+    lp_week = cp_week = cp_today = 0
+    for r in conn.execute("""
+        SELECT l.champion_id, l.source, l.points, l.local_day FROM lp_ledger l
+        WHERE l.local_day >= ? AND l.local_day <= ?""", (week.isoformat(), week_end.isoformat())):
+        if r["champion_id"] == VITALITY_ID:
+            cp_week += r["points"]
+            if r["local_day"] == today.isoformat():
+                cp_today += r["points"]
+        elif r["source"] not in ("season_carry", "balanced_week"):
+            lp_week += r["points"]
+    total = lp_week + cp_week
+    cp_percent = (cp_week * 100.0 / total) if total else 0.0
+    is_balanced = total > 0 and cp_percent >= rules["balance"]["balanced_week_min_cp_percent"]
 
-    # Busy days in current logical week
-    busy_days_this_week = 0
-    for b in busy_dates:
-        if week_start_logical <= b < (week_start_logical + timedelta(days=7)):
-            busy_days_this_week += 1
-    free_days_this_week = max(1, 7 - busy_days_this_week)
+    past = []
+    for i in (2, 1):
+        w0 = week - timedelta(days=7 * i)
+        w1 = w0 + timedelta(days=6)
+        lp = cp = 0
+        for r in conn.execute("SELECT champion_id, source, points FROM lp_ledger WHERE local_day >= ? AND local_day <= ?",
+                              (w0.isoformat(), w1.isoformat())):
+            if r["champion_id"] == VITALITY_ID:
+                cp += r["points"]
+            elif r["source"] not in ("season_carry", "balanced_week"):
+                lp += r["points"]
+        past.append({"lp": lp, "cp": cp})
+    overload = check_overload_condition(past) and today not in busy
+    if settings.get("overload_dismissed_week") == week.isoformat():
+        overload = False
 
-    champions_rows = conn.execute("""
-    SELECT id, name, role, mode, is_benched, banked_section, weekly_goal, default_duration, color, icon, created_at, is_vitality, is_retired
-    FROM champions
-    WHERE is_retired = 0
-    ORDER BY is_vitality DESC, is_benched ASC, created_at ASC
-    """).fetchall()
+    # ------------------------------------------------------------ Clash state
+    clash = get_active_clash_info(db_path=db_path)
+    recovery = recovery_info(db_path=db_path)
+    limit_h = rules["limits"]["daily_focus_hours_limit_clash"] if clash else rules["limits"]["daily_focus_hours_limit"]
 
+    # -------------------------------------------------------------- champions
+    weeks_by_champ: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for r in conn.execute("SELECT * FROM weeks ORDER BY week_start ASC"):
+        weeks_by_champ[r["champion_id"]].append({
+            "week_start": date.fromisoformat(r["week_start"]), "goal": r["goal"], "wins": r["wins"],
+            "goal_met": bool(r["goal_met"]), "is_frozen": bool(r["frozen"]), "in_progress": bool(r["in_progress"]),
+        })
+    season_lp = {r["champion_id"]: int(r["p"] or 0) for r in conn.execute(
+        "SELECT champion_id, SUM(points) AS p FROM lp_ledger WHERE season_key = ? GROUP BY champion_id", (skey,))}
+    placements = {r["champion_id"]: r["placements_left"] for r in conn.execute(
+        "SELECT champion_id, placements_left FROM season_results WHERE season_key = ?", (skey,))}
+    carry = {r["champion_id"]: r["carry_lp"] for r in conn.execute(
+        "SELECT champion_id, carry_lp FROM season_results WHERE season_key = ?", (skey,))}
+    lifetime_points = conn.execute(
+        "SELECT COALESCE(SUM(points),0) AS p FROM lp_ledger WHERE source != 'season_carry'").fetchone()["p"] or 0
+
+    nodes_by_champ: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for n in conn.execute("SELECT * FROM tree_nodes ORDER BY branch_name, order_index ASC, created_at ASC"):
+        nodes_by_champ[n["champion_id"]].append(dict(n))
+
+    open_tasks = [dict(t) for t in conn.execute("""
+        SELECT t.*, c.name AS champion_name, c.color AS champion_color, c.icon AS champion_icon
+        FROM tasks t JOIN champions c ON c.id = t.champion_id
+        WHERE t.is_done = 0 AND t.is_archived = 0
+        ORDER BY t.is_main_quest DESC, CASE WHEN t.due_date IS NULL OR t.due_date = '' THEN 1 ELSE 0 END,
+                 t.due_date ASC, t.priority DESC, t.created_at ASC""")]
+    tasks_by_champ: Dict[str, int] = defaultdict(int)
+    for t in open_tasks:
+        tasks_by_champ[t["champion_id"]] += 1
+
+    active_count = 0
     champions_data = []
-    active_champions_count = 0
-
-    for champ in champions_rows:
-        cid = champ["id"]
-        is_vitality = bool(champ["is_vitality"])
-        is_benched = bool(champ["is_benched"])
-
-        if not is_vitality and not is_benched:
-            active_champions_count += 1
-
-        c_matches = champion_matches.get(cid, [])
-        season_start_iso = current_season.start_date.isoformat()
-
-        # Season LP & Total Minutes
-        season_lp = 0
-        total_lifetime_minutes = 0
-        weeks_activity: Dict[date, int] = {}
-        stuck_notes: List[str] = []
-
-        for m in c_matches:
-            dur = m["duration_minutes"]
-            total_lifetime_minutes += dur
-            if m["blocker_note"]:
-                stuck_notes.append(m["blocker_note"])
-
-            try:
-                m_time_str = m["end_time"] if m["end_time"] else m["start_time"]
-                m_dt = datetime.fromisoformat(m_time_str)
-                if m_dt.date() >= current_season.start_date:
-                    season_lp += m["lp_earned"]
-                m_week = to_logical_week_start(m_dt)
-                if m["is_win"]:
-                    weeks_activity[m_week] = weeks_activity.get(m_week, 0) + 1
-            except Exception:
-                pass
-
-        # Calculate weekly streak for this champion
-        is_clash = bool(active_clash and cid == active_clash["champion_id"])
-        is_frozen = bool(active_clash and not is_clash and not is_vitality and not is_benched)
-
-        effective_goal = calculate_effective_weekly_goal(
-            champ["weekly_goal"],
-            free_days=free_days_this_week,
-            is_clash_recovery=in_recovery
-        )
-        # Collect weeks
-        weekly_records = []
-        if weeks_activity:
-            sorted_weeks = sorted(weeks_activity.keys())
-            start_wk = sorted_weeks[0]
-            cur_wk = start_wk
-            while cur_wk <= week_start_logical:
-                w_wins = weeks_activity.get(cur_wk, 0)
-                is_met = w_wins >= effective_goal
-                weekly_records.append({
-                    "week_start": cur_wk,
-                    "goal_met": is_met,
-                    "is_frozen": False
-                })
-                cur_wk += timedelta(days=7)
-
-        weekly_streak_res = compute_weekly_streaks(weekly_records)
-
-        # Calculate Rank and Mastery
-        # For Vitality, season LP = total CP
-        calc_lp = season_lp if not is_vitality else weekly_cp_total
-        rank_info = calculate_rank(calc_lp, current_weekly_streak=weekly_streak_res.current_streak)
-        mastery_level = calculate_mastery(total_lifetime_minutes)
-
-        # Inactivity check (10 days)
-        last_match_dt = None
-        if c_matches:
-            try:
-                last_match_dt = datetime.fromisoformat(c_matches[0]["start_time"]).replace(tzinfo=None)
-            except Exception:
-                pass
-        is_inactive_10d = is_champion_inactive_10d(last_match_dt, now_utc.replace(tzinfo=None))
-
-        # Champion tree nodes grouped by branch
-        c_nodes = [dict(n) for n in tree_nodes_rows if n["champion_id"] == cid]
-        branches_dict: Dict[str, List[dict]] = {}
-        for n in c_nodes:
-            branches_dict.setdefault(n["branch_name"], []).append(n)
-
-        wins_this_week = weeks_activity.get(week_start_logical, 0)
-
+    for c in conn.execute("SELECT * FROM champions WHERE is_retired = 0 ORDER BY is_vitality DESC, is_benched ASC, created_at ASC"):
+        cid = c["id"]
+        is_vit = bool(c["is_vitality"])
+        benched = bool(c["is_benched"])
+        if not is_vit and not benched:
+            active_count += 1
+        recs = weeks_by_champ.get(cid, [])
+        streak = compute_weekly_streaks(recs, current_week_start=week)
+        cur = next((r for r in recs if r["week_start"] == week), None)
+        lp = season_lp.get(cid, 0)
+        rp = rank_progress(lp, streak.current_streak)
+        minutes = minutes_by_champ.get(cid, 0)
+        mastery = calculate_mastery(minutes)
+        next_mastery = next((m["hours"] for m in rules["mastery_levels"] if m["level"] == mastery + 1), None)
+        last = last_match_by_champ.get(cid)
+        nodes = nodes_by_champ.get(cid, [])
+        branches: Dict[str, List[Dict[str, Any]]] = {}
+        for n in nodes:
+            branches.setdefault(n["branch_name"], []).append(n)
+        is_clash = bool(clash and clash["champion_id"] == cid)
         champions_data.append({
             "id": cid,
-            "name": champ["name"],
-            "role": champ["role"],
-            "mode": champ["mode"],
-            "is_benched": is_benched,
-            "is_vitality": is_vitality,
+            "name": c["name"],
+            "role": c["role"],
+            "mode": c["mode"],
+            "icon": c["icon"],
+            "color": c["color"],
+            "banked_section": c["banked_section"],
+            "default_duration": c["default_duration"],
+            "weekly_goal": c["weekly_goal"],
+            "is_vitality": is_vit,
+            "is_benched": benched,
             "is_clash": is_clash,
-            "is_frozen": is_frozen,
-            "is_inactive_10d": is_inactive_10d,
-            "banked_section": champ["banked_section"],
-            "weekly_goal": champ["weekly_goal"],
-            "effective_weekly_goal": effective_goal,
-            "wins_this_week": wins_this_week,
-            "default_duration": champ["default_duration"],
-            "color": champ["color"],
-            "icon": champ["icon"],
-            "season_lp": calc_lp,
-            "total_hours": round(total_lifetime_minutes / 60.0, 1),
-            "mastery_level": mastery_level,
-            "rank": {
-                "tier": rank_info.tier,
-                "division": rank_info.division,
-                "marks": rank_info.marks,
-                "marks_total": rank_info.marks_total,
-                "display_name": rank_info.display_name,
-                "sub_label": rank_info.sub_label,
-                "is_apex": rank_info.is_apex,
-                "is_master_ready": rank_info.is_master_ready,
-                "lp_above_tier": rank_info.lp_above_tier,
-                "crest_tier": rank_info.crest_tier
+            "is_frozen": bool(cur and cur["is_frozen"] and not is_vit),
+            "is_inactive_10d": is_champion_inactive_10d(last, local_now) if not is_vit else False,
+            "created_at": c["created_at"],
+            "season_lp": lp,
+            "carry_lp": carry.get(cid, 0),
+            "placements_left": placements.get(cid, 0),
+            "rank": rp,
+            "best_rank": best_rank_ever(conn, cid, lp, streak.current_streak),
+            "weekly": {
+                "goal": cur["goal"] if cur else 0,
+                "wins": cur["wins"] if cur else 0,
+                "met": bool(cur and cur["goal_met"]),
+                "frozen": bool(cur and cur["is_frozen"]),
             },
-            "weekly_streak": {
-                "current": weekly_streak_res.current_streak,
-                "best": weekly_streak_res.best_streak,
-                "status_message": weekly_streak_res.status_message
-            },
-            "today_wins": champion_today_wins.get(cid, 0),
-            "stuck_blockers": stuck_notes[:5],
-            "branches": branches_dict,
-            "tree_nodes": c_nodes
+            "effective_weekly_goal": cur["goal"] if cur else c["weekly_goal"],
+            "wins_this_week": cur["wins"] if cur else 0,
+            "weekly_streak": {"current": streak.current_streak, "best": streak.best_streak,
+                              "status_message": streak.status_message},
+            "today_wins": today_wins_by_champ.get(cid, 0),
+            "lp_wins_left_today": max(0, rules["limits"]["max_daily_lp_wins_per_champion"] - today_wins_by_champ.get(cid, 0)),
+            "total_hours": round(minutes / 60.0, 1),
+            "mastery_level": mastery,
+            "mastery_next_hours": next_mastery,
+            "last_match_at": last.isoformat() if last else None,
+            "open_quests": tasks_by_champ.get(cid, 0),
+            "nodes_total": len(nodes),
+            "nodes_done": sum(1 for n in nodes if n["state"] == "done"),
+            "branches": branches,
+            "tree_nodes": nodes,
         })
 
-    # 6. Tasks / Today View
-    tasks_rows = conn.execute("""
-    SELECT t.id, t.champion_id, t.title, t.size, t.priority, t.due_date, t.is_done, t.is_main_quest, t.physical_action,
-           c.name as champion_name, c.color as champion_color, c.icon as champion_icon
-    FROM tasks t
-    JOIN champions c ON t.champion_id = c.id
-    WHERE t.is_done = 0
-    ORDER BY t.is_main_quest DESC, t.due_date ASC, t.priority DESC, t.created_at ASC
-    """).fetchall()
+    if clash:
+        # The Clash Champion comes first (section 4q).
+        champions_data.sort(key=lambda ch: (0 if ch["is_clash"] else 1 if ch["is_vitality"] else 2 if not ch["is_benched"] else 3))
 
-    tasks_data = [dict(t) for t in tasks_rows]
+    vit = next((ch for ch in champions_data if ch["is_vitality"]), None)
+    care_days = set()
+    for r in conn.execute("SELECT local_day FROM lp_ledger WHERE champion_id = 'vitality' AND source = 'care' AND points >= 0"):
+        care_days.add(date.fromisoformat(r["local_day"]))
+    vit_daily = compute_daily_streaks(care_days, busy, today)
+    if vit:
+        vit["daily_streak"] = {"current": vit_daily.current_streak, "best": vit_daily.best_streak,
+                               "active_today": vit_daily.is_streak_active_today}
+        vit["today_cp"] = cp_today
 
-    # 7. Recent Matches
-    recent_matches = []
-    for m in matches_rows[:15]:
-        c_row = conn.execute("SELECT name, color FROM champions WHERE id = ?", (m["champion_id"],)).fetchone()
-        recent_matches.append({
-            "id": m["id"],
-            "champion_id": m["champion_id"],
-            "champion_name": c_row["name"] if c_row else "Unknown",
-            "champion_color": c_row["color"] if c_row else "#C8AA6E",
-            "start_time": m["start_time"],
-            "end_time": m["end_time"],
-            "duration_minutes": m["duration_minutes"],
-            "outcome": m["outcome"],
-            "lp_earned": m["lp_earned"],
-            "is_win": bool(m["is_win"]),
-            "note": m["note"] or "",
-            "blocker_note": m["blocker_note"] or ""
+    # ----------------------------------------------------------------- quests
+    main = next((t for t in open_tasks if t["is_main_quest"]), None)
+    others = [t for t in open_tasks if not t["is_main_quest"]]
+    low_decision = _bool(settings.get("low_decision_mode", "false"))
+    if low_decision:
+        visible = [main] if main else others[:1]
+        others_visible = [] if main else others[:1]
+    else:
+        visible = ([main] if main else []) + others[:3]
+        others_visible = others[:3]
+
+    # ---------------------------------------------------------- active match
+    active = None
+    row = conn.execute("""
+        SELECT a.*, c.name AS champion_name, c.color AS champion_color, c.icon AS champion_icon,
+               t.title AS task_title, t.physical_action AS task_action, d.title AS deadline_title,
+               d.next_action AS deadline_action
+        FROM active_matches a
+        JOIN champions c ON c.id = a.champion_id
+        LEFT JOIN tasks t ON t.id = a.task_id
+        LEFT JOIN deadlines d ON d.id = a.deadline_id
+        ORDER BY a.start_time DESC LIMIT 1""").fetchone()
+    if row:
+        st = parse_local(row["start_time"])
+        elapsed = int((local_now - st).total_seconds()) if st else 0
+        active = {
+            "id": row["id"], "champion_id": row["champion_id"], "champion_name": row["champion_name"],
+            "champion_color": row["champion_color"], "champion_icon": row["champion_icon"],
+            "task_id": row["task_id"], "task_title": row["task_title"],
+            "deadline_id": row["deadline_id"], "deadline_title": row["deadline_title"],
+            "next_action": row["task_action"] or row["deadline_action"] or settings.get("last_shutdown_note", ""),
+            "start_time": row["start_time"], "planned_minutes": row["planned_minutes"],
+            "elapsed_seconds": max(0, elapsed), "is_warmup": bool(row["is_warmup"]), "device": row["device"],
+        }
+
+    # ---------------------------------------------------------------- checkup
+    from core.stats import checkup_status
+    checkup = checkup_status(conn, today, week)
+
+    recent = []
+    names = {ch["id"]: ch for ch in champions_data}
+    for m in matches[:20]:
+        ch = names.get(m["champion_id"])
+        recent.append({
+            "id": m["id"], "champion_id": m["champion_id"],
+            "champion_name": ch["name"] if ch else "Champion", "champion_color": ch["color"] if ch else "#C8AA6E",
+            "start_time": m["start_time"], "end_time": m["end_time"], "duration_minutes": m["duration_minutes"],
+            "outcome": m["outcome"], "lp_earned": m["lp_earned"], "is_win": bool(m["is_win"]),
+            "guard": m["guard"], "note": m["note"] or "", "blocker_note": m["blocker_note"] or "",
         })
 
-    lifetime_lp_all = sum(m["lp_earned"] for m in matches_rows)
-    lifetime_cp_all = sum(c["cp_earned"] for c in care_rows)
-    account_level = (lifetime_lp_all + lifetime_cp_all) // 100 + 1
+    last_note_at = parse_local(settings.get("last_shutdown_at")) if settings.get("last_shutdown_at") else None
+    shutdown_today = bool(last_note_at and (last_note_at - timedelta(hours=dsh)).date() == today)
 
-    visible_quests = tasks_data[:1] if low_decision_mode else tasks_data[:4]
-
-    # Sort champions: if Clash active, Clash champion first
-    if active_clash:
-        champions_data.sort(key=lambda c: (0 if c["id"] == active_clash["champion_id"] else (1 if not c["is_benched"] else 2)))
-
-    daily_focus_limit_hours = (
-        rules["limits"]["daily_focus_hours_limit_clash"]
-        if active_clash else rules["limits"]["daily_focus_hours_limit"]
-    )
-
-    deadlines_summary = get_deadlines_summary(db_path=db_path)
-
-    conn.close()
+    deadlines = get_deadlines_summary(db_path=db_path)
+    level_points = int(lifetime_points)
+    season_week = season_week_number(today, rules)
+    total_weeks = (s_end - s_start).days // 7 + 1
 
     return {
-        "account_level": account_level,
-        "account_points": lifetime_lp_all + lifetime_cp_all,
-        "is_prime_hours": prime_active,
+        "now": {
+            "local": local_now.isoformat(timespec="seconds"),
+            "logical_day": today.isoformat(),
+            "week_start": week.isoformat(),
+            "weekday": today.strftime("%A"),
+        },
+        "account_level": level_points // 100 + 1,
+        "account_points": level_points,
+        "account_level_progress": (level_points % 100) / 100.0,
+        "is_prime_hours": is_in_prime_hours(local_now, shift, settings=settings),
+        "prime": {"start": prime_start, "end": prime_end},
         "shift": shift,
-        "low_decision_mode": low_decision_mode,
-        "last_shutdown_note": last_shutdown_note,
-        "pinned_checkup": pinned_checkup,
-        "is_checkup_ready": is_checkup_open(),
-        "clash": active_clash,
-        "is_recovery_week": in_recovery,
-        "deadlines": deadlines_summary,
-        "busy_days": [d.isoformat() for d in sorted(busy_dates)],
+        "bedtime": bedtime,
+        "in_sleep_window": is_in_sleep_window(local_now, bedtime),
+        "low_decision_mode": low_decision,
+        "settings": {
+            "shift": shift,
+            "capacity": int(settings.get("capacity", rules.get("capacity", {}).get("default_weekly_matches", 10))),
+            "obsidian_vault": settings.get("obsidian_vault", ""),
+            "icloud_folder": settings.get("icloud_folder", ""),
+            "trello_configured": bool(settings.get("trello_list_id")),
+            "focus_mode": _bool(settings.get("focus_mode", "false")),
+            "sound": _bool(settings.get("sound", "false")),
+            "prime_morning_start": prime_window("morning", settings)[0],
+            "prime_morning_end": prime_window("morning", settings)[1],
+            "prime_evening_start": prime_window("evening", settings)[0],
+            "prime_evening_end": prime_window("evening", settings)[1],
+            "bedtime_morning": bedtime_for("morning", settings),
+            "bedtime_evening": bedtime_for("evening", settings),
+            "year_goal": settings.get("year_goal", ""),
+        },
+        "last_shutdown_note": settings.get("last_shutdown_note", ""),
+        "last_shutdown_at": settings.get("last_shutdown_at"),
+        "pending_recap": settings.get("pending_recap") or None,
+        "reduce_motion": _bool(settings.get("reduce_motion", "false")),
+        "shutdown_done_today": shutdown_today,
+        "pinned_checkup": checkup.get("pinned"),
+        "is_checkup_ready": checkup["is_open"] and not checkup["done"],
+        "checkup": checkup,
+        "clash": clash,
+        "is_recovery_week": recovery["active"],
+        "recovery": recovery,
+        "deadlines": deadlines,
+        "busy_days": [r["date"] for r in busy_rows],
+        "busy_days_detail": [{"date": r["date"], "reason": r["reason"] or ""} for r in busy_rows],
+        "today_is_busy": today in busy,
         "season": {
-            "number": current_season.season_number,
-            "theme": current_season.theme,
-            "accent": current_season.accent,
-            "start_date": current_season.start_date.isoformat(),
-            "end_date": current_season.end_date.isoformat(),
+            "key": skey,
+            "number": season_number(today, rules),
+            "year": today.year,
+            "theme": next((s["theme"] for s in rules["seasons"] if int(s["season"]) == season_number(today, rules)), ""),
+            "accent": next((s["accent"] for s in rules["seasons"] if int(s["season"]) == season_number(today, rules)), ""),
+            "start_date": s_start.isoformat(),
+            "end_date": s_end.isoformat(),
+            "week_number": season_week,
+            "total_weeks": total_weeks,
+            "days_left": (s_end - today).days,
+            "is_finals": season_week >= 15,
         },
         "daily_streak": {
-            "current": daily_streak_res.current_streak,
-            "best": daily_streak_res.best_streak,
-            "total_wins": daily_streak_res.total_wins,
-            "shields_available": daily_streak_res.shields_available,
-            "shields_used": daily_streak_res.shields_used_total,
-            "is_active_today": daily_streak_res.is_streak_active_today,
-            "status_message": daily_streak_res.status_message
+            "current": daily.current_streak, "best": daily.best_streak, "total_wins": daily.total_wins,
+            "shields_available": daily.shields_available, "shields_used": daily.shields_used_total,
+            "is_active_today": daily.is_streak_active_today, "status_message": daily.status_message,
         },
+        "weekly_streak": {"current": acc_streak.current_streak, "best": acc_streak.best_streak,
+                          "status_message": acc_streak.status_message},
+        "weekly_history": [{"week_start": w["week_start"].isoformat(), "met": w["goal_met"], "frozen": w["is_frozen"],
+                            "open": w["week_start"] == week} for w in acc_weeks[-8:]],
         "balance": {
-            "weekly_lp": weekly_lp_total,
-            "weekly_cp": weekly_cp_total,
-            "cp_percent": round(cp_percent, 1),
+            "weekly_lp": lp_week, "weekly_cp": cp_week, "cp_percent": round(cp_percent, 1),
             "target_cp_percent": rules["balance"]["target_cp_percent"],
-            "is_balanced_week": is_balanced_week,
-            "today_cp": today_cp_total,
-            "daily_cp_cap": rules["limits"]["max_daily_cp"],
-            "overload_warning": is_overloaded
+            "balanced_min_percent": rules["balance"]["balanced_week_min_cp_percent"],
+            "is_balanced_week": is_balanced, "today_cp": cp_today,
+            "daily_cp_cap": rules["limits"]["max_daily_cp"], "overload_warning": overload,
         },
-        "focus": {
-            "today_minutes": daily_focus_minutes_today,
-            "daily_limit_hours": daily_focus_limit_hours,
-            "daily_limit_minutes": int(daily_focus_limit_hours * 60)
-        },
-        "active_champions_count": active_champions_count,
+        "focus": {"today_minutes": focus_today, "daily_limit_hours": limit_h,
+                  "daily_limit_minutes": int(limit_h * 60),
+                  "limit_reached": focus_today >= int(limit_h * 60)},
+        "matches_in_row": in_row,
+        "active_match": active,
+        "active_champions_count": active_count,
         "max_active_champions": rules["limits"]["max_active_champions"],
         "champions": champions_data,
-        "today_quests": visible_quests,
-        "recent_matches": recent_matches,
+        "main_quest": main,
+        "today_quests": visible,
+        "other_quests": others_visible,
+        "open_tasks": open_tasks,
+        "recent_matches": recent,
     }

@@ -1,41 +1,39 @@
 """
-Streak, Shields, and Calendar Logic for Habit Arena.
-Handles the 04:00 day boundary and Monday 04:00 week boundary.
-All timestamps are stored in UTC and mapped to local logical dates.
+Streak, Shield, and Calendar Logic for Habit Arena.
+
+Day boundary: 04:00 local time. Week boundary: Monday 04:00 local time.
+Timestamps are stored in UTC; core/clock.py turns them into local time first.
 """
 
-from datetime import datetime, timedelta, timezone, date
+from datetime import datetime, timedelta, date
 import math
-from typing import List, Set, Dict, Any, Tuple, Optional
+from typing import List, Set, Dict, Any, Optional, Iterable
 from dataclasses import dataclass
-from core.scoring import load_rules
+
+from core.scoring import load_rules, rules_readonly
+from core.clock import to_local
 
 
 def to_logical_day(dt: datetime, tz_offset_hours: int = 0) -> date:
     """
-    Computes the logical habit day.
-    The day boundary is 04:00 local time.
-    Hours 00:00 - 03:59 belong to the previous calendar day.
+    The habit day a moment belongs to.
+    00:00-03:59 local time still belongs to the previous calendar day.
+    An aware datetime (for example UTC) is converted to local time first.
     """
-    rules = load_rules()
-    day_start_hour = rules.get("day_start_hour", 4)
-
-    # Convert to local time by offset
-    local_dt = dt + timedelta(hours=tz_offset_hours)
-    # Subtract day_start_hour
-    shifted = local_dt - timedelta(hours=day_start_hour)
-    return shifted.date()
+    day_start_hour = rules_readonly().get("day_start_hour", 4)
+    local_dt = to_local(dt) + timedelta(hours=tz_offset_hours)
+    return (local_dt - timedelta(hours=day_start_hour)).date()
 
 
 def to_logical_week_start(dt: datetime, tz_offset_hours: int = 0) -> date:
-    """
-    Computes the Monday that starts the logical week.
-    The week boundary is Monday 04:00 local time.
-    """
+    """The Monday that starts the habit week of this moment (Monday 04:00 local)."""
     logical_d = to_logical_day(dt, tz_offset_hours)
-    # Monday is weekday 0 in Python
-    monday_start = logical_d - timedelta(days=logical_d.weekday())
-    return monday_start
+    return logical_d - timedelta(days=logical_d.weekday())
+
+
+def week_start_of(d: date) -> date:
+    """Monday of the habit week that contains logical day d."""
+    return d - timedelta(days=d.weekday())
 
 
 @dataclass
@@ -50,120 +48,82 @@ class DailyStreakResult:
 
 
 def compute_daily_streaks(
-    win_dates: List[date],
+    win_dates: Iterable[date],
     busy_dates: Optional[Set[date]] = None,
     today_logical: Optional[date] = None,
+    bonus_shield_dates: Optional[Iterable[date]] = None,
 ) -> DailyStreakResult:
     """
-    Calculates the daily streak, accounting for shields and busy days.
-    - 1 shield earned every 7 daily wins (max 3 shields in reserve).
-    - Shields cover missed days automatically.
-    - Busy days never break streak and do not consume a shield.
-    - Copy never shames; shows best streak when broken.
+    Daily streak with shields and Busy days (section 3 and 4q).
+
+    Walks forward one day at a time, so shields are earned and spent in order:
+    - Every 7th day with a win earns 1 shield (at most 3 in reserve).
+    - A missed day uses 1 shield automatically and the streak continues.
+    - A Busy day keeps the streak and never uses a shield.
+    - Today without a win is still open, so it never breaks the streak.
+    Covered days and Busy days count as streak days.
     """
     rules = load_rules()
-    limits = rules["limits"]
-    max_shields = limits["max_shields"]
-    wins_per_shield = limits["wins_per_shield"]
+    max_shields = rules["limits"]["max_shields"]
+    wins_per_shield = rules["limits"]["wins_per_shield"]
 
-    if busy_dates is None:
-        busy_dates = set()
-
-    unique_win_dates = sorted(set(win_dates))
-    total_wins = len(unique_win_dates)
-
-    if total_wins == 0:
-        return DailyStreakResult(
-            current_streak=0,
-            best_streak=0,
-            total_wins=0,
-            shields_available=0,
-            shields_used_total=0,
-            is_streak_active_today=False,
-            status_message="Ready when you are"
-        )
+    busy = set(busy_dates or set())
+    wins = sorted(set(win_dates))
+    bonus = sorted(set(bonus_shield_dates or []))
+    total_wins = len(wins)
 
     if today_logical is None:
-        today_logical = unique_win_dates[-1]
+        today_logical = wins[-1] if wins else date.today()
 
-    # Calculate shields inventory:
-    # 1 shield earned for every 7 unique daily wins, capped at 3
-    shields_earned = total_wins // wins_per_shield
-    shields_available = min(shields_earned, max_shields)
+    if total_wins == 0:
+        free = min(len([d for d in bonus if d <= today_logical]), max_shields)
+        return DailyStreakResult(0, 0, 0, free, 0, False, "Ready when you are")
 
-    # Traverse calendar backwards from today_logical or yesterday
-    win_set = set(unique_win_dates)
+    win_set = set(wins)
+    bonus_set = set(bonus)
+    streak = 0
+    best = 0
+    shields = 0
+    used = 0
+    win_count = 0
+
+    day = min(wins[0], bonus[0]) if bonus else wins[0]
+    while day <= today_logical:
+        if day in bonus_set and shields < max_shields:
+            shields += 1
+        if day in win_set:
+            win_count += 1
+            streak += 1
+            if win_count % wins_per_shield == 0 and shields < max_shields:
+                shields += 1
+        elif day in busy:
+            if streak > 0:
+                streak += 1
+        elif day == today_logical:
+            pass  # today is still open
+        elif streak > 0 and shields > 0:
+            shields -= 1
+            used += 1
+            streak += 1
+        else:
+            streak = 0
+        best = max(best, streak)
+        day += timedelta(days=1)
+
     has_win_today = today_logical in win_set
-
-    # Start checking streak from today if won, or yesterday
-    check_day = today_logical if has_win_today else today_logical - timedelta(days=1)
-    
-    current_streak = 0
-    shields_remaining = shields_available
-    shields_used = 0
-
-    earliest_win_date = unique_win_dates[0]
-
-    while check_day >= earliest_win_date:
-        if check_day in win_set:
-            current_streak += 1
-            check_day -= timedelta(days=1)
-        elif check_day in busy_dates:
-            # Busy day bridges the streak without breaking it
-            current_streak += 1
-            check_day -= timedelta(days=1)
-        elif shields_remaining > 0:
-            # Shield covers missed day between wins
-            shields_remaining -= 1
-            shields_used += 1
-            current_streak += 1
-            check_day -= timedelta(days=1)
-        else:
-            # Missed day with no shield available: streak broke
-            break
-
-    # Also compute all-time best streak
-    # (Walk chronologically from first win date to last win date)
-    best_streak = 0
-    cur_walk_streak = 0
-    walk_day = unique_win_dates[0]
-    walk_end = unique_win_dates[-1]
-    walk_shields = 0
-    walk_wins_count = 0
-
-    while walk_day <= walk_end:
-        if walk_day in win_set:
-            walk_wins_count += 1
-            cur_walk_streak += 1
-            if walk_wins_count % wins_per_shield == 0 and walk_shields < max_shields:
-                walk_shields += 1
-        elif walk_day in busy_dates:
-            pass  # keep streak going
-        elif walk_shields > 0:
-            walk_shields -= 1
-        else:
-            cur_walk_streak = 0
-
-        if cur_walk_streak > best_streak:
-            best_streak = cur_walk_streak
-
-        walk_day += timedelta(days=1)
-
-    best_streak = max(best_streak, current_streak)
-
-    if current_streak == 0:
-        status_msg = f"New streak starts today. Best: {best_streak} days."
+    if streak == 0:
+        status_msg = "New streak starts today." + (f" Best: {best} {'day' if best == 1 else 'days'}." if best else "")
     else:
-        status_msg = f"{current_streak} day streak"
+        status_msg = f"{streak}-day streak"
 
     return DailyStreakResult(
-        current_streak=current_streak,
-        best_streak=best_streak,
+        current_streak=streak,
+        best_streak=best,
         total_wins=total_wins,
-        shields_available=shields_remaining,
-        shields_used_total=shields_used,
+        shields_available=shields,
+        shields_used_total=used,
         is_streak_active_today=has_win_today,
-        status_message=status_msg
+        status_message=status_msg,
     )
 
 
@@ -179,16 +139,18 @@ class WeeklyGoalResult:
 
 def calculate_effective_weekly_goal(base_goal: int, free_days: int = 7, is_clash_recovery: bool = False) -> int:
     """
-    Weekly goal scales down automatically on busy days:
-    new goal = ceil(goal * free_days / 7), min 1.
-    During Clash Recovery week: goals are 50% of normal.
+    Weekly goals shrink on Busy days: new goal = ceil(goal * free_days / 7), min 1.
+    In a Recovery week after Clash, goals are 50% of normal (rules.json).
     """
+    if base_goal <= 0:
+        return 0
     if free_days <= 0:
         return 1
 
     scaled = math.ceil(base_goal * free_days / 7.0)
     if is_clash_recovery:
-        scaled = math.ceil(scaled * 0.5)
+        factor = load_rules().get("deadlines", {}).get("recovery_goal_factor", 0.5)
+        scaled = math.ceil(scaled * factor)
 
     return max(1, scaled)
 
@@ -201,48 +163,50 @@ class WeeklyStreakResult:
 
 
 def compute_weekly_streaks(
-    weekly_records: List[Dict[str, Any]]
+    weekly_records: List[Dict[str, Any]],
+    current_week_start: Optional[date] = None,
 ) -> WeeklyStreakResult:
     """
-    Calculates consecutive weeks where weekly goal was met.
-    weekly_records is a list of dicts:
-    [{ "week_start": date, "goal_met": bool, "is_frozen": bool }, ...]
-    Sorted by week_start ascending.
+    Weeks in a row where the weekly goal was met.
+
+    weekly_records: [{"week_start": date, "goal_met": bool, "is_frozen": bool}, ...]
+    sorted by week_start ascending.
+    - Frozen weeks (Clash freeze, bench, Normal mode) are skipped: they keep the streak.
+    - The current week is still open. If its goal is not met yet, it does not
+      break the streak. Monday never shows a streak of 0.
     """
     if not weekly_records:
-        return WeeklyStreakResult(current_streak=0, best_streak=0, status_message="Ready when you are")
+        return WeeklyStreakResult(0, 0, "Ready when you are")
 
-    current_streak = 0
-    best_streak = 0
+    records = list(weekly_records)
+    if current_week_start is not None and records:
+        last = records[-1]
+        if last.get("week_start") == current_week_start and not last.get("goal_met"):
+            records = records[:-1]  # still open
 
-    # Walk forward to find best streak
-    running_streak = 0
-    for rec in weekly_records:
-        if rec.get("is_frozen", False):
-            continue  # Frozen weeks are skipped, preserving streak
-        if rec.get("goal_met", False):
-            running_streak += 1
-            if running_streak > best_streak:
-                best_streak = running_streak
-        else:
-            running_streak = 0
-
-    # Walk backward from last record to find current streak
-    for rec in reversed(weekly_records):
+    best = 0
+    running = 0
+    for rec in records:
         if rec.get("is_frozen", False):
             continue
         if rec.get("goal_met", False):
-            current_streak += 1
+            running += 1
+            best = max(best, running)
+        else:
+            running = 0
+
+    current = 0
+    for rec in reversed(records):
+        if rec.get("is_frozen", False):
+            continue
+        if rec.get("goal_met", False):
+            current += 1
         else:
             break
 
-    if current_streak == 0:
-        status_msg = f"New streak starts today. Best: {best_streak} weeks."
+    if current == 0:
+        status_msg = "New streak starts this week." + (f" Best: {best} {'week' if best == 1 else 'weeks'}." if best else "")
     else:
-        status_msg = f"{current_streak} week streak"
+        status_msg = f"{current}-week streak"
 
-    return WeeklyStreakResult(
-        current_streak=current_streak,
-        best_streak=best_streak,
-        status_message=status_msg
-    )
+    return WeeklyStreakResult(current_streak=current, best_streak=best, status_message=status_msg)

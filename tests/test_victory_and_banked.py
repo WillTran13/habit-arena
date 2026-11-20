@@ -1,3 +1,4 @@
+import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
 import unittest
 import tempfile
 import shutil
@@ -9,6 +10,13 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from core.scoring import calculate_rank, score_match
 from core.banked import append_to_banked_md, export_match_to_banked
 from core.promotions import check_promotion, PromotionInfo
+
+
+from core.scoring import load_rules
+
+
+def _tier(name):
+    return next(t for t in load_rules()["tiers"] if t["name"] == name)
 
 
 class TestVictoryAndBanked(unittest.TestCase):
@@ -26,7 +34,7 @@ class TestVictoryAndBanked(unittest.TestCase):
         # Division promotion: Bronze IV -> Bronze III
         # Bronze start: 200 LP, division size: 75 LP.
         # Bronze IV: 200..274 LP. Bronze III: 275..349 LP.
-        p_div = check_promotion(prev_lp=260, new_lp=280, weekly_streak=6)
+        p_div = check_promotion(prev_lp=int(_tier('Bronze')['start_lp'] + _tier('Bronze')['division_size'] - 10), new_lp=int(_tier('Bronze')['start_lp'] + _tier('Bronze')['division_size'] + 10), weekly_streak=6)
         self.assertTrue(p_div.is_promoted)
         self.assertFalse(p_div.is_tier_promotion)
         self.assertEqual(p_div.prev_rank.display_name, "Bronze IV")
@@ -35,7 +43,7 @@ class TestVictoryAndBanked(unittest.TestCase):
         # Tier promotion: Silver I (490 LP) -> Gold IV (510 LP -> Gold starts at 1000, wait, Silver is 500..999)
         # Silver starts at 500, ends at 999. Gold starts at 1000.
         # 980 LP -> 1015 LP is Silver I -> Gold IV!
-        p_tier = check_promotion(prev_lp=980, new_lp=1015, weekly_streak=6)
+        p_tier = check_promotion(prev_lp=_tier('Gold')['start_lp'] - 20, new_lp=_tier('Gold')['start_lp'] + 15, weekly_streak=6)
         self.assertTrue(p_tier.is_promoted)
         self.assertTrue(p_tier.is_tier_promotion)
         self.assertEqual(p_tier.prev_rank.tier, "Silver")

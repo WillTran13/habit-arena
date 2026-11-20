@@ -1,3 +1,4 @@
+import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
 import unittest
 from datetime import datetime, timezone, timedelta, date, time
 import tempfile

@@ -1,179 +1,102 @@
 """
-Vitality, Self-Care, and Balance Engine for Habit Arena.
-Implements the 70/30 pursuit vs self-care rule (Section 4i).
-Handles daily 60 CP caps, Balanced Week bonuses, and Overload guards.
+Vitality and Balance (section 4i): the 70/30 rule.
+
+Care actions earn Care points (CP). The ledger applies the 60 CP daily cap
+and the Recovery week multiplier, so this module only records facts.
 """
 
-from datetime import datetime, timezone, date
-from typing import Dict, Any, List, Optional
-import sqlite3
+from datetime import date
+from typing import Any, Dict, List, Optional
 
+from core.clock import now_utc
 from core.database import init_db
-from core.events import create_event, append_event, rebuild_database
+from core.events import append_event, create_event, new_id, rebuild_database
 from core.scoring import load_rules
-from core.streaks import to_logical_day
+from core.streaks import to_logical_day, week_start_of
 
 
 def get_daily_cp_total(logical_d: Optional[date] = None, db_path: Optional[str] = None) -> int:
-    """
-    Computes total Care Points earned so far on the given logical day.
-    """
+    """CP earned so far on a logical day (after caps)."""
     if logical_d is None:
-        logical_d = to_logical_day(datetime.now(timezone.utc))
-
+        logical_d = to_logical_day(now_utc())
     conn = init_db(db_path)
-    rows = conn.execute("SELECT cp_earned, created_at FROM care_actions").fetchall()
+    row = conn.execute(
+        "SELECT COALESCE(SUM(points), 0) AS p FROM lp_ledger WHERE champion_id = 'vitality' AND local_day = ?",
+        (logical_d.isoformat(),)).fetchone()
     conn.close()
-
-    total = 0
-    for r in rows:
-        try:
-            dt = datetime.fromisoformat(r["created_at"])
-            if to_logical_day(dt) == logical_d:
-                total += r["cp_earned"]
-        except Exception:
-            pass
-    return total
+    return int(row["p"] or 0)
 
 
-def log_care_action(
-    action_type: str,
-    events_dir: Optional[str] = None,
-    db_path: Optional[str] = None
-) -> Dict[str, Any]:
-    """
-    Logs a self-care action respecting the daily 60 CP cap (Section 4i).
-    """
+def log_care_action(action_type: str, events_dir: Optional[str] = None, db_path: Optional[str] = None,
+                    device: str = "mac") -> Dict[str, Any]:
+    """Record one care action. The ledger decides the CP (daily cap 60)."""
     rules = load_rules()
-    limits = rules["limits"]
-    max_daily_cp = limits["max_daily_cp"]
-    care_cfg = rules["care_points"]
-
-    base_cp = care_cfg.get(action_type, 2)
-    today_logical = to_logical_day(datetime.now(timezone.utc))
-    current_today_cp = get_daily_cp_total(today_logical, db_path=db_path)
-
-    headroom = max(0, max_daily_cp - current_today_cp)
-    awarded_cp = min(base_cp, headroom)
-    cap_reached = (current_today_cp + awarded_cp) >= max_daily_cp
-
-    care_id = f"care_{int(datetime.now().timestamp()*1000)}"
-    ev = create_event("care_action_logged", {
-        "id": care_id,
-        "action_type": action_type,
-        "cp_earned": awarded_cp
-    }, device="mac")
-
-    append_event(ev, device="mac", events_dir=events_dir)
+    if action_type not in rules["care_points"] and action_type not in rules.get("care_aliases", {}):
+        action_type = "recall_break_finished"
+    care_id = new_id("care")
+    ev = create_event("care_action_logged", {"id": care_id, "action_type": action_type}, device=device)
+    append_event(ev, device=device, events_dir=events_dir)
     rebuild_database(events_dir=events_dir, db_path=db_path)
 
+    conn = init_db(db_path)
+    row = conn.execute("SELECT cp_earned FROM care_actions WHERE id = ?", (care_id,)).fetchone()
+    conn.close()
+    awarded = int(row["cp_earned"]) if row else 0
+    total_today = get_daily_cp_total(db_path=db_path)
     return {
         "success": True,
+        "id": care_id,
         "action_type": action_type,
-        "cp_awarded": awarded_cp,
-        "total_today_cp": current_today_cp + awarded_cp,
-        "cap_reached": cap_reached
+        "cp_awarded": awarded,
+        "total_today_cp": total_today,
+        "cap_reached": total_today >= rules["limits"]["max_daily_cp"],
     }
 
 
 def check_overload_condition(past_two_weeks: List[Dict[str, int]]) -> bool:
-    """
-    Overload check (Section 4i):
-    If CP share stays under 15% for 2 weeks in a row, returns True.
-    Each item in past_two_weeks has {"lp": int, "cp": int}.
-    """
+    """CP share under 15% for 2 weeks in a row -> one calm card on Home."""
     if len(past_two_weeks) < 2:
         return False
-
-    rules = load_rules()
-    overload_threshold = rules.get("balance", {}).get("overload_warning_cp_percent", 15.0)
-
+    threshold = load_rules().get("balance", {}).get("overload_warning_cp_percent", 15.0)
     for w in past_two_weeks[-2:]:
-        lp = w.get("lp", 0)
-        cp = w.get("cp", 0)
-        tot = lp + cp
-        if tot == 0:
+        total = w.get("lp", 0) + w.get("cp", 0)
+        if total == 0:
             return False
-        pct = (cp / tot) * 100.0
-        if pct >= overload_threshold:
+        if w.get("cp", 0) * 100.0 / total >= threshold:
             return False
-
     return True
 
 
-def apply_balanced_week_bonus(
-    weekly_lp: int,
-    weekly_cp: int,
-    champions_meeting_goal: List[str],
-    events_dir: Optional[str] = None,
-    db_path: Optional[str] = None
-) -> Dict[str, Any]:
+def apply_balanced_week_bonus(weekly_lp: int, weekly_cp: int, champions_meeting_goal: List[str],
+                              events_dir: Optional[str] = None, db_path: Optional[str] = None) -> Dict[str, Any]:
     """
-    Section 4i: A Balanced Week (CP share >= 25%) gives +20 LP to every
-    Champion that met its weekly goal.
+    Evaluate a Balanced Week (CP share 25% or more): +20 LP to every Champion
+    that met its weekly goal. The ledger awards it when the week closes, so
+    this function only reports the result.
     """
     rules = load_rules()
-    min_cp_pct = rules["balance"]["balanced_week_min_cp_percent"]
-    bonus_lp = rules["scoring"]["balanced_week_bonus_lp"]
-
     total = weekly_lp + weekly_cp
-    cp_pct = (weekly_cp / total * 100.0) if total > 0 else 0.0
-
-    is_balanced = cp_pct >= min_cp_pct
-    awarded_champs = []
-
-    if is_balanced:
-        now_iso = datetime.now(timezone.utc).isoformat()
-        for cid in champions_meeting_goal:
-            ev = create_event("match_finished", {
-                "id": f"balanced_bonus_{cid}_{int(datetime.now().timestamp()*1000)}",
-                "champion_id": cid,
-                "start_time": now_iso,
-                "end_time": now_iso,
-                "duration_minutes": 10,
-                "outcome": "shipped",
-                "note": "Balanced Week Reward (+20 LP)",
-                "lp_earned": bonus_lp,
-                "is_win": True
-            }, device="mac")
-            append_event(ev, device="mac", events_dir=events_dir)
-            awarded_champs.append(cid)
-
-        rebuild_database(events_dir=events_dir, db_path=db_path)
-
+    cp_pct = (weekly_cp * 100.0 / total) if total else 0.0
+    is_balanced = total > 0 and cp_pct >= rules["balance"]["balanced_week_min_cp_percent"]
+    bonus = rules["scoring"]["balanced_week_bonus_lp"]
     return {
         "is_balanced_week": is_balanced,
         "cp_percent": round(cp_pct, 1),
-        "champions_awarded": awarded_champs,
-        "lp_per_champion": bonus_lp if is_balanced else 0
+        "champions_awarded": list(champions_meeting_goal) if is_balanced else [],
+        "lp_per_champion": bonus if is_balanced else 0,
     }
 
 
-def accept_overload_rest_day(
-    events_dir: Optional[str] = None,
-    db_path: Optional[str] = None
-) -> Dict[str, Any]:
+def accept_overload_rest_day(events_dir: Optional[str] = None, db_path: Optional[str] = None) -> Dict[str, Any]:
     """
-    Section 4i: Accepting an overload suggestion grants a free shield
-    and marks today as a Planned Rest Day (+10 CP).
+    "Heavy two weeks. Plan a rest day?" Accepting logs a planned rest day
+    (+10 CP) and grants 1 free shield. The card hides for the rest of the week.
     """
-    today_str = to_logical_day(datetime.now(timezone.utc)).isoformat()
-
-    # 1. Log planned rest day (+10 CP)
-    rest_res = log_care_action("planned_rest_day", events_dir=events_dir, db_path=db_path)
-
-    # 2. Mark today as busy day (bridges streaks, does not use shields)
-    ev_busy = create_event("busy_day_marked", {
-        "date": today_str,
-        "reason": "Overload recovery rest day"
-    }, device="mac")
-    append_event(ev_busy, device="mac", events_dir=events_dir)
-
+    today = to_logical_day(now_utc())
+    rest = log_care_action("planned_rest_day", events_dir=events_dir, db_path=db_path)
+    append_event(create_event("shield_granted", {"id": new_id("shield"), "reason": "overload_rest_day"}),
+                 events_dir=events_dir)
+    append_event(create_event("settings_updated", {"overload_dismissed_week": week_start_of(today).isoformat()}),
+                 events_dir=events_dir)
     rebuild_database(events_dir=events_dir, db_path=db_path)
-
-    return {
-        "success": True,
-        "shield_granted": True,
-        "rest_day_cp": rest_res["cp_awarded"],
-        "date": today_str
-    }
+    return {"success": True, "shield_granted": True, "rest_day_cp": rest["cp_awarded"], "date": today.isoformat()}

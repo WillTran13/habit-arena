@@ -1,16 +1,17 @@
 """
-macOS Focus Mode Integration for Habit Arena.
-Implements Section 4g item 9:
-"Prime-hours focus: during a match, the app can turn on a macOS Focus mode
-through Shortcuts, to block feeds and alerts."
+macOS Focus during matches (section 4g, item 8).
 
-Uses standard macOS shortcuts CLI / AppleScript with graceful fallback.
+During a match the app can turn on a macOS Focus mode through Shortcuts,
+to block feeds and alerts. It is off by default (Settings > Focus during
+matches). It runs two Shortcuts the user creates once in the Shortcuts app:
+"Habit Arena Focus On" and "Habit Arena Focus Off" (each one action:
+Set Focus). The app never sends a notification of its own.
 """
 
-import subprocess
-import shutil
 import platform
-from typing import Dict, Any
+import shutil
+import subprocess
+from typing import Any, Dict
 
 
 def is_macos() -> bool:
@@ -18,60 +19,25 @@ def is_macos() -> bool:
 
 
 def set_macos_focus_mode(enabled: bool, focus_name: str = "Deep Work") -> Dict[str, Any]:
-    """
-    Turns on or off macOS Focus mode during a match.
-    Uses the macOS 'shortcuts' CLI tool if available, or AppleScript.
-    """
+    """Run the matching Shortcut. Returns what happened; never raises."""
+    result: Dict[str, Any] = {"success": False, "focus_enabled": bool(enabled), "method": None}
     if not is_macos():
-        return {"success": False, "reason": "Not running on macOS"}
-
-    action_text = "on" if enabled else "off"
-    shortcut_name = f"Habit Arena Focus {action_text.capitalize()}"
-
-    # 1. Try running 'shortcuts' command line tool if installed
+        result["reason"] = "not_macos"
+        return result
+    from core.paths import is_sandboxed
+    if is_sandboxed():
+        result["reason"] = "sandbox"  # tests and demos never change the real Focus
+        return result
     shortcuts_bin = shutil.which("shortcuts")
-    if shortcuts_bin:
-        try:
-            # Check if shortcut exists and run it
-            res = subprocess.run(
-                [shortcuts_bin, "run", shortcut_name],
-                capture_output=True,
-                text=True,
-                timeout=3
-            )
-            if res.returncode == 0:
-                return {
-                    "success": True,
-                    "focus_enabled": enabled,
-                    "method": "shortcuts_cli",
-                    "shortcut_name": shortcut_name
-                }
-        except Exception:
-            pass
-
-    # 2. Try osascript for Do Not Disturb / Focus notifications
-    applescript = f'''
-    try
-        display notification "Focus mode: {'Active' if enabled else 'Ended'}. Distractions silenced." with title "Habit Arena" sound name "Glass"
-        return "notified"
-    on error
-        return "error"
-    end try
-    '''
+    if not shortcuts_bin:
+        result["reason"] = "shortcuts_cli_missing"
+        return result
+    name = f"Habit Arena Focus {'On' if enabled else 'Off'}"
     try:
-        subprocess.run(
-            ["osascript", "-e", applescript],
-            capture_output=True,
-            timeout=3
-        )
-        return {
-            "success": True,
-            "focus_enabled": enabled,
-            "method": "notification_fallback"
-        }
-    except Exception as e:
-        return {
-            "success": False,
-            "error": str(e),
-            "focus_enabled": enabled
-        }
+        proc = subprocess.run([shortcuts_bin, "run", name], capture_output=True, text=True, timeout=5)
+        result.update({"success": proc.returncode == 0, "method": "shortcuts_cli", "shortcut_name": name})
+        if proc.returncode != 0:
+            result["reason"] = "shortcut_missing_or_failed"
+    except Exception as err:  # timeout or permission problem
+        result["reason"] = str(err)
+    return result

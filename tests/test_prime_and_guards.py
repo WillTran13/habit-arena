@@ -1,3 +1,4 @@
+import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
 import unittest
 from datetime import datetime, date, timedelta, time
 import sys
@@ -11,21 +12,23 @@ from core.guards import is_in_prime_hours, is_champion_inactive_10d
 class TestPrimeAndGuards(unittest.TestCase):
     def test_prime_hours(self):
         """
-        Will works rotating shifts (morning 10:00-18:00, evening 15:00-23:30).
+        Prime hours are the best focus hours, picked per shift (section 4g).
+        Defaults in rules.json sit outside work: morning shift 07:00-09:30,
+        evening shift 09:30-13:00. Settings can change each window.
         """
-        # Morning shift test
-        t_inside_morning = datetime(2026, 11, 19, 14, 0)  # 14:00 is inside 10:00-18:00
-        self.assertTrue(is_in_prime_hours(t_inside_morning, shift="morning"))
+        self.assertTrue(is_in_prime_hours(datetime(2026, 11, 19, 8, 0), shift="morning"))
+        self.assertFalse(is_in_prime_hours(datetime(2026, 11, 19, 14, 0), shift="morning"))
+        self.assertTrue(is_in_prime_hours(datetime(2026, 11, 19, 11, 0), shift="evening"))
+        self.assertFalse(is_in_prime_hours(datetime(2026, 11, 19, 19, 30), shift="evening"))
 
-        t_outside_morning = datetime(2026, 11, 19, 8, 30)  # 08:30 is outside
-        self.assertFalse(is_in_prime_hours(t_outside_morning, shift="morning"))
+        # A window from Settings wins over the default.
+        custom = {"prime_morning_start": "19:00", "prime_morning_end": "21:30"}
+        self.assertTrue(is_in_prime_hours(datetime(2026, 11, 19, 20, 0), shift="morning", settings=custom))
+        self.assertFalse(is_in_prime_hours(datetime(2026, 11, 19, 8, 0), shift="morning", settings=custom))
 
-        # Evening shift test
-        t_inside_evening = datetime(2026, 11, 19, 19, 30)  # 19:30 is inside 15:00-23:30
-        self.assertTrue(is_in_prime_hours(t_inside_evening, shift="evening"))
-
-        t_outside_evening = datetime(2026, 11, 19, 12, 0)  # 12:00 is outside
-        self.assertFalse(is_in_prime_hours(t_outside_evening, shift="evening"))
+        # A window can cross midnight.
+        self.assertTrue(is_in_prime_hours(datetime(2026, 11, 19, 0, 30), window=("22:00", "01:00")))
+        self.assertFalse(is_in_prime_hours(datetime(2026, 11, 19, 1, 30), window=("22:00", "01:00")))
 
     def test_10_day_inactivity_hint(self):
         """

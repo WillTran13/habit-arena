@@ -1,3 +1,4 @@
+import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
 import unittest
 import sys
 from pathlib import Path
@@ -5,96 +6,55 @@ from pathlib import Path
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from core.scoring import calculate_rank, calculate_mastery, score_match
+from core.scoring import load_rules, calculate_rank, calculate_mastery, score_match
 
 
 class TestScoringAndRanks(unittest.TestCase):
     def test_rank_table_edges(self):
         """
-        Verify the exact table from Section 4:
-        0 -> Iron IV, 0/4 marks
-        199 -> Iron I, 3/4 marks
-        200 -> Bronze IV, 0/4 marks
-        999 -> Silver I, 3/4 marks
-        1000 -> Gold IV, 0/4 marks
-        3849 -> Diamond I, 3/4 marks
-        3850 -> Master 0 LP (with weekly streak >= 6)
-        5599 -> Grandmaster 1099 LP
-        5600 -> Challenger 0 LP
+        Every tier edge from config/rules.json (section 4 table; the curve
+        check may raise all thresholds by one percentage, so the test reads them):
+        start LP -> "<Tier> IV, 0/4 marks"; start LP - 1 -> previous tier "I, 3/4 marks";
+        Master/Grandmaster/Challenger show LP above the tier start.
         """
-        # 0 LP
+        tiers = load_rules()["tiers"]
+        for i, t in enumerate(tiers):
+            r = calculate_rank(t["start_lp"], current_weekly_streak=6)
+            self.assertEqual(r.tier, t["name"])
+            if t["has_divisions"]:
+                self.assertEqual(r.division, "IV")
+                self.assertEqual(r.marks, 0)
+                self.assertEqual(r.display_name, f"{t['name']} IV")
+            else:
+                self.assertIsNone(r.division)
+                self.assertEqual(r.lp_above_tier, 0)
+                self.assertEqual(r.display_name, f"{t['name']} 0 LP")
+            if i > 0:
+                prev = tiers[i - 1]
+                below = calculate_rank(t["start_lp"] - 1, current_weekly_streak=6)
+                self.assertEqual(below.tier, prev["name"])
+                if prev["has_divisions"]:
+                    self.assertEqual(below.division, "I")
+                    self.assertEqual(below.marks, 3)
+                else:
+                    self.assertEqual(below.lp_above_tier, t["start_lp"] - 1 - prev["start_lp"])
         r0 = calculate_rank(0, current_weekly_streak=6)
-        self.assertEqual(r0.tier, "Iron")
-        self.assertEqual(r0.division, "IV")
-        self.assertEqual(r0.marks, 0)
         self.assertEqual(r0.display_name, "Iron IV")
-
-        # 199 LP
-        r199 = calculate_rank(199, current_weekly_streak=6)
-        self.assertEqual(r199.tier, "Iron")
-        self.assertEqual(r199.division, "I")
-        self.assertEqual(r199.marks, 3)
-        self.assertEqual(r199.display_name, "Iron I")
-
-        # 200 LP
-        r200 = calculate_rank(200, current_weekly_streak=6)
-        self.assertEqual(r200.tier, "Bronze")
-        self.assertEqual(r200.division, "IV")
-        self.assertEqual(r200.marks, 0)
-        self.assertEqual(r200.display_name, "Bronze IV")
-
-        # 999 LP (Silver I edge)
-        r999 = calculate_rank(999, current_weekly_streak=6)
-        self.assertEqual(r999.tier, "Silver")
-        self.assertEqual(r999.division, "I")
-        self.assertEqual(r999.marks, 3)
-
-        # 1000 LP
-        r1000 = calculate_rank(1000, current_weekly_streak=6)
-        self.assertEqual(r1000.tier, "Gold")
-        self.assertEqual(r1000.division, "IV")
-        self.assertEqual(r1000.marks, 0)
-        self.assertEqual(r1000.display_name, "Gold IV")
-
-        # 3849 LP
-        r3849 = calculate_rank(3849, current_weekly_streak=6)
-        self.assertEqual(r3849.tier, "Diamond")
-        self.assertEqual(r3849.division, "I")
-        self.assertEqual(r3849.marks, 3)
-
-        # 3850 LP with streak >= 6
-        r3850 = calculate_rank(3850, current_weekly_streak=6)
-        self.assertEqual(r3850.tier, "Master")
-        self.assertIsNone(r3850.division)
-        self.assertEqual(r3850.lp_above_tier, 0)
-        self.assertEqual(r3850.display_name, "Master 0 LP")
-
-        # 5599 LP
-        r5599 = calculate_rank(5599, current_weekly_streak=6)
-        self.assertEqual(r5599.tier, "Grandmaster")
-        self.assertEqual(r5599.lp_above_tier, 1099)
-        self.assertEqual(r5599.display_name, "Grandmaster 1099 LP")
-
-        # 5600 LP
-        r5600 = calculate_rank(5600, current_weekly_streak=6)
-        self.assertEqual(r5600.tier, "Challenger")
-        self.assertEqual(r5600.lp_above_tier, 0)
-        self.assertEqual(r5600.display_name, "Challenger 0 LP")
 
     def test_apex_tier_streak_gate(self):
         """
-        Master and higher require a weekly streak of at least 6 weeks in current season.
-        If LP is >= 3850 but streak < 6, show Diamond I with label 'Master ready: keep your weekly streak'.
+        Master and higher need a weekly streak of 6 weeks. With enough LP but a
+        shorter streak, show Diamond I with "Master ready: keep your weekly streak".
         """
-        r_blocked = calculate_rank(4000, current_weekly_streak=5)
+        master = next(t for t in load_rules()["tiers"] if t["name"] == "Master")["start_lp"]
+        r_blocked = calculate_rank(master + 150, current_weekly_streak=5)
         self.assertEqual(r_blocked.tier, "Diamond")
         self.assertEqual(r_blocked.division, "I")
         self.assertEqual(r_blocked.marks, 3)
         self.assertTrue(r_blocked.is_master_ready)
         self.assertEqual(r_blocked.sub_label, "Master ready: keep your weekly streak")
 
-        # Once streak reaches 6, immediately Master
-        r_unlocked = calculate_rank(4000, current_weekly_streak=6)
+        r_unlocked = calculate_rank(master + 150, current_weekly_streak=6)
         self.assertEqual(r_unlocked.tier, "Master")
         self.assertEqual(r_unlocked.lp_above_tier, 150)
         self.assertFalse(r_unlocked.is_master_ready)

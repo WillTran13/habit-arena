@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 import sqlite3
 
+from core import paths
 from core.database import init_db, get_db_path
 from core.events import rebuild_database, get_events_dir
 from core.queries import get_current_app_state
@@ -33,6 +34,12 @@ def resolve_icloud_path(custom_path: Optional[str] = None, db_path: Optional[str
     """
     if custom_path:
         p = Path(custom_path).expanduser().resolve()
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
+    if paths.is_sandboxed():
+        # Tests and demos never touch the real iCloud Drive.
+        p = paths.data_home() / "icloud" / "HabitArena"
         p.mkdir(parents=True, exist_ok=True)
         return p
 
@@ -54,8 +61,8 @@ def resolve_icloud_path(custom_path: Optional[str] = None, db_path: Optional[str
     except Exception:
         pass
 
-    # Fallback to local sync folder inside workspace
-    fallback = Path(__file__).parent.parent / "events" / "sync"
+    # Fallback to a local sync folder next to the data
+    fallback = paths.data_home() / "events" / "sync"
     fallback.mkdir(parents=True, exist_ok=True)
     return fallback
 
@@ -143,8 +150,14 @@ def generate_summary_json(db_path: Optional[str] = None) -> Dict[str, Any]:
     elif current_streak >= 7:
         flame_level = "flame-md"
 
+    active = state.get("active_match")
     summary_payload = {
-        "app_version": "1.0.0",
+        "app_version": "2.0.0",
+        "weekly_streak": state.get("weekly_streak", {}),
+        "active_match": {
+            "champion_id": active["champion_id"], "champion_name": active["champion_name"],
+            "start_time": active["start_time"], "planned_minutes": active["planned_minutes"],
+        } if active else None,
         "app_name": "Habit Arena",
         "generated_at": now_iso,
         "season": state.get("season", {}),
@@ -280,6 +293,31 @@ def sync_device_events(
         "summary_exported": export_res["success"],
         "icloud_summary_path": export_res["icloud_path"]
     }
+
+
+_last_remote_signature = None
+
+
+def pull_if_changed(db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """
+    Section 4n.3: on launch and when another device's file changes, read it.
+    Cheap enough to call on every state request: one folder listing.
+    """
+    global _last_remote_signature
+    try:
+        cloud_dir = resolve_icloud_path(None, db_path=db_path) / "events"
+        if not cloud_dir.is_dir():
+            return None
+        signature = tuple(sorted((f.name, f.stat().st_size, int(f.stat().st_mtime))
+                                 for f in cloud_dir.glob("*.jsonl") if f.stem != "mac"))
+        if signature == _last_remote_signature:
+            return None
+        _last_remote_signature = signature
+        if not signature:
+            return None
+        return sync_device_events(db_path=db_path)
+    except Exception:
+        return None  # iCloud can be offline; the Mac keeps working and syncs later
 
 
 def get_sync_status(

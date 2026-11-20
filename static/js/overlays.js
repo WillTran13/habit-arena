@@ -1,0 +1,608 @@
+// Overlays: start sheet, match arena, outcome, victory, recall, capture,
+// forms, Weekly Checkup, and the story recaps.
+import { html, raw, t, tObj, store, esc, $, $$, get, post, attempt, toast, chime, clock, hooks, matchElapsed, shortDate, reduceMotion, dayDiff, addDays, captureFields, restoreFields } from "./core.js";
+import { icon, CHAMPION_ICONS } from "./icons.js";
+import { crest, crestMask, marks, flame, dial, dialCircumference, rays } from "./art.js";
+import { ic, champById, activeChampions, champDot } from "./components.js";
+import { bars, mountCharts } from "./charts.js";
+
+const STATE = { current: null };
+const LIVE = new Set(["arena"]);           // re-render when app state changes
+export const COLORS = [
+  ["#3987E5", "Lapis"], ["#D95926", "Copper"], ["#199E70", "Jade"], ["#C98500", "Saffron"],
+  ["#D55181", "Rose"], ["#0CA30C", "Fern"], ["#9085E9", "Violet"], ["#E66767", "Coral"],
+];
+
+export function overlayOpen(type) { return type ? STATE.current?.type === type : !!STATE.current; }
+export function currentOverlay() { return STATE.current; }
+
+export function openOverlay(o) {
+  STATE.current = o;
+  renderOverlay(true);
+  hooks.rail();
+}
+export function closeOverlay() {
+  const was = STATE.current;
+  STATE.current = null;
+  const root = $("#overlay-root");
+  if (root) root.innerHTML = "";
+  if (was && was.returnFocus && document.contains(was.returnFocus)) was.returnFocus.focus();
+  hooks.rail();
+}
+export function updateOverlay(patch) {
+  if (!STATE.current) return;
+  Object.assign(STATE.current, patch);
+  renderOverlay(true);
+}
+
+let lastRendered = null;
+export function renderOverlay(force = false) {
+  const root = $("#overlay-root");
+  if (!root) return;
+  const o = STATE.current;
+  if (!o) { root.innerHTML = ""; lastRendered = null; return; }
+  if (!force && !LIVE.has(o.type)) return;
+  const r = RENDER[o.type];
+  if (!r) return;
+  // Keep typed text when the same overlay re-renders itself.
+  const same = lastRendered === o;
+  const values = same ? captureFields(root) : {};
+  const focusName = same && document.activeElement && root.contains(document.activeElement) ? document.activeElement.name : null;
+  root.innerHTML = String(r(o));
+  lastRendered = o;
+  restoreFields(root, values);
+  mountCharts(root);
+  const mount = MOUNT[o.type];
+  if (mount) mount(o);
+  if (focusName) { const el = $(`#overlay-root [name="${CSS.escape(focusName)}"]`); if (el) { el.focus({ preventScroll: true }); return; } }
+  if (force && !same) {
+    const first = $("#overlay-root [autofocus]") || $("#overlay-root input:not([type=hidden]), #overlay-root textarea, #overlay-root .btn-gold");
+    if (first) first.focus({ preventScroll: true });
+  }
+}
+
+export function tickOverlay() {
+  const o = STATE.current;
+  if (!o) return;
+  if (o.type === "arena") tickArena();
+  if (o.type === "recall") tickRecall();
+}
+
+// Key handling for overlays. Returns true when the key was used.
+export const overlays = {
+  escape() {
+    const o = STATE.current;
+    if (!o) return false;
+    if (o.type === "victory") { finishVictory(); return true; }
+    if (o.type === "outcome") return true; // an outcome must be picked
+    closeOverlay();
+    return true;
+  },
+  key(e, typing) {
+    const o = STATE.current;
+    if (!o) return false;
+    if (o.type === "story" && !typing) {
+      if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); storyStep(1); return true; }
+      if (e.key === "ArrowLeft") { e.preventDefault(); storyStep(-1); return true; }
+    }
+    if (o.type === "victory" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); finishVictory(); return true; }
+    if (o.type === "start" && !typing && /^[123]$/.test(e.key)) {
+      e.preventDefault(); $(`#overlay-root [data-energy="${["low", "medium", "high"][Number(e.key) - 1]}"]`)?.click(); return true;
+    }
+    if (o.type === "outcome" && !typing && /^[123]$/.test(e.key)) {
+      e.preventDefault(); $(`#overlay-root [data-outcome="${["shipped", "progress", "stuck"][Number(e.key) - 1]}"]`)?.click(); return true;
+    }
+    return false;
+  },
+};
+
+function modal(title, body, { wide = false, foot = "", sub = "" } = {}) {
+  return html`<div class="scrim" data-action="scrim-close"><div class="modal${wide ? " wide" : ""}" role="dialog" aria-modal="true" aria-label="${title}">
+    <div class="frame"><div class="frame-in">
+      <div class="modal-head"><div><h2 class="modal-title">${title}</h2>${sub ? html`<p class="page-sub">${sub}</p>` : ""}</div>
+      <button class="icon-btn" data-action="close-overlay" aria-label="${t("common.close")}">${ic("close")}</button></div>
+      ${body}${foot ? html`<div class="modal-foot">${foot}</div>` : ""}
+    </div></div></div></div>`;
+}
+
+// ── Start sheet (energy check) ─────────────────────────────────────────
+function renderStart(o) {
+  const champs = activeChampions();
+  const c = champById(o.champion) || champs[0];
+  const task = o.task ? (store.state.open_tasks || []).find((q) => q.id === o.task) : null;
+  const dl = o.deadline ? (store.state.deadlines || []).find((d) => d.id === o.deadline) : null;
+  const len = c ? c.default_duration : 25;
+  const warm = store.rules?.match?.warmup_minutes || 10;
+  const body = html`
+    <div class="field"><span class="label">${t("match.pick_champion")}</span>
+      <div class="champ-pick">${champs.map((x) => html`<button type="button" data-action="start-pick" data-champion="${x.id}" aria-pressed="${x.id === c?.id}">${champDot(x)}${x.name}</button>`)}</div>
+    </div>
+    <div class="field"><span class="label">${t("match.quest")}</span>
+      <div class="muted" style="font-size:14px">${task ? task.title : dl ? dl.title : t("match.no_quest")}</div>
+    </div>
+    <div class="field"><span class="label">${t("match.energy")}</span>
+      <div class="choice-grid">
+        ${[["low", "1"], ["medium", "2"], ["high", "3"]].map(([lvl, k]) => html`<button class="choice" data-action="start-energy" data-energy="${lvl}" aria-pressed="${o.energy === lvl}">
+          <span class="c-title">${t(`match.energy_${lvl}`)}</span><span class="c-desc"><kbd>${k}</kbd></span></button>`)}
+      </div>
+    </div>
+    ${o.energy === "low" ? html`<div class="notice sage" style="margin-top:16px">${ic("leaf", "lg")}<div class="grow"><div class="n-body" style="color:var(--ivory)">${t("match.warmup_offer")}</div></div></div>` : ""}`;
+  const foot = o.energy === "low"
+    ? html`<button class="btn" data-action="start-go" data-warmup="0">${t("match.start_full", { min: len })}</button><button class="btn btn-gold" data-action="start-go" data-warmup="1" autofocus>${ic("play", "sm")}${t("match.start_warmup")} · ${warm} ${t("common.min")}</button>`
+    : "";
+  return modal(t("match.pick_title"), body, { foot });
+}
+
+// ── Arena: the running match ────────────────────────────────────────────
+function arenaNumbers() {
+  const m = store.state.active_match;
+  if (!m) return null;
+  const total = m.planned_minutes * 60;
+  const elapsed = matchElapsed(m);
+  return { m, total, elapsed, left: Math.max(0, total - elapsed), progress: Math.min(1, elapsed / total) };
+}
+function renderArena() {
+  const n = arenaNumbers();
+  if (!n) return "";
+  const { m } = n;
+  const c = champById(m.champion_id);
+  const ringStyle = (store.ui.unlocks?.timerRing) ? "sunburst" : "deco";
+  const minWin = store.rules?.match?.min_win_minutes || 10;
+  const counts = n.elapsed >= minWin * 60;
+  return html`<section class="arena" role="dialog" aria-modal="true" aria-label="${t("match.running")}">
+    ${raw(rays())}
+    <button class="btn btn-ghost arena-hide" data-action="close-overlay">${t("common.hide")}<kbd>Esc</kbd></button>
+    <div class="arena-top">${c ? raw(crest(c.rank.crest_tier, 30)) : ""}<span class="name">${m.champion_name}</span>${m.is_warmup ? html`<span class="chip">${t("match.warmup")}</span>` : ""}</div>
+    <div class="dial">${raw(dial(n.progress, { ring: ringStyle }))}
+      <div class="dial-center"><div class="dial-time" id="arena-time" aria-live="off">${clock(n.left)}</div><div class="dial-label" id="arena-label">${t("match.left")}</div></div>
+    </div>
+    <div class="arena-quest">
+      <div class="q">${m.task_title || m.deadline_title || t("match.no_quest")}</div>
+      ${m.next_action ? html`<div class="s"><span class="gold">${t("match.next_step")}:</span> ${m.next_action}</div>` : ""}
+    </div>
+    <div class="arena-actions" id="arena-actions">
+      ${counts
+        ? html`<button class="btn btn-gold lg" data-action="finish-now">${ic("check", "sm")}${t("match.finish")}</button>`
+        : html`<button class="btn lg" data-action="end-match">${t("match.end")}</button>`}
+    </div>
+    <p class="hint" style="position:relative">${t("match.pause_note")}</p>
+  </section>`;
+}
+let arenaCounts = null;
+function tickArena() {
+  const n = arenaNumbers();
+  if (!n) { closeOverlay(); return; }
+  const timeEl = $("#arena-time");
+  if (timeEl) timeEl.textContent = clock(n.left);
+  const arc = $("#dialArc");
+  if (arc) arc.style.strokeDashoffset = (dialCircumference() * (1 - n.progress)).toFixed(1);
+  const minWin = (store.rules?.match?.min_win_minutes || 10) * 60;
+  const counts = n.elapsed >= minWin;
+  if (arenaCounts !== null && counts !== arenaCounts) renderOverlay(true);
+  arenaCounts = counts;
+  if (n.left <= 0 && !STATE.current.timeUp) {
+    STATE.current.timeUp = true;
+    chime("end");
+    openOverlay({ type: "outcome", outcome: "progress", fromTimer: true });
+  }
+}
+
+// ── Outcome ──────────────────────────────────────────────────────────────
+function renderOutcome(o) {
+  const m = store.state.active_match;
+  const lp = store.rules?.scoring?.outcome_lp || { shipped: 35, progress: 20, stuck: 10 };
+  const choices = [["shipped", "1"], ["progress", "2"], ["stuck", "3"]];
+  const body = html`
+    <div class="choice-grid" role="radiogroup" aria-label="${t("outcome.title")}">
+      ${choices.map(([k, key]) => html`<button type="button" class="choice" role="radio" data-action="pick-outcome" data-outcome="${k}" aria-pressed="${o.outcome === k}" aria-checked="${o.outcome === k}">
+        <span class="row" style="justify-content:space-between;width:100%"><span class="c-title">${t(`outcomes.${k}`)}</span><kbd>${key}</kbd></span>
+        <span class="c-desc">${t(`outcomes.${k}_desc`)}</span><span class="c-lp">${lp[k]} LP</span></button>`)}
+    </div>
+    <form data-submit="outcome" autocomplete="off" style="margin-top:18px">
+      ${o.outcome === "stuck" ? html`<div class="field"><label for="blocker">${t("outcome.stuck_prompt")}</label><input id="blocker" class="input" name="blocker_note" maxlength="300" placeholder="${t("outcome.stuck_hint")}" autofocus></div>` : ""}
+      <div class="field"><label for="note">${t("outcome.note")}</label><input id="note" class="input" name="note" maxlength="300" placeholder="${t("outcome.note_hint")}"></div>
+      ${m && m.task_id ? html`<label class="row" style="margin-top:14px;font-size:14px;cursor:pointer"><input type="checkbox" name="complete_task" value="1" ${o.complete ? "checked" : ""} data-action="toggle-complete"> ${t("outcome.complete_quest")} <span class="faint">(${t("outcome.complete_hint")})</span></label>` : ""}
+      <div class="modal-foot"><button class="btn btn-gold lg" type="submit">${t("outcome.save")}</button></div>
+    </form>`;
+  return html`<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-label="${t("outcome.title")}"><div class="frame"><div class="frame-in">
+    <div class="modal-head"><h2 class="modal-title">${t("outcome.title")}</h2></div>${body}</div></div></div></div>`;
+}
+
+// ── Victory ─────────────────────────────────────────────────────────────
+function victoryLines(v) {
+  const lines = [];
+  const b = v.breakdown || {};
+  if (b.base !== undefined) lines.push([t("victory.base", { outcome: t(`outcomes.${v.outcome}`) }), b.base]);
+  if (b.first_win) lines.push([t("victory.first_win"), b.first_win]);
+  if (b.placement) lines.push([t("victory.placement"), b.placement]);
+  (v.bonuses || []).forEach((x) => lines.push([x.source === "weekly_goal" ? t("victory.weekly_goal") : t(`sources.${x.source}`), x.points]));
+  return lines;
+}
+function renderVictory(o) {
+  const v = o.victory;
+  if (!v.is_win) {
+    return html`<div class="victory" data-action="victory-skip"><div class="victory-card">
+      <p class="victory-note">${t("victory.not_win")}</p>
+      <button class="btn" data-action="victory-continue">${t("victory.continue")}</button></div></div>`;
+  }
+  const nr = v.new_rank, pr = v.prev_rank;
+  const promo = v.is_promoted;
+  const final = o.final || reduceMotion();
+  const lines = victoryLines(v);
+  const crestBlock = promo && !final
+    ? html`<div class="old-l" style="position:absolute;inset:0">${raw(crest(pr.crest_tier, 170))}</div><div class="old-r" style="position:absolute;inset:0">${raw(crest(pr.crest_tier, 170))}</div><div class="new" style="position:absolute;inset:0">${raw(crest(nr.crest_tier, 170))}</div><span class="ring"></span>`
+    : html`<div class="${final ? "" : "enter"}" style="position:absolute;inset:0">${raw(crest(nr.crest_tier, 170))}</div>`;
+  const popIndex = !promo && v.marks_gained ? v.marks_after - 1 : -1;
+  const weekly = v.weekly_after;
+  const why = v.guard ? tObj("victory.why_no_lp")[v.guard] : null;
+  return html`<div class="victory" data-action="victory-skip" role="dialog" aria-modal="true" aria-label="${t("victory.title")}">
+    ${raw(rays(36))}
+    <div class="victory-card">
+      <div class="victory-word">${t("victory.title")}</div>
+      <div class="victory-crest" style="--crest-mask:${crestMask(nr.crest_tier)}">${crestBlock}${final ? "" : html`<span class="sweep-band"></span>`}</div>
+      ${promo ? html`<div class="promo-banner">${v.is_apex_promotion ? t("victory.apex", { tier: nr.tier }) : v.is_tier_promotion ? t("victory.tier", { tier: nr.tier }) : t("victory.promotion", { rank: nr.display_name })}</div>` : html`<div class="victory-rank">${nr.display_name}</div>`}
+      ${nr.marks_total ? raw(marks(nr.marks, nr.marks_total, { large: true, pop: final ? -1 : popIndex })) : ""}
+      <div class="victory-lp" id="victory-lp">${final ? `+${v.lp_earned}` : "+0"} <span style="font-size:24px">LP</span></div>
+      ${why ? html`<p class="victory-note">${why}</p>` : ""}
+      ${lines.length ? html`<div class="victory-lines">${lines.map(([label, pts], i) => html`<div style="animation-delay:${final ? 0 : 0.9 + i * 0.18}s"><span>${label}</span><b>+${pts}</b></div>`)}</div>` : ""}
+      ${weekly && weekly.goal ? html`<p class="victory-note">${weekly.met ? t("victory.weekly_met", { wins: weekly.wins, goal: weekly.goal }) : t("victory.weekly", { wins: weekly.wins, goal: weekly.goal })}${v.daily_streak_after > v.daily_streak_before ? ` · ${t("victory.streak", { n: v.daily_streak_after })}` : ""}</p>` : ""}
+      ${v.banked_exported ? html`<p class="hint">${t("victory.banked")}</p>` : ""}
+      <button class="btn btn-gold" data-action="victory-continue" style="margin-top:10px">${t("victory.continue")}<kbd>Enter</kbd></button>
+    </div></div>`;
+}
+function mountVictory(o) {
+  if (o.final || reduceMotion() || !o.victory.is_win) return;
+  const el = $("#victory-lp");
+  const target = o.victory.lp_earned;
+  const start = performance.now() + 300;
+  const dur = 900;
+  const step = (now) => {
+    if (!STATE.current || STATE.current.type !== "victory" || STATE.current.final) return;
+    const p = Math.max(0, Math.min(1, (now - start) / dur));
+    const eased = 1 - Math.pow(1 - p, 3);
+    if (el) el.firstChild.nodeValue = `+${Math.round(target * eased)} `;
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  chime(o.victory.is_promoted ? "promo" : "win");
+  clearTimeout(o.autoTimer);
+  o.autoTimer = setTimeout(() => { if (STATE.current === o) { o.final = true; } }, 3000);
+}
+export function finishVictory() {
+  const o = STATE.current;
+  if (!o || o.type !== "victory") return;
+  if (!o.final && o.victory.is_win) { o.final = true; renderOverlay(true); return; }
+  const v = o.victory;
+  if (!v.is_win) { closeOverlay(); return; }
+  openOverlay({ type: "recall", kind: v.suggest_long_break ? "long" : "recall", started: null });
+}
+
+// ── Recall break ─────────────────────────────────────────────────────────
+function recallMinutes(o) { return o.kind === "long" ? store.rules?.match?.long_break_minutes || 20 : store.rules?.match?.recall_break_minutes || 5; }
+function renderRecall(o) {
+  const min = recallMinutes(o);
+  const cp = store.rules?.care_points?.recall_break_finished || 2;
+  const running = !!o.started;
+  const left = running ? Math.max(0, min * 60 - (Date.now() - o.started) / 1000) : min * 60;
+  const title = o.kind === "long" ? t("recall.long_title") : t("recall.title");
+  const body = html`
+    <p class="muted">${o.kind === "long" ? t("recall.long_body", { n: store.state.matches_in_row, min }) : t("recall.body", { min, cp })}</p>
+    <div class="dial-time" id="recall-time" style="font-size:56px;margin:22px 0 4px;color:${running ? "var(--sage)" : "var(--ivory)"}">${clock(left)}</div>`;
+  const foot = running
+    ? html`<button class="btn btn-ghost left" data-action="close-overlay">${t("recall.skip")}</button><button class="btn" id="recall-done" data-action="recall-done" ${left > 0 ? "disabled" : ""}>${ic("check", "sm")}${t("recall.done")}</button>`
+    : html`<button class="btn btn-ghost left" data-action="close-overlay">${t("recall.skip")}</button><button class="btn btn-gold" data-action="recall-start" autofocus>${ic("coffee", "sm")}${o.kind === "long" ? t("recall.start_long", { min }) : t("recall.start")}</button>`;
+  return modal(title, body, { foot });
+}
+function tickRecall() {
+  const o = STATE.current;
+  if (!o.started) return;
+  const left = Math.max(0, recallMinutes(o) * 60 - (Date.now() - o.started) / 1000);
+  const el = $("#recall-time");
+  if (el) el.textContent = clock(left);
+  const done = $("#recall-done");
+  if (done && left <= 0 && done.disabled) { done.disabled = false; done.classList.add("btn-gold"); chime("care"); }
+}
+
+// ── Quick capture palette ───────────────────────────────────────────────
+function renderCapture(o) {
+  const p = o.preview;
+  const c = p ? champById(p.champion_id) : null;
+  return html`<div class="scrim" data-action="scrim-close" style="align-items:start"><div class="palette" role="dialog" aria-modal="true" aria-label="${t("capture.title")}">
+    <div class="frame"><div class="frame-in">
+      <form data-submit="capture" autocomplete="off">
+        <div class="palette-input">${ic("plus")}<input name="text" id="capture-input" placeholder="${t("capture.placeholder")}" maxlength="200" autofocus aria-label="${t("capture.title")}" value="${o.text || ""}"><kbd>Enter</kbd></div>
+      </form>
+      ${p && p.title ? html`<dl class="palette-preview">
+        <dt>${t("capture.goes_to")}</dt><dd>${c ? html`${champDot(c)}${c.name}` : ""}</dd>
+        <dt>${t("quests.title")}</dt><dd>${p.title}${p.is_main_quest ? html` <span class="chip gold">${t("capture.main")}</span>` : ""}</dd>
+        <dt>${t("capture.due")}</dt><dd>${p.due_date ? shortDate(p.due_date) : html`<span class="faint">${t("capture.no_due")}</span>`}</dd>
+      </dl>` : ""}
+      <div class="palette-hint">${t("capture.hint")}</div>
+    </div></div></div></div>`;
+}
+let captureTimer = null;
+function mountCapture() {
+  const input = $("#capture-input");
+  if (!input) return;
+  input.setSelectionRange(input.value.length, input.value.length);
+  input.addEventListener("input", () => {
+    clearTimeout(captureTimer);
+    const text = input.value;
+    captureTimer = setTimeout(async () => {
+      if (!STATE.current || STATE.current.type !== "capture") return;
+      if (!text.trim()) { updateOverlay({ text, preview: null }); return; }
+      const p = await get(`/api/quick-capture/preview?text=${encodeURIComponent(text)}`).catch(() => null);
+      if (STATE.current && STATE.current.type === "capture") updateOverlay({ text, preview: p });
+    }, 160);
+  });
+}
+
+// ── Forms ────────────────────────────────────────────────────────────────
+function renderChampionForm(o) {
+  const c = o.id ? champById(o.id) : null;
+  const color = o.color || c?.color || COLORS[(store.state.champions.length - 1) % COLORS.length][0];
+  const iconName = o.icon || c?.icon || "book";
+  const rules = store.rules;
+  const roles = ["School", "Work", "Health", "Personal"];
+  const sections = ["data", "school", "social", "life"];
+  const isVit = c && c.is_vitality;
+  const body = html`<form data-submit="champion" autocomplete="off" id="champ-form">
+    <div class="field"><label for="cf-name">${t("champion_form.name")}</label><input id="cf-name" class="input" name="name" maxlength="40" required value="${c?.name || ""}" ${isVit ? "readonly" : ""} autofocus><span class="hint">${t("champion_form.name_hint")}</span></div>
+    ${isVit ? "" : html`<div class="grid2" style="margin-top:16px">
+      <div class="field"><label for="cf-role">${t("champion_form.role")}</label><select id="cf-role" class="input" name="role">${roles.map((r) => html`<option value="${r}" ${(c?.role || "School") === r ? "selected" : ""}>${t(`champions.roles.${r}`)}</option>`)}</select></div>
+      <div class="field"><label for="cf-banked">${t("champion_form.banked")}</label><select id="cf-banked" class="input" name="banked_section">${sections.map((r) => html`<option value="${r}" ${(c?.banked_section || "life") === r ? "selected" : ""}>${r}</option>`)}</select></div>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="field"><label for="cf-goal">${t("champion_form.goal")}</label><input id="cf-goal" class="input" type="number" min="1" max="21" name="weekly_goal" value="${c?.weekly_goal || 4}"><span class="hint">${t("champion_form.goal_hint")}</span></div>
+      <div class="field"><label for="cf-dur">${t("champion_form.duration")}</label><input id="cf-dur" class="input" type="number" min="10" max="120" step="5" name="default_duration" value="${c?.default_duration || rules.match.default_duration_minutes}"><span class="hint">${t("champion_form.duration_hint")}</span></div>
+    </div>`}
+    <div class="field" style="margin-top:16px"><span class="label">${t("champion_form.color")}</span>
+      <div class="swatches">${COLORS.map(([hex, name]) => html`<button type="button" class="swatch" style="--c:${hex}" data-action="pick-color" data-color="${hex}" aria-pressed="${color.toUpperCase() === hex.toUpperCase()}" aria-label="${name}" data-tip="${name}"></button>`)}</div>
+    </div>
+    <div class="field" style="margin-top:16px"><span class="label">${t("champion_form.icon")}</span>
+      <div class="icon-grid">${CHAMPION_ICONS.map((n) => html`<button type="button" data-action="pick-icon" data-icon="${n}" aria-pressed="${n === iconName}" aria-label="${n}">${ic(n)}</button>`)}</div>
+    </div>
+    ${c && !isVit ? html`<div class="field" style="margin-top:16px"><span class="label">${t("champion_form.mode")}</span>
+      <div class="seg">${["ranked", "normal"].map((m) => html`<button type="button" data-action="pick-mode" data-mode="${m}" aria-pressed="${(o.mode || c.mode) === m}">${t(`champion_form.${m}`)}</button>`)}</div><span class="hint">${t("champion_form.mode_hint")}</span></div>` : ""}
+    <input type="hidden" name="color" value="${color}"><input type="hidden" name="icon" value="${iconName}"><input type="hidden" name="mode" value="${o.mode || c?.mode || "ranked"}">
+    <div class="modal-foot">
+      ${c && !isVit ? html`<button type="button" class="btn btn-ghost left" data-action="${c.is_benched ? "activate-champion" : "bench-champion"}" data-id="${c.id}">${c.is_benched ? t("champions.activate") : t("champions.move_bench")}</button><button type="button" class="btn btn-ghost" data-action="retire-champion" data-id="${c.id}">${t("champions.retire")}</button>` : ""}
+      <button type="button" class="btn" data-action="close-overlay">${t("common.cancel")}</button>
+      <button type="submit" class="btn btn-gold">${c ? t("champion_form.save") : t("champion_form.create")}</button>
+    </div></form>`;
+  return modal(c ? t("champion_form.edit_title") : t("champion_form.create_title"), body);
+}
+
+function renderQuestForm(o) {
+  const q = o.id ? (store.state.open_tasks || []).find((x) => x.id === o.id) : null;
+  const champs = activeChampions().concat(store.state.champions.filter((c) => c.is_vitality));
+  const cid = q?.champion_id || o.champion || champs[0]?.id;
+  const body = html`<form data-submit="quest" autocomplete="off">
+    <div class="field"><label for="qf-title">${t("quests.title")}</label><input id="qf-title" class="input" name="title" maxlength="140" required value="${q?.title || ""}" autofocus><span class="hint">${t("quests.title_hint")}</span></div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="field"><label for="qf-c">${t("quests.champion")}</label><select id="qf-c" class="input" name="champion_id">${champs.map((c) => html`<option value="${c.id}" ${c.id === cid ? "selected" : ""}>${c.name}</option>`)}</select></div>
+      <div class="field"><label for="qf-due">${t("quests.due")}</label><input id="qf-due" class="input" type="date" name="due_date" value="${q?.due_date || ""}"></div>
+    </div>
+    <div class="field" style="margin-top:16px"><label for="qf-size">${t("quests.size")}</label><select id="qf-size" class="input" name="size">${["small", "medium", "large"].map((sz) => html`<option value="${sz}" ${(q?.size || "small") === sz ? "selected" : ""}>${t(`quests.${sz}`)}</option>`)}</select></div>
+    <div class="field" style="margin-top:16px"><label for="qf-step">${t("quests.first_step")}</label><input id="qf-step" class="input" name="physical_action" maxlength="200" value="${q?.physical_action || ""}" placeholder="${t("quests.first_step_hint")}"></div>
+    ${q ? "" : html`<label class="row" style="margin-top:16px;font-size:14px;cursor:pointer"><input type="checkbox" name="is_main_quest" value="1"> ${t("quests.main")}</label>`}
+    <input type="hidden" name="id" value="${q?.id || ""}">
+    <div class="modal-foot">
+      ${q ? html`<button type="button" class="btn btn-ghost left" data-action="archive-quest" data-id="${q.id}">${ic("archive", "sm")}${t("quests.archive")}</button>` : ""}
+      <button type="button" class="btn" data-action="close-overlay">${t("common.cancel")}</button>
+      <button type="submit" class="btn btn-gold">${q ? t("quests.save") : t("quests.add")}</button>
+    </div></form>`;
+  return modal(q ? t("quests.edit_title") : t("quests.add_title"), body);
+}
+
+function renderDeadlineForm(o) {
+  const champs = activeChampions();
+  const sizes = store.rules.deadlines.sizes;
+  const size = o.size || "medium";
+  const body = html`<form data-submit="deadline" autocomplete="off">
+    <div class="field"><label for="df-t">${t("deadlines.name")}</label><input id="df-t" class="input" name="title" maxlength="120" required autofocus><span class="hint">${t("deadlines.name_hint")}</span></div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="field"><label for="df-c">${t("deadlines.champion")}</label><select id="df-c" class="input" name="champion_id">${champs.map((c) => html`<option value="${c.id}">${c.name}</option>`)}</select></div>
+      <div class="field"><label for="df-d">${t("deadlines.due")}</label><input id="df-d" class="input" type="date" name="due_date" required min="${store.state.now.logical_day}"></div>
+    </div>
+    <div class="field" style="margin-top:16px"><span class="label">${t("deadlines.size")}</span>
+      <div class="seg">${["small", "medium", "large", "custom"].map((sz) => html`<button type="button" data-action="pick-size" data-size="${sz}" aria-pressed="${size === sz}">${sz === "custom" ? t("deadlines.size_custom") : t(`deadlines.size_${sz}`)}</button>`)}</div>
+      ${size === "custom" ? html`<input class="input" type="number" name="estimate_matches" min="1" max="200" value="8" style="margin-top:8px;max-width:140px" aria-label="${t("deadlines.estimate")}">` : html`<input type="hidden" name="estimate_matches" value="${sizes[size]}">`}
+      <input type="hidden" name="size" value="${size === "custom" ? "custom" : size}">
+    </div>
+    <div class="field" style="margin-top:16px"><label for="df-n">${t("deadlines.next_action")}</label><input id="df-n" class="input" name="next_action" maxlength="200" placeholder="${t("deadlines.next_hint")}"></div>
+    <div class="modal-foot"><button type="button" class="btn" data-action="close-overlay">${t("common.cancel")}</button><button type="submit" class="btn btn-gold">${t("deadlines.save")}</button></div>
+  </form>`;
+  return modal(t("deadlines.form_title"), body);
+}
+
+function renderNodeForm(o) {
+  const c = champById(o.champion);
+  const branches = Object.keys(c?.branches || {});
+  const body = html`<form data-submit="node" autocomplete="off">
+    <div class="field"><label for="nf-b">${t("tree.branch")}</label>
+      <input id="nf-b" class="input" name="branch_name" list="nf-branches" maxlength="40" value="${o.branch || branches[0] || ""}" required placeholder="${t("tree.branch_hint")}">
+      <datalist id="nf-branches">${branches.map((b) => html`<option value="${b}">`)}</datalist>
+      <span class="hint">${t("tree.branch_hint")}</span></div>
+    <div class="field"><label for="nf-t">${t("tree.node_title")}</label><input id="nf-t" class="input" name="title" maxlength="80" required autofocus><span class="hint">${t("tree.node_hint")}</span></div>
+    <input type="hidden" name="champion_id" value="${o.champion}">
+    <div class="modal-foot"><button type="button" class="btn" data-action="close-overlay">${t("common.cancel")}</button><button type="submit" class="btn btn-gold">${t("tree.add_node")}</button></div>
+  </form>`;
+  return modal(t("tree.add_node"), body, { sub: c?.name });
+}
+
+function renderBusyForm(o) {
+  const reasons = tObj("deadlines.busy_reasons");
+  const body = html`<p class="muted">${t("deadlines.busy_hint")}</p>
+    <div class="chips" style="margin-top:16px">${Object.entries(reasons).map(([k, label]) => html`<button class="btn sm" data-action="busy-reason" data-date="${o.date}" data-reason="${label}">${label}</button>`)}</div>`;
+  return modal(`${t("deadlines.busy_title")}: ${shortDate(o.date)}`, body);
+}
+
+function renderConfirm(o) {
+  const body = html`<p class="muted">${o.body || ""}</p>`;
+  const foot = html`<button class="btn" data-action="close-overlay">${t("common.cancel")}</button><button class="btn btn-gold" data-action="confirm-yes" autofocus>${o.confirm || t("common.yes")}</button>`;
+  return modal(o.title, body, { foot });
+}
+
+function renderPropose(o) {
+  const body = html`<form data-submit="propose" autocomplete="off">
+    <div class="field"><label for="pp-w">${t("codex.what")}</label><textarea id="pp-w" class="input" name="what" maxlength="200" required autofocus></textarea></div>
+    <div class="field"><label for="pp-y">${t("codex.why")}</label><textarea id="pp-y" class="input" name="why" maxlength="400"></textarea></div>
+    <input type="hidden" name="chapter_title" value="${o.chapter || ""}">
+    <div class="modal-foot"><button type="button" class="btn" data-action="close-overlay">${t("common.cancel")}</button><button type="submit" class="btn btn-gold">${t("codex.send")}</button></div>
+  </form>`;
+  return modal(t("codex.propose_title"), body, { sub: o.chapter });
+}
+
+// ── Weekly Checkup ───────────────────────────────────────────────────────
+const STEPS = ["look", "reflect", "plan", "commit"];
+function trendIcon(tr) {
+  const map = { up: ["trend_up", "checkup.trend_up"], down: ["trend_down", "checkup.trend_down"], steady: ["steady", "checkup.trend_steady"] };
+  const [ico, key] = map[tr] || map.steady;
+  return html`<span class="trend" data-tip="${esc(t(key))}">${ic(ico, "sm")}</span>`;
+}
+function renderCheckup(o) {
+  const r = o.recap;
+  const stepIdx = STEPS.indexOf(o.step);
+  const stepper = html`<div class="stepper" role="tablist">${STEPS.map((st, i) => html`<button role="tab" data-action="checkup-step" data-step="${st}" aria-current="${st === o.step ? "step" : "false"}" class="${i < stepIdx ? "done" : ""}"><span>${i + 1}</span>${t(`checkup.steps.${st}`)}</button>`)}</div>`;
+  let body = "";
+  if (!r) body = html`<p class="muted">${t("common.loading")}…</p>`;
+  else if (o.step === "look") {
+    const metric = (label, value, tr, sub = "") => html`<div><div class="stat-label">${label}</div><div class="row" style="gap:8px"><span class="stat-value">${value}</span>${tr ? trendIcon(tr) : ""}</div>${sub ? html`<div class="stat-sub">${sub}</div>` : ""}</div>`;
+    body = html`
+      <p class="muted" style="margin-bottom:14px">${t("checkup.look_title", { date: shortDate(r.week_start) })} – ${shortDate(r.week_end)}</p>
+      <div class="recap-grid">
+        ${metric(t("stats.focus_hours"), `${r.focus_hours} h`, r.trends.focus_hours)}
+        ${metric(t("stats.matches_won"), r.matches_won, r.trends.matches_won)}
+        ${metric(t("stats.ship_rate"), `${Math.round(r.ship_rate)}%`, r.trends.ship_rate, `${r.shipped_count} shipped`)}
+        ${metric(t("checkup.goals_met"), `${r.goals_met} of ${r.goals_total}`, r.trends.goals)}
+        ${metric(t("stats.balance"), `${Math.round(r.balance_cp_percent)}% care`, r.trends.cp_percent, r.is_balanced_week ? t("board.balanced") : "")}
+        ${metric(t("checkup.best_day"), r.best_day, null, `${t("stats.prime_rate")}: ${Math.round(r.prime_time_hit_rate)}%`)}
+      </div>
+      <div style="margin-top:18px">${bars(r.four_week_bars.map((b) => ({ label: shortDate(b.week_start), value: b.hours, highlight: b.is_target, tip: `${esc(t("stats.week_of", { date: shortDate(b.week_start) }))}: <b>${b.hours} h</b>` })), { height: 130, unit: "h" })}</div>
+      <div class="notice" style="margin-top:16px">${ic("info", "lg")}<div class="grow"><div class="n-title">${t("checkup.top_blocker")}</div><div class="n-body">${r.has_blocker ? r.top_blocker : t("checkup.no_blocker")}</div></div></div>`;
+  } else if (o.step === "reflect") {
+    const pc = store.state.checkup.prev_change;
+    body = html`<form id="checkup-reflect" autocomplete="off">
+      ${pc ? html`<div class="field"><span class="label">${t("checkup.q_prev", { change: pc.text })}</span><div class="seg">${["yes", "partly", "no"].map((v) => html`<button type="button" data-action="checkup-prev" data-value="${v}" aria-pressed="${o.answers.prev_change_helped === v}">${t(`common.${v}`)}</button>`)}</div></div>` : ""}
+      <div class="field"><label for="ck-w">${t("checkup.q_worked")}</label><input id="ck-w" class="input" name="worked_note" maxlength="200" value="${o.answers.worked_note || ""}"></div>
+      <div class="field"><label for="ck-b">${t("checkup.q_blocked")}</label><input id="ck-b" class="input" name="blocked_note" maxlength="200" value="${o.answers.blocked_note ?? (r.has_blocker ? r.top_blocker : "")}"></div>
+      <div class="field"><label for="ck-c">${t("checkup.q_change")}</label><input id="ck-c" class="input" name="change_note" maxlength="200" value="${o.answers.change_note || ""}"></div>
+    </form>`;
+  } else if (o.step === "plan") {
+    const champs = store.state.champions.filter((c) => !c.is_vitality);
+    const plans = o.plans;
+    const modeOf = (c) => plans[c.id]?.mode || (c.is_benched ? "bench" : c.mode);
+    const planned = champs.reduce((sum, c) => sum + (modeOf(c) === "ranked" ? Number(plans[c.id]?.weekly_goal ?? c.weekly_goal) || 0 : 0), 0);
+    const pace = (store.state.deadlines || []).filter((d) => !d.is_done).reduce((s2, d) => s2 + (d.pace.matches_this_week || 0), 0);
+    const capacity = Number(o.capacity || store.state.settings.capacity);
+    const over = planned + pace > capacity;
+    body = html`<form id="checkup-plan" autocomplete="off">
+      <div class="label" style="margin-bottom:6px">${t("checkup.plan_goals")}</div>
+      ${champs.map((c) => html`<div class="plan-row"><span class="row" style="gap:8px">${champDot(c)}${c.name}</span>
+        <input class="input" type="number" min="1" max="21" name="goal_${c.id}" value="${plans[c.id]?.weekly_goal ?? c.weekly_goal}" aria-label="${t("champion_form.goal")} ${c.name}" data-input="checkup-plan">
+        <select class="input" name="mode_${c.id}" aria-label="${t("champion_form.mode")} ${c.name}" data-change="checkup-plan">${["ranked", "normal", "bench"].map((m) => html`<option value="${m}" ${(plans[c.id]?.mode || (c.is_benched ? "bench" : c.mode)) === m ? "selected" : ""}>${m === "bench" ? t("checkup.mode_bench") : t(`champion_form.${m}`)}</option>`)}</select></div>`)}
+      <div class="notice ${over ? "amber" : ""}" style="margin-top:14px">${ic(over ? "info" : "check", "lg")}<div class="grow"><div class="n-body" style="color:var(--ivory)">${over ? t("deadlines.capacity_over", { planned: planned + pace, capacity }) : t("deadlines.capacity_line", { planned: planned + pace, capacity })}</div></div>
+        <input class="input" type="number" min="1" max="80" name="capacity" value="${capacity}" style="width:80px" aria-label="${t("settings.capacity")}" data-input="checkup-plan"></div>
+      ${(r.hints || []).length ? html`<div class="label" style="margin-top:18px">${t("checkup.hints")}</div>${r.hints.map((h, i) => o.hintDone?.[i] ? "" : html`<div class="hint-card">${ic("sparkle", "sm")}<span class="grow">${h.text}</span>${h.kind === "lower_goal" ? html`<button type="button" class="btn sm" data-action="checkup-hint" data-i="${i}" data-apply="1">${t("checkup.accept")}</button>` : ""}<button type="button" class="btn btn-ghost sm" data-action="checkup-hint" data-i="${i}">${t("checkup.ignore")}</button></div>`)}` : ""}
+      <div class="grid2" style="margin-top:18px">
+        <div class="field"><label for="ck-mq">${t("checkup.plan_main")}</label><select id="ck-mq" class="input" name="main_quest_id"><option value="">${t("checkup.no_main")}</option>${(store.state.open_tasks || []).map((q) => html`<option value="${q.id}" ${(o.answers.main_quest_id ?? (store.state.main_quest?.id || "")) === q.id ? "selected" : ""}>${q.title}</option>`)}</select></div>
+        <div class="field"><label for="ck-sh">${t("checkup.plan_shift")}</label><select id="ck-sh" class="input" name="shift">${["morning", "evening"].map((sh) => html`<option value="${sh}" ${(o.answers.shift || store.state.shift) === sh ? "selected" : ""}>${t(`checkup.shift_${sh}`)}</option>`)}</select></div>
+      </div>
+    </form>`;
+  } else {
+    const champs = store.state.champions.filter((c) => !c.is_vitality);
+    const mq = (store.state.open_tasks || []).find((q) => q.id === o.answers.main_quest_id);
+    body = html`<div class="frame quiet"><div class="frame-in" style="padding:18px 20px">
+      <div class="hero-kicker">${t("checkup.commit_title")}</div>
+      <dl class="palette-preview" style="padding:10px 0 0">
+        <dt>${t("checkup_card.change")}</dt><dd>${o.answers.change_note || "—"}</dd>
+        <dt>${t("checkup_card.main")}</dt><dd>${mq ? mq.title : t("checkup.no_main")}</dd>
+        <dt>${t("checkup.plan_shift")}</dt><dd>${t(`checkup.shift_${o.answers.shift || store.state.shift}`)}</dd>
+        <dt>${t("checkup_card.goals")}</dt><dd><span class="chips">${champs.map((c) => { const p = o.plans[c.id] || {}; const mode = p.mode || (c.is_benched ? "bench" : c.mode); return html`<span class="chip">${c.name}: ${mode === "bench" ? t("checkup.mode_bench") : mode === "normal" ? t("champion_form.normal") : (p.weekly_goal ?? c.weekly_goal)}</span>`; })}</span></dd>
+      </dl></div></div>`;
+  }
+  const foot = html`
+    <button class="btn btn-ghost left" data-action="checkup-skip">${o.step === "commit" ? t("common.close") : t("checkup.skip_step")}</button>
+    ${stepIdx > 0 ? html`<button class="btn" data-action="checkup-back">${t("common.back")}</button>` : ""}
+    ${o.step === "commit" ? html`<button class="btn btn-gold" data-action="checkup-commit">${t("checkup.commit")} · +${store.rules.care_points.weekly_checkup} CP</button>` : html`<button class="btn btn-gold" data-action="checkup-next">${t("common.next")}</button>`}`;
+  return modal(t("checkup.title"), html`${stepper}${body}`, { wide: true, foot });
+}
+
+// ── Story recap ──────────────────────────────────────────────────────────
+const EMBLEM = { trophy: "trophy", champion: "champions", tree: "branch", books: "book", calendar: "calendar", seasons: "season", banked: "note", style: "sparkle", goal: "target", journey: "steps" };
+function storyVisual(card) {
+  if (EMBLEM[card.visual] && !card.journey) {
+    return html`<span class="story-emblem" style="--c:${card.color || "var(--gold)"}" aria-hidden="true">${ic(EMBLEM[card.visual], "lg")}</span>`;
+  }
+  switch (card.visual) {
+    case "crest": case "apex": return raw(crest(card.tier || "Iron", 120));
+    case "flame": return raw(flame(8, 64));
+    case "vitality": return raw(crest("Emerald", 90, { simple: true }));
+    case "clock": return card.time_of_day ? raw(bars(card.time_of_day.map((v, h) => ({ label: h % 6 === 0 ? String(h).padStart(2, "0") : "", value: Math.round(v), tip: `${String(h).padStart(2, "0")}:00 · ${v} min` })), { height: 110, width: 420, unit: "min", compact: true })) : "";
+    default: return "";
+  }
+}
+function renderStory(o) {
+  const card = o.cards[o.index];
+  const last = o.index === o.cards.length - 1;
+  let extra = "";
+  if (card.ranks && card.ranks.length) extra = html`<div class="story-list">${card.ranks.map((r) => html`<div><span class="row" style="gap:8px"><span class="dot" style="--c:${r.color}"></span>${r.name}</span><b>${r.rank}</b></div>`)}</div>`;
+  if (card.journey && card.journey.length) extra = html`<div class="story-list">${card.journey.map((j) => html`<div><span class="row" style="gap:8px"><span class="dot" style="--c:${j.color}"></span>${j.name}</span><span class="muted">${j.steps.map((s) => s.rank || "—").join(" · ")}</span></div>`)}</div>`;
+  if (card.visual === "summary" && o.kind === "season") {
+    const champs = store.state.champions.filter((c) => !c.is_vitality);
+    extra = html`<div class="story-list">${champs.map((c) => html`<div><span class="row" style="gap:8px">${champDot(c)}${c.name}</span><span class="seg">
+      <button data-action="roster-choice" data-id="${c.id}" data-choice="keep" aria-pressed="${!c.is_benched}">${t("season.keep")}</button>
+      <button data-action="roster-choice" data-id="${c.id}" data-choice="bench" aria-pressed="${c.is_benched}">${t("season.bench")}</button>
+      <button data-action="roster-choice" data-id="${c.id}" data-choice="retire">${t("season.retire")}</button></span></div>`)}</div>`;
+  }
+  if (card.input === "year_goal") {
+    extra = html`<form data-submit="year-goal" class="row" style="width:100%;max-width:440px" autocomplete="off"><input class="input grow" name="year_goal" maxlength="120" placeholder="${t("season.goal_placeholder")}" value="${store.state.settings.year_goal || ""}"><button class="btn btn-gold" type="submit">${t("season.goal_save")}</button></form>`;
+  }
+  return html`<section class="story" role="dialog" aria-modal="true" aria-label="${o.title}">
+    ${raw(rays(32))}
+    <div class="story-bars">${o.cards.map((_, i) => html`<i class="${i <= o.index ? "on" : ""}"></i>`)}</div>
+    <button class="icon-btn story-close" data-action="close-overlay" aria-label="${t("season.story_close")}">${ic("close")}</button>
+    <div class="story-card" data-action="story-next">
+      <div class="story-kicker">${o.title} · ${o.index + 1} / ${o.cards.length}</div>
+      ${storyVisual(card)}
+      <div class="story-title">${card.title}</div>
+      <div class="story-stat${/^[\d+\-−]/.test(String(card.stat)) ? " is-num" : ""}">${card.stat}</div>
+      <p class="story-sub">${card.subtitle}</p>
+      ${extra}
+    </div>
+    <div class="story-nav">
+      <button class="btn" data-action="story-prev" ${o.index === 0 ? "disabled" : ""}>${ic("left", "sm")}${t("season.story_prev")}</button>
+      ${last ? html`<button class="btn btn-gold" data-action="close-overlay">${t("season.story_close")}</button>` : html`<button class="btn btn-gold" data-action="story-next">${t("season.story_next")}${ic("right", "sm")}</button>`}
+    </div>
+  </section>`;
+}
+export function storyStep(d) {
+  const o = STATE.current;
+  if (!o || o.type !== "story") return;
+  const i = Math.max(0, Math.min(o.cards.length - 1, o.index + d));
+  if (i !== o.index) updateOverlay({ index: i });
+}
+
+function renderMore() {
+  const links = [["season", "season"], ["codex", "codex"], ["settings", "settings"]];
+  return html`<div class="scrim sheet-scrim" data-action="scrim-close"><nav class="sheet" aria-label="${t("nav.more")}">
+    ${links.map(([key, ico]) => html`<a href="#/${key}" data-action="close-overlay">${ic(ico)}<span>${t(`nav.${key}`)}</span></a>`)}
+    <button data-action="open-capture">${ic("plus")}<span>${t("nav.capture")}</span></button>
+  </nav></div>`;
+}
+
+const RENDER = {
+  more: renderMore,
+  start: renderStart, arena: renderArena, outcome: renderOutcome, victory: renderVictory, recall: renderRecall,
+  capture: renderCapture, "champion-form": renderChampionForm, "quest-form": renderQuestForm, "deadline-form": renderDeadlineForm,
+  "node-form": renderNodeForm, "busy-form": renderBusyForm, confirm: renderConfirm, propose: renderPropose,
+  checkup: renderCheckup, story: renderStory,
+};
+function mountCheckup(o) {
+  if (o._shownStep === o.step) return;
+  o._shownStep = o.step;
+  const first = $("#overlay-root .modal input:not([type=hidden]), #overlay-root .modal select") || $("#overlay-root .modal-foot .btn-gold");
+  if (first) first.focus({ preventScroll: true });
+}
+const MOUNT = { victory: mountVictory, capture: mountCapture, checkup: mountCheckup };

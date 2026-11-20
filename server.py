@@ -1,601 +1,699 @@
 """
-Habit Arena Local Web Server.
-Built with Python 3 standard library http.server.
-Zero external dependencies required.
+Habit Arena local web server.
+
+Python 3 standard library only. Serves the app from static/ and a small
+JSON API under /api/. Listens on 127.0.0.1 (this Mac only) by default.
+
+Run:  python3 server.py [port] [--lan]
 """
 
 import http.server
-import socketserver
 import json
-import urllib.parse
-from typing import Any
-from pathlib import Path
-from datetime import datetime, timezone
+import mimetypes
 import sys
+import threading
+import urllib.parse
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, Optional
 
-# Add project root to path
-ROOT_DIR = Path(__file__).parent
+ROOT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT_DIR))
 
-from core.events import create_event, append_event, rebuild_database
-from core.queries import get_current_app_state
-from core.codex import get_codex_chapters
-from core.scoring import score_match, calculate_rank, load_rules
-from core.streaks import to_logical_day, to_logical_week_start
-from core.database import init_db
-from core.tree import update_node_state, parse_quick_capture
-from core.promotions import check_promotion
-from core.banked import export_match_to_banked
-from core.vitality import log_care_action, accept_overload_rest_day
-from core.stats import compute_stats_summary, compute_weekly_recap, submit_checkup
-from core.deadlines import get_deadlines_summary, toggle_busy_day, start_clash, finish_clash
-from core.seasons import generate_season_recap, generate_year_wrapped, get_unlocks_status, check_and_apply_season_transition
-from core.backup import create_backup, list_backups, restore_backup
-from core.sync import generate_summary_json, export_summary_json, sync_device_events, get_sync_status
-from shortcuts.generate_shortcuts import get_shortcut_recipes, simulate_shortcut_event
-from core.trello import fetch_trello_in_progress_cards, import_trello_cards
+from core import paths  # noqa: E402
+from core.backup import create_backup, ensure_weekly_backup, list_backups, restore_backup  # noqa: E402
+from core.banked import export_match_to_banked  # noqa: E402
+from core.clock import now_utc, parse_ts  # noqa: E402
+from core.codex import get_codex_chapters, get_changelog, write_codex_markdown  # noqa: E402
+from core.database import init_db  # noqa: E402
+from core.deadlines import (finish_clash, get_deadlines_summary, start_clash, toggle_busy_day)  # noqa: E402
+from core.events import append_event, create_event, new_id, rebuild_database  # noqa: E402
+from core.focus import set_macos_focus_mode  # noqa: E402
+from core.profile import champion_profile, season_history  # noqa: E402
+from core.queries import get_current_app_state  # noqa: E402
+from core.scoring import load_rules, rank_progress  # noqa: E402
+from core.seasons import (check_and_apply_season_transition, generate_season_recap,  # noqa: E402
+                          generate_year_wrapped, get_season_for_date, get_unlocks_status)
+from core.seasons_calc import parse_season_key  # noqa: E402
+from core.streaks import to_logical_day  # noqa: E402
+from core.stats import compute_stats_summary, compute_weekly_recap, submit_checkup  # noqa: E402
+from core.sync import (export_summary_json, generate_summary_json, get_sync_status,  # noqa: E402
+                       pull_if_changed, sync_device_events)
+from core.tree import parse_quick_capture, update_node_state  # noqa: E402
+from core.trello import fetch_trello_in_progress_cards, import_trello_cards  # noqa: E402
+from core.vitality import accept_overload_rest_day, log_care_action  # noqa: E402
+from shortcuts.generate_shortcuts import get_shortcut_recipes, simulate_shortcut_event  # noqa: E402
 
 STATIC_DIR = ROOT_DIR / "static"
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+
+# Settings the app may change through /api/settings.
+SETTINGS_KEYS = {
+    "shift", "low_decision_mode", "capacity", "obsidian_vault", "icloud_folder", "focus_mode", "sound",
+    "prime_morning_start", "prime_morning_end", "prime_evening_start", "prime_evening_end",
+    "bedtime_morning", "bedtime_evening", "trello_api_key", "trello_token", "trello_list_id",
+    "trello_champion_id", "year_goal", "reduce_motion",
+}
+
+
+def _event(event_type: str, data: Dict[str, Any]) -> Dict[str, Any]:
+    return append_event(create_event(event_type, data))
+
+
+def _champion(state: Dict[str, Any], cid: str) -> Optional[Dict[str, Any]]:
+    return next((c for c in state["champions"] if c["id"] == cid), None)
+
+
+def _focus(enabled: bool):
+    """Turn macOS Focus on or off in the background, only if the user turned this option on."""
+    conn = init_db()
+    row = conn.execute("SELECT value FROM settings WHERE key = 'focus_mode'").fetchone()
+    conn.close()
+    if row and str(row["value"]).lower() == "true":
+        threading.Thread(target=set_macos_focus_mode, args=(enabled,), daemon=True).start()
+
+
+class ApiError(Exception):
+    def __init__(self, message: str, status: int = 400, code: str = "bad_request"):
+        super().__init__(message)
+        self.status = status
+        self.code = code
 
 
 class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
 
+    def log_message(self, fmt, *args):  # quiet console: only errors
+        if args and str(args[1]).startswith(("4", "5")) and not str(args[1]).startswith("404"):
+            super().log_message(fmt, *args)
+
+    def end_headers(self):
+        if not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    # ------------------------------------------------------------- GET
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+        q = lambda k, d=None: qs.get(k, [d])[0]  # noqa: E731
+        try:
+            if path == "/api/state":
+                pull_if_changed()  # picks up iPhone events when their file changes
+                return self.send_json(get_current_app_state())
+            if path == "/api/codex":
+                return self.send_json({"chapters": get_codex_chapters(), "changelog": get_changelog()})
+            if path == "/api/rules":
+                return self.send_json(load_rules())
+            if path == "/api/locales":
+                with open(ROOT_DIR / "locales" / "en.json", "r", encoding="utf-8") as f:
+                    return self.send_json(json.load(f))
+            if path == "/api/stats":
+                return self.send_json(compute_stats_summary(period=q("period", "season"), champion_id=q("champion_id")))
+            if path == "/api/checkup/recap":
+                return self.send_json(compute_weekly_recap())
+            if path == "/api/deadlines":
+                return self.send_json({"deadlines": get_deadlines_summary()})
+            if path == "/api/season/recap":
+                key = q("key")
+                if key:
+                    try:
+                        year, season = parse_season_key(key)
+                    except (ValueError, AttributeError):
+                        raise ApiError("Unknown season", 400, "not_found")
+                else:
+                    current = get_season_for_date(to_logical_day(now_utc()))
+                    year, season = int(q("year", current.year)), int(q("season", current.season_number))
+                return self.send_json(self._season_recap(season, year))
+            if path == "/api/season/history":
+                return self.send_json(season_history())
+            if path == "/api/year/wrapped":
+                return self.send_json(self._year_wrapped(int(q("year", to_logical_day(now_utc()).year))))
+            if path == "/api/unlocks":
+                return self.send_json(get_unlocks_status())
+            if path.startswith("/api/champions/"):
+                cid = urllib.parse.unquote(path.rsplit("/", 1)[-1])
+                profile = champion_profile(cid)
+                if profile is None:
+                    raise ApiError("Champion not found", 404, "not_found")
+                return self.send_json(profile)
+            if path == "/api/backups":
+                return self.send_json({"backups": list_backups()})
+            if path == "/api/sync/status":
+                return self.send_json(get_sync_status())
+            if path == "/api/sync/summary":
+                return self.send_json(generate_summary_json())
+            if path == "/api/shortcuts/recipes":
+                return self.send_json({"shortcuts": get_shortcut_recipes()})
+            if path == "/api/quick-capture/preview":
+                state = get_current_app_state()
+                return self.send_json(parse_quick_capture(q("text", ""), state["champions"]))
+            if path in ("/start", "/api/nfc/start"):
+                # NFC tag or Shortcut: open http://localhost:8080/start?champion=ID
+                cid = q("champion", "")
+                self.send_response(302)
+                self.send_header("Location", f"/?start={urllib.parse.quote(cid)}")
+                self.end_headers()
+                return
+            if path.startswith("/api/"):
+                raise ApiError("Endpoint not found", 404, "not_found")
+        except ApiError as err:
+            return self.send_json({"success": False, "error": str(err), "code": err.code}, err.status)
+        except Exception as err:  # keep the app usable; report the error to the screen
+            return self.send_json({"success": False, "error": str(err), "code": "server_error"}, 500)
 
-        if path == "/api/state":
-            self.send_json_response(get_current_app_state())
-        elif path == "/api/codex":
-            self.send_json_response({"chapters": get_codex_chapters()})
-        elif path == "/api/rules":
-            self.send_json_response(load_rules())
-        elif path == "/api/locales":
-            locales_file = ROOT_DIR / "locales" / "en.json"
-            with open(locales_file, "r", encoding="utf-8") as f:
-                self.send_json_response(json.load(f))
-        elif path == "/api/stats":
-            qs = urllib.parse.parse_qs(parsed.query)
-            period = qs.get("period", ["season"])[0]
-            champ_id = qs.get("champion_id", [None])[0]
-            self.send_json_response(compute_stats_summary(period=period, champion_id=champ_id))
-        elif path == "/api/checkup/recap":
-            self.send_json_response(compute_weekly_recap())
-        elif path == "/api/deadlines":
-            self.send_json_response({"deadlines": get_deadlines_summary()})
-        elif path == "/api/season/recap":
-            qs = urllib.parse.parse_qs(parsed.query)
-            s_num = int(qs.get("season", [1])[0])
-            yr = int(qs.get("year", [datetime.now().year])[0])
-            self.send_json_response(generate_season_recap(s_num, yr))
-        elif path == "/api/year/wrapped":
-            qs = urllib.parse.parse_qs(parsed.query)
-            yr = int(qs.get("year", [datetime.now().year])[0])
-            self.send_json_response(generate_year_wrapped(yr))
-        elif path == "/api/unlocks":
-            self.send_json_response(get_unlocks_status())
-        elif path == "/api/backups":
-            self.send_json_response({"backups": list_backups()})
-        elif path == "/api/sync/status":
-            self.send_json_response(get_sync_status())
-        elif path == "/api/sync/summary":
-            self.send_json_response(generate_summary_json())
-        elif path == "/api/shortcuts/recipes":
-            self.send_json_response({"shortcuts": get_shortcut_recipes()})
-        elif path == "/api/nfc/start":
-            qs = urllib.parse.parse_qs(parsed.query)
-            cid = qs.get("champion", [None])[0]
-            self.send_json_response({"action": "start_match", "champion_id": cid, "state": get_current_app_state()})
-        else:
-            # Fallback to index.html for SPA routing
-            if path == "/" or not (STATIC_DIR / path.lstrip("/")).exists():
-                self.path = "/index.html"
-            super().do_GET()
+        # Static files; unknown paths fall back to the app shell.
+        if path == "/" or not (STATIC_DIR / path.lstrip("/")).is_file():
+            self.path = "/index.html"
+        return super().do_GET()
 
+    # ------------------------------------------------------------ POST
     def do_POST(self):
-        parsed = urllib.parse.urlparse(self.path)
-        path = parsed.path
+        path = urllib.parse.urlparse(self.path).path
         body = self.read_json_body()
+        routes = {
+            "/api/champions": self.create_champion,
+            "/api/champions/update": self.update_champion,
+            "/api/matches/start": self.start_match,
+            "/api/matches/finish": self.finish_match,
+            "/api/matches/cancel": self.cancel_match,
+            "/api/tasks": self.create_task,
+            "/api/tasks/update": self.update_task,
+            "/api/tasks/complete": self.complete_task,
+            "/api/tasks/reopen": self.reopen_task,
+            "/api/tasks/archive": self.archive_task,
+            "/api/tasks/main": self.set_main_quest,
+            "/api/care": self.log_care,
+            "/api/care/log": self.log_care,
+            "/api/care/rest-day": self.rest_day,
+            "/api/overload/dismiss": self.dismiss_overload,
+            "/api/nodes/create": self.create_node,
+            "/api/nodes/update": self.update_node,
+            "/api/nodes/edit": self.edit_node,
+            "/api/quick-capture": self.quick_capture,
+            "/api/shutdown": self.shutdown_note,
+            "/api/settings": self.save_settings,
+            "/api/checkup/submit": self.submit_checkup,
+            "/api/deadlines": self.create_deadline,
+            "/api/deadlines/update": self.update_deadline,
+            "/api/deadlines/complete": self.complete_deadline,
+            "/api/busy-days/toggle": self.toggle_busy,
+            "/api/clash/start": self.start_clash,
+            "/api/clash/finish": self.finish_clash,
+            "/api/season/transition": self.season_transition,
+            "/api/season/recap-seen": self.recap_seen,
+            "/api/codex/propose": self.propose_rule,
+            "/api/backups/create": self.backup_now,
+            "/api/backups/restore": self.backup_restore,
+            "/api/sync/export": lambda b: export_summary_json(),
+            "/api/sync/pull": self.sync_pull,
+            "/api/shortcuts/simulate": self.simulate_shortcut,
+            "/api/trello/import": self.trello_import,
+        }
+        handler = routes.get(path)
+        try:
+            if handler is None:
+                raise ApiError("Endpoint not found", 404, "not_found")
+            result = handler(body) or {}
+            result.setdefault("success", True)
+            if "state" not in result:
+                result["state"] = get_current_app_state()
+            return self.send_json(result)
+        except ApiError as err:
+            return self.send_json({"success": False, "error": str(err), "code": err.code}, err.status)
+        except Exception as err:
+            return self.send_json({"success": False, "error": str(err), "code": "server_error"}, 500)
 
-        if path == "/api/champions":
-            self.handle_create_champion(body)
-        elif path == "/api/champions/update":
-            self.handle_update_champion(body)
-        elif path == "/api/matches/finish":
-            self.handle_finish_match(body)
-        elif path == "/api/tasks":
-            self.handle_create_task(body)
-        elif path == "/api/tasks/complete":
-            self.handle_complete_task(body)
-        elif path == "/api/care" or path == "/api/care/log":
-            self.handle_log_care(body)
-        elif path == "/api/care/rest-day":
-            self.handle_rest_day(body)
-        elif path == "/api/nodes/create":
-            self.handle_create_node(body)
-        elif path == "/api/nodes/update":
-            self.handle_update_node(body)
-        elif path == "/api/quick-capture":
-            self.handle_quick_capture(body)
-        elif path == "/api/shutdown":
-            self.handle_shutdown(body)
-        elif path == "/api/settings":
-            self.handle_settings(body)
-        elif path == "/api/checkup/submit":
-            self.handle_submit_checkup(body)
-        elif path == "/api/deadlines":
-            self.handle_create_deadline(body)
-        elif path == "/api/deadlines/complete":
-            self.handle_complete_deadline(body)
-        elif path == "/api/busy-days/toggle":
-            self.handle_toggle_busy_day(body)
-        elif path == "/api/clash/start":
-            self.handle_start_clash(body)
-        elif path == "/api/clash/finish":
-            self.handle_finish_clash(body)
-        elif path == "/api/season/transition":
-            res = check_and_apply_season_transition()
-            res["state"] = get_current_app_state()
-            self.send_json_response(res)
-        elif path == "/api/backups/create":
-            res = create_backup()
-            res["backups"] = list_backups()
-            self.send_json_response(res)
-        elif path == "/api/backups/restore":
-            fp = body.get("file_path", "")
-            res = restore_backup(fp)
-            res["state"] = get_current_app_state()
-            self.send_json_response(res)
-        elif path == "/api/sync/export":
-            res = export_summary_json()
-            self.send_json_response(res)
-        elif path == "/api/sync/pull":
-            res = sync_device_events()
-            res["state"] = get_current_app_state()
-            self.send_json_response(res)
-        elif path == "/api/shortcuts/simulate":
-            sid = body.get("shortcut_id", "start_match")
-            params = body.get("params", {})
-            ev = simulate_shortcut_event(sid, params)
-            rebuild_database()
-            self.send_json_response({"success": True, "event": ev, "state": get_current_app_state()})
-        elif path == "/api/trello/import":
-            api_key = body.get("api_key", "")
-            token = body.get("token", "")
-            list_id = body.get("list_id", "")
-            champ_id = body.get("champion_id", "vitality")
-            cards = body.get("cards")
-            if not cards and api_key and token and list_id:
-                cards = fetch_trello_in_progress_cards(api_key, token, list_id)
-            res = import_trello_cards(cards or [], default_champion_id=champ_id)
-            res["state"] = get_current_app_state()
-            self.send_json_response(res)
-        else:
-            self.send_error(404, "Endpoint not found")
+    def read_json_body(self) -> Dict[str, Any]:
+        length = int(self.headers.get("Content-Length", 0) or 0)
+        if length <= 0:
+            return {}
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
 
-    def read_json_body(self) -> dict:
-        content_length = int(self.headers.get("Content-Length", 0))
-        if content_length > 0:
-            raw_body = self.rfile.read(content_length).decode("utf-8")
-            try:
-                return json.loads(raw_body)
-            except Exception:
-                return {}
-        return {}
-
-    def send_json_response(self, data: Any, status: int = 200):
-        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+    def send_json(self, data: Any, status: int = 200):
+        body = json.dumps(data, ensure_ascii=False, default=str).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
-    def handle_create_champion(self, body: dict):
+    # -------------------------------------------------------- champions
+    def create_champion(self, body):
         rules = load_rules()
+        name = str(body.get("name", "")).strip()
+        if not name:
+            raise ApiError("Give the Champion a name.", code="name_required")
         conn = init_db()
-        active_cnt = conn.execute("SELECT COUNT(*) as cnt FROM champions WHERE is_benched = 0 AND is_vitality = 0 AND is_retired = 0").fetchone()["cnt"]
+        active = conn.execute("SELECT COUNT(*) AS n FROM champions WHERE is_benched = 0 AND is_vitality = 0 "
+                              "AND is_retired = 0").fetchone()["n"]
         conn.close()
-
-        # Enforce max 5 active champions (section 4d)
-        is_benched = body.get("is_benched", False)
-        if not is_benched and active_cnt >= rules["limits"]["max_active_champions"]:
-            is_benched = True  # Automatically benches if limit reached
-
-        c_id = body.get("id") or f"c_{int(datetime.now().timestamp()*1000)}"
-        c_data = {
-            "id": c_id,
-            "name": body.get("name", "New Champion"),
-            "role": body.get("role", "Personal"),
-            "mode": body.get("mode", "ranked"),
-            "is_benched": is_benched,
-            "banked_section": body.get("banked_section", "life"),
-            "weekly_goal": int(body.get("weekly_goal", 4)),
-            "default_duration": int(body.get("default_duration", 25)),
-            "color": body.get("color", "#C8AA6E"),
-            "icon": body.get("icon", "shield"),
-            "is_vitality": False
+        benched = bool(body.get("is_benched", False))
+        auto_benched = False
+        if not benched and active >= rules["limits"]["max_active_champions"]:
+            benched = auto_benched = True  # section 4d: extra Champions go to the Bench
+        cid = body.get("id") or new_id("c")
+        data = {
+            "id": cid, "name": name[:40], "role": body.get("role", "Personal"), "mode": "ranked",
+            "is_benched": benched, "banked_section": body.get("banked_section", "life"),
+            "weekly_goal": max(1, min(21, int(body.get("weekly_goal", 4)))),
+            "default_duration": max(10, min(120, int(body.get("default_duration", rules["match"]["default_duration_minutes"])))),
+            "color": body.get("color", "#C8AA6E"), "icon": body.get("icon", "shield"), "is_vitality": False,
         }
+        _event("champion_created", data)
+        return {"champion": data, "auto_benched": auto_benched}
 
-        ev = create_event("champion_created", c_data, device="mac")
-        append_event(ev, device="mac")
-        rebuild_database()
-
-        self.send_json_response({
-            "success": True,
-            "champion": c_data,
-            "state": get_current_app_state()
-        })
-
-    def handle_update_champion(self, body: dict):
+    def update_champion(self, body):
         cid = body.get("id")
         if not cid:
-            self.send_json_response({"error": "Missing champion id"}, status=400)
-            return
+            raise ApiError("Missing champion id")
+        if body.get("is_benched") is False or body.get("is_retired") is False:
+            rules = load_rules()
+            conn = init_db()
+            row = conn.execute("SELECT is_benched, is_retired FROM champions WHERE id = ?", (cid,)).fetchone()
+            active = conn.execute("SELECT COUNT(*) AS n FROM champions WHERE is_benched = 0 AND is_vitality = 0 "
+                                  "AND is_retired = 0").fetchone()["n"]
+            conn.close()
+            if row and (row["is_benched"] or row["is_retired"]) and active >= rules["limits"]["max_active_champions"]:
+                raise ApiError("Limit reached: 5 active Champions. Bench one first.", code="max_active")
+        allowed = {k: v for k, v in body.items() if k in ("id", "name", "role", "icon", "color", "mode", "is_benched",
+                                                          "weekly_goal", "default_duration", "is_retired",
+                                                          "banked_section")}
+        _event("champion_updated", allowed)
+        return {}
 
-        ev = create_event("champion_updated", body, device="mac")
-        append_event(ev, device="mac")
-        rebuild_database()
-
-        self.send_json_response({
-            "success": True,
-            "state": get_current_app_state()
-        })
-
-    def handle_finish_match(self, body: dict):
-        cid = body.get("champion_id")
-        duration = int(body.get("duration_minutes", 25))
-        outcome = body.get("outcome", "progress")
-        note = body.get("note", "")
-        blocker = body.get("blocker_note", "")
-
-        conn = init_db()
-        now_utc = datetime.now(timezone.utc)
-        today_logical = to_logical_day(now_utc)
-
-        # Count today's wins for this champion (daily cap check)
-        today_wins = conn.execute("""
-        SELECT COUNT(*) as cnt FROM matches
-        WHERE champion_id = ? AND is_win = 1 AND DATE(start_time) = ?
-        """, (cid, today_logical.isoformat())).fetchone()["cnt"]
-
-        # Today focus minutes
-        focus_mins = conn.execute("""
-        SELECT SUM(duration_minutes) as sm FROM matches
-        WHERE is_win = 1 AND DATE(start_time) = ?
-        """, (today_logical.isoformat(),)).fetchone()["sm"] or 0
-
-        # Calculate previous rank
-        champ_matches = conn.execute("SELECT lp_earned FROM matches WHERE champion_id = ?", (cid,)).fetchall()
-        prev_lp = sum(r["lp_earned"] for r in champ_matches)
-        prev_rank = calculate_rank(prev_lp)
-
-        # Score the match
-        is_first_win = (today_wins == 0)
-        res = score_match(
-            duration_minutes=duration,
-            outcome=outcome,
-            is_first_win_of_day=is_first_win,
-            champion_today_wins_so_far=today_wins,
-            daily_focus_minutes_so_far=focus_mins
-        )
-
-        match_id = f"m_{int(datetime.now().timestamp()*1000)}"
-        match_data = {
-            "id": match_id,
-            "champion_id": cid,
-            "start_time": body.get("start_time", now_utc.isoformat()),
-            "end_time": now_utc.isoformat(),
-            "duration_minutes": duration,
-            "outcome": outcome,
-            "note": note,
-            "blocker_note": blocker,
-            "lp_earned": res.total_lp,
-            "is_win": res.is_win
-        }
-
-        ev = create_event("match_finished", match_data, device="mac")
-        append_event(ev, device="mac")
-        rebuild_database()
-
-        # Fetch champion details for Banked export
-        c_row = conn.execute("SELECT name, banked_section FROM champions WHERE id = ?", (cid,)).fetchone()
-        champ_name = c_row["name"] if c_row else "Champion"
-        banked_sec = c_row["banked_section"] if c_row else "life"
-
-        # Export to Banked.md if outcome is shipped (section 4g & 4m)
-        banked_exported = False
-        if outcome.lower() == "shipped":
-            banked_exported = export_match_to_banked(
-                file_path=None,
-                champion_name=champ_name,
-                banked_section=banked_sec,
-                outcome=outcome,
-                note=note,
-                lp_earned=res.total_lp
-            )
-
-        # Check detailed promotion and mark progression
-        new_lp = prev_lp + res.total_lp
-        promo_info = check_promotion(prev_lp, new_lp, weekly_streak=6)
-
-        conn.close()
-
-        self.send_json_response({
-            "success": True,
-            "match": match_data,
-            "victory": {
-                "lp_earned": res.total_lp,
-                "base_lp": res.base_lp,
-                "shipped_bonus": res.shipped_bonus_lp,
-                "first_win_bonus": res.first_win_bonus_lp,
-                "is_promoted": promo_info.is_promoted,
-                "is_tier_promotion": promo_info.is_tier_promotion,
-                "is_apex_promotion": promo_info.is_apex_promotion,
-                "animation_type": promo_info.animation_type,
-                "prev_rank": promo_info.prev_rank.display_name,
-                "new_rank": promo_info.new_rank.display_name,
-                "prev_crest_tier": promo_info.prev_rank.crest_tier,
-                "new_crest_tier": promo_info.new_rank.crest_tier,
-                "marks_before": promo_info.marks_before,
-                "marks_after": promo_info.marks_after,
-                "marks": promo_info.new_rank.marks,
-                "marks_total": promo_info.new_rank.marks_total,
-                "marks_gained": promo_info.marks_gained,
-                "is_win": res.is_win,
-                "applied_daily_cap": res.applied_daily_cap,
-                "banked_exported": banked_exported
-            },
-            "state": get_current_app_state()
-        })
-
-    def handle_create_task(self, body: dict):
-        cid = body.get("champion_id")
-        title = body.get("title", "New Task")
-        size = body.get("size", "small")
-        is_main = bool(body.get("is_main_quest", False))
-        phys_action = body.get("physical_action", "")
-
-        t_id = f"t_{int(datetime.now().timestamp()*1000)}"
-        t_data = {
-            "id": t_id,
-            "champion_id": cid,
-            "title": title,
-            "size": size,
-            "is_main_quest": is_main,
-            "physical_action": phys_action,
-            "due_date": body.get("due_date")
-        }
-
-        ev = create_event("task_created", t_data, device="mac")
-        append_event(ev, device="mac")
-        rebuild_database()
-
-        self.send_json_response({
-            "success": True,
-            "task": t_data,
-            "state": get_current_app_state()
-        })
-
-    def handle_complete_task(self, body: dict):
-        t_id = body.get("id")
-        if not t_id:
-            self.send_json_response({"error": "Missing task id"}, status=400)
-            return
-
-        ev = create_event("task_completed", {"id": t_id, "done_at": datetime.now(timezone.utc).isoformat()}, device="mac")
-        append_event(ev, device="mac")
-        rebuild_database()
-
-        self.send_json_response({
-            "success": True,
-            "state": get_current_app_state()
-        })
-
-    def handle_log_care(self, body: dict):
-        action_type = body.get("action_type", "recall_break_finished")
-        res = log_care_action(action_type)
-        self.send_json_response({
-            "success": True,
-            "care_action": res,
-            "state": get_current_app_state()
-        })
-
-    def handle_rest_day(self, body: dict):
-        res = accept_overload_rest_day()
-        self.send_json_response({
-            "success": True,
-            "rest_day": res,
-            "state": get_current_app_state()
-        })
-
-    def handle_create_node(self, body: dict):
-        cid = body.get("champion_id")
-        title = body.get("title", "New Node")
-        branch = body.get("branch_name", "Core")
-        parent_id = body.get("parent_id")
-        order_idx = int(body.get("order_index", 0))
-
-        node_id = f"node_{int(datetime.now().timestamp()*1000)}"
-        node_data = {
-            "id": node_id,
-            "champion_id": cid,
-            "branch_name": branch,
-            "parent_id": parent_id,
-            "title": title,
-            "state": "ready" if parent_id is None else "locked",
-            "order_index": order_idx
-        }
-
-        ev = create_event("tree_node_created", node_data, device="mac")
-        append_event(ev, device="mac")
-        rebuild_database()
-
-        self.send_json_response({
-            "success": True,
-            "node": node_data,
-            "state": get_current_app_state()
-        })
-
-    def handle_update_node(self, body: dict):
-        node_id = body.get("id")
-        new_state = body.get("state", "ready")
-        if not node_id:
-            self.send_json_response({"error": "Missing node id"}, status=400)
-            return
-
-        res = update_node_state(node_id, new_state)
-        res["state"] = get_current_app_state()
-        self.send_json_response(res)
-
-    def handle_quick_capture(self, body: dict):
-        raw_text = body.get("text", "")
-        if not raw_text:
-            self.send_json_response({"error": "Empty capture text"}, status=400)
-            return
-
+    # ---------------------------------------------------------- matches
+    def start_match(self, body):
         state = get_current_app_state()
-        parsed = parse_quick_capture(raw_text, state["champions"])
+        if state["active_match"]:
+            raise ApiError("A match is already running.", code="match_running")
+        cid = body.get("champion_id")
+        champ = _champion(state, cid)
+        if not champ or champ["is_vitality"]:
+            raise ApiError("Pick a Champion first.", code="champion_required")
+        rules = load_rules()
+        warmup = bool(body.get("is_warmup"))
+        planned = rules["match"]["warmup_minutes"] if warmup else int(body.get("planned_minutes") or champ["default_duration"])
+        mid = new_id("m")
+        _event("match_started", {
+            "id": mid, "champion_id": cid, "task_id": body.get("task_id"), "deadline_id": body.get("deadline_id"),
+            "start_time": now_utc().isoformat(), "planned_duration_minutes": max(1, min(180, planned)),
+            "is_warmup": warmup, "energy": body.get("energy"),
+        })
+        _focus(True)
+        return {"match_id": mid}
 
-        t_id = f"t_{int(datetime.now().timestamp()*1000)}"
-        task_data = {
-            "id": t_id,
-            "champion_id": parsed["champion_id"],
-            "title": parsed["title"],
-            "size": parsed["size"],
-            "due_date": parsed["due_date_hint"],
-            "is_main_quest": body.get("is_main_quest", False)
+    def cancel_match(self, body):
+        state = get_current_app_state()
+        active = state["active_match"]
+        if not active:
+            return {}
+        rules = load_rules()
+        elapsed_min = active["elapsed_seconds"] // 60
+        if elapsed_min >= rules["match"]["min_win_minutes"]:
+            # 10 minutes or more is a win even when ended early (glossary: Win).
+            raise ApiError("This match already counts. Pick an outcome to finish it.", code="counts_as_win")
+        _event("match_canceled", {"id": active["id"], "elapsed_minutes": elapsed_min})
+        _focus(False)
+        return {"canceled": True, "elapsed_minutes": elapsed_min}
+
+    def finish_match(self, body):
+        rules = load_rules()
+        before = get_current_app_state()
+        active = before["active_match"]
+        outcome = str(body.get("outcome", "progress")).lower()
+        if outcome not in ("shipped", "progress", "stuck"):
+            outcome = "progress"
+        complete_task = bool(body.get("complete_task"))
+        if complete_task:
+            outcome = "shipped"  # section 4m: marking the linked quest done counts as Shipped
+
+        if active:
+            cid = active["champion_id"]
+            start_iso = active["start_time"]
+            elapsed = max(0, active["elapsed_seconds"]) // 60
+            duration = min(int(active["planned_minutes"]), elapsed)
+            data = {"id": active["id"], "champion_id": cid, "start_time": start_iso,
+                    "end_time": now_utc().isoformat(), "duration_minutes": duration,
+                    "planned_minutes": active["planned_minutes"], "task_id": active["task_id"],
+                    "deadline_id": active["deadline_id"], "is_warmup": active["is_warmup"]}
+        else:
+            # Direct log (older clients and the menu bar): a finished match with a length.
+            cid = body.get("champion_id")
+            if not _champion(before, cid):
+                raise ApiError("No match is running.", code="no_match")
+            duration = max(0, int(body.get("duration_minutes", rules["match"]["default_duration_minutes"])))
+            start = parse_ts(body.get("start_time")) or now_utc()
+            data = {"id": new_id("m"), "champion_id": cid, "start_time": start.isoformat(),
+                    "end_time": now_utc().isoformat(), "duration_minutes": duration, "planned_minutes": duration,
+                    "task_id": body.get("task_id")}
+        data.update({"outcome": outcome, "note": str(body.get("note", ""))[:500],
+                     "blocker_note": str(body.get("blocker_note", ""))[:300] if outcome == "stuck" else ""})
+        _event("match_finished", data)
+        task_id = data.get("task_id")
+        if complete_task and task_id:
+            _event("task_completed", {"id": task_id, "done_at": now_utc().isoformat()})
+        _focus(False)
+
+        after = get_current_app_state()
+        victory = self._victory(before, after, data["id"], cid)
+        if outcome == "shipped" and victory["is_win"]:
+            champ = _champion(after, cid) or {}
+            victory["banked_exported"] = export_match_to_banked(
+                file_path=self._banked_path(), champion_name=champ.get("name", "Champion"),
+                banked_section=champ.get("banked_section", "life"), outcome=outcome,
+                note=data["note"] or (body.get("task_title") or ""), lp_earned=victory["lp_earned"])
+        return {"match": data, "victory": victory, "state": after}
+
+    def _banked_path(self) -> Optional[str]:
+        conn = init_db()
+        row = conn.execute("SELECT value FROM settings WHERE key = 'obsidian_vault'").fetchone()
+        conn.close()
+        if row and row["value"].strip():
+            return str(Path(row["value"].strip()).expanduser() / "Banked.md")
+        return str(paths.local_data_dir() / "Banked.md")
+
+    def _victory(self, before, after, match_id, cid) -> Dict[str, Any]:
+        b = _champion(before, cid) or {}
+        a = _champion(after, cid) or {}
+        conn = init_db()
+        m = conn.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone()
+        bonus_rows = conn.execute("SELECT source, points FROM lp_ledger WHERE ref_id = ? AND source != 'match'",
+                                  (match_id,)).fetchall()
+        conn.close()
+        breakdown = json.loads(m["lp_breakdown"] or "{}") if m else {}
+        rb, ra = b.get("rank", rank_progress(0)), a.get("rank", rank_progress(0))
+        tier_up = ra["tier_index"] > rb["tier_index"]
+        div_up = not tier_up and ra.get("division") != rb.get("division")
+        apex_up = ra["is_apex"] and not rb["is_apex"]
+        marks_gained = 0
+        if not tier_up and not div_up:
+            marks_gained = max(0, ra["marks"] - rb["marks"])
+        anim = "apex_promo" if apex_up else "tier_promo" if tier_up else "division_promo" if div_up \
+            else "mark_fill" if marks_gained else "lp_only" if (m and m["lp_earned"]) else "none"
+        lp_total = a.get("season_lp", 0) - b.get("season_lp", 0)
+        return {
+            "match_id": match_id,
+            "champion_id": cid,
+            "champion_name": a.get("name"),
+            "champion_color": a.get("color"),
+            "is_win": bool(m and m["is_win"]),
+            "duration_minutes": m["duration_minutes"] if m else 0,
+            "outcome": m["outcome"] if m else None,
+            "lp_earned": lp_total,
+            "match_lp": m["lp_earned"] if m else 0,
+            "breakdown": breakdown,
+            "bonuses": [dict(r) for r in bonus_rows],
+            "guard": m["guard"] if m else None,
+            "prev_rank": rb, "new_rank": ra,
+            "prev_lp": b.get("season_lp", 0), "new_lp": a.get("season_lp", 0),
+            "marks_before": rb["marks"], "marks_after": ra["marks"], "marks_gained": marks_gained,
+            "is_promoted": tier_up or div_up or apex_up, "is_tier_promotion": tier_up,
+            "is_apex_promotion": apex_up, "animation_type": anim,
+            "weekly_before": b.get("weekly"), "weekly_after": a.get("weekly"),
+            "weekly_streak": a.get("weekly_streak"),
+            "daily_streak_before": before["daily_streak"]["current"],
+            "daily_streak_after": after["daily_streak"]["current"],
+            "placements_left": a.get("placements_left", 0),
+            "suggest_long_break": after["matches_in_row"] >= load_rules()["match"]["long_break_threshold_matches"],
         }
 
-        ev = create_event("task_created", task_data, device="mac")
-        append_event(ev, device="mac")
-        rebuild_database()
+    # ------------------------------------------------------------ tasks
+    def create_task(self, body):
+        title = str(body.get("title", "")).strip()
+        if not title:
+            raise ApiError("Give the quest a title.", code="title_required")
+        tid = new_id("t")
+        data = {"id": tid, "champion_id": body.get("champion_id"), "title": title[:140],
+                "size": body.get("size", "small"), "is_main_quest": bool(body.get("is_main_quest")),
+                "physical_action": str(body.get("physical_action", ""))[:200], "due_date": body.get("due_date") or None,
+                "node_id": body.get("node_id")}
+        _event("task_created", data)
+        return {"task": data}
 
-        self.send_json_response({
-            "success": True,
-            "task": task_data,
-            "state": get_current_app_state()
-        })
+    def update_task(self, body):
+        if not body.get("id"):
+            raise ApiError("Missing task id")
+        _event("task_updated", {k: v for k, v in body.items()
+                                if k in ("id", "title", "champion_id", "size", "due_date", "physical_action",
+                                         "priority", "node_id")})
+        return {}
 
-    def handle_shutdown(self, body: dict):
-        note = body.get("note", "")
-        ev = create_event("shutdown_note_saved", {"note": note}, device="mac")
-        append_event(ev, device="mac")
-        rebuild_database()
+    def complete_task(self, body):
+        if not body.get("id"):
+            raise ApiError("Missing task id")
+        _event("task_completed", {"id": body["id"], "done_at": now_utc().isoformat()})
+        return {}
 
-        self.send_json_response({
-            "success": True,
-            "note": note,
-            "state": get_current_app_state()
-        })
+    def reopen_task(self, body):
+        _event("task_reopened", {"id": body.get("id")})
+        return {}
 
-    def handle_settings(self, body: dict):
-        ev = create_event("settings_updated", body, device="mac")
-        append_event(ev, device="mac")
-        rebuild_database()
+    def archive_task(self, body):
+        _event("task_updated", {"id": body.get("id"), "is_archived": True})
+        return {}
 
-        self.send_json_response({
-            "success": True,
-            "state": get_current_app_state()
-        })
+    def set_main_quest(self, body):
+        _event("main_quest_set", {"id": body.get("id")})
+        return {}
 
-    def handle_submit_checkup(self, body: dict):
-        res = submit_checkup(body)
-        res["state"] = get_current_app_state()
-        self.send_json_response(res)
+    def quick_capture(self, body):
+        text = str(body.get("text", "")).strip()
+        if not text:
+            raise ApiError("Type a quest first.", code="empty")
+        state = get_current_app_state()
+        parsed = parse_quick_capture(text, state["champions"])
+        if not parsed["title"]:
+            raise ApiError("Type a quest first.", code="empty")
+        tid = new_id("t")
+        data = {"id": tid, "champion_id": body.get("champion_id") or parsed["champion_id"], "title": parsed["title"],
+                "size": parsed["size"], "due_date": parsed["due_date"],
+                "is_main_quest": bool(body.get("is_main_quest") or parsed["is_main_quest"])}
+        _event("task_created", data)
+        return {"task": data, "parsed": parsed}
 
-    def handle_create_deadline(self, body: dict):
+    # ------------------------------------------------------ care & tree
+    def log_care(self, body):
+        res = log_care_action(body.get("action_type", "recall_break_finished"))
+        return {"care_action": res}
+
+    def rest_day(self, body):
+        return {"rest_day": accept_overload_rest_day()}
+
+    def dismiss_overload(self, body):
+        state = get_current_app_state()
+        _event("settings_updated", {"overload_dismissed_week": state["now"]["week_start"]})
+        return {}
+
+    def create_node(self, body):
         cid = body.get("champion_id")
-        title = body.get("title", "")
-        due_date = body.get("due_date", "")
+        title = str(body.get("title", "")).strip()
+        branch = str(body.get("branch_name", "")).strip() or "Core"
+        if not cid or not title:
+            raise ApiError("A node needs a title.", code="title_required")
+        conn = init_db()
+        rules = load_rules()
+        branches = {r["branch_name"] for r in conn.execute("SELECT DISTINCT branch_name FROM tree_nodes WHERE champion_id = ?", (cid,))}
+        if branch not in branches and len(branches) >= rules["tree"]["max_branches"]:
+            conn.close()
+            raise ApiError(f"A tree has at most {rules['tree']['max_branches']} branches.", code="max_branches")
+        last = conn.execute("""SELECT id, order_index, state FROM tree_nodes WHERE champion_id = ? AND branch_name = ?
+                               ORDER BY order_index DESC LIMIT 1""", (cid, branch)).fetchone()
+        conn.close()
+        parent = last["id"] if last else None
+        # The first node of a branch is ready; later nodes unlock when the one before is done.
+        state = "ready" if (last is None or last["state"] == "done") else "locked"
+        nid = new_id("node")
+        _event("tree_node_created", {"id": nid, "champion_id": cid, "branch_name": branch[:40], "parent_id": parent,
+                                     "title": title[:80], "state": state,
+                                     "order_index": (last["order_index"] + 1) if last else 0})
+        return {"node_id": nid}
+
+    def update_node(self, body):
+        if not body.get("id"):
+            raise ApiError("Missing node id")
+        res = update_node_state(body["id"], body.get("state", "ready"))
+        if not res.get("success"):
+            raise ApiError(res.get("error", "Could not change the node"), code=res.get("code", "node_error"))
+        return res
+
+    def edit_node(self, body):
+        if not body.get("id"):
+            raise ApiError("Missing node id")
+        _event("tree_node_updated", {k: v for k, v in body.items() if k in ("id", "title", "branch_name")})
+        return {}
+
+    def shutdown_note(self, body):
+        note = str(body.get("note", "")).strip()[:200]
+        if not note:
+            raise ApiError("Write the first step for tomorrow.", code="empty")
+        _event("shutdown_note_saved", {"note": note})
+        return {"note": note}
+
+    def save_settings(self, body):
+        clean = {k: (v if isinstance(v, str) else json.dumps(v) if isinstance(v, (dict, list)) else str(v).lower()
+                     if isinstance(v, bool) else str(v)) for k, v in body.items() if k in SETTINGS_KEYS}
+        if not clean:
+            raise ApiError("Nothing to save.", code="empty")
+        _event("settings_updated", clean)
+        return {}
+
+    def submit_checkup(self, body):
+        return submit_checkup(body)
+
+    # ------------------------------------------------------- deadlines
+    def create_deadline(self, body):
+        title = str(body.get("title", "")).strip()
+        due = str(body.get("due_date", "")).strip()
+        if not title or not due:
+            raise ApiError("A deadline needs a title and a due date.", code="fields_required")
+        rules = load_rules()
         size = body.get("size", "medium")
-        estimate = int(body.get("estimate_matches", 6))
-        next_action = body.get("next_action", "")
+        estimate = int(body.get("estimate_matches") or rules["deadlines"]["sizes"].get(size, 6))
+        did = new_id("dl")
+        _event("deadline_created", {"id": did, "champion_id": body.get("champion_id"), "title": title[:120],
+                                    "due_date": due[:10], "size": size, "estimate_matches": max(1, estimate),
+                                    "next_action": str(body.get("next_action", ""))[:200]})
+        return {"deadline_id": did}
 
-        d_id = f"dl_{int(datetime.now().timestamp()*1000)}"
-        ev = create_event("deadline_created", {
-            "id": d_id,
-            "champion_id": cid,
-            "title": title,
-            "due_date": due_date,
-            "size": size,
-            "estimate_matches": estimate,
-            "next_action": next_action
-        }, device="mac")
-        append_event(ev, device="mac")
+    def update_deadline(self, body):
+        if not body.get("id"):
+            raise ApiError("Missing deadline id")
+        _event("deadline_updated", {k: v for k, v in body.items()
+                                    if k in ("id", "title", "due_date", "size", "estimate_matches", "next_action")})
+        return {}
+
+    def complete_deadline(self, body):
+        if body.get("id"):
+            _event("deadline_completed", {"id": body["id"]})
+        return {}
+
+    def toggle_busy(self, body):
+        state = get_current_app_state()
+        return toggle_busy_day(body.get("date") or state["now"]["logical_day"], body.get("reason", ""))
+
+    def start_clash(self, body):
+        res = start_clash(body.get("deadline_id"), body.get("champion_id"))
+        if not res.get("success"):
+            raise ApiError(res.get("error", "Could not start Clash"), code="clash_error")
+        return res
+
+    def finish_clash(self, body):
+        return finish_clash(body.get("clash_id"), bool(body.get("is_victorious", True)))
+
+    # ---------------------------------------------------------- seasons
+    def _season_recap(self, season: int, year: int) -> Dict[str, Any]:
+        conn = init_db()
+        row = conn.execute("SELECT snapshot_data FROM season_snapshots WHERE season_number = ? AND year = ?",
+                           (season, year)).fetchone()
+        conn.close()
+        if row:
+            data = json.loads(row["snapshot_data"])
+            data["frozen"] = True
+            return data
+        return generate_season_recap(season, year)
+
+    def _year_wrapped(self, year: int) -> Dict[str, Any]:
+        conn = init_db()
+        row = conn.execute("SELECT snapshot_data FROM year_snapshots WHERE year = ?", (year,)).fetchone()
+        conn.close()
+        data = json.loads(row["snapshot_data"]) if row else generate_year_wrapped(year)
+        # The goal card always shows the latest goal the user wrote.
+        conn = init_db()
+        goal = conn.execute("SELECT value FROM settings WHERE key = 'year_goal'").fetchone()
+        conn.close()
+        for card in data.get("cards", []):
+            if card.get("input") == "year_goal" and goal and goal["value"]:
+                card["stat"] = goal["value"]
+        return data
+
+    def season_transition(self, body):
+        return check_and_apply_season_transition()
+
+    def recap_seen(self, body):
+        _event("settings_updated", {"pending_recap": ""})
+        return {}
+
+    def propose_rule(self, body):
+        what = str(body.get("what", "")).strip()
+        if not what:
+            raise ApiError("Write what should change.", code="empty")
+        _event("changelog_entry", {"id": new_id("rule"), "date": to_logical_day(now_utc()).isoformat(),
+                                   "rule_name": f"{body.get('chapter_title', 'Codex')}: {what}"[:200],
+                                   "reason": str(body.get("why", "")).strip()[:400]})
+        return {}
+
+    # ------------------------------------------------------ backup, sync
+    def backup_now(self, body):
+        res = create_backup()
+        res["backups"] = list_backups()
+        return res
+
+    def backup_restore(self, body):
+        name = Path(str(body.get("file_name", ""))).name
+        target = paths.backups_dir() / name
+        if not name or not target.is_file():
+            raise ApiError("Backup file not found.", code="not_found")
+        res = restore_backup(str(target))
+        res["backups"] = list_backups()
+        return res
+
+    def sync_pull(self, body):
+        return sync_device_events()
+
+    def simulate_shortcut(self, body):
+        ev = simulate_shortcut_event(body.get("shortcut_id", "start_match"), body.get("params", {}))
         rebuild_database()
+        return {"event": ev}
 
-        self.send_json_response({
-            "success": True,
-            "deadline_id": d_id,
-            "state": get_current_app_state()
-        })
-
-    def handle_complete_deadline(self, body: dict):
-        d_id = body.get("id")
-        if d_id:
-            ev = create_event("deadline_completed", {"id": d_id}, device="mac")
-            append_event(ev, device="mac")
-            rebuild_database()
-
-        self.send_json_response({
-            "success": True,
-            "state": get_current_app_state()
-        })
-
-    def handle_toggle_busy_day(self, body: dict):
-        date_str = body.get("date", datetime.now().strftime("%Y-%m-%d"))
-        reason = body.get("reason", "")
-        res = toggle_busy_day(date_str, reason)
-        res["state"] = get_current_app_state()
-        self.send_json_response(res)
-
-    def handle_start_clash(self, body: dict):
-        deadline_id = body.get("deadline_id")
-        champion_id = body.get("champion_id")
-        res = start_clash(deadline_id, champion_id)
-        res["state"] = get_current_app_state()
-        self.send_json_response(res)
-
-    def handle_finish_clash(self, body: dict):
-        clash_id = body.get("clash_id")
-        is_vic = bool(body.get("is_victorious", True))
-        res = finish_clash(clash_id, is_vic)
-        res["state"] = get_current_app_state()
-        self.send_json_response(res)
+    def trello_import(self, body):
+        conn = init_db()
+        s = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings WHERE key LIKE 'trello_%'")}
+        conn.close()
+        cards = body.get("cards")
+        if not cards:
+            cards = fetch_trello_in_progress_cards(body.get("api_key") or s.get("trello_api_key", ""),
+                                                   body.get("token") or s.get("trello_token", ""),
+                                                   body.get("list_id") or s.get("trello_list_id", ""))
+        champ = body.get("champion_id") or s.get("trello_champion_id") or None
+        if not champ:
+            state = get_current_app_state()
+            champ = next((c["id"] for c in state["champions"] if not c["is_vitality"] and not c["is_benched"]), "vitality")
+        return import_trello_cards(cards or [], default_champion_id=champ)
 
 
-def run_server(port: int = 8080):
-    handler = HabitArenaHandler
-    # Check season transition on launch (Section 4f)
+def run_server(port: int = 8080, host: str = "127.0.0.1"):
     try:
         check_and_apply_season_transition()
-    except Exception as e:
-        print(f"Season check notice: {e}")
-
-    # Check weekly backup on launch (Section 4k #7)
+    except Exception as err:
+        print(f"Season check notice: {err}")
     try:
-        existing_backups = list_backups()
-        if not existing_backups:
-            create_backup()
-    except Exception as e:
-        print(f"Backup notice: {e}")
-
-    # Enable address reuse
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("", port), handler) as httpd:
-        print(f"Habit Arena running at http://localhost:{port}")
+        ensure_weekly_backup()
+    except Exception as err:
+        print(f"Backup notice: {err}")
+    pull_if_changed()  # read iPhone events on launch
+    try:
+        write_codex_markdown()
+    except Exception:
+        pass
+    http.server.ThreadingHTTPServer.allow_reuse_address = True
+    with http.server.ThreadingHTTPServer((host, port), HabitArenaHandler) as httpd:
+        shown = "localhost" if host in ("127.0.0.1", "") else host
+        print(f"Habit Arena running at http://{shown}:{port}")
         httpd.serve_forever()
 
 
 if __name__ == "__main__":
-    port = 8080
-    if len(sys.argv) > 1:
-        try:
-            port = int(sys.argv[1])
-        except ValueError:
-            pass
-    run_server(port)
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    port = int(args[0]) if args and args[0].isdigit() else 8080
+    host = "0.0.0.0" if "--lan" in sys.argv else "127.0.0.1"
+    run_server(port, host)

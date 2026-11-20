@@ -7,7 +7,8 @@
     "warmup_minutes": 10,
     "recall_break_minutes": 5,
     "long_break_minutes": 20,
-    "long_break_threshold_matches": 3
+    "long_break_threshold_matches": 3,
+    "in_row_gap_minutes": 45
   },
   "limits": {
     "max_active_champions": 5,
@@ -45,6 +46,339 @@
     "weekly_checkup": 10
   },
   "tiers": [
+    {
+      "name": "Iron",
+      "start_lp": 0,
+      "gap": 265,
+      "division_size": 66.25,
+      "has_divisions": true
+    },
+    {
+      "name": "Bronze",
+      "start_lp": 265,
+      "gap": 395,
+      "division_size": 98.75,
+      "has_divisions": true
+    },
+    {
+      "name": "Silver",
+      "start_lp": 660,
+      "gap": 660,
+      "division_size": 165.0,
+      "has_divisions": true
+    },
+    {
+      "name": "Gold",
+      "start_lp": 1320,
+      "gap": 660,
+      "division_size": 165.0,
+      "has_divisions": true
+    },
+    {
+      "name": "Platinum",
+      "start_lp": 1980,
+      "gap": 860,
+      "division_size": 215.0,
+      "has_divisions": true
+    },
+    {
+      "name": "Emerald",
+      "start_lp": 2840,
+      "gap": 1055,
+      "division_size": 263.75,
+      "has_divisions": true
+    },
+    {
+      "name": "Diamond",
+      "start_lp": 3895,
+      "gap": 1185,
+      "division_size": 296.25,
+      "has_divisions": true
+    },
+    {
+      "name": "Master",
+      "start_lp": 5080,
+      "gap": 860,
+      "division_size": 0,
+      "has_divisions": false
+    },
+    {
+      "name": "Grandmaster",
+      "start_lp": 5940,
+      "gap": 1450,
+      "division_size": 0,
+      "has_divisions": false
+    },
+    {
+      "name": "Challenger",
+      "start_lp": 7390,
+      "gap": 0,
+      "division_size": 0,
+      "has_divisions": false
+    }
+  ],
+  "divisions": [
+    "IV",
+    "III",
+    "II",
+    "I"
+  ],
+  "marks_per_division": 4,
+  "apex_weekly_streak_requirement": 6,
+  "mastery_levels": [
+    {
+      "level": 1,
+      "hours": 1
+    },
+    {
+      "level": 2,
+      "hours": 5
+    },
+    {
+      "level": 3,
+      "hours": 15
+    },
+    {
+      "level": 4,
+      "hours": 30
+    },
+    {
+      "level": 5,
+      "hours": 60
+    },
+    {
+      "level": 6,
+      "hours": 100
+    },
+    {
+      "level": 7,
+      "hours": 200
+    }
+  ],
+  "balance": {
+    "target_cp_percent": 30.0,
+    "balanced_week_min_cp_percent": 25.0,
+    "overload_warning_cp_percent": 15.0,
+    "overload_consecutive_weeks": 2,
+    "inactive_champion_days_hint": 10
+  },
+  "seasons": [
+    {
+      "season": 1,
+      "start_month": 1,
+      "start_day": 1,
+      "end_month": 4,
+      "end_day": 30,
+      "theme": "Dawn",
+      "accent": "Ivory and pale gold"
+    },
+    {
+      "season": 2,
+      "start_month": 5,
+      "start_day": 1,
+      "end_month": 8,
+      "end_day": 31,
+      "theme": "Zenith",
+      "accent": "Emerald and bright gold"
+    },
+    {
+      "season": 3,
+      "start_month": 9,
+      "start_day": 1,
+      "end_month": 12,
+      "end_day": 31,
+      "theme": "Dusk",
+      "accent": "Navy and copper"
+    }
+  ],
+  "season_reset": {
+    "active_min_weeks": 4,
+    "active_max_weeks": 8,
+    "active_lp_multiplier": 0.6,
+    "active_max_lp": 2840,
+    "light_min_weeks": 1,
+    "light_max_weeks": 3,
+    "light_lp_multiplier": 0.3,
+    "inactive_lp": 0,
+    "yearly_reset_multiplier": 0.25,
+    "yearly_reset_max_lp": 1320
+  },
+  "deadlines": {
+    "buffer_days": 1,
+    "sizes": {
+      "small": 2,
+      "medium": 6,
+      "large": 12
+    },
+    "clash_trigger_days_before": 14,
+    "clash_max_duration_days": 14,
+    "clash_recovery_cooldown_days": 7,
+    "recovery_goal_factor": 0.5,
+    "recovery_cp_multiplier": 2.0
+  },
+  "play_styles": [
+    {
+      "label": "The Marathoner",
+      "rule": "Weekly goal met in >= 80% of weeks"
+    },
+    {
+      "label": "The Balanced Monk",
+      "rule": "Balanced Week in >= 60% of weeks"
+    },
+    {
+      "label": "The Early Riser",
+      "rule": ">= 50% of matches start before 10:00"
+    },
+    {
+      "label": "The Night Owl",
+      "rule": ">= 50% of matches start after 20:00"
+    },
+    {
+      "label": "The Specialist",
+      "rule": "One Champion has >= 60% of all hours"
+    },
+    {
+      "label": "The Explorer",
+      "rule": ">= 4 Champions each have >= 10% of hours"
+    },
+    {
+      "label": "The Sprinter",
+      "rule": "Default: work comes in strong bursts"
+    }
+  ],
+  "milestone_unlock_hours": [
+    10,
+    25,
+    50,
+    100,
+    250,
+    500
+  ],
+  "prime_hours": {
+    "_note": "Prime hours are the best focus hours outside work. Each shift has its own window. Settings can change them.",
+    "morning": {
+      "start": "07:00",
+      "end": "09:30"
+    },
+    "evening": {
+      "start": "09:30",
+      "end": "13:00"
+    }
+  },
+  "tree": {
+    "min_branches": 3,
+    "max_branches": 5
+  },
+  "checkup": {
+    "open_weekday": 6,
+    "open_hour": 16,
+    "close_weekday": 0,
+    "close_hour": 23,
+    "close_minute": 59,
+    "reward_cp": 10
+  },
+  "shifts": {
+    "morning": {
+      "work_start": "10:00",
+      "work_end": "18:00",
+      "bedtime": "23:00"
+    },
+    "evening": {
+      "work_start": "15:00",
+      "work_end": "23:30",
+      "bedtime": "01:30"
+    }
+  },
+  "care_cap_exempt": [
+    "weekly_checkup"
+  ],
+  "care_aliases": {
+    "water": "recall_break_finished",
+    "stretch": "recall_break_finished",
+    "walk": "meal_outside_people",
+    "walk_break": "meal_outside_people",
+    "outside": "meal_outside_people",
+    "people": "meal_outside_people",
+    "meal": "meal_outside_people",
+    "run": "workout_or_run",
+    "workout": "workout_or_run",
+    "sleep": "sleep_in_window",
+    "rest": "planned_rest_day",
+    "shutdown": "shutdown_note"
+  },
+  "capacity": {
+    "default_weekly_matches": 10
+  },
+  "unlocks": {
+    "requires_win_in_season": true,
+    "season_weeks": [
+      {
+        "week": 1,
+        "id": "season_theme",
+        "kind": "theme"
+      },
+      {
+        "week": 3,
+        "id": "timer_ring",
+        "kind": "timer_ring"
+      },
+      {
+        "week": 6,
+        "id": "mid_season_event",
+        "kind": "event",
+        "length_weeks": 2
+      },
+      {
+        "week": 9,
+        "id": "victory_animation",
+        "kind": "victory"
+      },
+      {
+        "week": 12,
+        "id": "profile_border",
+        "kind": "border"
+      },
+      {
+        "week": 15,
+        "id": "finals",
+        "kind": "finals",
+        "length_weeks": 2
+      }
+    ],
+    "milestones": [
+      {
+        "hours": 10,
+        "id": "gem_quartz",
+        "kind": "crest_gem"
+      },
+      {
+        "hours": 25,
+        "id": "title_steady",
+        "kind": "title"
+      },
+      {
+        "hours": 50,
+        "id": "gem_topaz",
+        "kind": "crest_gem"
+      },
+      {
+        "hours": 100,
+        "id": "title_centurion",
+        "kind": "title"
+      },
+      {
+        "hours": 250,
+        "id": "gem_sapphire",
+        "kind": "crest_gem"
+      },
+      {
+        "hours": 500,
+        "id": "title_architect",
+        "kind": "title"
+      }
+    ]
+  },
+  "tier_base": [
     {
       "name": "Iron",
       "start_lp": 0,
@@ -116,81 +450,5 @@
       "has_divisions": false
     }
   ],
-  "divisions": ["IV", "III", "II", "I"],
-  "marks_per_division": 4,
-  "apex_weekly_streak_requirement": 6,
-  "mastery_levels": [
-    { "level": 1, "hours": 1 },
-    { "level": 2, "hours": 5 },
-    { "level": 3, "hours": 15 },
-    { "level": 4, "hours": 30 },
-    { "level": 5, "hours": 60 },
-    { "level": 6, "hours": 100 },
-    { "level": 7, "hours": 200 }
-  ],
-  "balance": {
-    "target_cp_percent": 30.0,
-    "balanced_week_min_cp_percent": 25.0,
-    "overload_warning_cp_percent": 15.0,
-    "overload_consecutive_weeks": 2,
-    "inactive_champion_days_hint": 10
-  },
-  "seasons": [
-    { "season": 1, "start_month": 1, "start_day": 1, "end_month": 4, "end_day": 30, "theme": "Dawn", "accent": "Ivory and pale gold" },
-    { "season": 2, "start_month": 5, "start_day": 1, "end_month": 8, "end_day": 31, "theme": "Zenith", "accent": "Emerald and bright gold" },
-    { "season": 3, "start_month": 9, "start_day": 1, "end_month": 12, "end_day": 31, "theme": "Dusk", "accent": "Navy and copper" }
-  ],
-  "season_reset": {
-    "active_min_weeks": 4,
-    "active_max_weeks": 8,
-    "active_lp_multiplier": 0.60,
-    "active_max_lp": 2150,
-    "light_min_weeks": 1,
-    "light_max_weeks": 3,
-    "light_lp_multiplier": 0.30,
-    "inactive_lp": 0,
-    "yearly_reset_multiplier": 0.25,
-    "yearly_reset_max_lp": 1000
-  },
-  "deadlines": {
-    "buffer_days": 1,
-    "sizes": {
-      "small": 2,
-      "medium": 6,
-      "large": 12
-    },
-    "clash_trigger_days_before": 14,
-    "clash_max_duration_days": 14,
-    "clash_recovery_cooldown_days": 7,
-    "recovery_goal_factor": 0.5,
-    "recovery_cp_multiplier": 2.0
-  },
-  "play_styles": [
-    { "label": "The Marathoner", "rule": "Weekly goal met in >= 80% of weeks" },
-    { "label": "The Balanced Monk", "rule": "Balanced Week in >= 60% of weeks" },
-    { "label": "The Early Riser", "rule": ">= 50% of matches start before 10:00" },
-    { "label": "The Night Owl", "rule": ">= 50% of matches start after 20:00" },
-    { "label": "The Specialist", "rule": "One Champion has >= 60% of all hours" },
-    { "label": "The Explorer", "rule": ">= 4 Champions each have >= 10% of hours" },
-    { "label": "The Sprinter", "rule": "Default: work comes in strong bursts" }
-  ],
-  "milestone_unlock_hours": [10, 25, 50, 100, 250, 500],
-  "prime_hours": {
-    "morning_shift_start": 10,
-    "morning_shift_end": 18,
-    "evening_shift_start": 15,
-    "evening_shift_end": 23
-  },
-  "tree": {
-    "min_branches": 3,
-    "max_branches": 5
-  },
-  "checkup": {
-    "open_weekday": 6,
-    "open_hour": 16,
-    "close_weekday": 0,
-    "close_hour": 23,
-    "close_minute": 59,
-    "reward_cp": 10
-  }
+  "tier_scale": 1.32
 }

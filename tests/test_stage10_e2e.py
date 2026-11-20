@@ -6,6 +6,7 @@ Simulates full multi-device workflow:
 3. iCloud folder synchronization pulls events and resolves state.
 4. Summary JSON is exported with exact fields for iOS Lock Screen & Widgets.
 """
+import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
 
 import unittest
 import tempfile

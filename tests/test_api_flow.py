@@ -1,0 +1,139 @@
+"""
+End-to-end API test: a real server on a free port, in the test sandbox.
+Covers the main click path: create a Champion, start and finish a match,
+quests, care, deadlines, Checkup, settings, and every read endpoint.
+"""
+import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.request
+from datetime import timedelta
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from core.clock import now_utc
+from core.events import append_event, create_event
+from server import HabitArenaHandler
+
+
+class TestApiFlow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # A private data folder, so this flow never mixes with other tests.
+        cls.old_home = os.environ.get("HABIT_ARENA_HOME")
+        cls.home = tempfile.mkdtemp(prefix="habit-arena-api-")
+        os.environ["HABIT_ARENA_HOME"] = cls.home
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), HabitArenaHandler)
+        cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
+        cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+        os.environ["HABIT_ARENA_HOME"] = cls.old_home or ""
+        shutil.rmtree(cls.home, ignore_errors=True)
+
+    def get(self, path):
+        with urllib.request.urlopen(self.base + path, timeout=10) as r:
+            body = r.read()
+            return json.loads(body) if r.headers.get_content_type() == "application/json" else body
+
+    def post(self, path, data=None, expect_ok=True):
+        req = urllib.request.Request(self.base + path, data=json.dumps(data or {}).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                res = json.loads(r.read())
+        except urllib.error.HTTPError as err:
+            res = json.loads(err.read())
+        if expect_ok:
+            self.assertTrue(res.get("success"), res)
+        return res
+
+    def test_full_click_path(self):
+        state = self.get("/api/state")
+        self.assertTrue(any(c["is_vitality"] for c in state["champions"]))
+
+        res = self.post("/api/champions", {"name": "Deep Learning", "role": "School", "weekly_goal": 3,
+                                           "icon": "brain", "color": "#7FB3D5", "banked_section": "school"})
+        cid = res["champion"]["id"]
+
+        # Start and cancel a match before 10 minutes: no record, no penalty.
+        self.post("/api/matches/start", {"champion_id": cid})
+        self.assertIsNotNone(self.get("/api/state")["active_match"])
+        self.post("/api/matches/start", {"champion_id": cid}, expect_ok=False)  # one match at a time
+        self.post("/api/matches/cancel")
+        state = self.get("/api/state")
+        self.assertIsNone(state["active_match"])
+        self.assertEqual(state["recent_matches"], [])
+
+        # A match that started 30 minutes ago (25 planned) finishes as a full win.
+        task = self.post("/api/tasks", {"champion_id": cid, "title": "Backprop derivation",
+                                        "physical_action": "Open the notebook"})["task"]
+        start = (now_utc() - timedelta(minutes=30)).isoformat()
+        append_event(create_event("match_started", {"id": "m_test", "champion_id": cid, "task_id": task["id"],
+                                                     "start_time": start, "planned_duration_minutes": 25}))
+        active = self.get("/api/state")["active_match"]
+        self.assertEqual(active["task_title"], "Backprop derivation")
+        res = self.post("/api/matches/finish", {"outcome": "progress", "complete_task": True, "note": "Q1 done"})
+        v = res["victory"]
+        self.assertTrue(v["is_win"])
+        self.assertEqual(v["duration_minutes"], 25)
+        self.assertEqual(v["outcome"], "shipped")  # a finished quest counts as Shipped
+        self.assertGreaterEqual(v["lp_earned"], 40)
+        self.assertEqual(res["state"]["champions"][-1]["weekly"]["wins"], 1)
+        self.assertEqual(res["state"]["open_tasks"], [])
+
+        # Quests, capture, care, settings.
+        self.post("/api/quick-capture", {"text": "read chapter 4 #DL tomorrow"})
+        prev = self.get("/api/quick-capture/preview?text=" + urllib.request.quote("plan week #dl friday"))
+        self.assertEqual(prev["champion_id"], cid)
+        care = self.post("/api/care/log", {"action_type": "workout_or_run"})
+        self.assertEqual(care["care_action"]["cp_awarded"], 20)
+        self.post("/api/settings", {"shift": "evening", "prime_evening_start": "10:00"})
+        self.assertEqual(self.get("/api/state")["settings"]["prime_evening_start"], "10:00")
+        self.post("/api/shutdown", {"note": "Open the notebook at Q2"})
+
+        # Deadlines and Clash.
+        dl = self.post("/api/deadlines", {"champion_id": cid, "title": "A3", "due_date": "2099-01-10", "size": "small"})
+        deadlines = self.get("/api/deadlines")["deadlines"]
+        self.assertEqual(deadlines[0]["estimate_matches"], 2)
+        self.post("/api/busy-days/toggle", {"reason": "travel"})
+
+        # Skill tree.
+        node = self.post("/api/nodes/create", {"champion_id": cid, "branch_name": "Theory", "title": "Calculus"})
+        self.post("/api/nodes/create", {"champion_id": cid, "branch_name": "Theory", "title": "Backprop"})
+        res = self.post("/api/nodes/update", {"id": node["node_id"], "state": "done"})
+        self.assertIn(res["unlocked_node_ids"][0], [n["id"] for n in res["state"]["champions"][-1]["tree_nodes"]])
+
+        # Checkup.
+        recap = self.get("/api/checkup/recap")
+        self.assertIn("four_week_bars", recap)
+        self.post("/api/checkup/submit", {"week_start": recap["week_start"], "worked_note": "mornings",
+                                          "blocked_note": "noise", "change_note": "start at 8",
+                                          "champion_plans": [{"champion_id": cid, "weekly_goal": 4, "mode": "ranked"}]})
+        self.assertIsNotNone(self.get("/api/state")["pinned_checkup"])
+
+        # Every read endpoint answers.
+        for path in ["/api/stats?period=season", "/api/stats?period=all_time&champion_id=" + cid, "/api/codex",
+                     "/api/unlocks", "/api/season/history", "/api/champions/" + cid, "/api/rules", "/api/locales",
+                     "/api/season/recap?season=3&year=2026", "/api/year/wrapped?year=2026", "/api/sync/status",
+                     "/api/shortcuts/recipes", "/api/backups"]:
+            data = self.get(path)
+            self.assertNotIn("error", data if isinstance(data, dict) else {}, path)
+        self.assertIn(b"<html", self.get("/"))
+        self.assertIn(b"<html", self.get("/stats"))  # app routes fall back to the shell
+
+
+if __name__ == "__main__":
+    unittest.main()

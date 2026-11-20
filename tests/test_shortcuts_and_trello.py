@@ -1,6 +1,7 @@
 """
 Unit and Integration Tests for Stage 10: Apple Shortcuts Recipes & Trello Importer (Section 4n Phase A & 4g).
 """
+import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
 
 import unittest
 import tempfile

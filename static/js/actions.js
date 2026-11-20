@@ -1,0 +1,458 @@
+// Every button (data-action), form (data-submit), and control change
+// (data-change / data-input) in the app is handled here.
+import { store, get, post, attempt, t, toast, chime, hooks, navigate, matchElapsed, $, $$ } from "./core.js";
+import { activeChampions, champById } from "./components.js";
+import { openOverlay, closeOverlay, updateOverlay, currentOverlay, renderOverlay, finishVictory, storyStep } from "./overlays.js";
+
+const MIN = () => store.rules?.match?.min_win_minutes || 10;
+
+function heroTarget() {
+  const s = store.state;
+  const q = s.main_quest || s.today_quests.find((x) => !x.is_main_quest) || null;
+  const c = q ? champById(q.champion_id) : activeChampions()[0];
+  return { champion: c?.id, task: q?.id || null };
+}
+
+function confirmBox({ title, body, confirm, onYes }) {
+  openOverlay({ type: "confirm", title, body, confirm, onYes, returnFocus: document.activeElement });
+}
+
+// ── Match loop ───────────────────────────────────────────────────────────
+async function startMatch(el, e, opts = {}) {
+  const s = store.state;
+  if (s.active_match) { openOverlay({ type: "arena" }); return; }
+  if (!activeChampions().length) { openOverlay({ type: "champion-form" }); return; }
+  let champion = opts.champion || el?.dataset.champion || null;
+  let task = el?.dataset.task || null;
+  const deadline = el?.dataset.deadline || null;
+  if (!champion) ({ champion, task } = heroTarget());
+  const c = champById(champion);
+  if (!c || c.is_vitality) champion = activeChampions()[0].id;
+  openOverlay({ type: "start", champion, task, deadline, energy: null, returnFocus: el || document.activeElement });
+}
+
+async function beginMatch({ warmup, energy }) {
+  const o = currentOverlay();
+  if (!o || o.type !== "start") return;
+  const res = await post("/api/matches/start", {
+    champion_id: o.champion, task_id: o.task, deadline_id: o.deadline, is_warmup: warmup, energy,
+  });
+  if (res) openOverlay({ type: "arena" });
+}
+
+export const actions = {
+  "start-match": startMatch,
+  "start-pick": (el) => updateOverlay({ champion: el.dataset.champion, task: null, deadline: null }),
+  "start-energy": async (el) => {
+    const energy = el.dataset.energy;
+    if (energy === "low") updateOverlay({ energy });
+    else await beginMatch({ warmup: false, energy });
+  },
+  "start-go": (el) => beginMatch({ warmup: el.dataset.warmup === "1", energy: "low" }),
+  "open-arena": () => openOverlay({ type: "arena" }),
+  "finish-now": () => openOverlay({ type: "outcome", outcome: "progress" }),
+  "end-match": () => {
+    const m = store.state.active_match;
+    if (!m) return;
+    if (matchElapsed(m) >= MIN() * 60) { openOverlay({ type: "outcome", outcome: "progress" }); return; }
+    confirmBox({
+      title: t("match.end"), body: t("match.end_confirm"), confirm: t("match.end"),
+      onYes: async () => { await post("/api/matches/cancel"); closeOverlay(); toast(t("match.ended")); },
+    });
+  },
+  "pick-outcome": (el) => updateOverlay({ outcome: el.dataset.outcome }),
+  "toggle-complete": (el) => {
+    const o = currentOverlay();
+    o.complete = el.checked;
+    if (el.checked) o.outcome = "shipped";
+    renderOverlay(true);
+  },
+  "victory-skip": () => {
+    const o = currentOverlay();
+    if (o && !o.final && o.victory.is_win) { o.final = true; renderOverlay(true); }
+  },
+  "victory-continue": () => {
+    const o = currentOverlay();
+    if (!o) return;
+    o.final = true;
+    finishVictory();
+  },
+  "recall-start": () => updateOverlay({ started: Date.now() }),
+  "recall-done": async () => {
+    const res = await post("/api/care/log", { action_type: "recall_break_finished" });
+    closeOverlay();
+    const cp = res.care_action?.cp_awarded || 0;
+    chime("care");
+    toast(cp ? t("recall.finished", { cp }) : t("vitality.logged_zero"));
+  },
+
+  // ── Overlay basics ──────────────────────────────────────────────────
+  "close-overlay": () => closeOverlay(),
+  "scrim-close": (el, e) => { if (e.target === el) closeOverlay(); },
+  "confirm-yes": async () => { const o = currentOverlay(); if (o?.onYes) await o.onYes(); },
+
+  // ── Quests ───────────────────────────────────────────────────────────
+  "open-more": (el) => openOverlay({ type: "more", returnFocus: el }),
+  "open-capture": () => openOverlay({ type: "capture", text: "", preview: null, returnFocus: document.activeElement }),
+  "add-quest": (el) => openOverlay({ type: "quest-form", champion: el?.dataset?.champion || null, returnFocus: el || document.activeElement }),
+  "edit-quest": (el) => openOverlay({ type: "quest-form", id: el.dataset.id, returnFocus: el }),
+  "complete-quest": async (el) => {
+    const id = el.dataset.id;
+    if (el.classList.contains("check")) el.setAttribute("aria-checked", "true");
+    await post("/api/tasks/complete", { id });
+    if (currentOverlay()?.type === "quest-form") closeOverlay();
+    toast(t("quests.done"), { action: { label: t("common.undo"), run: () => attempt(() => post("/api/tasks/reopen", { id })) } });
+  },
+  "make-main": async (el) => { await post("/api/tasks/main", { id: el.dataset.id }); toast(t("quests.main_set")); },
+  "archive-quest": async (el) => {
+    const id = el.dataset.id;
+    await post("/api/tasks/archive", { id });
+    closeOverlay();
+    toast(t("quests.archived"));
+  },
+  "toggle-low-decision": async () => { await post("/api/settings", { low_decision_mode: !store.state.low_decision_mode }); },
+  "toggle-all-quests": () => { store.ui.showAllQuests = !store.ui.showAllQuests; hooks.rerender(); },
+
+  // ── Vitality ─────────────────────────────────────────────────────────
+  "log-care": async (el) => {
+    el.disabled = true;
+    const res = await post("/api/care/log", { action_type: el.dataset.type });
+    const cp = res.care_action?.cp_awarded || 0;
+    chime("care");
+    toast(cp ? t("vitality.logged", { cp, action: t(`care_actions.${el.dataset.type}`) }) : t("vitality.logged_zero"));
+  },
+  "accept-rest": async () => { await post("/api/care/rest-day"); toast(t("overload.done")); },
+  "dismiss-overload": () => post("/api/overload/dismiss"),
+
+  // ── Champions ────────────────────────────────────────────────────────
+  "create-champion": (el) => openOverlay({ type: "champion-form", returnFocus: el }),
+  "edit-champion": (el) => openOverlay({ type: "champion-form", id: el.dataset.id, returnFocus: el }),
+  "pick-color": (el) => updateOverlay({ color: el.dataset.color }),
+  "pick-icon": (el) => updateOverlay({ icon: el.dataset.icon }),
+  "pick-mode": (el) => updateOverlay({ mode: el.dataset.mode }),
+  "pick-size": (el) => updateOverlay({ size: el.dataset.size }),
+  "bench-champion": async (el) => {
+    const c = champById(el.dataset.id);
+    await post("/api/champions/update", { id: c.id, is_benched: true });
+    if (currentOverlay()) closeOverlay();
+    toast(t("champions.benched", { name: c.name }));
+  },
+  "activate-champion": async (el) => {
+    const c = champById(el.dataset.id) || { id: el.dataset.id, name: el.dataset.name };
+    await post("/api/champions/update", { id: c.id, is_benched: false, is_retired: false });
+    if (currentOverlay()) closeOverlay();
+    toast(t("champions.activated", { name: c.name }));
+  },
+  "retire-champion": (el) => {
+    const c = champById(el.dataset.id);
+    confirmBox({
+      title: t("champions.retire"), body: t("champions.retire_confirm", { name: c.name }), confirm: t("champions.retire"),
+      onYes: async () => {
+        await post("/api/champions/update", { id: c.id, is_retired: true });
+        closeOverlay();
+        if (store.route.name === "champion") navigate("#/champions");
+        toast(t("champions.retired", { name: c.name }));
+      },
+    });
+  },
+
+  // ── Skill tree ───────────────────────────────────────────────────────
+  "node-menu": (el) => {
+    store.ui.nodeMenu = store.ui.nodeMenu === el.dataset.id ? null : el.dataset.id;
+    hooks.rerender();
+  },
+  "node-state": async (el) => {
+    store.ui.nodeMenu = null;
+    const res = await post("/api/nodes/update", { id: el.dataset.id, state: el.dataset.state });
+    if (el.dataset.state === "done") { chime("mark"); toast(t("tree.done_toast", { lp: res.lp_awarded ?? store.rules.tree?.node_done_lp ?? 40 })); }
+    await hooks.reload();
+  },
+  "add-node": (el) => openOverlay({ type: "node-form", champion: el.dataset.champion, branch: el.dataset.branch || "", returnFocus: el }),
+
+  // ── Deadlines, busy days, Clash ──────────────────────────────────────
+  "add-deadline": (el) => openOverlay({ type: "deadline-form", size: "medium", returnFocus: el }),
+  "complete-deadline": async (el) => { await post("/api/deadlines/complete", { id: el.dataset.id }); toast(t("deadlines.completed")); },
+  "toggle-busy": async (el) => {
+    const date = el.dataset.date;
+    if (store.state.busy_days.includes(date)) {
+      await post("/api/busy-days/toggle", { date });
+      toast(t("deadlines.busy_removed"));
+    } else {
+      openOverlay({ type: "busy-form", date, returnFocus: el });
+    }
+  },
+  "busy-reason": async (el) => {
+    await post("/api/busy-days/toggle", { date: el.dataset.date, reason: el.dataset.reason });
+    closeOverlay();
+    toast(t("deadlines.busy_marked"));
+  },
+  "start-clash": (el) => {
+    const d = store.state.deadlines.find((x) => x.id === el.dataset.id);
+    const days = store.rules.clash?.max_days || 14;
+    confirmBox({
+      title: t("clash.confirm_title", { name: d.title }), body: t("clash.confirm_body", { days }), confirm: t("clash.start"),
+      onYes: async () => {
+        await post("/api/clash/start", { deadline_id: d.id, champion_id: d.champion_id });
+        closeOverlay();
+        chime("promo");
+      },
+    });
+  },
+  "finish-clash": async (el) => {
+    const win = el.dataset.win === "1";
+    const res = await post("/api/clash/finish", { clash_id: el.dataset.id, is_victorious: win });
+    chime(win ? "promo" : "care");
+    toast(win ? t("clash.victory_toast", { lp: res.bonus_lp ?? store.rules.clash?.victory_bonus_lp ?? 50 }) : t("clash.late_toast"));
+  },
+
+  // ── Weekly Checkup ───────────────────────────────────────────────────
+  "open-checkup": async (el) => {
+    const recap = await get("/api/checkup/recap");
+    openOverlay({ type: "checkup", step: "look", recap, answers: {}, plans: {}, hintDone: {}, capacity: store.state.settings.capacity, returnFocus: el });
+  },
+  "checkup-step": (el) => { collectCheckup(); updateOverlay({ step: el.dataset.step }); },
+  "checkup-next": () => { collectCheckup(); updateOverlay({ step: STEPS[Math.min(3, STEPS.indexOf(currentOverlay().step) + 1)] }); },
+  "checkup-back": () => { collectCheckup(); updateOverlay({ step: STEPS[Math.max(0, STEPS.indexOf(currentOverlay().step) - 1)] }); },
+  "checkup-skip": () => {
+    const o = currentOverlay();
+    if (o.step === "commit") { closeOverlay(); return; }
+    collectCheckup();
+    updateOverlay({ step: STEPS[STEPS.indexOf(o.step) + 1] });
+  },
+  "checkup-prev": (el) => { collectCheckup(); const o = currentOverlay(); o.answers.prev_change_helped = el.dataset.value; renderOverlay(true); },
+  "checkup-hint": (el) => {
+    collectCheckup();
+    const o = currentOverlay();
+    const i = Number(el.dataset.i);
+    const h = o.recap.hints[i];
+    if (el.dataset.apply && h.kind === "lower_goal") o.plans[h.champion_id] = { ...(o.plans[h.champion_id] || {}), weekly_goal: h.value };
+    o.hintDone[i] = true;
+    renderOverlay(true);
+  },
+  "checkup-commit": async () => {
+    const o = currentOverlay();
+    const champs = store.state.champions.filter((c) => !c.is_vitality);
+    const plans = champs.map((c) => {
+      const p = o.plans[c.id] || {};
+      return { champion_id: c.id, weekly_goal: Number(p.weekly_goal ?? c.weekly_goal), mode: p.mode || (c.is_benched ? "bench" : c.mode) };
+    });
+    const mq = (store.state.open_tasks || []).find((q) => q.id === o.answers.main_quest_id);
+    await post("/api/checkup/submit", {
+      week_start: o.recap.week_start,
+      worked_note: o.answers.worked_note || "", blocked_note: o.answers.blocked_note || "",
+      change_note: o.answers.change_note || "", prev_change_helped: o.answers.prev_change_helped || "",
+      main_quest_id: o.answers.main_quest_id || null, main_quest_title: mq ? mq.title : "",
+      champion_plans: plans, shift: o.answers.shift || store.state.shift, capacity: Number(o.capacity) || store.state.settings.capacity,
+    });
+    closeOverlay();
+    chime("care");
+    toast(t("checkup.reward", { cp: store.rules.care_points.weekly_checkup }));
+  },
+
+  // ── Season stories ───────────────────────────────────────────────────
+  "play-recap": async (el) => {
+    const key = el.dataset.key || store.state.season.key;
+    const data = await get(`/api/season/recap?key=${encodeURIComponent(key)}`);
+    if (store.state.pending_recap) post("/api/season/recap-seen").catch(() => {});
+    openOverlay({ type: "story", kind: "season", title: `${t("season.recap")} · ${key.replace("-S", " · S")}`, cards: data.cards || [], index: 0, returnFocus: el });
+  },
+  "play-wrapped": async (el) => {
+    const year = el.dataset.year || store.state.season.year;
+    const data = await get(`/api/year/wrapped?year=${encodeURIComponent(year)}`);
+    openOverlay({ type: "story", kind: "year", title: t("season.play_wrapped", { year }), cards: data.cards || [], index: 0, returnFocus: el });
+  },
+  "story-next": (el, e) => { if (e && e.target.closest("input, textarea, select, form, a")) return; storyStep(1); },
+  "story-prev": () => storyStep(-1),
+  "roster-choice": async (el) => {
+    const id = el.dataset.id, choice = el.dataset.choice;
+    const body = choice === "retire" ? { id, is_retired: true } : { id, is_benched: choice === "bench" };
+    await post("/api/champions/update", body);
+    renderOverlay(true);
+  },
+
+  // ── Stats, Codex, Settings ───────────────────────────────────────────
+  "set-period": (el) => { store.ui.statsPeriod = el.dataset.period; hooks.reload(); },
+  "toggle-table": (el) => {
+    const id = el.dataset.id;
+    store.ui.tables = store.ui.tables || {};
+    store.ui.tables[id] = !store.ui.tables[id];
+    hooks.rerender();
+  },
+  "toggle-history": () => { store.ui.historyAll = !store.ui.historyAll; hooks.rerender(); },
+  "codex-open": () => { store.ui.codexQuery = ""; },
+  "propose": (el) => openOverlay({ type: "propose", chapter: el.dataset.chapter || "", returnFocus: el }),
+  "toggle-setting": async (el) => {
+    const key = el.dataset.key;
+    const on = el.getAttribute("aria-checked") !== "true";
+    el.setAttribute("aria-checked", String(on));
+    await post("/api/settings", { [key]: on });
+    toast(t("settings.saved"));
+  },
+  "set-shift": async (el) => { await post("/api/settings", { shift: el.dataset.shift }); toast(t("settings.saved")); },
+  "backup-now": async () => { await post("/api/backups/create"); toast(t("settings.backup_done")); await hooks.reload(); },
+  "restore-backup": (el) => {
+    const name = el.dataset.name;
+    confirmBox({
+      title: t("settings.restore"), body: t("settings.restore_confirm", { name }), confirm: t("settings.restore"),
+      onYes: async () => {
+        const res = await post("/api/backups/restore", { file_name: name });
+        closeOverlay();
+        toast(t("settings.restored", { n: res.restored_events ?? 0 }));
+        await hooks.reload();
+      },
+    });
+  },
+  "sync-now": async () => {
+    const res = await post("/api/sync/pull");
+    toast(t("settings.synced", { n: res.new_events_processed ?? 0 }));
+    await hooks.reload();
+  },
+  "copy": async (el) => {
+    const text = el.dataset.copy || $(el.dataset.target)?.textContent || "";
+    try { await navigator.clipboard.writeText(text); toast(t("settings.copied")); } catch { toast(t("common.error"), { error: true }); }
+  },
+  "trello-import": async () => {
+    const res = await post("/api/trello/import", {});
+    const n = res.imported_count ?? 0;
+    toast(n ? t("settings.trello_imported", { n }) : t("settings.trello_none"));
+  },
+};
+
+// ── Checkup helpers ─────────────────────────────────────────────────────
+const STEPS = ["look", "reflect", "plan", "commit"];
+function collectCheckup() {
+  const o = currentOverlay();
+  if (!o || o.type !== "checkup") return;
+  const reflect = $("#checkup-reflect");
+  if (reflect) {
+    for (const k of ["worked_note", "blocked_note", "change_note"]) {
+      const el = reflect.querySelector(`[name="${k}"]`);
+      if (el) o.answers[k] = el.value;
+    }
+  }
+  const plan = $("#checkup-plan");
+  if (plan) {
+    for (const c of store.state.champions.filter((x) => !x.is_vitality)) {
+      const g = plan.querySelector(`[name="goal_${c.id}"]`);
+      const m = plan.querySelector(`[name="mode_${c.id}"]`);
+      o.plans[c.id] = { ...(o.plans[c.id] || {}), weekly_goal: g ? Number(g.value) : c.weekly_goal, mode: m ? m.value : c.mode };
+    }
+    const cap = plan.querySelector('[name="capacity"]');
+    if (cap) o.capacity = cap.value;
+    const mq = plan.querySelector('[name="main_quest_id"]');
+    if (mq) o.answers.main_quest_id = mq.value;
+    const sh = plan.querySelector('[name="shift"]');
+    if (sh) o.answers.shift = sh.value;
+  }
+}
+
+// ── Forms ────────────────────────────────────────────────────────────────
+const clean = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined && !(typeof v === "number" && Number.isNaN(v))));
+
+export const submits = {
+  outcome: async (form, data) => {
+    const o = currentOverlay();
+    const res = await post("/api/matches/finish", {
+      outcome: o.outcome, note: data.note || "", blocker_note: data.blocker_note || "", complete_task: data.complete_task === "1",
+    });
+    if (res && res.victory) openOverlay({ type: "victory", victory: res.victory, final: false });
+    else closeOverlay();
+  },
+  capture: async (form, data) => {
+    const text = (data.text || "").trim();
+    if (!text) return;
+    const res = await post("/api/quick-capture", { text });
+    const c = champById(res.task?.champion_id);
+    closeOverlay();
+    toast(t("capture.added", { name: c ? c.name : "" }));
+  },
+  champion: async (form, data) => {
+    const o = currentOverlay();
+    const body = clean({
+      name: data.name?.trim(), role: data.role, banked_section: data.banked_section,
+      weekly_goal: data.weekly_goal !== undefined ? Number(data.weekly_goal) : undefined,
+      default_duration: data.default_duration !== undefined ? Number(data.default_duration) : undefined,
+      color: data.color, icon: data.icon,
+    });
+    if (!body.name) { toast(t("errors.name_required"), { error: true }); return; }
+    if (o.id) {
+      const c = champById(o.id);
+      if (!c.is_vitality && data.mode) body.mode = data.mode;
+      await post("/api/champions/update", { id: o.id, ...body });
+      closeOverlay();
+      toast(t("champion_form.saved"));
+      await hooks.reload();
+    } else {
+      const res = await post("/api/champions", body);
+      closeOverlay();
+      toast(res.auto_benched ? t("champions.auto_benched", { name: body.name }) : t("champion_form.created", { name: body.name }));
+    }
+  },
+  quest: async (form, data) => {
+    const body = clean({
+      title: data.title?.trim(), champion_id: data.champion_id, due_date: data.due_date || null,
+      size: data.size, physical_action: data.physical_action || "",
+    });
+    if (!body.title) { toast(t("errors.title_required"), { error: true }); return; }
+    if (data.id) {
+      await post("/api/tasks/update", { id: data.id, ...body });
+      toast(t("common.saved"));
+    } else {
+      await post("/api/tasks", { ...body, is_main_quest: data.is_main_quest === "1" });
+      toast(t("quests.added"));
+    }
+    closeOverlay();
+    await hooks.reload();
+  },
+  deadline: async (form, data) => {
+    if (!data.title?.trim() || !data.due_date) { toast(t("errors.fields_required"), { error: true }); return; }
+    await post("/api/deadlines", {
+      title: data.title.trim(), champion_id: data.champion_id, due_date: data.due_date, size: data.size,
+      estimate_matches: Number(data.estimate_matches) || undefined, next_action: data.next_action || "",
+    });
+    closeOverlay();
+    toast(t("deadlines.added"));
+  },
+  node: async (form, data) => {
+    await post("/api/nodes/create", { champion_id: data.champion_id, branch_name: data.branch_name, title: data.title });
+    closeOverlay();
+    await hooks.reload();
+  },
+  propose: async (form, data) => {
+    await post("/api/codex/propose", { what: data.what, why: data.why, chapter_title: data.chapter_title });
+    closeOverlay();
+    toast(t("codex.proposed"));
+    await hooks.reload();
+  },
+  shutdown: async (form, data) => {
+    await post("/api/shutdown", { note: data.note || "" });
+    form.reset();
+    chime("care");
+    toast(t("home.shutdown_done"));
+  },
+  "year-goal": async (form, data) => {
+    await post("/api/settings", { year_goal: (data.year_goal || "").trim() });
+    toast(t("season.goal_saved"));
+  },
+  "trello": async (form, data) => {
+    await post("/api/settings", clean({ trello_api_key: data.trello_api_key, trello_token: data.trello_token, trello_list_id: data.trello_list_id, trello_champion_id: data.trello_champion_id }));
+    toast(t("settings.saved"));
+  },
+};
+
+// Select and text controls that save on change.
+export const changes = {
+  "checkup-plan": () => { collectCheckup(); renderOverlay(true); },
+  "stats-champion": (el) => { store.ui.statsChampion = el.value || null; hooks.reload(); },
+  setting: async (el) => {
+    const key = el.name;
+    let value = el.value;
+    if (el.type === "number") value = String(Math.max(Number(el.min || 1), Math.min(Number(el.max || 999), Number(value) || 0)));
+    await post("/api/settings", { [key]: value });
+    toast(t("settings.saved"));
+  },
+};
+export const inputs = {
+  "checkup-plan": () => { collectCheckup(); renderOverlay(true); },
+  "codex-search": (el) => { store.ui.codexQuery = el.value; hooks.rerender(); },
+};

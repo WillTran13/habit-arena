@@ -1,3 +1,4 @@
+import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
 import unittest
 import tempfile
 import shutil
@@ -70,7 +71,8 @@ class TestEventRebuilder(unittest.TestCase):
         match = conn.execute("SELECT * FROM matches WHERE id = 'm1'").fetchone()
         self.assertIsNotNone(match)
         self.assertEqual(match["outcome"], "shipped")
-        self.assertEqual(match["lp_earned"], 35)
+        # LP comes from the ledger, not from the event: Shipped 35 + first win of the day 5.
+        self.assertEqual(match["lp_earned"], 40)
         self.assertEqual(match["is_win"], 1)
 
         # Also check that Vitality Champion was automatically seeded

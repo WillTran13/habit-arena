@@ -12,9 +12,8 @@ VALID_SECTIONS = ["data", "school", "social", "life"]
 
 
 def get_default_banked_path() -> Path:
-    p = Path(__file__).parent.parent / "data" / "Banked.md"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    return p
+    from core import paths
+    return paths.local_data_dir() / "Banked.md"
 
 
 def append_to_banked_md(

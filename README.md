@@ -3,7 +3,7 @@
 > **A local-first, art deco gamified habit tracker inspired by Strava weekly streaks and League of Legends competitive ranks.**
 
 - **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`
-- **Documentation:** [`DOCUMENTATION.md`](DOCUMENTATION.md) (comprehensive architecture & build guide)
+- **Documentation:** [`DOCUMENTATION.md`](DOCUMENTATION.md) (architecture, build guide, and section 0: what Revision 2 changed)
 - **Specification:** [`SPEC.md`](SPEC.md) (full build specification)
 
 ---
@@ -15,25 +15,22 @@ cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
 ./run.sh
 ```
 
-Then open **`http://localhost:8080`** in your browser.
+The browser opens **`http://localhost:8080`**. The first start after Revision 2 rebuilds the database from your event log; nothing is lost.
 
-To run the terminal / menu bar quick launcher:
 ```bash
-python3 menubar.py
-```
-
-To run all 62 automated unit and integration tests:
-```bash
-python3 -m unittest discover tests
+./run.sh test     # run all 80 automated tests (they never touch your real data)
+./run.sh --lan    # let your iPhone on the same Wi-Fi open the app (NFC tags, browser)
+python3 menubar.py   # terminal quick launcher (start ./run.sh first)
 ```
 
 ---
 
 ## Highlights
 
-- **Anti-Discouragement Core:** No LP loss, weekly streak primacy, 3 automatic shields, neutral copy without guilt words.
-- **70/30 Vitality Split:** Progress balanced with self-care; 60 CP daily cap, overload guard cards, and Balanced Week bonuses.
-- **Option C Arcane Hextech Theme:** Dark deco palette (`#070A11`), Piltover gold (`#C8AA6E`), Hextech cyan glows, and custom SVG crests.
-- **Full Real-Life Integration:** Deadlines with pace lines, Clash crunch mode, Recovery weeks, and Obsidian vault `Banked.md` export.
-- **Multi-Device iCloud Sync:** Append-only event logs (`mac.jsonl` + `iphone.jsonl`), read-only `summary.json`, 4 Apple Shortcuts, and interactive iOS Lock Screen & Widgets simulator.
-- **Zero Dependencies:** Pure Python 3 standard library + vanilla modern HTML5, ES6, and CSS.
+- **Anti-Discouragement Core:** No LP loss, weekly streak primacy (the current week never breaks a streak), 3 automatic shields, neutral copy without guilt words.
+- **One LP ledger:** every LP and CP point is computed from the event log with the rules as they were at that time, so the Mac and the iPhone always agree.
+- **70/30 Vitality Split:** Progress balanced with self-care; 60 CP daily cap, overload card, and Balanced Week bonuses.
+- **Arcane Hextech interface (Revision 2):** dark art deco, Piltover gold, hextech blue for live energy, bundled Cinzel + Inter fonts, works offline, keyboard-first (Space, N, ⌘K, ?), phone-size layout, reduce motion.
+- **Full Real-Life Integration:** Deadlines with pace lines, busy days, Clash crunch mode, Recovery weeks, and Obsidian vault `Banked.md` export.
+- **Multi-Device iCloud Sync:** Append-only event logs (`mac.jsonl` + `iphone.jsonl`), read-only `summary.json`, 4 Apple Shortcuts; the Mac reads new iPhone events on its own.
+- **Zero Dependencies:** Pure Python 3 standard library + plain HTML, JavaScript modules, and CSS.

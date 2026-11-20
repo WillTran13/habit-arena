@@ -4,6 +4,7 @@ Tests multi-device event logging (mac.jsonl and iphone.jsonl),
 offline reconciliation, summary.json generation and export,
 and conflict-free database rebuilds.
 """
+import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
 
 import unittest
 import tempfile

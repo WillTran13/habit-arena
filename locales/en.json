@@ -1,6 +1,6 @@
 {
   "app_name": "Habit Arena",
-  "tagline": "Turn your skills and projects into a game",
+  "tagline": "Your projects and skills, played as a game.",
   "glossary": {
     "champion": {
       "term": "Champion",
@@ -75,144 +75,1257 @@
       "tooltip": "The rulebook"
     }
   },
-  "buttons": {
-    "start_match": "Start match",
-    "finish_match": "Finish match",
-    "abandon_match": "End match",
-    "start_break": "Start recall",
-    "skip_break": "Skip recall",
-    "add_champion": "Create Champion",
-    "save_champion": "Save Champion",
-    "add_task": "Add task",
-    "save_plan": "Save plan",
-    "bench_champion": "Move to bench",
-    "activate_champion": "Activate Champion",
-    "quick_capture": "Capture quest",
-    "open_codex": "Open Codex",
-    "view_stats": "View stats",
+  "nav": {
+    "today": "Today",
+    "champions": "Champions",
+    "deadlines": "Deadlines",
+    "stats": "Stats",
+    "season": "Season",
+    "codex": "Codex",
+    "settings": "Settings",
+    "capture": "Capture",
+    "more": "More"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
     "close": "Close",
-    "continue_flow": "Continue"
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "edit": "Edit",
+    "delete": "Delete",
+    "skip": "Skip",
+    "continue": "Continue",
+    "add": "Add",
+    "start": "Start",
+    "undo": "Undo",
+    "yes": "Yes",
+    "no": "No",
+    "partly": "Partly",
+    "lp": "LP",
+    "cp": "CP",
+    "min": "min",
+    "h": "h",
+    "matches": "matches",
+    "match": "match",
+    "wins": "wins",
+    "win": "win",
+    "weeks": "weeks",
+    "week": "week",
+    "days": "days",
+    "day": "day",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "overdue": "Overdue",
+    "due": "Due {date}",
+    "of": "{a} of {b}",
+    "level": "Level {n}",
+    "loading": "Loading",
+    "none": "None yet",
+    "show_all": "Show all",
+    "hide": "Hide",
+    "help": "What is this?",
+    "saved": "Saved",
+    "offline": "Can't reach the app server. Start it with ./run.sh. Your data is safe.",
+    "error": "Something went wrong. Your progress is saved.",
+    "keyboard": "Keyboard"
+  },
+  "home": {
+    "title": "Today",
+    "date_line": "{weekday}, {date}",
+    "season_week": "Season {n} · {theme} · week {week} of {total}",
+    "main_quest": "Main Quest",
+    "first_step": "First step",
+    "no_first_step": "Write the first physical step, so starting is easy.",
+    "start_match": "Start match",
+    "start_match_prime": "Start match (prime hours)",
+    "up_next": "Up next",
+    "add_quest": "Add quest",
+    "show_all_quests": "All {n} quests",
+    "empty_title": "Start with one Champion.",
+    "empty_body": "A Champion is one project or skill, for example Deep Learning. Each one gets its own rank.",
+    "empty_action": "Create Champion",
+    "no_quests": "No quests yet. Press N to add one, or ⌘K to capture.",
+    "no_main": "No Main Quest this week. Pick one quest that matters most.",
+    "pick_main": "Make Main Quest",
+    "champions": "Champions",
+    "bench": "Bench",
+    "low_decision": "One quest only",
+    "low_decision_on": "Showing 1 quest. Hard days need fewer choices.",
+    "landing_title": "Your first step today",
+    "landing_from": "From last night's shutdown note",
+    "shutdown_title": "Shutdown",
+    "shutdown_prompt": "What is the first step tomorrow?",
+    "shutdown_done": "Shutdown note saved for tomorrow.",
+    "shutdown_action": "Write shutdown note",
+    "year_goal": "This year's goal",
+    "finals": "Finals: {days} days left in Season {n}.",
+    "placements": "Placements: your next {n} wins give double LP.",
+    "prime_now": "Prime hours now, until {end}.",
+    "sleep_window": "Sleep window. Matches still count, but LP rests until tomorrow.",
+    "focus_limit": "{hours} hours today. Matches still count, but LP is done for today. Rest well.",
+    "busy_today": "Busy day. Your goals shrink to fit, and your streak is safe.",
+    "shutdown_cp": "+{cp} CP before {time}."
+  },
+  "board": {
+    "weekly_streak": "Weekly streak",
+    "weekly_streak_value": "{n} weeks",
+    "weekly_streak_one": "1 week",
+    "streak_new": "New streak starts this week. Best: {best} weeks.",
+    "daily_streak": "Daily streak",
+    "daily_value": "{n} days",
+    "daily_new": "New streak starts today. Best: {best} days.",
+    "shields": "Shields",
+    "shields_value": "{n} of {max}",
+    "shields_help": "A shield covers one missed day. You earn one every 7th day with a win.",
+    "balance": "Balance",
+    "balance_value": "{cp}% care",
+    "balance_target": "Target {target}% care. {min}% or more is a Balanced Week.",
+    "balanced": "Balanced Week",
+    "pursuit": "Pursuit {lp} LP",
+    "care": "Care {cp} CP",
+    "focus_today": "Focus today",
+    "focus_value": "{used} of {limit} h",
+    "week_goals": "This week",
+    "level": "Account level {n}",
+    "level_help": "Account level grows with every LP and CP point. {points} points so far.",
+    "streak_best": "Best: {best} weeks",
+    "streak_best_one": "Best: 1 week",
+    "history_label": "Last {n} weeks",
+    "week_tip": "Week of {date}: {status}",
+    "week_met": "goal met",
+    "week_open": "in progress",
+    "week_frozen": "frozen",
+    "week_missed": "missed",
+    "streak_starts": "New streak starts this week."
+  },
+  "vitality": {
+    "title": "Vitality",
+    "subtitle": "Care points today",
+    "today": "{cp} of {cap} CP today",
+    "cap_reached": "60 CP today. Rest is still good for you; points start again tomorrow.",
+    "logged": "+{cp} CP. {action}.",
+    "logged_zero": "Logged. The daily CP cap is reached.",
+    "daily_streak": "{n} days of care in a row",
+    "recovery": "Recovery week: care counts double until {date}.",
+    "log": "Care log"
+  },
+  "care_actions": {
+    "recall_break_finished": "Recall break",
+    "sleep_in_window": "Slept in my window",
+    "workout_or_run": "Workout or run",
+    "planned_rest_day": "Planned rest day",
+    "meal_outside_people": "Meal, outside, or people",
+    "shutdown_note": "Shutdown note",
+    "weekly_checkup": "Weekly Checkup"
+  },
+  "overload": {
+    "title": "Heavy two weeks. Plan a rest day?",
+    "body": "Care was under 15% for 2 weeks. A rest day gives +10 CP and a free shield.",
+    "accept": "Plan rest day",
+    "dismiss": "Not now",
+    "done": "Rest day planned. +1 shield."
+  },
+  "checkup_card": {
+    "ready": "Checkup ready",
+    "ready_body": "5 minutes: look at last week, then plan the next one. +10 CP.",
+    "open": "Start Checkup",
+    "plan_title": "This week's plan",
+    "plan_next": "Next week's plan",
+    "change": "One change",
+    "main": "Main Quest",
+    "goals": "Goals"
+  },
+  "champion_card": {
+    "play": "Play",
+    "this_week": "{wins} of {goal} this week",
+    "goal_met": "Goal met",
+    "frozen": "Frozen for Clash",
+    "normal": "Normal mode",
+    "benched": "On the Bench",
+    "ready_when": "Ready when you are",
+    "lp_to_mark": "{lp} LP to the next mark",
+    "lp_to_next": "{lp} LP to {name}",
+    "master_ready": "Master ready: keep your weekly streak",
+    "mastery": "Mastery {n}",
+    "wins_left": "{n} LP wins left today",
+    "cap_reached": "LP cap reached today. Matches still count.",
+    "no_matches": "No matches yet",
+    "streak": "{n}-week streak",
+    "clash": "Clash",
+    "cp_to_mark": "{cp} CP to the next mark"
+  },
+  "champions": {
+    "title": "Champions",
+    "subtitle": "{active} of {max} active, plus Vitality.",
+    "create": "Create Champion",
+    "bench_title": "Bench",
+    "bench_empty": "No Champions on the Bench.",
+    "retired_title": "Retired",
+    "max_active": "Limit reached: 5 active Champions. Bench one first.",
+    "auto_benched": "5 Champions are active, so {name} starts on the Bench.",
+    "activate": "Activate",
+    "move_bench": "Move to Bench",
+    "retire": "Retire",
+    "retire_confirm": "Retire {name}? It hides from the roster. Its history stays.",
+    "retired": "{name} retired.",
+    "benched": "{name} is on the Bench. It keeps its stats.",
+    "activated": "{name} is active.",
+    "roles": {
+      "School": "School",
+      "Work": "Work",
+      "Health": "Health",
+      "Personal": "Personal"
+    }
+  },
+  "champion_form": {
+    "create_title": "Create Champion",
+    "edit_title": "Edit Champion",
+    "name": "Name",
+    "name_hint": "One project or skill, for example Deep Learning.",
+    "role": "Role",
+    "banked": "Banked.md section",
+    "banked_hint": "Shipped matches add a line to this section.",
+    "goal": "Weekly goal",
+    "goal_hint": "Matches per week. Rest days are part of the plan.",
+    "duration": "Match length",
+    "duration_hint": "Minutes per match.",
+    "color": "Color",
+    "icon": "Icon",
+    "mode": "Mode",
+    "ranked": "Ranked",
+    "normal": "Normal",
+    "mode_hint": "Normal mode has no weekly goal and no streak risk. It still earns LP.",
+    "save": "Save Champion",
+    "create": "Create Champion",
+    "created": "{name} joined the roster.",
+    "saved": "Changes saved.",
+    "sections": {
+      "data": "data",
+      "school": "school",
+      "social": "social",
+      "life": "life"
+    }
+  },
+  "profile": {
+    "rank": "Rank",
+    "season_lp": "{lp} LP this season",
+    "carry": "Started the season at {lp} LP",
+    "best": "Best rank ever: {rank}",
+    "mastery": "Mastery",
+    "mastery_path": "Mastery path",
+    "lifetime": "{h} hours in total",
+    "next_mastery": "{h} hours to Mastery {n}",
+    "weekly": "Weekly goal",
+    "streak_best": "Best: {n} weeks",
+    "tree": "Skill tree",
+    "quests": "Quests",
+    "history": "Match history",
+    "heatmap": "Last 26 weeks",
+    "bars": "Focus hours per week",
+    "blockers": "Blocker log",
+    "blockers_empty": "No blockers yet. Stuck notes collect here.",
+    "seasons": "Seasons",
+    "lp_sources": "Where this season's LP came from",
+    "edit": "Edit",
+    "start": "Start match",
+    "no_history": "No matches yet. Your first match starts the story.",
+    "done_quests": "Done",
+    "open_quests": "Open",
+    "season_cp": "{cp} CP this season",
+    "season_label": "Season {n}, {year}",
+    "current_season": "Current"
+  },
+  "sources": {
+    "match": "Matches",
+    "weekly_goal": "Weekly goal bonus",
+    "balanced_week": "Balanced Week bonus",
+    "node": "Skill tree nodes",
+    "clash_victory": "Clash Victory",
+    "season_carry": "Carry-over",
+    "care": "Care actions"
+  },
+  "outcomes": {
+    "shipped": "Shipped",
+    "progress": "Progress",
+    "stuck": "Stuck",
+    "abandoned": "Under 10 min",
+    "shipped_desc": "Something is finished: a task, a section, a submission.",
+    "progress_desc": "Real work moved forward.",
+    "stuck_desc": "Time spent, but no progress."
+  },
+  "guards": {
+    "daily_cap": "LP cap reached",
+    "focus_limit": "Daily focus limit",
+    "sleep_window": "Sleep window",
+    "abandoned": "Under 10 minutes",
+    "not_counted": "Not counted"
+  },
+  "tree": {
+    "title": "Skill tree",
+    "empty": "Add the first node of your skill tree.",
+    "add_node": "Add node",
+    "add_branch": "New branch",
+    "branch": "Branch",
+    "node_title": "Node",
+    "node_hint": "A sub-skill or a milestone, for example Backpropagation.",
+    "branch_hint": "For example Theory, Assignments, Exam Prep.",
+    "locked": "Locked",
+    "ready": "Ready",
+    "in_progress": "In progress",
+    "done": "Done",
+    "start": "Start",
+    "finish": "Mark done",
+    "reopen": "Reopen",
+    "done_toast": "Node done. +{lp} LP.",
+    "wip": "Only 1 node can be In Progress. Finish {name} first.",
+    "max_branches": "A tree has at most 5 branches."
+  },
+  "quests": {
+    "add_title": "Add quest",
+    "edit_title": "Edit quest",
+    "title": "Quest",
+    "title_hint": "A concrete task, for example Read chapter 4.",
+    "champion": "Champion",
+    "due": "Due date",
+    "size": "Size",
+    "small": "Small (1 match)",
+    "medium": "Medium (2 to 3)",
+    "large": "Large (break it down first)",
+    "first_step": "First physical step",
+    "first_step_hint": "For example: open the notebook and read Q1.",
+    "main": "Main Quest this week",
+    "save": "Save quest",
+    "add": "Add quest",
+    "added": "Quest added.",
+    "done": "Quest done.",
+    "archive": "Archive",
+    "archived": "Quest archived.",
+    "make_main": "Make Main Quest",
+    "main_set": "Main Quest set.",
+    "large_hint": "Large quests work better as 2 or 3 smaller ones.",
+    "start": "Start match on this quest"
+  },
+  "capture": {
+    "title": "Capture",
+    "placeholder": "read ch 4 #DL tomorrow",
+    "hint": "#tag picks a Champion. Dates: today, tomorrow, friday, dec 5, in 3 days. ~s ~m ~l sets size. !main sets the Main Quest.",
+    "goes_to": "Goes to",
+    "due": "Due",
+    "no_due": "No due date",
+    "add": "Add quest",
+    "added": "Added to {name}.",
+    "main": "Main Quest",
+    "unknown_tag": "No Champion matches #{tag}. It goes to {name}."
   },
   "match": {
-    "timer_title": "Match in progress",
-    "focus_prompt": "What are you working on?",
-    "next_physical_action": "Next physical action",
-    "time_remaining": "Time left",
-    "outcome_prompt": "Match done. How did it go?",
-    "outcome_shipped": "Shipped",
-    "outcome_shipped_desc": "Something finished: task, section, or submission (+35 LP)",
-    "outcome_progress": "Progress",
-    "outcome_progress_desc": "Real work moved forward (+20 LP)",
-    "outcome_stuck": "Stuck",
-    "outcome_stuck_desc": "Time spent, but hit a blocker (+10 LP)",
+    "pick_title": "Start match",
+    "pick_champion": "Champion",
+    "energy": "How is your energy?",
+    "energy_low": "Low",
+    "energy_medium": "Medium",
+    "energy_high": "High",
+    "warmup_offer": "Low energy day. A 10-minute warm-up still counts for your daily streak.",
+    "start_warmup": "Start warm-up",
+    "start_full": "Start {min}-minute match",
+    "start": "Start match",
+    "quest": "Quest",
+    "no_quest": "No quest. Free match.",
+    "running": "Match running",
+    "left": "left",
+    "time_up": "Time. How did it go?",
+    "end": "End match",
+    "finish": "Finish now",
+    "next_step": "First step",
+    "pause_note": "The timer uses the clock, so it stays right if your Mac sleeps.",
+    "end_confirm": "End this match? Under 10 minutes it does not count. No penalty.",
+    "ended": "Match ended. Under 10 minutes, so it does not count. No penalty.",
+    "counts": "10 minutes done. This match already counts. Pick an outcome to finish.",
+    "warmup": "Warm-up",
+    "already": "A match is already running.",
+    "focus_on": "Focus mode on",
+    "title_tag": "{time} left · {name}",
+    "resume": "Back to match",
+    "hide": "Hide"
+  },
+  "outcome": {
+    "title": "Match done. How did it go?",
+    "note": "Note",
+    "note_hint": "Optional. One line for Banked.md or your history.",
     "stuck_prompt": "Noted. What blocked you?",
-    "stuck_placeholder": "Describe what got in the way in one sentence...",
-    "abandoned_notice": "Match ended early. Under 10 minutes: no win recorded, no penalty."
+    "stuck_hint": "One line. It goes to your blocker log.",
+    "complete_quest": "Quest is done",
+    "complete_hint": "A finished quest counts as Shipped.",
+    "save": "Save outcome"
   },
   "victory": {
     "title": "Victory",
-    "lp_earned": "+{lp} LP earned",
-    "mark_awarded": "Mark earned!",
-    "promotion": "Promoted to {rank}!",
-    "streak_extended": "{weeks} week streak!",
-    "streak_saved": "Shield used to save your streak",
-    "first_win_bonus": "First win of the day bonus: +5 LP",
-    "placements_bonus": "Placements bonus: 2x LP",
-    "skip": "Continue"
+    "lp": "+{lp} LP",
+    "no_lp": "0 LP",
+    "why_no_lp": {
+      "daily_cap": "3 LP wins today on this Champion. This match still counts for your streak.",
+      "focus_limit": "Daily focus limit reached. This match still counts.",
+      "sleep_window": "Started in the sleep window. This match still counts. Rest well."
+    },
+    "base": "{outcome} win",
+    "first_win": "First win today",
+    "weekly_goal": "Weekly goal met",
+    "placement": "Placement bonus",
+    "shipped_bonus": "includes +{lp} Shipped bonus",
+    "mark": "Mark earned",
+    "marks": "{n} marks earned",
+    "promotion": "Promoted to {rank}",
+    "tier": "New tier: {tier}",
+    "apex": "{tier} reached",
+    "weekly": "{wins} of {goal} this week",
+    "weekly_met": "Weekly goal met: {wins} of {goal}",
+    "streak": "Daily streak: {n} days",
+    "banked": "Added to Banked.md",
+    "continue": "Continue",
+    "not_win": "Under 10 minutes, so this match does not count. No penalty."
   },
-  "champions": {
-    "role_school": "School",
-    "role_work": "Work",
-    "role_health": "Health",
-    "role_personal": "Personal",
-    "empty_state": "Add the first step of your skill tree.",
-    "balance_hint": "Ready when you are",
-    "active_count": "{count}/5 Active Champions",
-    "normal_mode": "Normal Mode (no weekly goal risk)",
-    "ranked_mode": "Ranked Mode",
-    "master_ready_label": "Master ready: keep your weekly streak"
-  },
-  "streaks": {
-    "weekly_streak_label": "{count} week streak",
-    "daily_streak_label": "{count} day streak",
-    "streak_reset": "New streak starts today. Best: {best} weeks.",
-    "shields_available": "{count} shields active"
-  },
-  "guards": {
-    "daily_focus_limit": "4 hours today. Matches still count, but LP is done for today. Rest well.",
-    "sleep_window": "Inside sleep window. Matches still count, but LP is resting.",
-    "daily_cap_reached": "Daily LP cap reached for this Champion (3 wins). Extra matches count for streaks.",
-    "overload_card": "Heavy two weeks. Plan a rest day?"
+  "recall": {
+    "title": "Recall",
+    "body": "A {min}-minute break. Stand up, look far away, drink water. Finishing it gives +{cp} CP.",
+    "start": "Start recall",
+    "long_title": "Long break",
+    "long_body": "{n} matches in a row. Take {min} minutes away from the screen.",
+    "start_long": "Start {min}-minute break",
+    "running": "Break",
+    "done": "Finish break",
+    "finished": "Break done. +{cp} CP.",
+    "skip": "Skip break",
+    "early": "{left} left. Finish the break to earn CP."
   },
   "deadlines": {
-    "pace_ahead": "Ahead of pace",
-    "pace_on_track": "On pace",
-    "pace_behind": "Behind pace",
-    "pace_action": "{count} matches this week keeps you on pace."
+    "title": "Deadlines",
+    "subtitle": "Trello stays the home for deadlines. Here you see the pace.",
+    "add": "Add deadline",
+    "empty": "No deadlines. Add one when a due date comes in.",
+    "form_title": "Add deadline",
+    "name": "Deadline",
+    "name_hint": "For example CS 7643 Assignment 3.",
+    "champion": "Champion",
+    "due": "Due date",
+    "size": "Size in matches",
+    "size_small": "Small (2)",
+    "size_medium": "Medium (6)",
+    "size_large": "Large (12)",
+    "size_custom": "Custom",
+    "estimate": "Matches",
+    "next_action": "Next physical action",
+    "next_hint": "For example: open the notebook and read Q1.",
+    "save": "Add deadline",
+    "added": "Deadline added.",
+    "ahead": "Ahead",
+    "on_pace": "On pace",
+    "behind": "Behind",
+    "done": "Done",
+    "days_left": "{n} days left",
+    "due_today": "Due today",
+    "late": "{n} days late",
+    "progress": "{done} of {total} matches",
+    "warmup": "Warm-up",
+    "start": "Start match",
+    "complete": "Mark delivered",
+    "completed": "Delivered.",
+    "busy_title": "Busy days",
+    "busy_hint": "Long shift, travel, exam, sick, or family. Goals shrink to fit. Streaks stay safe.",
+    "busy_reason": "Reason",
+    "busy_marked": "Busy day marked.",
+    "busy_removed": "Busy day removed.",
+    "busy_reasons": {
+      "shift": "Long shift",
+      "travel": "Travel",
+      "exam": "Exam",
+      "sick": "Sick",
+      "family": "Family"
+    },
+    "capacity": "Capacity check",
+    "capacity_line": "Planned {planned} matches this week. Capacity {capacity}.",
+    "capacity_over": "Planned {planned} matches. Capacity {capacity}. Lower a goal, bench a Champion, or start Clash?",
+    "plan_today": "Plan for today: {n} matches",
+    "plan_done": "Plan: done by {date}",
+    "week_done": "This week's planned matches are done.",
+    "week_one": "1 match this week keeps you on pace.",
+    "week_n": "{n} matches this week keep you on pace."
   },
-  "seasons": {
-    "season_label": "Season {season}: {theme}",
-    "placements_ready": "New season. Placements ready: your first 5 wins give double LP.",
-    "welcome_back": "Welcome back. Placements ready."
+  "clash": {
+    "title": "Clash",
+    "what": "Clash — a short sprint for one deadline",
+    "start": "Start Clash",
+    "suggest": "This deadline is Behind. A Clash can help.",
+    "confirm_title": "Start Clash for {name}?",
+    "confirm_body": "Up to {days} days. Other Champions freeze: no goals, nothing lost. Focus limit rises to {hours} hours. A Recovery week follows.",
+    "active": "Clash: {name}",
+    "active_body": "{days} days left. Other Champions are frozen.",
+    "victory": "Delivered on time",
+    "late": "Delivered late",
+    "victory_toast": "Clash Victory. +{lp} LP. Recovery week starts.",
+    "late_toast": "Clash finished. Nothing lost. Recovery week starts.",
+    "recovery": "Recovery week until {date}: care counts double and goals are 50%.",
+    "cooldown": "A new Clash can start after {date}.",
+    "not_now": "Not now"
+  },
+  "stats": {
+    "title": "Stats",
+    "subtitle": "Compared only with your own past.",
+    "periods": {
+      "week": "Week",
+      "month": "Month",
+      "season": "Season",
+      "year": "Year",
+      "all_time": "All time"
+    },
+    "all_champions": "All Champions",
+    "focus_hours": "Focus hours",
+    "matches_won": "Matches won",
+    "ship_rate": "Ship rate",
+    "prime_rate": "Prime-time hit rate",
+    "balance": "Balance",
+    "lp": "LP earned",
+    "cp": "CP earned",
+    "play_style": "Play style",
+    "weekly_bars": "Focus hours per week, last 12 weeks",
+    "heatmap": "Focus by day",
+    "lp_lines": "LP earned per Champion",
+    "tod": "When you work",
+    "tod_note": "Focus minutes by start hour",
+    "balance_line": "Care share per week",
+    "blockers": "Top blockers",
+    "no_blockers": "No Stuck notes in this period.",
+    "outcomes": "Outcomes",
+    "empty": "No matches in this period yet.",
+    "table": "Show table",
+    "week_of": "Week of {date}",
+    "hours": "{h} h",
+    "minutes": "{m} min",
+    "less": "Less",
+    "more": "More",
+    "recaps": "Saved recaps",
+    "balanced_marker": "Balanced Week line ({min}%)",
+    "weekday": "By weekday",
+    "weekday_note": "Focus minutes by weekday",
+    "weekdays": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday"
+    ],
+    "heatmap_note": "Focus minutes per day",
+    "tile_matches": "{n} matches won",
+    "tile_shipped": "{n} shipped",
+    "tile_prime": "Matches started in prime hours",
+    "lp_lines_note": "Running total this season",
+    "fact_goal_weeks": "weeks with every goal met",
+    "fact_balanced_weeks": "Balanced Weeks",
+    "fact_early": "of matches start before 10:00"
+  },
+  "checkup": {
+    "title": "Weekly Checkup",
+    "steps": {
+      "look": "Look",
+      "reflect": "Reflect",
+      "plan": "Plan",
+      "commit": "Commit"
+    },
+    "look_title": "Week of {date}",
+    "trend_up": "Up from your 4-week average",
+    "trend_down": "Down from your 4-week average",
+    "trend_steady": "Steady",
+    "top_blocker": "Top blocker",
+    "no_blocker": "No blockers reported.",
+    "best_day": "Best day",
+    "quests_done": "Quests done",
+    "goals_met": "Weekly goals met",
+    "q_worked": "What worked this week?",
+    "q_blocked": "What blocked me?",
+    "q_change": "What will I change next week? One change only.",
+    "q_prev": "Last week's change: \"{change}\". Did it help?",
+    "plan_goals": "Goals and modes for next week",
+    "plan_main": "Main Quest for next week",
+    "plan_shift": "Next week's shift",
+    "shift_morning": "Morning shift",
+    "shift_evening": "Evening shift",
+    "mode_bench": "Bench",
+    "hints": "Suggestions",
+    "accept": "Apply",
+    "ignore": "Ignore",
+    "commit_title": "Your plan",
+    "commit": "Commit plan",
+    "reward": "Checkup done. +{cp} CP.",
+    "skip_step": "Skip step",
+    "no_main": "No Main Quest",
+    "capacity": "Capacity {capacity} matches"
+  },
+  "season": {
+    "title": "Season",
+    "current": "Season {n}: {theme}",
+    "dates": "{start} to {end}",
+    "week": "Week {week} of {total}",
+    "days_left": "{n} days left",
+    "unlocks": "Unlock schedule",
+    "unlocks_note": "Calendar unlocks need at least 1 win this season. Nothing changes how LP is earned.",
+    "milestones": "Lifetime milestones",
+    "milestone_hours": "{h} focus hours",
+    "history": "Past seasons",
+    "no_history": "Past seasons appear here after the first season change.",
+    "recap": "Season Recap",
+    "play_recap": "Play recap",
+    "wrapped": "Year Wrapped",
+    "play_wrapped": "Play {year} Wrapped",
+    "ranks": "Ranks this season",
+    "pending": "A new season started. Your Season Recap is ready.",
+    "event_badges": "{n} event badges this season",
+    "collection": "Collection",
+    "locked": "Unlocks {date}",
+    "needs_win": "Needs 1 win this season",
+    "unlocked": "Unlocked",
+    "reset_note": "At the season change, each Champion keeps LP by its activity, and the first 5 wins give double LP.",
+    "items": {
+      "season_theme": "Season theme and crest frame",
+      "timer_ring": "New match timer ring",
+      "mid_season_event": "Mid-season event: node badges for 2 weeks",
+      "victory_animation": "New victory animation",
+      "profile_border": "Profile border and sound pack",
+      "finals": "Finals: season-end countdown on Home",
+      "gem_quartz": "Quartz crest gem",
+      "title_steady": "Title: The Steady",
+      "gem_topaz": "Topaz crest gem",
+      "title_centurion": "Title: Centurion",
+      "gem_sapphire": "Sapphire crest gem",
+      "title_architect": "Title: The Architect"
+    },
+    "themes": {
+      "Dawn": "Dawn — ivory and pale gold",
+      "Zenith": "Zenith — emerald and bright gold",
+      "Dusk": "Dusk — navy and copper"
+    },
+    "story_next": "Next",
+    "story_prev": "Back",
+    "story_close": "Close",
+    "story_hint": "Press → for the next card.",
+    "goal_placeholder": "One goal for next year",
+    "goal_save": "Save goal",
+    "goal_saved": "Goal saved. It shows on Home all January.",
+    "roster_question": "Keep, bench, or retire each Champion for next season?",
+    "keep": "Keep",
+    "bench": "Bench",
+    "retire": "Retire",
+    "week_short": "Week {n}",
+    "event_badges_one": "1 event badge this season"
+  },
+  "codex": {
+    "title": "Codex",
+    "subtitle": "Every rule, with live numbers from config/rules.json.",
+    "search": "Search the rules",
+    "no_results": "No rule matches \"{q}\".",
+    "in_one_line": "In one line",
+    "how": "How it works",
+    "numbers": "Numbers",
+    "example": "Example",
+    "related": "Related",
+    "propose": "Propose change",
+    "propose_title": "Propose a change",
+    "what": "What should change?",
+    "why": "Why?",
+    "send": "Add to Changelog",
+    "proposed": "Added to the Changelog.",
+    "changelog_empty": "No changes yet.",
+    "entries": "Entries",
+    "chapters": [
+      {
+        "id": "quick-start",
+        "title": "Quick Start",
+        "one_line": "Pick a Champion, play a {match_default}-minute match, tap how it went, and watch your rank climb.",
+        "how_it_works": [
+          "Create a Champion for one project or skill, for example Deep Learning.",
+          "Press Start match (or Space). The default match is {match_default} minutes.",
+          "Work until the ring closes. A match of {min_win} minutes or more is a win.",
+          "Tap one outcome: Shipped, Progress, or Stuck.",
+          "Your LP counts up, marks fill, and your weekly streak grows. Take the {recall}-minute Recall break."
+        ],
+        "numbers": [
+          {
+            "item": "Default match",
+            "value": "{match_default} minutes"
+          },
+          {
+            "item": "Shortest win",
+            "value": "{min_win} minutes"
+          },
+          {
+            "item": "Recall break",
+            "value": "{recall} minutes"
+          }
+        ],
+        "example": "Start a match on Deep Learning, finish question 1, tap Shipped: +{lp_shipped} LP, +{first_win} LP for the first win today.",
+        "related": [
+          "matches-breaks",
+          "lp-scoring",
+          "ranks-marks"
+        ]
+      },
+      {
+        "id": "matches-breaks",
+        "title": "Matches, Breaks, and Outcomes",
+        "one_line": "Every match ends with one honest tap. Rest is part of the plan and earns points too.",
+        "how_it_works": [
+          "Under {min_win} minutes, a match is abandoned: no win, no penalty.",
+          "{min_win} minutes or more is a win, even if you end it early.",
+          "Shipped means something is finished. It gives {lp_shipped} LP and adds a line to Banked.md.",
+          "Progress means real work moved forward. It gives {lp_progress} LP.",
+          "Stuck means time spent with no progress. It gives {lp_stuck} LP and asks what blocked you. Stuck still counts for streaks.",
+          "After a match, a {recall}-minute Recall break gives +{cp_recall} CP. After {long_break_after} matches in a row, take a {long_break}-minute break.",
+          "On a low-energy day, a {warmup}-minute warm-up match still counts for the daily streak."
+        ],
+        "numbers": [
+          {
+            "item": "Shipped",
+            "value": "{lp_shipped} LP"
+          },
+          {
+            "item": "Progress",
+            "value": "{lp_progress} LP"
+          },
+          {
+            "item": "Stuck",
+            "value": "{lp_stuck} LP"
+          },
+          {
+            "item": "Recall break",
+            "value": "+{cp_recall} CP"
+          },
+          {
+            "item": "Warm-up match",
+            "value": "{warmup} minutes"
+          }
+        ],
+        "example": "A reading match hits a wall. Tap Stuck, write \"unclear next step\". You get {lp_stuck} LP and keep your streak.",
+        "related": [
+          "lp-scoring",
+          "vitality-balance"
+        ]
+      },
+      {
+        "id": "lp-scoring",
+        "title": "LP and Scoring",
+        "one_line": "LP measures progress. LP never goes down during a season.",
+        "how_it_works": [
+          "The outcome sets the base: Shipped {lp_shipped}, Progress {lp_progress}, Stuck {lp_stuck}.",
+          "The first win of the day on each Champion adds +{first_win} LP.",
+          "Meeting a weekly goal adds +{weekly_goal_bonus} LP to that Champion.",
+          "A Balanced Week adds +{balanced_bonus} LP to every Champion that met its goal, when the week ends.",
+          "Finishing a skill tree node adds +{node_bonus} LP, once per node. A Clash Victory adds +{clash_bonus} LP.",
+          "Only the first {daily_cap} wins per Champion per day earn LP.",
+          "After {focus_limit} hours of matches in a day ({focus_limit_clash} hours in Clash), or for a match that starts less than {bedtime_guard} hour before bedtime, LP rests. These matches still count for streaks, pace, and stats.",
+          "The Mac computes every point from the event log, so the iPhone and the Mac always agree."
+        ],
+        "numbers": [
+          {
+            "item": "First win of the day",
+            "value": "+{first_win} LP"
+          },
+          {
+            "item": "Weekly goal met",
+            "value": "+{weekly_goal_bonus} LP"
+          },
+          {
+            "item": "Balanced Week",
+            "value": "+{balanced_bonus} LP"
+          },
+          {
+            "item": "Skill tree node",
+            "value": "+{node_bonus} LP"
+          },
+          {
+            "item": "Clash Victory",
+            "value": "+{clash_bonus} LP"
+          },
+          {
+            "item": "LP wins per Champion per day",
+            "value": "{daily_cap}"
+          },
+          {
+            "item": "Daily focus limit",
+            "value": "{focus_limit} h ({focus_limit_clash} h in Clash)"
+          }
+        ],
+        "example": "4 wins this week on a goal of 4: the 4th win adds +{weekly_goal_bonus} LP on top of its own LP.",
+        "related": [
+          "ranks-marks",
+          "streaks-shields"
+        ]
+      },
+      {
+        "id": "ranks-marks",
+        "title": "Ranks and Marks",
+        "one_line": "Ten tiers from Iron to Challenger. Each division has 4 marks you fill to climb.",
+        "how_it_works": [
+          "Iron to Diamond each have 4 divisions: IV, III, II, I.",
+          "Each division has 4 marks. A mark is one quarter of the division.",
+          "When the 4th mark fills, you move up one division. Marks never disappear.",
+          "Master, Grandmaster, and Challenger show LP instead of marks.",
+          "Master and higher also need a weekly streak of {apex_streak} weeks. Until then the rank shows Diamond I, Master ready.",
+          "Early tiers come fast. Higher tiers need a bigger LP gap."
+        ],
+        "numbers": [
+          {
+            "item": "Iron",
+            "value": "{t_iron} LP"
+          },
+          {
+            "item": "Bronze",
+            "value": "{t_bronze} LP"
+          },
+          {
+            "item": "Silver",
+            "value": "{t_silver} LP"
+          },
+          {
+            "item": "Gold",
+            "value": "{t_gold} LP"
+          },
+          {
+            "item": "Platinum",
+            "value": "{t_platinum} LP"
+          },
+          {
+            "item": "Emerald",
+            "value": "{t_emerald} LP"
+          },
+          {
+            "item": "Diamond",
+            "value": "{t_diamond} LP"
+          },
+          {
+            "item": "Master",
+            "value": "{t_master} LP"
+          },
+          {
+            "item": "Grandmaster",
+            "value": "{t_grandmaster} LP"
+          },
+          {
+            "item": "Challenger",
+            "value": "{t_challenger} LP"
+          }
+        ],
+        "example": "At {t_gold} LP a Champion enters Gold IV with 0 of 4 marks.",
+        "related": [
+          "lp-scoring",
+          "seasons-resets"
+        ]
+      },
+      {
+        "id": "streaks-shields",
+        "title": "Streaks and Shields",
+        "one_line": "The weekly streak is the main streak. Shields forgive missed days.",
+        "how_it_works": [
+          "Weekly streak: weeks in a row you met the weekly goal. The current week never breaks it before it ends.",
+          "Daily streak: days in a row with at least one win.",
+          "Every {wins_per_shield}th day with a win earns 1 shield. You can hold {max_shields}.",
+          "A shield covers one missed day by itself.",
+          "A Busy day keeps the streak and never uses a shield.",
+          "When a streak ends, the app shows your best streak next to it. Never only a zero.",
+          "A day starts at {day_start}. A week starts Monday {day_start}."
+        ],
+        "numbers": [
+          {
+            "item": "Days with a win per shield",
+            "value": "{wins_per_shield}"
+          },
+          {
+            "item": "Most shields",
+            "value": "{max_shields}"
+          },
+          {
+            "item": "Day starts",
+            "value": "{day_start}"
+          },
+          {
+            "item": "Week starts",
+            "value": "Monday {day_start}"
+          }
+        ],
+        "example": "You hold 1 shield and miss Tuesday. The shield covers it, and Wednesday's win continues the streak.",
+        "related": [
+          "deadlines-busy-clash",
+          "quick-start"
+        ]
+      },
+      {
+        "id": "seasons-resets",
+        "title": "Seasons, Resets, Recaps, and Unlocks",
+        "one_line": "Three seasons a year keep the climb fresh. Mastery and history never reset.",
+        "how_it_works": [
+          "Season 1 ({s1_theme}): {s1_dates}. Season 2 ({s2_theme}): {s2_dates}. Season 3 ({s3_theme}): {s3_dates}.",
+          "At {day_start} on the first day of a season, each Champion resets by its activity in the last 8 weeks.",
+          "Active ({active_min_weeks} or more weeks met): {active_pct}% of final LP, at most {active_max} LP. Light (1 to 3 weeks): {light_pct}%. Inactive: 0 LP.",
+          "On January 1 the result is also capped at {yearly_pct}% of final LP or {yearly_max} LP, whichever is lower.",
+          "After a reset, your first {placements} wins give {placements_mult}x LP (placements).",
+          "A benched Champion keeps its rank for 1 season change.",
+          "Each season unlocks a theme, a timer ring, an event, a victory animation, and a border on a fixed schedule. Lifetime hours unlock gems and titles at {milestones}."
+        ],
+        "numbers": [
+          {
+            "item": "Active carry-over",
+            "value": "{active_pct}% (max {active_max} LP)"
+          },
+          {
+            "item": "Light carry-over",
+            "value": "{light_pct}%"
+          },
+          {
+            "item": "Placement wins",
+            "value": "{placements} at {placements_mult}x"
+          },
+          {
+            "item": "Yearly cap",
+            "value": "{yearly_max} LP"
+          }
+        ],
+        "example": "A Champion ends the season at 3400 LP with 6 weeks met: the new season starts at {active_max} LP or less, with {placements} placement wins.",
+        "related": [
+          "ranks-marks",
+          "weekly-checkup"
+        ]
+      },
+      {
+        "id": "champions-trees-quests",
+        "title": "Champions, Skill Trees, and Quests",
+        "one_line": "Up to {max_active} active Champions, each with a skill tree of tasks.",
+        "how_it_works": [
+          "Each Champion has a Role (School, Work, Health, Personal) and a Banked.md section.",
+          "Up to {max_active} Champions can be active, not counting Vitality. Others wait on the Bench and lose nothing.",
+          "A skill tree has {min_branches} to {max_branches} branches. Each branch is a row of nodes. A node unlocks when the one before it is done.",
+          "Only one node can be In Progress at a time (WIP limit of 1).",
+          "Quests are tasks. Today shows the Main Quest first, then up to 3 more.",
+          "Ranked mode has a weekly goal. Normal mode has no goal and no streak risk, and still earns LP.",
+          "A Champion with no match for {inactive_days} days dims a little and says \"Ready when you are\"."
+        ],
+        "numbers": [
+          {
+            "item": "Active Champions",
+            "value": "{max_active}"
+          },
+          {
+            "item": "Branches per tree",
+            "value": "{min_branches} to {max_branches}"
+          },
+          {
+            "item": "In Progress at once",
+            "value": "1"
+          },
+          {
+            "item": "Node bonus",
+            "value": "+{node_bonus} LP"
+          }
+        ],
+        "example": "During exam weeks, keep Deep Learning and Work active and move Reading to the Bench.",
+        "related": [
+          "quick-start",
+          "deadlines-busy-clash"
+        ]
+      },
+      {
+        "id": "vitality-balance",
+        "title": "Vitality and Balance",
+        "one_line": "Aim for about 70% pursuit and 30% self-care. Self-care earns points too.",
+        "how_it_works": [
+          "Vitality is a fixed Champion. It earns Care points (CP) and uses the same ranks and seasons.",
+          "Care actions: Recall break +{cp_recall}, sleep in your window +{cp_sleep}, workout or run +{cp_workout}, planned rest day +{cp_rest}, meal away from the desk, time outside, or time with people +{cp_meal}, shutdown note before bedtime +{cp_shutdown}.",
+          "You can earn up to {max_cp} CP a day. The Weekly Checkup adds +{cp_checkup} CP outside this cap.",
+          "The Balance meter shows this week's split. {balanced_min}% CP or more is a Balanced Week.",
+          "If CP stays under {overload_cp}% for {overload_weeks} weeks, Home asks: \"Heavy two weeks. Plan a rest day?\" Yes gives a free shield.",
+          "Low CP never removes LP. The guards only pause new LP."
+        ],
+        "numbers": [
+          {
+            "item": "Target CP share",
+            "value": "{target_cp}%"
+          },
+          {
+            "item": "Balanced Week",
+            "value": "{balanced_min}% CP or more"
+          },
+          {
+            "item": "Daily CP cap",
+            "value": "{max_cp} CP"
+          },
+          {
+            "item": "Workout or run",
+            "value": "+{cp_workout} CP"
+          }
+        ],
+        "example": "200 LP of matches and 70 CP of care this week: 26% CP, a Balanced Week, so each Champion that met its goal gets +{balanced_bonus} LP.",
+        "related": [
+          "matches-breaks",
+          "lp-scoring"
+        ]
+      },
+      {
+        "id": "deadlines-busy-clash",
+        "title": "Deadlines, Busy Days, and Clash",
+        "one_line": "Deadlines get a pace line and a short sprint mode. They never lower a rank.",
+        "how_it_works": [
+          "Add a deadline with its size in matches: small {size_small}, medium {size_medium}, large {size_large}, or your own number.",
+          "The plan spreads the matches until the due date and keeps {buffer_days} buffer day at the end. The card shows Ahead, On pace, or Behind.",
+          "Mark Busy days (long shift, travel, exam, sick, family). Weekly goals shrink: goal × free days ÷ 7, rounded up.",
+          "Clash is a sprint of up to {clash_days} days for one deadline that is {clash_trigger} days away or less.",
+          "In Clash, other Champions freeze (no goal, nothing lost) and the focus limit rises to {focus_limit_clash} hours.",
+          "On time or early: Clash Victory and +{clash_bonus} LP. Late: no badge, nothing lost.",
+          "A Recovery week always follows: CP counts {recovery_cp}x and goals are {recovery_goal}%. A new Clash can start {clash_cooldown} days after it ends."
+        ],
+        "numbers": [
+          {
+            "item": "Buffer days",
+            "value": "{buffer_days}"
+          },
+          {
+            "item": "Clash length",
+            "value": "up to {clash_days} days"
+          },
+          {
+            "item": "Clash Victory",
+            "value": "+{clash_bonus} LP"
+          },
+          {
+            "item": "Recovery week CP",
+            "value": "{recovery_cp}x"
+          },
+          {
+            "item": "Recovery week goals",
+            "value": "{recovery_goal}%"
+          }
+        ],
+        "example": "Assignment 3 is due in 10 days and the pace bar says Behind. Start Clash, sprint, deliver on time: +{clash_bonus} LP.",
+        "related": [
+          "streaks-shields",
+          "seasons-resets"
+        ]
+      },
+      {
+        "id": "weekly-checkup",
+        "title": "Weekly Checkup",
+        "one_line": "A 5-minute review that turns last week's numbers into next week's plan.",
+        "how_it_works": [
+          "It opens {checkup_window}. A gold badge on Home shows it is ready.",
+          "Look: last week's focus hours, wins, Ship rate, Balance, and goals met, with 4 weeks of bars.",
+          "Reflect: what worked, what blocked you, and one change for next week.",
+          "Plan: each Champion's goal and mode, the Main Quest, and next week's shift. The app warns when the plan is over capacity.",
+          "Commit: a card with the plan stays pinned on Home all week.",
+          "Finishing gives +{cp_checkup} CP. Every step can be skipped, and skipping never breaks a streak."
+        ],
+        "numbers": [
+          {
+            "item": "Open",
+            "value": "{checkup_window}"
+          },
+          {
+            "item": "Reward",
+            "value": "+{cp_checkup} CP"
+          },
+          {
+            "item": "Main Quest",
+            "value": "1 per week"
+          }
+        ],
+        "example": "Sunday evening: the recap shows most Shipped matches started before noon. Your one change: start the main match at 08:00.",
+        "related": [
+          "quick-start",
+          "vitality-balance"
+        ]
+      },
+      {
+        "id": "changelog",
+        "title": "Changelog",
+        "one_line": "Every rule you added or changed, newest first, with the date.",
+        "how_it_works": [
+          "Use Propose change on any chapter: write what should change and why.",
+          "Each proposal is saved here with the date.",
+          "The builder then changes config/rules.json, and every chapter updates by itself.",
+          "Current rank scale: {tier_scale}x the spec table, set by the season curve check."
+        ],
+        "numbers": [
+          {
+            "item": "Rules file",
+            "value": "config/rules.json"
+          },
+          {
+            "item": "Text file",
+            "value": "locales/en.json"
+          }
+        ],
+        "example": "Proposed: \"Lower the Reading goal to 3.\" Why: \"Exam month.\"",
+        "related": [
+          "quick-start"
+        ]
+      }
+    ],
+    "changelog": "Changelog",
+    "changelog_lead": "Every rule change, with the reason."
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Everything stays on this Mac, unless you turn on a link.",
+    "schedule": "Schedule",
+    "shift": "This week's shift",
+    "shift_hint": "Prime hours and bedtime follow the shift.",
+    "morning": "Morning shift (about 10:00 to 18:00)",
+    "evening": "Evening shift (about 15:00 to 23:30)",
+    "prime": "Prime hours",
+    "prime_hint": "Your best focus hours outside work. The Start button glows during them.",
+    "prime_morning": "On morning shifts",
+    "prime_evening": "On evening shifts",
+    "bedtime": "Bedtime",
+    "bedtime_hint": "Matches that start less than 1 hour before bedtime earn 0 LP. They still count.",
+    "from": "From",
+    "to": "to",
+    "capacity": "Weekly capacity",
+    "capacity_hint": "Matches you can do in a normal week. The Checkup warns when a plan is bigger.",
+    "focus": "Today view",
+    "low_decision": "Show only 1 quest",
+    "low_decision_hint": "For hard days: fewer choices.",
+    "experience": "Sound and motion",
+    "sound": "Quiet sounds",
+    "sound_hint": "Short chimes for wins and promotions. Off by default.",
+    "reduce_motion": "Reduce motion",
+    "reduce_motion_hint": "Also follows your Mac setting.",
+    "macos_focus": "Focus during matches",
+    "macos_focus_hint": "Runs the Shortcuts \"Habit Arena Focus On\" and \"Habit Arena Focus Off\". Create them once in the Shortcuts app.",
+    "links": "Links",
+    "obsidian": "Obsidian vault folder",
+    "obsidian_hint": "Banked.md and Checkup notes go here. Empty = the app's data folder.",
+    "icloud": "iCloud folder",
+    "icloud_hint": "Empty = iCloud Drive/HabitArena.",
+    "trello": "Trello",
+    "trello_key": "API key",
+    "trello_token": "Token",
+    "trello_list": "In Progress list id",
+    "trello_champion": "Champion for imported cards",
+    "trello_import": "Import cards",
+    "trello_imported": "{n} cards imported.",
+    "trello_none": "No new cards.",
+    "notifications": "Notifications",
+    "notifications_hint": "Off. The app never sends alerts.",
+    "data": "Data",
+    "backup_now": "Back up now",
+    "backup_done": "Backup saved.",
+    "backups": "Backups",
+    "backups_hint": "A backup runs every week. The newest 12 stay.",
+    "restore": "Restore",
+    "restore_confirm": "Restore {name}? A backup of your current data is made first.",
+    "restored": "Restored {n} events.",
+    "saved": "Saved.",
+    "iphone": "iPhone",
+    "iphone_hint": "The iPhone logs matches and care through Apple Shortcuts. The Mac computes every point.",
+    "sync_now": "Sync now",
+    "synced": "Synced. {n} new events.",
+    "last_sync": "Last sync: {time}",
+    "never": "Never",
+    "devices": "Devices",
+    "shortcuts": "Shortcuts to build",
+    "shortcut_steps": "Steps",
+    "event_line": "Line it writes",
+    "copy": "Copy",
+    "copied": "Copied.",
+    "summary": "summary.json for widgets",
+    "nfc": "NFC desk tag",
+    "nfc_hint": "Make a Shortcut that opens this address. It starts a match on that Champion.",
+    "timezone": "Day starts at {h}:00 local time.",
+    "version": "Habit Arena 2.0 · local-first",
+    "trello_hint": "Imports cards from your In Progress list as quests.",
+    "trello_saved": "Saved. Leave empty to keep it."
+  },
+  "keys": {
+    "title": "Keyboard",
+    "space": "Start match",
+    "n": "Add quest",
+    "k": "Capture",
+    "q": "Codex",
+    "digits": "Start match on Champion 1 to 5",
+    "esc": "Close",
+    "arrows": "Next and previous recap card",
+    "g": "Go to: T Today, C Champions, D Deadlines, S Stats"
   },
   "errors": {
     "sync_failed": "Can't reach iCloud. Your data is safe on this Mac. We'll sync later.",
     "max_active": "Limit reached: 5 active Champions. Bench one first.",
-    "generic": "Something went wrong. Your progress is saved."
+    "generic": "Something went wrong. Your progress is saved.",
+    "name_required": "Give the Champion a name.",
+    "title_required": "Give it a title.",
+    "fields_required": "Fill in the title and the due date.",
+    "match_running": "A match is already running.",
+    "champion_required": "Pick a Champion first.",
+    "counts_as_win": "This match already counts. Pick an outcome to finish it.",
+    "no_match": "No match is running.",
+    "max_branches": "A tree has at most 5 branches.",
+    "wip_limit": "Only 1 node can be In Progress. Finish that one first.",
+    "not_found": "Not found.",
+    "clash_error": "A Clash can not start now.",
+    "empty": "Write something first.",
+    "offline": "Can't reach the app server. Start it with ./run.sh. Your data is safe."
   },
-  "energy_check": {
-    "prompt": "How is your energy right now?",
-    "high": "High energy",
-    "medium": "Medium energy",
-    "low": "Low energy (10m warm-up)",
-    "warmup_offer": "Low energy day. A 10-minute warm-up match still counts toward your streak."
+  "recaps": {
+    "season_1_title": "Season Summary",
+    "season_1_sub": "{matches} matches won in Season {n}: {theme}",
+    "season_2_title": "Top Champion",
+    "season_2_sub": "{hours} hours on {name}",
+    "season_3_title": "Final Ranks",
+    "season_3_sub": "Your final rank for each Champion",
+    "season_4_title": "Best Week & Streak",
+    "season_4_sub": "Best week: {week}. Longest weekly streak: {streak} weeks.",
+    "season_5_title": "Skill Tree Progress",
+    "season_5_sub": "{quests} quests done",
+    "season_6_title": "Vitality & Self-Care",
+    "season_6_sub": "{balanced} Balanced Weeks, {rest} rest days",
+    "season_7_title": "Best Working Hours",
+    "season_7_sub": "Your most focused 2 hours",
+    "season_8_title": "Play Style & Roster Plan",
+    "season_8_sub": "Keep, bench, or retire each Champion for next season?",
+    "year_1_title": "A Year of Focus",
+    "year_1_sub": "= {books} books' worth of reading time",
+    "year_2_title": "Weeks Active",
+    "year_2_sub": "Weeks with at least one win",
+    "year_3_title": "Top Champions",
+    "year_4_title": "Rank Journey",
+    "year_4_sub": "Final rank in Seasons 1, 2, and 3",
+    "year_5_title": "Peak Moment",
+    "year_5_sub": "{name}, Season {season}",
+    "year_6_title": "Longest Streaks",
+    "year_6_sub": "Longest daily streak: {days} days",
+    "year_7_title": "Busiest & Quietest Months",
+    "year_7_sub": "Quietest month: {month}",
+    "year_8_title": "Best Time",
+    "year_8_sub": "Best weekday: {day}",
+    "year_9_title": "Vitality Year",
+    "year_9_sub": "{runs} runs, {rest} rest days, {balanced} Balanced Weeks",
+    "year_10_title": "Banked in Obsidian",
+    "year_11_title": "Year Play Style",
+    "year_11_sub": "Your play style this year",
+    "year_12_title": "One Goal for Next Year",
+    "year_12_stat": "Your goal",
+    "year_12_sub": "Write one line. It shows on Home all January.",
+    "none": "No matches yet"
   },
-  "tree": {
-    "title": "Skill Tree",
-    "node_locked": "Locked",
-    "node_ready": "Ready",
-    "node_in_progress": "In Progress",
-    "node_done": "Done",
-    "node_bonus": "Node complete: +40 LP bonus!",
-    "wip_limit_alert": "WIP limit: only 1 quest can be In Progress at a time."
+  "play_styles": {
+    "The Marathoner": "Weekly goal met in 80% of weeks or more.",
+    "The Balanced Monk": "A Balanced Week in 60% of weeks or more.",
+    "The Early Riser": "Half of your matches start before 10:00.",
+    "The Night Owl": "Half of your matches start after 20:00.",
+    "The Specialist": "One Champion has 60% of your hours.",
+    "The Explorer": "4 Champions each have 10% of your hours.",
+    "The Sprinter": "Your work comes in strong bursts."
   },
-  "shutdown": {
-    "prompt": "What is the first step tomorrow?",
-    "saved_notice": "Shutdown step saved. +5 Care Points awarded!",
-    "landing_strip_label": "First step today"
-  },
-  "quick_capture": {
-    "placeholder": "Add task... e.g. read ch 4 #DL tomorrow",
-    "shortcut_hint": "Cmd+K to quick capture"
-  },
-  "checkup": {
-    "ready_badge": "Checkup ready",
-    "title": "Weekly Checkup",
-    "step_look": "Look",
-    "step_reflect": "Reflect",
-    "step_plan": "Plan",
-    "step_commit": "Commit",
-    "q_worked": "What worked this week?",
-    "q_blocked": "What blocked me?",
-    "q_change": "What will I change next week?",
-    "q_prev_change": "Did last week's change help?",
-    "prev_helped_yes": "Yes",
-    "prev_helped_partly": "Partly",
-    "prev_helped_no": "No",
-    "reward_notice": "Checkup complete: +10 Care Points awarded!"
-  },
-  "stats": {
-    "time_filter_week": "Week",
-    "time_filter_month": "Month",
-    "time_filter_season": "Season",
-    "time_filter_year": "Year",
-    "time_filter_all": "All time",
-    "focus_hours": "Focus hours",
-    "matches_won": "Matches won",
-    "ship_rate": "Ship rate",
-    "goals_met": "Weekly goals met",
-    "balance": "Balance",
-    "top_blocker": "Top blocker",
-    "play_style": "Play style"
+  "toasts": {
+    "care": "+{cp} CP. {action}.",
+    "match_started": "Match started. {min} minutes.",
+    "undo": "Undo"
   }
 }
