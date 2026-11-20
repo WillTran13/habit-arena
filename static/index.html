@@ -2,8 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Habit Arena">
   <title>Habit Arena — Arcane Hextech</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -51,6 +57,10 @@
             </button>
             <button onclick="openSeasonModal()" class="text-gray-400 hover:text-gold transition flex items-center gap-1.5">
               <span>Seasons</span>
+            </button>
+            <button onclick="openSyncModal()" class="text-gray-400 hover:text-gold transition flex items-center gap-1.5" title="iPhone & iCloud Sync (Section 4n)">
+              <span>📱 Sync</span>
+              <span id="nav-sync-indicator" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
             </button>
             <button onclick="openSettingsModal()" class="text-gray-400 hover:text-gold transition flex items-center gap-1.5">
               <span>Settings</span>
@@ -1244,6 +1254,29 @@
             </div>
           </div>
 
+          <!-- Trello Integration (Section 4g #3 & Section 4q) -->
+          <div class="card-hextech p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="font-serif text-xs font-bold uppercase text-gold tracking-wider">Trello Integration</span>
+                <p class="text-xs text-gray-300">Import cards from Trello "In Progress" list as quests. Trello stays the home for deadlines.</p>
+              </div>
+              <button onclick="importTrelloCardsFromSettings()" class="btn-hextech-gold px-3 py-1.5 text-xs flex items-center gap-1">
+                <span>📋</span>
+                <span>Import In Progress</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input type="text" id="setting-trello-key" class="bg-black/60 border border-gold/30 text-white text-xs p-2 rounded" placeholder="API Key">
+              <input type="password" id="setting-trello-token" class="bg-black/60 border border-gold/30 text-white text-xs p-2 rounded" placeholder="Token">
+              <input type="text" id="setting-trello-list" class="bg-black/60 border border-gold/30 text-white text-xs p-2 rounded" placeholder="In Progress List ID">
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-gray-400">
+              <span>Zero dependencies &bull; Works fully offline when unconfigured</span>
+              <button onclick="saveTrelloSettings()" class="text-gold hover:underline">Save Credentials</button>
+            </div>
+          </div>
+
           <!-- Backup Manager -->
           <div class="card-hextech p-4 flex flex-col gap-3">
             <div class="flex items-center justify-between">
@@ -1257,6 +1290,230 @@
               </button>
             </div>
             <div id="settings-backups-list" class="flex flex-col gap-1.5 pt-1"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: iPhone & iCloud Sync Center (Section 4n Phase A & B) -->
+  <div id="modal-sync" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="card-hextech max-w-5xl w-full max-h-[92vh] flex flex-col border-gold shadow-[0_0_50px_rgba(200,170,110,0.25)]">
+      <!-- Modal Header -->
+      <div class="p-5 border-b border-gold/30 flex items-center justify-between bg-black/40">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded border border-gold flex items-center justify-center bg-gold/10 text-gold text-xl">📱</div>
+          <div>
+            <h2 class="font-serif text-lg font-bold text-gold uppercase tracking-wider">iPhone & iCloud Sync Center</h2>
+            <p class="text-xs text-muted-gold">Section 4n Phase A (Shortcuts) & Phase B (Lock Screen Widgets & summary.json)</p>
+          </div>
+        </div>
+        <button onclick="closeSyncModal()" class="text-gray-400 hover:text-white text-xl px-2">&times;</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto flex-1 flex flex-col lg:flex-row gap-6">
+        <!-- Left: iCloud Status & The 4 Shortcuts -->
+        <div class="flex-1 flex flex-col gap-5">
+          <!-- iCloud Drive Card -->
+          <div class="card-hextech p-4 border-cyan-500/30 bg-cyan-950/15 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span class="font-serif text-xs font-bold uppercase text-cyan-300 tracking-wider">iCloud Drive Event Sourcing</span>
+              </div>
+              <span id="sync-last-timestamp" class="text-[10px] text-gray-400 font-mono">Last sync: Just now</span>
+            </div>
+            <p class="text-xs text-gray-300">
+              Each device appends events only to its own file (<code class="text-gold">mac.jsonl</code>, <code class="text-cyan-300">iphone.jsonl</code>). No accounts, no cloud server, and zero file conflicts.
+            </p>
+            <div class="flex flex-col sm:flex-row items-center gap-2 pt-1">
+              <input type="text" id="sync-folder-path" class="w-full bg-black/60 border border-gold/25 text-white text-xs p-2 rounded font-mono text-[11px]" placeholder="~/Library/Mobile Documents/com~apple~CloudDocs/HabitArena">
+              <button onclick="syncWithICloudNow()" class="btn-hextech-gold px-4 py-2 text-xs shrink-0 flex items-center gap-1.5">
+                <span>🔄</span>
+                <span>Sync with iCloud Now</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Shortcuts Header -->
+          <div class="flex items-center justify-between pt-1">
+            <span class="font-serif text-xs font-bold uppercase text-gold tracking-wider">The 4 Official Apple Shortcuts (Phase A)</span>
+            <span class="text-[11px] text-gray-400">Trigger via Siri, Action Button, or NFC</span>
+          </div>
+
+          <!-- Shortcuts Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="shortcuts-cards-container">
+            <!-- Shortcut 1: Start Match -->
+            <div class="card-hextech p-3.5 flex flex-col justify-between border-white/10 hover:border-gold/40">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="font-serif text-xs font-bold text-gold">1. Start Match</span>
+                  <span class="text-xs">▶️</span>
+                </div>
+                <p class="text-[11px] text-gray-300 mt-1">Prompts champion, appends <code class="text-cyan-300">match_started</code>, and starts a 25-minute iPhone timer.</p>
+                <div class="mt-2 text-[10px] text-muted-gold italic">"Hey Siri, Start Match"</div>
+              </div>
+              <div class="flex items-center gap-2 mt-3 pt-2 border-t border-white/5">
+                <button onclick="simulatePhoneShortcut('start_match')" class="btn-hextech-gold px-2.5 py-1 text-[11px] flex-1">Simulate from iPhone</button>
+                <button onclick="copyShortcutRecipe('start_match')" class="text-[11px] text-gray-400 hover:text-white px-2 py-1">Copy</button>
+              </div>
+            </div>
+
+            <!-- Shortcut 2: Finish Match -->
+            <div class="card-hextech p-3.5 flex flex-col justify-between border-white/10 hover:border-gold/40">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="font-serif text-xs font-bold text-blue-400">2. Finish Match</span>
+                  <span class="text-xs">🏁</span>
+                </div>
+                <p class="text-[11px] text-gray-300 mt-1">Prompts Shipped (+35 LP), Progress (+20 LP), or Stuck (+10 LP) and blocker notes.</p>
+                <div class="mt-2 text-[10px] text-muted-gold italic">"Hey Siri, Finish Match"</div>
+              </div>
+              <div class="flex items-center gap-2 mt-3 pt-2 border-t border-white/5">
+                <button onclick="simulatePhoneShortcut('finish_match')" class="btn-hextech-gold px-2.5 py-1 text-[11px] flex-1">Simulate from iPhone</button>
+                <button onclick="copyShortcutRecipe('finish_match')" class="text-[11px] text-gray-400 hover:text-white px-2 py-1">Copy</button>
+              </div>
+            </div>
+
+            <!-- Shortcut 3: Log Care -->
+            <div class="card-hextech p-3.5 flex flex-col justify-between border-white/10 hover:border-emerald-500/40">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="font-serif text-xs font-bold text-emerald-400">3. Log Care</span>
+                  <span class="text-xs">🌱</span>
+                </div>
+                <p class="text-[11px] text-gray-300 mt-1">Logs one of 6 self-care actions (+2 to +20 CP) on Apple Watch or phone towards 70/30 split.</p>
+                <div class="mt-2 text-[10px] text-muted-gold italic">"Hey Siri, Log Care"</div>
+              </div>
+              <div class="flex items-center gap-2 mt-3 pt-2 border-t border-white/5">
+                <button onclick="simulatePhoneShortcut('log_care')" class="btn-hextech-gold px-2.5 py-1 text-[11px] flex-1">Simulate from iPhone</button>
+                <button onclick="copyShortcutRecipe('log_care')" class="text-[11px] text-gray-400 hover:text-white px-2 py-1">Copy</button>
+              </div>
+            </div>
+
+            <!-- Shortcut 4: Quick Capture -->
+            <div class="card-hextech p-3.5 flex flex-col justify-between border-white/10 hover:border-purple-400/40">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="font-serif text-xs font-bold text-purple-400">4. Quick Capture</span>
+                  <span class="text-xs">⚡</span>
+                </div>
+                <p class="text-[11px] text-gray-300 mt-1">Captures a quest with physical landing strip action (#champ !high @30m ^due -> action).</p>
+                <div class="mt-2 text-[10px] text-muted-gold italic">"Hey Siri, Quick Capture"</div>
+              </div>
+              <div class="flex items-center gap-2 mt-3 pt-2 border-t border-white/5">
+                <button onclick="simulatePhoneShortcut('quick_capture')" class="btn-hextech-gold px-2.5 py-1 text-[11px] flex-1">Simulate from iPhone</button>
+                <button onclick="copyShortcutRecipe('quick_capture')" class="text-[11px] text-gray-400 hover:text-white px-2 py-1">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Interactive iPhone Simulator (Section 4n Phase B) -->
+        <div class="flex flex-col items-center gap-3 shrink-0">
+          <div class="flex items-center gap-1.5 p-1 bg-black/60 rounded border border-gold/20 text-[10px]">
+            <button onclick="switchPhoneSimTab('lockscreen')" id="sim-tab-lockscreen" class="px-2.5 py-1 rounded bg-gold/20 text-gold font-bold">Lock Screen</button>
+            <button onclick="switchPhoneSimTab('widgets')" id="sim-tab-widgets" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">Widgets</button>
+            <button onclick="switchPhoneSimTab('ranks')" id="sim-tab-ranks" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">Ranks</button>
+            <button onclick="switchPhoneSimTab('json')" id="sim-tab-json" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">JSON</button>
+          </div>
+
+          <!-- iPhone Frame -->
+          <div class="iphone-frame p-4 text-white flex flex-col justify-between select-none">
+            <!-- Dynamic Island -->
+            <div class="iphone-island">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#38BDF8]"></span>
+              <span class="text-[9px] font-mono text-cyan-200" id="island-timer">25:00</span>
+              <span class="text-[10px]">⚔️</span>
+            </div>
+
+            <!-- View A: Lock Screen with Live Activity -->
+            <div id="sim-view-lockscreen" class="flex-1 flex flex-col justify-between pt-12 pb-4">
+              <!-- Top Time & Date -->
+              <div class="flex flex-col items-center text-center">
+                <div class="text-[11px] text-gray-300 font-medium" id="sim-date">Friday, November 20</div>
+                <div class="text-4xl font-light tracking-tight text-white/90 font-mono mt-0.5" id="sim-clock">09:41</div>
+              </div>
+
+              <!-- Live Activity Card (Dynamic Island / Running Match) -->
+              <div class="widget-glass p-3 flex flex-col gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.6)]">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs">⚔️</span>
+                    <span class="text-[11px] font-serif font-bold text-gold" id="sim-active-champ">Deep Learning</span>
+                  </div>
+                  <span class="text-[10px] text-cyan-300 font-mono font-bold" id="sim-match-timer">25:00</span>
+                </div>
+                <div class="w-full h-1.5 bg-black/50 rounded-full overflow-hidden border border-white/10">
+                  <div class="h-full bg-gradient-to-r from-gold to-cyan-400" id="sim-progress-bar" style="width: 65%;"></div>
+                </div>
+                <div class="flex items-center justify-between pt-1 text-[10px]">
+                  <span class="text-gray-400">Match in progress</span>
+                  <button onclick="simulatePhoneShortcut('finish_match')" class="text-gold font-bold hover:underline">Finish Match &rarr;</button>
+                </div>
+              </div>
+
+              <!-- Bottom Lock Screen Controls -->
+              <div class="flex items-center justify-between px-3 text-lg opacity-70">
+                <span class="p-2 rounded-full bg-white/10 text-xs">🔦</span>
+                <span class="p-2 rounded-full bg-white/10 text-xs">📷</span>
+              </div>
+            </div>
+
+            <!-- View B: Lock Screen Widgets -->
+            <div id="sim-view-widgets" class="hidden flex-1 flex flex-col gap-3 pt-12 pb-4">
+              <div class="text-center">
+                <span class="text-[10px] uppercase font-serif tracking-wider text-muted-gold">iOS Lock Screen Widgets</span>
+              </div>
+
+              <!-- Small Widget: Flame Streak -->
+              <div class="widget-glass p-3 flex flex-col justify-between h-28 border-orange-500/30">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] text-gray-300 font-serif">Weekly Streak</span>
+                  <span class="text-xs">🔥</span>
+                </div>
+                <div class="flex items-baseline gap-1 my-auto">
+                  <span class="text-3xl font-bold font-mono text-orange-400" id="sim-widget-streak">4</span>
+                  <span class="text-[10px] text-gray-400">weeks</span>
+                </div>
+                <div class="flex items-center justify-between text-[9px] text-cyan-300">
+                  <span id="sim-widget-shields">🛡️ 2 shields</span>
+                  <span class="text-emerald-400">Active</span>
+                </div>
+              </div>
+
+              <!-- Medium Widget: Main Quest -->
+              <div class="widget-glass p-3 flex flex-col justify-between h-28 border-gold/30">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] text-gold font-serif font-bold uppercase tracking-wider">Today's Main Quest</span>
+                  <span class="text-[9px] text-muted-gold" id="sim-widget-mq-champ">Deep Learning</span>
+                </div>
+                <p class="text-[11px] font-medium text-white line-clamp-2" id="sim-widget-mq-title">
+                  Implement Transformer multi-head self-attention module
+                </p>
+                <div class="flex items-center justify-between pt-1 border-t border-white/5">
+                  <span class="text-[9px] text-cyan-300 font-mono truncate max-w-[140px]" id="sim-widget-mq-action">&rarr; Open attention.py</span>
+                  <button onclick="simulatePhoneShortcut('start_match')" class="bg-gold text-black text-[9px] font-bold px-2 py-0.5 rounded">Start 25m</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- View C: Read-Only Ranks View -->
+            <div id="sim-view-ranks" class="hidden flex-1 flex flex-col gap-2 pt-12 pb-2 overflow-y-auto">
+              <div class="text-center pb-1">
+                <span class="text-[10px] uppercase font-serif tracking-wider text-gold">Habit Arena Companion</span>
+              </div>
+              <div id="sim-ranks-list" class="flex flex-col gap-1.5 text-xs">
+                <!-- Injected via JavaScript from summary.json -->
+              </div>
+            </div>
+
+            <!-- View D: Raw summary.json Inspector -->
+            <div id="sim-view-json" class="hidden flex-1 flex flex-col pt-12 pb-2 overflow-hidden">
+              <span class="text-[10px] text-cyan-300 font-mono mb-1">summary.json (read by iOS):</span>
+              <pre id="sim-json-pre" class="flex-1 bg-black/90 p-2 text-[9px] font-mono text-emerald-400 overflow-y-auto rounded border border-white/10 select-all"></pre>
+            </div>
           </div>
         </div>
       </div>

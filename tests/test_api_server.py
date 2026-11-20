@@ -49,6 +49,22 @@ class TestApiServerDirect(unittest.TestCase):
         self.assertIn("tiers", rules)
         self.assertEqual(len(rules["tiers"]), 10)
 
+    def test_stage10_sync_and_shortcuts_api(self):
+        from core.sync import get_sync_status, generate_summary_json
+        from shortcuts.generate_shortcuts import get_shortcut_recipes
+
+        status = get_sync_status()
+        self.assertIn("is_configured", status)
+        self.assertIn("known_devices", status)
+
+        summary = generate_summary_json()
+        self.assertIn("app_version", summary)
+        self.assertIn("season", summary)
+        self.assertIn("champions", summary)
+
+        shortcuts = get_shortcut_recipes()
+        self.assertEqual(len(shortcuts), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

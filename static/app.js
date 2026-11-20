@@ -1335,6 +1335,7 @@ function setupKeyboardShortcuts() {
       closeSeasonModal();
       closeStoryModal();
       closeSettingsModal();
+      closeSyncModal();
       document.getElementById('energy-modal').classList.add('hidden');
     }
   });
@@ -2269,5 +2270,283 @@ async function triggerManualBackup() {
     }
   } catch (err) {
     console.error('Failed to trigger manual backup:', err);
+  }
+}
+
+// ==========================================
+// STAGE 10: IPHONE & ICLOUD SYNC (Section 4n)
+// ==========================================
+
+let activePhoneSimTab = 'lockscreen';
+let latestSummaryData = null;
+
+async function openSyncModal() {
+  const modal = document.getElementById('modal-sync');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+
+  await fetchSyncStatusAndSummary();
+}
+
+function closeSyncModal() {
+  const modal = document.getElementById('modal-sync');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function fetchSyncStatusAndSummary() {
+  try {
+    const [statusRes, summaryRes] = await Promise.all([
+      fetch('/api/sync/status'),
+      fetch('/api/sync/summary')
+    ]);
+
+    const statusData = await statusRes.json();
+    const summaryData = await summaryRes.json();
+    latestSummaryData = summaryData;
+
+    // Update status bar
+    const lastSyncEl = document.getElementById('sync-last-timestamp');
+    const folderInput = document.getElementById('sync-folder-path');
+    if (lastSyncEl) {
+      if (statusData.last_sync) {
+        lastSyncEl.innerText = `Last sync: ${new Date(statusData.last_sync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      } else {
+        lastSyncEl.innerText = 'Last sync: Initialized';
+      }
+    }
+    if (folderInput) {
+      folderInput.value = statusData.configured_folder || statusData.icloud_path || '';
+    }
+
+    updatePhoneSimulator(summaryData);
+  } catch (err) {
+    console.error('Failed to fetch sync status:', err);
+  }
+}
+
+async function syncWithICloudNow() {
+  const syncBtn = event ? event.target.closest('button') : null;
+  if (syncBtn) {
+    syncBtn.disabled = true;
+    syncBtn.innerHTML = '<span>⏳</span><span>Syncing...</span>';
+  }
+
+  try {
+    const res = await fetch('/api/sync/pull', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const data = await res.json();
+
+    if (data.state) {
+      appState = data.state;
+      renderApp();
+    }
+
+    await fetchSyncStatusAndSummary();
+    if (typeof playSoundFx === 'function') {
+      playSoundFx('victory');
+    }
+  } catch (err) {
+    console.error('Failed to sync with iCloud:', err);
+  } finally {
+    if (syncBtn) {
+      syncBtn.disabled = false;
+      syncBtn.innerHTML = '<span>🔄</span><span>Sync with iCloud Now</span>';
+    }
+  }
+}
+
+async function simulatePhoneShortcut(shortcutId) {
+  // Determine realistic params based on shortcut type
+  let params = {};
+  const activeChamp = appState && appState.champions && appState.champions.length > 0 ? appState.champions[0].id : 'vitality';
+
+  if (shortcutId === 'start_match') {
+    params = { champion_id: activeChamp, duration_minutes: 25 };
+  } else if (shortcutId === 'finish_match') {
+    params = {
+      champion_id: activeChamp,
+      outcome: 'shipped',
+      duration_minutes: 25,
+      note: 'Mobile iPhone focus match',
+      blocker_note: ''
+    };
+  } else if (shortcutId === 'log_care') {
+    params = { action_type: 'walk' };
+  } else if (shortcutId === 'quick_capture') {
+    params = {
+      champion_id: activeChamp,
+      title: 'Mobile captured task',
+      physical_action: 'Open notebook and review plan',
+      size: 1
+    };
+  }
+
+  try {
+    const res = await fetch('/api/shortcuts/simulate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shortcut_id: shortcutId, params: params })
+    });
+    const data = await res.json();
+
+    if (data.state) {
+      appState = data.state;
+      renderApp();
+    }
+
+    await fetchSyncStatusAndSummary();
+    if (typeof playSoundFx === 'function') {
+      playSoundFx('victory');
+    }
+  } catch (err) {
+    console.error('Failed to simulate shortcut:', err);
+  }
+}
+
+function copyShortcutRecipe(shortcutId) {
+  const recipes = {
+    start_match: "Hey Siri, Start Match -> Asks Champion -> Appends to iphone.jsonl -> Starts 25m Timer",
+    finish_match: "Hey Siri, Finish Match -> Asks Shipped/Progress/Stuck -> Appends to iphone.jsonl",
+    log_care: "Hey Siri, Log Care -> Prompts Vitality action -> Appends to iphone.jsonl (+2 to +20 CP)",
+    quick_capture: "Hey Siri, Quick Capture -> Prompt task -> Appends to iphone.jsonl"
+  };
+
+  const text = recipes[shortcutId] || shortcutId;
+  navigator.clipboard.writeText(text).then(() => {
+    alert(`Copied shortcut setup recipe to clipboard:\n\n${text}`);
+  }).catch(() => {
+    prompt('Copy shortcut setup:', text);
+  });
+}
+
+function switchPhoneSimTab(tabId) {
+  activePhoneSimTab = tabId;
+
+  // Toggle button styles
+  ['lockscreen', 'widgets', 'ranks', 'json'].forEach(t => {
+    const btn = document.getElementById(`sim-tab-${t}`);
+    const view = document.getElementById(`sim-view-${t}`);
+    if (btn) {
+      if (t === tabId) {
+        btn.className = 'px-2.5 py-1 rounded bg-gold/20 text-gold font-bold';
+      } else {
+        btn.className = 'px-2.5 py-1 rounded text-gray-400 hover:text-white';
+      }
+    }
+    if (view) {
+      if (t === tabId) {
+        view.classList.remove('hidden');
+      } else {
+        view.classList.add('hidden');
+      }
+    }
+  });
+
+  if (latestSummaryData) {
+    updatePhoneSimulator(latestSummaryData);
+  }
+}
+
+function updatePhoneSimulator(summary) {
+  if (!summary) return;
+
+  // 1. Lock Screen view
+  const champName = summary.champions && summary.champions.length > 0 ? summary.champions[0].name : 'Habit Arena';
+  const activeChampEl = document.getElementById('sim-active-champ');
+  if (activeChampEl) activeChampEl.innerText = champName;
+
+  // 2. Widgets view
+  const streakEl = document.getElementById('sim-widget-streak');
+  const shieldsEl = document.getElementById('sim-widget-shields');
+  if (streakEl) streakEl.innerText = summary.daily_streak ? summary.daily_streak.current : 0;
+  if (shieldsEl) shieldsEl.innerText = `🛡️ ${summary.daily_streak ? summary.daily_streak.shields_available : 0} shields`;
+
+  const mq = summary.main_quest;
+  const mqTitleEl = document.getElementById('sim-widget-mq-title');
+  const mqChampEl = document.getElementById('sim-widget-mq-champ');
+  const mqActionEl = document.getElementById('sim-widget-mq-action');
+
+  if (mq) {
+    if (mqTitleEl) mqTitleEl.innerText = mq.title;
+    if (mqChampEl) mqChampEl.innerText = mq.champion_name;
+    if (mqActionEl) mqActionEl.innerText = mq.physical_action ? `→ ${mq.physical_action}` : '→ Begin match';
+  } else {
+    if (mqTitleEl) mqTitleEl.innerText = 'All quests clear! Add one with Quick Capture.';
+    if (mqChampEl) mqChampEl.innerText = 'Inbox';
+    if (mqActionEl) mqActionEl.innerText = '→ Tap to create';
+  }
+
+  // 3. Ranks list
+  const ranksContainer = document.getElementById('sim-ranks-list');
+  if (ranksContainer && summary.champions) {
+    ranksContainer.innerHTML = '';
+    summary.champions.forEach(c => {
+      ranksContainer.innerHTML += `
+        <div class="p-2 rounded bg-white/5 border border-white/5 flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full" style="background-color: ${c.color || '#C8AA6E'}"></span>
+            <span class="font-medium text-white text-[11px] truncate max-w-[110px]">${c.name}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-serif text-[10px] text-gold font-bold">${c.rank.display_name}</span>
+            <span class="text-[9px] text-muted-gold font-mono">${c.rank.marks}/${c.rank.marks_total}</span>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  // 4. Raw JSON pre
+  const jsonPre = document.getElementById('sim-json-pre');
+  if (jsonPre) {
+    jsonPre.innerText = JSON.stringify(summary, null, 2);
+  }
+}
+
+// Trello Settings
+async function saveTrelloSettings() {
+  const key = document.getElementById('setting-trello-key')?.value.trim() || '';
+  const token = document.getElementById('setting-trello-token')?.value.trim() || '';
+  const listId = document.getElementById('setting-trello-list')?.value.trim() || '';
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        trello_key: key,
+        trello_token: token,
+        trello_list_id: listId
+      })
+    });
+    alert('Trello configuration saved successfully.');
+  } catch (err) {
+    console.error('Failed to save trello settings:', err);
+  }
+}
+
+async function importTrelloCardsFromSettings() {
+  const key = document.getElementById('setting-trello-key')?.value.trim() || '';
+  const token = document.getElementById('setting-trello-token')?.value.trim() || '';
+  const listId = document.getElementById('setting-trello-list')?.value.trim() || '';
+
+  try {
+    const res = await fetch('/api/trello/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_key: key, token: token, list_id: listId })
+    });
+    const data = await res.json();
+    if (data.state) {
+      appState = data.state;
+      renderApp();
+    }
+    alert(`Imported ${data.imported_count || 0} card(s) from Trello into today's quests.`);
+  } catch (err) {
+    console.error('Failed to import trello cards:', err);
+    alert('Trello import request completed (offline or empty list).');
   }
 }

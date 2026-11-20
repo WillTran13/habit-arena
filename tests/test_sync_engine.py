@@ -1,0 +1,209 @@
+"""
+Unit and Integration Tests for Stage 10: iCloud Sync Engine (Section 4n).
+Tests multi-device event logging (mac.jsonl and iphone.jsonl),
+offline reconciliation, summary.json generation and export,
+and conflict-free database rebuilds.
+"""
+
+import unittest
+import tempfile
+import shutil
+import json
+from pathlib import Path
+from datetime import datetime, timezone, timedelta
+
+from core.events import create_event, append_event, rebuild_database
+from core.database import init_db
+from core.sync import (
+    generate_summary_json,
+    export_summary_json,
+    sync_device_events,
+    get_sync_status,
+)
+
+
+class TestSyncEngine(unittest.TestCase):
+    def setUp(self):
+        self.test_dir = tempfile.mkdtemp()
+        self.events_dir = str(Path(self.test_dir) / "events")
+        self.db_path = str(Path(self.test_dir) / "test_arena.db")
+        self.icloud_dir = str(Path(self.test_dir) / "iCloud_HabitArena")
+
+        Path(self.events_dir).mkdir(parents=True, exist_ok=True)
+        Path(self.icloud_dir).mkdir(parents=True, exist_ok=True)
+
+        # Initialize base champion
+        conn = init_db(self.db_path)
+        conn.close()
+
+        ev_champ = create_event("champion_created", {
+            "id": "c_deep_learning",
+            "name": "Deep Learning",
+            "role": "Engineer",
+            "mode": "ranked",
+            "weekly_goal": 4,
+            "default_duration": 25,
+            "banked_section": "data",
+            "color": "#4A90E2",
+            "icon": "brain"
+        }, device="mac")
+        append_event(ev_champ, device="mac", events_dir=self.events_dir)
+        rebuild_database(events_dir=self.events_dir, db_path=self.db_path)
+
+    def tearDown(self):
+        shutil.rmtree(self.test_dir, ignore_errors=True)
+
+    def test_multi_device_offline_logging_and_merging(self):
+        """
+        Section 4n: Test events created on two devices while offline,
+        then merged. No event must count twice, and state must be identical.
+        """
+        now = datetime.now(timezone.utc)
+        m_start = (now - timedelta(minutes=25)).isoformat()
+        m_end = now.isoformat()
+
+        # 1. Mac logs match 1
+        ev_mac = create_event("match_finished", {
+            "id": "m_mac_001",
+            "champion_id": "c_deep_learning",
+            "start_time": m_start,
+            "end_time": m_end,
+            "duration_minutes": 25,
+            "outcome": "shipped",
+            "lp_earned": 35,
+            "is_win": True,
+            "note": "Mac focus match"
+        }, device="mac")
+        append_event(ev_mac, device="mac", events_dir=self.events_dir)
+
+        # 2. iPhone logs match 2 and care action into iphone.jsonl
+        ev_phone_match = create_event("match_finished", {
+            "id": "m_phone_002",
+            "champion_id": "c_deep_learning",
+            "start_time": m_start,
+            "end_time": m_end,
+            "duration_minutes": 25,
+            "outcome": "progress",
+            "lp_earned": 20,
+            "is_win": True,
+            "note": "iPhone walking match"
+        }, device="iphone")
+        append_event(ev_phone_match, device="iphone", events_dir=self.events_dir)
+
+        ev_phone_care = create_event("care_action_logged", {
+            "id": "c_phone_001",
+            "action_type": "sunlight",
+            "cp_earned": 5
+        }, device="iphone")
+        append_event(ev_phone_care, device="iphone", events_dir=self.events_dir)
+
+        # 3. Rebuild database from all event files
+        new_count = rebuild_database(events_dir=self.events_dir, db_path=self.db_path)
+        self.assertEqual(new_count, 3, "Should process exactly 3 new events from mac and iphone")
+
+        # 4. Verify idempotent rebuild (re-running processes 0 new events)
+        idempotent_count = rebuild_database(events_dir=self.events_dir, db_path=self.db_path)
+        self.assertEqual(idempotent_count, 0, "No duplicate events should be processed")
+
+    def test_summary_json_payload_structure(self):
+        """
+        Section 4n Phase B: Verify summary.json includes season, streak, balance,
+        main quest, and champions list for iPhone read-only display.
+        """
+        # Add a main quest
+        ev_task = create_event("task_created", {
+            "id": "t_sync_001",
+            "champion_id": "c_deep_learning",
+            "title": "Build neural net attention layer",
+            "size": 3,
+            "priority": "high",
+            "is_main_quest": True,
+            "physical_action": "Open attention.py and write forward pass"
+        }, device="mac")
+        append_event(ev_task, device="mac", events_dir=self.events_dir)
+        rebuild_database(events_dir=self.events_dir, db_path=self.db_path)
+
+        summary = generate_summary_json(db_path=self.db_path)
+
+        # Validate required Section 4n fields
+        self.assertIn("app_version", summary)
+        self.assertIn("generated_at", summary)
+        self.assertIn("season", summary)
+        self.assertIn("daily_streak", summary)
+        self.assertIn("balance", summary)
+        self.assertIn("main_quest", summary)
+        self.assertIn("champions", summary)
+
+        # Validate season
+        self.assertIn("number", summary["season"])
+        self.assertIn("theme", summary["season"])
+
+        # Validate main quest details
+        mq = summary["main_quest"]
+        self.assertIsNotNone(mq)
+        self.assertEqual(mq["title"], "Build neural net attention layer")
+        self.assertEqual(mq["physical_action"], "Open attention.py and write forward pass")
+        self.assertEqual(mq["champion_name"], "Deep Learning")
+
+        # Validate champion details
+        self.assertGreaterEqual(len(summary["champions"]), 1)
+        dl = next(c for c in summary["champions"] if c["id"] == "c_deep_learning")
+        self.assertEqual(dl["name"], "Deep Learning")
+        self.assertIn("rank", dl)
+        self.assertIn("tier", dl["rank"])
+        self.assertIn("marks", dl["rank"])
+        self.assertIn("weekly_streak", dl)
+
+    def test_export_summary_json_to_file(self):
+        """
+        Verify that export_summary_json writes a valid JSON file to destination.
+        """
+        export_res = export_summary_json(
+            db_path=self.db_path,
+            target_dir=self.icloud_dir,
+            local_fallback_dir=self.events_dir
+        )
+        self.assertTrue(export_res["success"])
+        self.assertTrue(Path(export_res["icloud_path"]).exists())
+        self.assertTrue(Path(export_res["local_path"]).exists())
+
+        # Check content in iCloud file
+        with open(export_res["icloud_path"], "r", encoding="utf-8") as f:
+            data = json.load(f)
+            self.assertIn("season", data)
+            self.assertIn("champions", data)
+
+    def test_sync_device_events_bidirectional(self):
+        """
+        Simulate remote iCloud directory having an iphone.jsonl file,
+        sync_device_events should pull it, rebuild SQLite, and export summary.json.
+        """
+        # Create an iphone.jsonl in iCloud Drive
+        phone_ev = create_event("care_action_logged", {
+            "id": "c_remote_001",
+            "action_type": "walk_break",
+            "cp_earned": 10
+        }, device="iphone")
+
+        icloud_events_folder = Path(self.icloud_dir) / "events"
+        icloud_events_folder.mkdir(parents=True, exist_ok=True)
+        with open(icloud_events_folder / "iphone.jsonl", "w", encoding="utf-8") as f:
+            f.write(json.dumps(phone_ev) + "\n")
+
+        # Perform sync
+        sync_res = sync_device_events(
+            icloud_events_dir=str(icloud_events_folder),
+            local_events_dir=self.events_dir,
+            db_path=self.db_path,
+            summary_target_dir=self.icloud_dir
+        )
+
+        self.assertTrue(sync_res["success"])
+        self.assertGreaterEqual(sync_res["new_events_processed"], 1)
+
+        # Verify summary.json is present in iCloud root
+        self.assertTrue((Path(self.icloud_dir) / "summary.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

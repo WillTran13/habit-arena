@@ -77,7 +77,8 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
         champion_matches.setdefault(cid, []).append(m)
 
         try:
-            m_dt = datetime.fromisoformat(m["start_time"])
+            m_time_str = m["end_time"] if m["end_time"] else m["start_time"]
+            m_dt = datetime.fromisoformat(m_time_str)
             m_logical_day = to_logical_day(m_dt)
             m_logical_week = to_logical_week_start(m_dt)
         except Exception:
@@ -127,7 +128,8 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
     past_weeks_lp: Dict[date, int] = {}
     for m in matches_rows:
         try:
-            m_dt = datetime.fromisoformat(m["start_time"])
+            m_time_str = m["end_time"] if m["end_time"] else m["start_time"]
+            m_dt = datetime.fromisoformat(m_time_str)
             w = to_logical_week_start(m_dt)
             past_weeks_lp[w] = past_weeks_lp.get(w, 0) + m["lp_earned"]
         except Exception:
@@ -197,7 +199,8 @@ def get_current_app_state(db_path: Optional[str] = None) -> Dict[str, Any]:
                 stuck_notes.append(m["blocker_note"])
 
             try:
-                m_dt = datetime.fromisoformat(m["start_time"])
+                m_time_str = m["end_time"] if m["end_time"] else m["start_time"]
+                m_dt = datetime.fromisoformat(m_time_str)
                 if m_dt.date() >= current_season.start_date:
                     season_lp += m["lp_earned"]
                 m_week = to_logical_week_start(m_dt)

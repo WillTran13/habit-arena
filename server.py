@@ -31,6 +31,9 @@ from core.stats import compute_stats_summary, compute_weekly_recap, submit_check
 from core.deadlines import get_deadlines_summary, toggle_busy_day, start_clash, finish_clash
 from core.seasons import generate_season_recap, generate_year_wrapped, get_unlocks_status, check_and_apply_season_transition
 from core.backup import create_backup, list_backups, restore_backup
+from core.sync import generate_summary_json, export_summary_json, sync_device_events, get_sync_status
+from shortcuts.generate_shortcuts import get_shortcut_recipes, simulate_shortcut_event
+from core.trello import fetch_trello_in_progress_cards, import_trello_cards
 
 STATIC_DIR = ROOT_DIR / "static"
 
@@ -75,6 +78,12 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json_response(get_unlocks_status())
         elif path == "/api/backups":
             self.send_json_response({"backups": list_backups()})
+        elif path == "/api/sync/status":
+            self.send_json_response(get_sync_status())
+        elif path == "/api/sync/summary":
+            self.send_json_response(generate_summary_json())
+        elif path == "/api/shortcuts/recipes":
+            self.send_json_response({"shortcuts": get_shortcut_recipes()})
         elif path == "/api/nfc/start":
             qs = urllib.parse.parse_qs(parsed.query)
             cid = qs.get("champion", [None])[0]
@@ -137,6 +146,30 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         elif path == "/api/backups/restore":
             fp = body.get("file_path", "")
             res = restore_backup(fp)
+            res["state"] = get_current_app_state()
+            self.send_json_response(res)
+        elif path == "/api/sync/export":
+            res = export_summary_json()
+            self.send_json_response(res)
+        elif path == "/api/sync/pull":
+            res = sync_device_events()
+            res["state"] = get_current_app_state()
+            self.send_json_response(res)
+        elif path == "/api/shortcuts/simulate":
+            sid = body.get("shortcut_id", "start_match")
+            params = body.get("params", {})
+            ev = simulate_shortcut_event(sid, params)
+            rebuild_database()
+            self.send_json_response({"success": True, "event": ev, "state": get_current_app_state()})
+        elif path == "/api/trello/import":
+            api_key = body.get("api_key", "")
+            token = body.get("token", "")
+            list_id = body.get("list_id", "")
+            champ_id = body.get("champion_id", "vitality")
+            cards = body.get("cards")
+            if not cards and api_key and token and list_id:
+                cards = fetch_trello_in_progress_cards(api_key, token, list_id)
+            res = import_trello_cards(cards or [], default_champion_id=champ_id)
             res["state"] = get_current_app_state()
             self.send_json_response(res)
         else:

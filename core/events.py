@@ -355,4 +355,12 @@ def rebuild_database(
             new_count += 1
 
     conn.close()
+
+    if new_count > 0:
+        try:
+            from core.sync import export_summary_json
+            export_summary_json(db_path=db_path)
+        except Exception:
+            pass
+
     return new_count
