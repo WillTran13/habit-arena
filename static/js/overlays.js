@@ -6,6 +6,7 @@ import { crest, crestMask, marks, flame, dial, dialCircumference, rays } from ".
 import { ic, champById, activeChampions, champDot, actionRow } from "./components.js";
 import { bars, mountCharts } from "./charts.js";
 import { healthPanel, fmtHours } from "./views/schedule.js";
+import { ghostOut, overlayIn } from "./feel.js";
 
 const STATE = { current: null };
 const LIVE = new Set(["arena", "log"]);           // re-render when app state changes
@@ -26,6 +27,7 @@ export function closeOverlay() {
   const was = STATE.current;
   STATE.current = null;
   const root = $("#overlay-root");
+  ghostOut(root);
   if (root) root.innerHTML = "";
   if (was && was.returnFocus && document.contains(was.returnFocus)) was.returnFocus.focus();
   hooks.rail();
@@ -50,6 +52,7 @@ export function renderOverlay(force = false) {
   const values = same ? captureFields(root) : {};
   const focusName = same && document.activeElement && root.contains(document.activeElement) ? document.activeElement.name : null;
   root.innerHTML = String(r(o));
+  if (!same) overlayIn(root);
   lastRendered = o;
   restoreFields(root, values);
   mountCharts(root);

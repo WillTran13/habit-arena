@@ -2,7 +2,7 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 4 in progress (November 20, 2026): the campaign is fully written and sealed (30 seasons, about 45,000 words); theme engine next. 134/134 tests passing  
+> **Status:** Revision 4 in progress (November 20, 2026): campaign written and sealed; the game feel and season theme engine are in (V1); Season hub and reveal next (V2). 135/135 tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
@@ -29,7 +29,8 @@
 | :-- | :-- | :-- |
 | C1 | World and 30 seasons as sealed content files, reveal rules, `/api/campaign`, checks | Done |
 | Lore | Full writing for all 10 years: world myth and history, the ten tiers, regions, Legend bios, and every season's poems, chapters, and weekly whispers | Done |
-| C2 | Theme engine: each season's colors, borders, textures, and light; Season page; teaser and reveal | Next |
+| V1 | The game feel (presses, gold shimmer, page entrances, overlay open and close) and the season theme engine | Done |
+| V2 | Season hub (story, whispers, Legends, world), teaser on Today, the season reveal | Next |
 | C3 | Story chapters, season mechanics and rules in the ledger, mid-season event, finale, rewards, Codex | Planned |
 | Later | Sound (each season has a sound palette already) | Planned |
 
@@ -46,7 +47,39 @@ Also queued from the same discussion: a History page to edit any log (current se
 - **All ten years are written in full** (chapter text, poems, whispers), so nothing depends on a later writing step. The text can still be edited with `tools/content.py`.
 - **Visuals first, sound later.**
 
-### R4.2 What each season holds (no spoilers)
+### R4.2 The game feel and season themes (chunk V1)
+
+**The feel** (`static/js/feel.js`, `app.css` section 17). Inspired by game clients: quick, physical answers to every press, never in the way.
+
+| Where | What happens |
+| :-- | :-- |
+| Every button, nav item, choice, check | Presses in by 1 px; a soft ring of light spreads from the point you pressed |
+| Gold buttons | A band of light crosses on hover and the face lifts; pressing pushes it in |
+| Outline buttons | A gold glow on hover |
+| Navigation | The current page wears a small glowing gold diamond; hover warms the row from the left |
+| A finished task, a picked option | Blooms once |
+| Changing page | The page rises a few pixels and a hairline of light crosses under the title |
+| Overlays | The scrim fades; the panel arrives with a little weight and its border flares; a gold diamond sits at the top. On close, it fades out while the app is already usable. The entrance plays once, not on every update |
+| Toasts | Slide up with a gold edge and fade out |
+| Close buttons | Turn a quarter on hover |
+
+Reduced motion (the Settings switch or the system setting) turns all of it off.
+
+**Season themes** (`static/js/theme.js`, `app.css` section 18). When a campaign season is current, its `theme` becomes the app's colors: page, surfaces, text, gold, accents, lines, and inputs. Light seasons switch the whole app to a light look. Derived colors are checked for contrast (`tests/test_theme.py`, runs where Node.js is installed). Each theme also sets:
+
+| Theme field | Effect |
+| :-- | :-- |
+| `type.display` | The title face: classical serif (Cinzel), wide sans (Syncopate), brush serif (Cormorant Garamond), rounded serif (Fraunces), rounded sans (Nunito). Numbers and ranks keep Cinzel |
+| `border` | The shape of every frame: stepped corners, inlay, rounded, neon glow, and others |
+| `texture` | A faint pattern behind everything: stone, marble, weave, metal, water |
+| `light` | Where the glow comes from: slits, low sun, lanterns, forge, neon, aurora, moon, storm flashes |
+| `tower_elements` | Pieces of the tower look kept: stepped double line, light slits, carved relief band, iron frame, gold rule under titles |
+
+Before 2027 no campaign season is current, so the app keeps its own look. Chart colors now follow the theme too.
+
+**Checking a theme:** open the app with `?preview=2027-S1`. A season that is still sealed shows only when the server runs with `HABIT_ARENA_DEV=1`, so the real app cannot spoil a future look.
+
+### R4.3 What each season holds (no spoilers)
 
 | Part | Shown |
 | :-- | :-- |
@@ -59,13 +92,13 @@ Also queued from the same discussion: a History page to edit any log (current se
 
 The world file holds the creation verse, the history of Vael, the ten tiers with their inscriptions, the Bell, the Undertow, six factions, sayings, 18 regions (lore and a saying each), and 30 Legends (bio, five quotes, and a verse each). Legends are tied to each other and appear in each other's seasons.
 
-### R4.3 Files and API
+### R4.4 Files and API
 
 - `content/manifest.json`, `content/sealed/*.seal`, `content/README.md` (how to edit without spoilers).
 - `core/content.py`: unseal, reveal stage per date (`sealed`, `teaser`, `current`, `past`), `campaign(today)` (only what may show), and `check_all()`.
 - `tools/content.py`: `check`, `list`, `open KEY`, `seal KEY`. Opened files go to `content/_open/` (ignored by git).
 - `config/rules.json` → `campaign`: `teaser_days` 14, `chapter_weeks`, `max_rule_pct` 25.
-- `GET /api/campaign`; the app state has `campaign` (current season name and theme, teaser, saga).
+- `GET /api/campaign`; `GET /api/campaign/preview?key=` (a season's theme; sealed seasons only with `HABIT_ARENA_DEV=1`); the app state has `campaign` (current season name and theme, teaser, saga).
 - Tests: `tests/test_content.py` (every file valid, nothing shows early, chapters by week, no leaks, past seasons open fully).
 
 ## Revision 3: Undo and the Day-by-Day Schedule
@@ -283,7 +316,7 @@ Smaller fixes: prime hours are your own window per shift (spec 4e.6 and 4e "Prim
 
 ### 0.6 How it was checked
 
-- 80 automated tests passed at the end of Revision 2 (134 after Revision 4 lore; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
+- 80 automated tests passed at the end of Revision 2 (135 after Revision 4 V1; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
 - A headless browser ran every screen and overlay at 1440×900 and 390×844 (phone size) on 11 weeks of demo data: start → arena → outcome → victory with a promotion → recall; capture; every form; Weekly Checkup; Clash start and finish; recap stories; keyboard shortcuts; auto-refresh while typing. No console errors.
 
 ### 0.7 Front-end files (new)

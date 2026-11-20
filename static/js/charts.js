@@ -5,13 +5,14 @@ import { esc, $$, t, raw } from "./core.js";
 
 const SPECS = new Map();
 let seq = 0;
-const GOLD = "#C8AA6E";
-const GILT = "#E9D5A4";
-const INK = "#A7AEBD";     // axis text
+// Colors come from the season theme (CSS variables), so charts follow every look.
+const GOLD = "var(--gold)";
+const GILT = "var(--gold-hi)";
+const INK = "var(--slate)";     // axis text
 const GRID = "rgba(236, 230, 216, .07)";
-const AXIS = "rgba(236, 230, 216, .16)";
+const AXIS = "rgba(var(--ink-rgb), var(--axis-a, .16))";
 // Sequential ramp for magnitude on a dark surface: more = lighter gold.
-export const HEAT_RAMP = ["#1A2236", "#3D3A33", "#6B5A3A", "#A08349", "#D9BD7F"];
+export const HEAT_RAMP = ["var(--track)", "color-mix(in srgb, var(--gold) 28%, var(--track))", "color-mix(in srgb, var(--gold) 52%, var(--track))", "color-mix(in srgb, var(--gold) 78%, var(--track))", "var(--gold-hi)"];
 
 function placeholder(kind, spec, height) {
   const id = `ch${++seq}`;
@@ -94,7 +95,7 @@ function drawBars(spec, W, H) {
   out += `<line class="axis" x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}"/>`;
   if (reference) {
     const y = ys(reference.value);
-    out += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="${INK}" stroke-dasharray="3 4" stroke-width="1"/>`;
+    out += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" style="stroke:${INK}" stroke-dasharray="3 4" stroke-width="1"/>`;
     out += `<text x="${W - m.r}" y="${y - 6}" text-anchor="end">${esc(reference.label)}</text>`;
   }
   data.forEach((d, i) => {
@@ -102,9 +103,9 @@ function drawBars(spec, W, H) {
     const v = d.value || 0;
     const y = ys(v);
     const fill = d.highlight ? GILT : spec.color || GOLD;
-    out += `<path d="${barPath(cx - bw / 2, y, bw, m.t + ih - y)}" fill="${fill}" opacity="${d.highlight || !spec.dimOthers ? 1 : 0.62}"/>`;
+    out += `<path d="${barPath(cx - bw / 2, y, bw, m.t + ih - y)}" style="fill:${fill}" opacity="${d.highlight || !spec.dimOthers ? 1 : 0.62}"/>`;
     if (d.label && (shown ? shown.has(i) || d.highlight : true)) {
-      out += `<text x="${cx}" y="${H - 7}" text-anchor="middle"${d.highlight ? ' style="fill:#ECE6D8;font-weight:600"' : ""}>${esc(d.label)}</text>`;
+      out += `<text x="${cx}" y="${H - 7}" text-anchor="middle"${d.highlight ? ' style="fill:var(--ivory);font-weight:600"' : ""}>${esc(d.label)}</text>`;
     }
     const tip = d.tip || `${esc(d.label)}: <b>${fmtNum(v)} ${esc(unit)}</b>`;
     out += `<rect x="${m.l + band * i}" y="${m.t}" width="${band}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/>`;
@@ -118,7 +119,7 @@ export function lines(series, labels, opts = {}) {
   return placeholder("lines", { series, labels, ...opts }, opts.height || 200);
 }
 function drawLines(spec, W, H) {
-  const { series, labels, unit = "", reference = null, surface = "#0A0F1C", directLabels = series.length <= 4, maxY = null } = spec;
+  const { series, labels, unit = "", reference = null, surface = "var(--abyss)", directLabels = series.length <= 4, maxY = null } = spec;
   const longest = Math.max(...series.map((s) => s.name.length), 4);
   const m = { l: 40, r: directLabels && series.length > 1 ? Math.min(150, 14 + longest * 6.6) : reference ? 46 : 14, t: 14, b: 24 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
@@ -141,22 +142,22 @@ function drawLines(spec, W, H) {
   });
   if (reference) {
     const y = ys(reference.value);
-    out += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y}" y2="${y}" stroke="${INK}" stroke-dasharray="3 4" stroke-width="1"/>`;
+    out += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y}" y2="${y}" style="stroke:${INK}" stroke-dasharray="3 4" stroke-width="1"/>`;
     out += `<text x="${m.l + iw + 8}" y="${y + 3.5}" data-tip="${esc(reference.label)}">${esc(reference.short || reference.label)}</text>`;
   }
   // Lines, then end markers with a surface ring.
   series.forEach((s) => {
     const pts = s.values.map((v, i) => `${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(" ");
-    out += `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    out += `<polyline points="${pts}" fill="none" style="stroke:${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   });
   const ends = series.map((s) => ({ s, y: ys(s.values[s.values.length - 1] || 0) }));
   ends.forEach(({ s, y }) => {
-    out += `<circle cx="${xs(n - 1)}" cy="${y}" r="4.5" fill="${s.color}" stroke="${surface}" stroke-width="2"/>`;
+    out += `<circle cx="${xs(n - 1)}" cy="${y}" r="4.5" style="fill:${s.color};stroke:${surface}" stroke-width="2"/>`;
   });
   if (directLabels && series.length > 1) {
     const sorted = [...ends].sort((a, b) => a.y - b.y);
     for (let i = 1; i < sorted.length; i++) if (sorted[i].y - sorted[i - 1].y < 13) sorted[i].y = sorted[i - 1].y + 13;
-    sorted.forEach(({ s, y }) => { out += `<text x="${m.l + iw + 10}" y="${y + 3.5}" style="fill:#ECE6D8">${esc(s.name)}</text>`; });
+    sorted.forEach(({ s, y }) => { out += `<text x="${m.l + iw + 10}" y="${y + 3.5}" style="fill:var(--ivory)">${esc(s.name)}</text>`; });
   }
   // Crosshair bands: hover shows every series at that x.
   const band = n <= 1 ? iw : iw / (n - 1);
@@ -165,7 +166,7 @@ function drawLines(spec, W, H) {
     const tip = `${esc(lb)}<br>${rows}`;
     const x0 = Math.max(m.l, xs(i) - band / 2);
     const x1 = Math.min(m.l + iw, xs(i) + band / 2);
-    out += `<g class="xband"><line x1="${xs(i)}" x2="${xs(i)}" y1="${m.t}" y2="${m.t + ih}" stroke="${AXIS}"/><rect x="${x0}" y="${m.t}" width="${Math.max(1, x1 - x0)}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/></g>`;
+    out += `<g class="xband"><line x1="${xs(i)}" x2="${xs(i)}" y1="${m.t}" y2="${m.t + ih}" style="stroke:${AXIS}"/><rect x="${x0}" y="${m.t}" width="${Math.max(1, x1 - x0)}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/></g>`;
   });
   return out + "</svg>";
 }

@@ -1,0 +1,3 @@
+Fonts in this folder, bundled so the app works offline (from Fontsource, https://fontsource.org):
+- Cinzel, Inter, Cormorant Garamond, Fraunces, Nunito: SIL Open Font License 1.1
+- Syncopate: Apache License 2.0

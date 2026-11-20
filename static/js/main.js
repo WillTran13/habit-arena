@@ -12,6 +12,8 @@ import { renderSchedule, loadSchedule } from "./views/schedule.js";
 import { overlays, openOverlay, overlayOpen, renderOverlay, tickOverlay } from "./overlays.js";
 import { actions, submits, changes, inputs } from "./actions.js";
 import { mountCharts } from "./charts.js";
+import { applySeasonTheme } from "./theme.js";
+import { initFeel, enterView } from "./feel.js";
 
 const ROUTES = {
   today: { render: renderToday, nav: "today" },
@@ -42,7 +44,7 @@ function renderShell() {
   <div class="shell">
     <nav class="rail" aria-label="Main">
       <a class="wordmark" href="#/today" aria-label="Habit Arena">
-        <svg width="30" height="34" viewBox="0 0 30 34" aria-hidden="true"><path d="M15 1 L28 6 V17 C28 25 22 30.5 15 33 C8 30.5 2 25 2 17 V6 Z" fill="none" stroke="#C8AA6E" stroke-width="1.4"/><path d="M15 9 L20 17 L15 25 L10 17 Z" fill="#C8AA6E"/></svg>
+        <svg width="30" height="34" viewBox="0 0 30 34" aria-hidden="true"><path d="M15 1 L28 6 V17 C28 25 22 30.5 15 33 C8 30.5 2 25 2 17 V6 Z" fill="none" style="stroke:var(--gold)" stroke-width="1.4"/><path d="M15 9 L20 17 L15 25 L10 17 Z" style="fill:var(--gold)"/></svg>
         <span class="wordmark-text">HABIT ARENA<span class="wordmark-sub">Local · Season play</span></span>
       </a>
       <div class="nav" id="nav"></div>
@@ -116,7 +118,7 @@ async function onRoute() {
   lastRouteKey = key;
   renderRail();
   renderView({ keepScroll: !changed });
-  if (changed) { window.scrollTo(0, 0); $("#view").focus({ preventScroll: true }); }
+  if (changed) { window.scrollTo(0, 0); $("#view").focus({ preventScroll: true }); enterView($("#view")); }
   const route = ROUTES[store.route.name];
   if (route.load) { await attempt(() => route.load(store.route.params)); renderView(); }
   document.title = titleFor();
@@ -132,10 +134,12 @@ function titleFor() {
 }
 
 // ── Theme ─────────────────────────────────────────────────────────────────
+// The campaign season's look wins; before 2027 the app keeps its own season colors.
 function applyTheme() {
   const s = store.state;
   document.documentElement.dataset.season = s.season.theme;
   document.documentElement.classList.toggle("reduce-motion", !!s.reduce_motion);
+  applySeasonTheme(store.ui.previewTheme || s.campaign?.current || null);
 }
 
 // ── Events ───────────────────────────────────────────────────────────────
@@ -257,7 +261,11 @@ async function boot() {
     renderView();
   };
   initTooltips();
+  initFeel();
   bindEvents();
+  // ?preview=2027-S1 shows a season's look (sealed seasons only in dev mode).
+  const preview = new URLSearchParams(location.search).get("preview");
+  if (preview) store.ui.previewTheme = await get(`/api/campaign/preview?key=${encodeURIComponent(preview)}`).catch(() => null);
   applyTheme();
   onState(() => { applyTheme(); renderRail(); renderView(); renderOverlay(); });
   await onRoute();

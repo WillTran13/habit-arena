@@ -4,7 +4,7 @@ import { ic, champDot } from "../components.js";
 import { bars, lines, heatmap, split, legend, table } from "../charts.js";
 
 const PERIODS = ["week", "month", "season", "year", "all_time"];
-const OUTCOME_COLORS = { shipped: "#E9D5A4", progress: "#C8AA6E", stuck: "#5E667B" };
+const OUTCOME_COLORS = { shipped: "var(--gold-hi)", progress: "var(--gold)", stuck: "var(--placeholder)" };
 const HOURS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0"));
 
 export async function loadStats() {

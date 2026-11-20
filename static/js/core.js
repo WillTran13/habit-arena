@@ -91,6 +91,8 @@ export function toast(message, { error = false, action = null, timeout = 3800, u
     el.appendChild(b);
   }
   root.appendChild(el);
+  // Leave softly: fade for a moment before removal.
+  setTimeout(() => el.classList.add("out"), Math.max(0, timeout - 220));
   setTimeout(() => el.remove(), timeout);
 }
 

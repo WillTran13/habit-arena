@@ -9,6 +9,7 @@ Run:  python3 server.py [port] [--lan]
 
 import http.server
 import json
+import os
 import mimetypes
 import sys
 import threading
@@ -221,6 +222,16 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(compute_weekly_recap())
             if path == "/api/deadlines":
                 return self.send_json({"deadlines": get_deadlines_summary()})
+            if path == "/api/campaign/preview":
+                # A season's look, for checking a theme. A sealed season only with HABIT_ARENA_DEV=1.
+                from core.content import season as content_season, stage
+                key = q("key") or ""
+                s = content_season(key)
+                if not s:
+                    raise ApiError("Unknown season", 404, "not_found")
+                if stage(key, to_logical_day(now_utc())) == "sealed" and os.environ.get("HABIT_ARENA_DEV") != "1":
+                    raise ApiError("This season is still sealed.", 403, "sealed")
+                return self.send_json({"key": key, "kind": s["kind"], "theme": s["theme"]})
             if path == "/api/campaign":
                 # Season content of Vael: only what today may show (core/content.py).
                 from core.content import campaign
