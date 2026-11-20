@@ -10,6 +10,7 @@ never trusted: core/ledger.py computes every point from the facts.
 import json
 import threading
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -17,7 +18,7 @@ import sqlite3
 
 from core import paths
 from core.clock import now_utc, parse_ts, parse_local, utc_iso
-from core.database import init_db, get_db_path
+from core.database import init_db, get_db_path, reset_derived
 from core.scoring import load_rules
 
 TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired"]
@@ -40,6 +41,55 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:10]}"
 
 
+# ── User actions (Undo) ─────────────────────────────────────────────────
+# One user action (one click) can write several events, for example the
+# Weekly Checkup. Every event written inside user_action() carries the same
+# action_id, and one "action_logged" event describes the action. Undo writes
+# "action_undone"; the replay then skips every event of that action.
+_ACTION = threading.local()
+META_EVENT_TYPES = {"action_logged", "action_undone", "action_restored"}
+
+
+class ActionContext:
+    def __init__(self, kind: str, variables: Dict[str, Any]):
+        self.id = new_id("act")
+        self.kind = kind
+        self.vars = dict(variables)
+        self.events = 0
+        self.first_at: Optional[str] = None
+
+    def info(self) -> Dict[str, Any]:
+        return {"id": self.id, "kind": self.kind, "vars": self.vars}
+
+
+@contextmanager
+def user_action(kind: str, device: str = "mac", events_dir: Optional[str] = None, **variables):
+    """Group the events written inside this block into one undoable action."""
+    ctx = ActionContext(kind, variables)
+    previous = getattr(_ACTION, "current", None)
+    _ACTION.current = ctx
+    try:
+        yield ctx
+    finally:
+        _ACTION.current = previous
+    if ctx.events:
+        append_event(create_event("action_logged", {"id": ctx.id, "kind": ctx.kind, "vars": ctx.vars,
+                                                    "at": ctx.first_at}, device=device),
+                     device=device, events_dir=events_dir)
+
+
+def set_action_vars(**variables) -> None:
+    """Add details to the current action's label (a quest title, a name)."""
+    ctx = getattr(_ACTION, "current", None)
+    if ctx is not None:
+        ctx.vars.update({k: v for k, v in variables.items() if v is not None})
+
+
+def action_key(ev: Dict[str, Any]) -> str:
+    """The action an event belongs to; a phone event is its own action."""
+    return ev.get("action_id") or ev.get("event_id")
+
+
 def create_event(
     event_type: str,
     data: Dict[str, Any],
@@ -48,13 +98,19 @@ def create_event(
     timestamp: Optional[str] = None,
 ) -> Dict[str, Any]:
     """One event: unique id, device, UTC timestamp, type, and data."""
-    return {
+    ev = {
         "event_id": event_id or str(uuid.uuid4()),
         "device": device,
         "event_type": event_type,
         "timestamp": timestamp or now_utc().isoformat(),
         "data": data,
     }
+    ctx = getattr(_ACTION, "current", None)
+    if ctx is not None and event_type not in META_EVENT_TYPES:
+        ev["action_id"] = ctx.id
+        ctx.events += 1
+        ctx.first_at = ctx.first_at or ev["timestamp"]
+    return ev
 
 
 def append_event(
@@ -441,6 +497,69 @@ def _read_events(e_dir: Path, skip_ids: set) -> List[Dict[str, Any]]:
     return events
 
 
+def compute_voided(events: List[Dict[str, Any]]):
+    """
+    Which events to skip, from the undo and redo events in the log.
+    Returns (event ids to skip, {action id: (is_undone, time of the last undo or redo)}).
+    Undoing a finished match also skips its start, so the match disappears.
+    """
+    state: Dict[str, Any] = {}
+    for ev in events:  # already in time order
+        if ev.get("event_type") in ("action_undone", "action_restored"):
+            aid = (ev.get("data") or {}).get("action_id")
+            if aid:
+                state[aid] = (ev["event_type"] == "action_undone", ev.get("timestamp"))
+    undone = {aid for aid, (flag, _) in state.items() if flag}
+    voided = set()
+    match_ids = set()
+    for ev in events:
+        if ev.get("event_type") in META_EVENT_TYPES:
+            continue
+        if action_key(ev) in undone:
+            voided.add(ev["event_id"])
+            if ev.get("event_type") == "match_finished":
+                data = ev.get("data") or {}
+                match_ids.update(x for x in (data.get("id"), data.get("start_id")) if x)
+    if match_ids:
+        for ev in events:
+            if ev.get("event_type") == "match_started" and (ev.get("data") or {}).get("id") in match_ids:
+                voided.add(ev["event_id"])
+    return voided, state
+
+
+# Events that arrive without an action (the iPhone, older logs) still show in
+# today's list, with a simple label from their type.
+FALLBACK_ACTION_KINDS = {
+    "care_action_logged": "care", "match_finished": "match", "task_created": "quest_added",
+    "task_completed": "quest_done", "busy_day_marked": "busy_day", "busy_day_removed": "busy_day_off",
+    "shutdown_note_saved": "shutdown_note", "deadline_completed": "deadline_done",
+}
+
+
+def _record_action(conn: sqlite3.Connection, ev: Dict[str, Any]) -> None:
+    from core.streaks import to_logical_day
+    ev_type = ev.get("event_type")
+    data = ev.get("data") or {}
+    if ev_type == "action_logged":
+        aid, kind, variables = data.get("id"), data.get("kind"), data.get("vars") or {}
+    elif not ev.get("action_id") and ev_type in FALLBACK_ACTION_KINDS:
+        aid, kind = ev["event_id"], FALLBACK_ACTION_KINDS[ev_type]
+        variables = {k: data[k] for k in ("action_type", "champion_id", "outcome", "title", "date", "id")
+                     if data.get(k) is not None}
+        if ev_type == "care_action_logged":
+            variables = {"type": data.get("action_type", "recall_break_finished")}
+    else:
+        return
+    if not aid or not kind:
+        return
+    at = (data.get("at") if ev_type == "action_logged" else None) or ev.get("timestamp")
+    when = parse_ts(at) or now_utc()
+    conn.execute(
+        "INSERT OR IGNORE INTO actions (id, kind, vars, created_at, local_day, device) VALUES (?, ?, ?, ?, ?, ?)",
+        (aid, kind, json.dumps(variables, ensure_ascii=False), at or utc_iso(when),
+         to_logical_day(when).isoformat(), ev.get("device", "mac")))
+
+
 def _event_sort_key(ev: Dict[str, Any]):
     dt = parse_ts(ev.get("timestamp"))
     if dt is None:
@@ -470,7 +589,9 @@ def _rebuild_database(
 ) -> int:
     """
     Replay new events into SQLite, then refresh the LP ledger.
-    Idempotent: an event id is applied once. Returns the count of new events.
+    Idempotent: an event id is applied once. Returns the count of applied events.
+    When the set of undone actions changes, every table is rebuilt from the
+    whole log, skipping the undone events (the log itself never changes).
     The ledger also refreshes when the logical day changes (a week can close
     or a season can start with no new events).
     """
@@ -481,17 +602,27 @@ def _rebuild_database(
     conn = init_db(db_path)
     rules = load_rules()
 
-    processed_ids = {r["event_id"] for r in conn.execute("SELECT event_id FROM processed_events")}
-    raw_events = _read_events(e_dir, processed_ids)
-    raw_events.sort(key=_event_sort_key)
+    all_events = _read_events(e_dir, set())
+    all_events.sort(key=_event_sort_key)
+    voided, undo_state = compute_voided(all_events)
+    stored = conn.execute("SELECT value FROM meta WHERE key = 'voided_events'").fetchone()
+    stored_set = set(json.loads(stored["value"])) if stored and stored["value"] else set()
+    replay = stored_set != voided
 
-    first_ts = None
-    if raw_events:
-        first_ts = raw_events[0].get("timestamp")
+    if replay:
+        with conn:
+            reset_derived(conn)
+        processed_ids = set()
+        raw_events = all_events
+    else:
+        processed_ids = {r["event_id"] for r in conn.execute("SELECT event_id FROM processed_events")}
+        raw_events = [e for e in all_events if e["event_id"] not in processed_ids]
+
+    first_ts = all_events[0].get("timestamp") if all_events else None
     ensure_vitality_champion(conn, created_at=first_ts)
 
     new_count = 0
-    if raw_events:
+    if raw_events or replay:
         with conn:
             conn.execute("BEGIN")  # one transaction; each event gets its own savepoint
             for ev in raw_events:
@@ -499,7 +630,14 @@ def _rebuild_database(
                     continue
                 try:
                     conn.execute("SAVEPOINT ev")
-                    _apply_event(conn, ev, rules)
+                    _record_action(conn, ev)
+                    if ev["event_id"] in voided:
+                        conn.execute(
+                            "INSERT INTO processed_events (event_id, device, event_type, timestamp) VALUES (?, ?, ?, ?)",
+                            (ev["event_id"], ev.get("device", "?"), f"undone:{ev.get('event_type')}",
+                             str(ev.get("timestamp", ""))))
+                    else:
+                        _apply_event(conn, ev, rules)
                     conn.execute("RELEASE SAVEPOINT ev")
                 except (sqlite3.Error, ValueError, TypeError, KeyError) as err:
                     # One broken line must never block the whole log. Keep it
@@ -513,11 +651,18 @@ def _rebuild_database(
                          str(ev.get("timestamp", ""))))
                 processed_ids.add(ev["event_id"])
                 new_count += 1
+            for aid, (is_undone, when) in undo_state.items():
+                conn.execute("UPDATE actions SET undone = ?, undone_at = ? WHERE id = ?",
+                             (1 if is_undone else 0, when, aid))
+            conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('voided_events', ?)",
+                         (json.dumps(sorted(voided)),))
             # Vitality exists from the first event on, so its weeks start then.
             row = conn.execute("SELECT MIN(timestamp) AS t FROM processed_events").fetchone()
             if row and row["t"]:
                 conn.execute("UPDATE champions SET created_at = ? WHERE id = 'vitality' AND created_at > ?",
                              (row["t"], row["t"]))
+        if replay:
+            force_ledger = True
 
     today = to_logical_day(now_utc()).isoformat()
     ledger_row = conn.execute("SELECT value FROM meta WHERE key = 'ledger_day'").fetchone()

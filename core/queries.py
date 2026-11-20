@@ -85,6 +85,11 @@ def get_current_app_state(db_path: Optional[str] = None, events_dir: Optional[st
         conn.close()
 
 
+def _today_actions(conn: sqlite3.Connection, today) -> List[Dict[str, Any]]:
+    from core.undo import today_actions
+    return today_actions(conn, today.isoformat())
+
+
 def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optional[str]) -> Dict[str, Any]:
     dsh = rules.get("day_start_hour", 4)
     local_now = now_local()
@@ -449,4 +454,5 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         "other_quests": others_visible,
         "open_tasks": open_tasks,
         "recent_matches": recent,
+        "today_actions": _today_actions(conn, today),
     }

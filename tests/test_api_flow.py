@@ -137,3 +137,55 @@ class TestApiFlow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestUndoOverHttp(TestApiFlow):
+    """Every logging click returns an action; Undo and Redo work on it."""
+
+    test_full_click_path = None  # runs once, in TestApiFlow
+
+    def test_undo_and_redo(self):
+        cp0 = self.get("/api/state")["balance"]["today_cp"]
+        res = self.post("/api/care/log", {"action_type": "workout_or_run"})
+        action = res["action"]
+        self.assertEqual(action["kind"], "care")
+        self.assertEqual(action["vars"]["type"], "workout_or_run")
+        self.assertEqual(res["state"]["today_actions"][0]["id"], action["id"])
+        self.assertGreater(res["state"]["balance"]["today_cp"], cp0)
+
+        res = self.post("/api/actions/undo", {})             # no id: the newest action (like Cmd+Z)
+        self.assertEqual(res["action"]["id"], action["id"])
+        self.assertEqual(res["state"]["balance"]["today_cp"], cp0)
+        self.assertTrue(res["state"]["today_actions"][0]["undone"])
+
+        res = self.post("/api/actions/redo", {"action_id": action["id"]})
+        self.assertGreater(res["state"]["balance"]["today_cp"], cp0)
+
+        again = self.post("/api/actions/redo", {"action_id": action["id"]}, expect_ok=False)
+        self.assertEqual(again["code"], "redo_nothing")
+        missing = self.post("/api/actions/undo", {"action_id": "act_nope"}, expect_ok=False)
+        self.assertEqual(missing["code"], "action_not_found")
+
+    def test_undo_a_finished_match(self):
+        cid = self.post("/api/champions", {"name": "Reading", "weekly_goal": 3})["champion"]["id"]
+        mid = new_match(self, cid)
+        res = self.post("/api/matches/finish", {"outcome": "shipped", "note": "chapter 4"})
+        self.assertEqual(res["action"]["kind"], "match")
+        self.assertEqual(res["action"]["vars"]["champion"], "Reading")
+        self.assertTrue(any(m["id"] == mid for m in res["state"]["recent_matches"]))
+        res = self.post("/api/actions/undo", {"action_id": res["action"]["id"]})
+        self.assertFalse(any(m["id"] == mid for m in res["state"]["recent_matches"]))
+        self.assertIsNone(res["state"]["active_match"])
+
+    def test_settings_are_not_actions(self):
+        res = self.post("/api/settings", {"sound": True})
+        self.assertNotIn("action", res)
+
+
+def new_match(case, cid, minutes=20):
+    """A match that started a while ago, written as an event (the clock cannot wait in a test)."""
+    start = now_utc() - timedelta(minutes=minutes)
+    ev = create_event("match_started", {"id": "m_undo_test", "champion_id": cid, "start_time": start.isoformat(),
+                                        "planned_duration_minutes": 25})
+    append_event(ev)
+    return "m_undo_test"

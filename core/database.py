@@ -14,7 +14,7 @@ from typing import Optional
 
 from core import paths
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -196,6 +196,18 @@ CREATE TABLE IF NOT EXISTS checkups (
     created_at TEXT NOT NULL
 );
 
+-- One row per user action (a group of events), for Undo and today's list.
+CREATE TABLE IF NOT EXISTS actions (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    vars TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    local_day TEXT NOT NULL,
+    device TEXT NOT NULL DEFAULT 'mac',
+    undone INTEGER NOT NULL DEFAULT 0,
+    undone_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS changelog (
     id TEXT PRIMARY KEY,
     date TEXT NOT NULL,
@@ -262,8 +274,25 @@ ALL_TABLES = [
     "meta", "processed_events", "champions", "champion_history", "matches", "active_matches",
     "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants",
     "busy_days", "deadlines", "clashes", "checkups", "changelog", "lp_ledger", "weeks",
-    "season_results", "season_snapshots", "year_snapshots",
+    "season_results", "season_snapshots", "year_snapshots", "actions",
 ]
+
+# Written outside the event log, so a replay keeps them.
+KEEP_ON_REPLAY = {"meta", "season_snapshots", "year_snapshots"}
+KEEP_SETTINGS_ON_REPLAY = ("last_sync_timestamp",)
+
+
+def reset_derived(conn: sqlite3.Connection) -> None:
+    """Empty every table the event log fills, before a full replay (used by Undo)."""
+    for table in ALL_TABLES:
+        if table in KEEP_ON_REPLAY:
+            continue
+        if table == "settings":
+            marks = ", ".join("?" for _ in KEEP_SETTINGS_ON_REPLAY)
+            conn.execute(f"DELETE FROM settings WHERE key NOT IN ({marks})", KEEP_SETTINGS_ON_REPLAY)
+        else:
+            conn.execute(f"DELETE FROM {table}")
+    conn.execute("DELETE FROM meta WHERE key = 'ledger_day'")
 
 
 def get_db_path(custom_path: Optional[str] = None) -> Path:

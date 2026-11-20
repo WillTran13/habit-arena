@@ -27,7 +27,8 @@ from core.clock import now_utc, parse_ts  # noqa: E402
 from core.codex import get_codex_chapters, get_changelog, write_codex_markdown  # noqa: E402
 from core.database import init_db  # noqa: E402
 from core.deadlines import (finish_clash, get_deadlines_summary, start_clash, toggle_busy_day)  # noqa: E402
-from core.events import append_event, create_event, new_id, rebuild_database  # noqa: E402
+from core.events import append_event, create_event, new_id, rebuild_database, user_action  # noqa: E402
+from core.undo import UndoError, redo_action, undo_action  # noqa: E402
 from core.focus import set_macos_focus_mode  # noqa: E402
 from core.profile import champion_profile, season_history  # noqa: E402
 from core.queries import get_current_app_state  # noqa: E402
@@ -73,6 +74,90 @@ def _focus(enabled: bool):
     conn.close()
     if row and str(row["value"]).lower() == "true":
         threading.Thread(target=set_macos_focus_mode, args=(enabled,), daemon=True).start()
+
+
+# Requests that log something become one undoable action (core/undo.py).
+# Settings, match start, and Champion creation are not in the list: they are
+# changed directly, ended with "End match", or retired.
+ACTION_KINDS = {
+    "/api/champions/update": "champion_changed",
+    "/api/matches/finish": "match",
+    "/api/tasks": "quest_added",
+    "/api/tasks/update": "quest_edited",
+    "/api/tasks/complete": "quest_done",
+    "/api/tasks/reopen": "quest_reopened",
+    "/api/tasks/archive": "quest_archived",
+    "/api/tasks/main": "main_quest",
+    "/api/care": "care",
+    "/api/care/log": "care",
+    "/api/care/rest-day": "rest_day",
+    "/api/nodes/create": "node_added",
+    "/api/nodes/update": "node_state",
+    "/api/nodes/edit": "node_edited",
+    "/api/quick-capture": "quest_added",
+    "/api/shutdown": "shutdown_note",
+    "/api/checkup/submit": "checkup",
+    "/api/deadlines": "deadline_added",
+    "/api/deadlines/update": "deadline_edited",
+    "/api/deadlines/complete": "deadline_done",
+    "/api/busy-days/toggle": "busy_day",
+    "/api/clash/start": "clash_started",
+    "/api/clash/finish": "clash_finished",
+    "/api/codex/propose": "rule_proposed",
+    "/api/trello/import": "trello_import",
+}
+
+
+def _lookup(table: str, column: str, row_id: Optional[str]) -> Optional[str]:
+    if not row_id:
+        return None
+    conn = init_db()
+    row = conn.execute(f"SELECT {column} FROM {table} WHERE id = ?", (row_id,)).fetchone()
+    conn.close()
+    return row[column] if row else None
+
+
+def _describe_action(ctx, path: str, body: Dict[str, Any], result: Dict[str, Any]) -> None:
+    """Words for today's list: titles and names as they were at that moment."""
+    v = ctx.vars
+    kind = ctx.kind
+    if kind == "match":
+        vic = result.get("victory") or {}
+        v.update(champion=vic.get("champion_name"), outcome=vic.get("outcome"), lp=vic.get("lp_earned"))
+    elif kind in ("quest_added",) and result.get("task"):
+        v.update(title=result["task"].get("title"))
+    elif kind.startswith("quest_") or kind == "main_quest":
+        v.update(title=body.get("title") or _lookup("tasks", "title", body.get("id")))
+    elif kind == "care":
+        care = result.get("care_action") or {}
+        v.update(type=care.get("action_type") or body.get("action_type"), cp=care.get("cp_awarded"))
+    elif kind in ("node_added", "node_state", "node_edited"):
+        v.update(title=body.get("title") or _lookup("tree_nodes", "title", body.get("id")), state=body.get("state"))
+    elif kind in ("deadline_added", "deadline_edited", "deadline_done"):
+        v.update(title=body.get("title") or _lookup("deadlines", "title", body.get("id")))
+    elif kind == "busy_day":
+        v.update(date=result.get("date"), reason=result.get("reason"))
+        if result.get("is_busy") is False:
+            ctx.kind = "busy_day_off"
+    elif kind == "clash_started":
+        v.update(title=_lookup("deadlines", "title", body.get("deadline_id")))
+    elif kind == "clash_finished":
+        did = _lookup("clashes", "deadline_id", body.get("clash_id"))
+        v.update(title=_lookup("deadlines", "title", did), victory=bool(body.get("is_victorious", True)))
+    elif kind == "champion_changed":
+        v.update(name=body.get("name") or _lookup("champions", "name", body.get("id")))
+        if body.get("is_retired") is True:
+            ctx.kind = "champion_retired"
+        elif body.get("is_benched") is True:
+            ctx.kind = "champion_benched"
+        elif body.get("is_benched") is False:
+            ctx.kind = "champion_activated"
+    elif kind == "rule_proposed":
+        v.update(title=str(body.get("what", ""))[:80])
+    elif kind == "trello_import":
+        v.update(n=result.get("imported_count", 0))
+    for key in [k for k, val in v.items() if val is None]:
+        del v[key]
 
 
 class ApiError(Exception):
@@ -213,12 +298,23 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             "/api/sync/pull": self.sync_pull,
             "/api/shortcuts/simulate": self.simulate_shortcut,
             "/api/trello/import": self.trello_import,
+            "/api/actions/undo": self.undo,
+            "/api/actions/redo": self.redo,
         }
         handler = routes.get(path)
         try:
             if handler is None:
                 raise ApiError("Endpoint not found", 404, "not_found")
-            result = handler(body) or {}
+            kind = ACTION_KINDS.get(path)
+            if kind:
+                with user_action(kind) as ctx:
+                    result = handler(body) or {}
+                    _describe_action(ctx, path, body, result)
+                if ctx.events:
+                    result["action"] = ctx.info()
+                    result["state"] = get_current_app_state()  # includes the new action
+            else:
+                result = handler(body) or {}
             result.setdefault("success", True)
             if "state" not in result:
                 result["state"] = get_current_app_state()
@@ -589,6 +685,19 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
 
     def finish_clash(self, body):
         return finish_clash(body.get("clash_id"), bool(body.get("is_victorious", True)))
+
+    # -------------------------------------------------------- undo, redo
+    def undo(self, body):
+        try:
+            return {"action": undo_action(body.get("action_id"))}
+        except UndoError as err:
+            raise ApiError(str(err), 409, err.code)
+
+    def redo(self, body):
+        try:
+            return {"action": redo_action(body.get("action_id"))}
+        except UndoError as err:
+            raise ApiError(str(err), 409, err.code)
 
     # ---------------------------------------------------------- seasons
     def _season_recap(self, season: int, year: int) -> Dict[str, Any]:

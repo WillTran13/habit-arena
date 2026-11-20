@@ -1270,7 +1270,12 @@
     "not_found": "Not found.",
     "clash_error": "A Clash can not start now.",
     "empty": "Write something first.",
-    "offline": "Can't reach the app server. Start it with ./run.sh. Your data is safe."
+    "offline": "Can't reach the app server. Start it with ./run.sh. Your data is safe.",
+    "action_not_found": "This action was not found.",
+    "undo_too_old": "Only today's actions can be undone.",
+    "undo_already": "This action is already undone.",
+    "undo_nothing": "Nothing to undo today.",
+    "redo_nothing": "Nothing to redo."
   },
   "recaps": {
     "season_1_title": "Season Summary",

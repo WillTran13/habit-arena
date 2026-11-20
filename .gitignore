@@ -5,3 +5,4 @@ backups/*.json
 events/*.jsonl
 events/*.json
 .DS_Store
+data/codex/
