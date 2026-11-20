@@ -2,7 +2,7 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 4 in progress (November 20, 2026): campaign content C1 done (30 seasons sealed); theme engine next. 129/129 tests passing  
+> **Status:** Revision 4 in progress (November 20, 2026): the campaign is fully written and sealed (30 seasons, about 45,000 words); theme engine next. 134/134 tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
@@ -28,6 +28,7 @@
 | Chunk | What | Status |
 | :-- | :-- | :-- |
 | C1 | World and 30 seasons as sealed content files, reveal rules, `/api/campaign`, checks | Done |
+| Lore | Full writing for all 10 years: world myth and history, the ten tiers, regions, Legend bios, and every season's poems, chapters, and weekly whispers | Done |
 | C2 | Theme engine: each season's colors, borders, textures, and light; Season page; teaser and reveal | Next |
 | C3 | Story chapters, season mechanics and rules in the ledger, mid-season event, finale, rewards, Codex | Planned |
 | Later | Sound (each season has a sound palette already) | Planned |
@@ -41,10 +42,24 @@ Also queued from the same discussion: a History page to edit any log (current se
 - **World:** like League, each season brings one new Legend from one region, and Legends are connected (family, rivals, teachers) and appear in each other's seasons.
 - **Culture:** places are inspired by real cultures, but no real name is used, like Vice City for Miami. A check fails if a real name appears.
 - **Tone:** discipline is chosen, never forced. A missed day is weather, not sin.
-- **Spoilers:** future seasons stay sealed. The app shows a locked card, then a teaser 14 days before, then the full season. Chapters unlock on weeks 1, 3, 6, 9, 12, and 15. Year 1 has full chapter text; later years have chapter outlines, to be written out in the December before each year.
+- **Spoilers:** future seasons stay sealed. The app shows a locked card, then a teaser 14 days before (name, tagline, colors, one line), then the full season. Chapters unlock on weeks 1, 3, 6, 9, 12, and 15; one whisper per week. The epilogue and the tier gift open when the season ends. A Legend shows one bio paragraph when you meet them and the rest after their season (or later, for two Legends with secrets). History entries and factions can be marked to open with a later season.
+- **All ten years are written in full** (chapter text, poems, whispers), so nothing depends on a later writing step. The text can still be edited with `tools/content.py`.
 - **Visuals first, sound later.**
 
-### R4.2 Files and API
+### R4.2 What each season holds (no spoilers)
+
+| Part | Shown |
+| :-- | :-- |
+| Invocation (a short poem) | When the season opens |
+| Premise, region lore and saying, the new Legend, acts and twist | When the season opens |
+| Mechanic, season rule, event, finale, rewards (each with in-world lore) | When the season opens |
+| 6 story chapters (about 120 words each) | Weeks 1, 3, 6, 9, 12, 15 |
+| 17 whispers (one line a week: sayings, quotes, small news) | One per week |
+| Epilogue (a short poem) and the tier gift | When the season ends |
+
+The world file holds the creation verse, the history of Vael, the ten tiers with their inscriptions, the Bell, the Undertow, six factions, sayings, 18 regions (lore and a saying each), and 30 Legends (bio, five quotes, and a verse each). Legends are tied to each other and appear in each other's seasons.
+
+### R4.3 Files and API
 
 - `content/manifest.json`, `content/sealed/*.seal`, `content/README.md` (how to edit without spoilers).
 - `core/content.py`: unseal, reveal stage per date (`sealed`, `teaser`, `current`, `past`), `campaign(today)` (only what may show), and `check_all()`.
@@ -268,7 +283,7 @@ Smaller fixes: prime hours are your own window per shift (spec 4e.6 and 4e "Prim
 
 ### 0.6 How it was checked
 
-- 80 automated tests passed at the end of Revision 2 (129 after Revision 4 C1; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
+- 80 automated tests passed at the end of Revision 2 (134 after Revision 4 lore; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
 - A headless browser ran every screen and overlay at 1440×900 and 390×844 (phone size) on 11 weeks of demo data: start → arena → outcome → victory with a promotion → recall; capture; every form; Weekly Checkup; Clash start and finish; recap stories; keyboard shortcuts; auto-refresh while typing. No console errors.
 
 ### 0.7 Front-end files (new)

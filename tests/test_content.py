@@ -77,8 +77,58 @@ class TestReveal(unittest.TestCase):
         self.assertEqual(c["past"][0]["key"], "2027-S1")
         self.assertEqual(len(c["past"][0]["chapters"]), 6)
         self.assertEqual(sorted(x["id"] for x in c["world"]["legends"]), ["imra", "kassur"])
+        # A guest met during a season is named once that season is over.
+        self.assertIn("ysmay", [x["id"] for x in campaign(date(2027, 9, 2))["world"]["legends"]])
         self.assertEqual(c["saga"]["saga"], 1)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLoreReveal(unittest.TestCase):
+    """The lore opens week by week and season by season, never early."""
+
+    def test_whispers_follow_the_week_and_endings_wait(self):
+        cur = campaign(date(2027, 2, 12))["current"]            # week 7
+        self.assertEqual(len(cur["whispers"]), 7)
+        self.assertEqual(cur["whisper"], cur["whispers"][-1])
+        self.assertNotIn("epilogue", cur)
+        self.assertNotIn("gift", cur)
+        past = campaign(date(2027, 5, 3))["past"][0]
+        self.assertEqual(len(past["whispers"]), 17)
+        self.assertTrue(past["epilogue"]["lines"])
+        self.assertTrue(past["gift"]["name"])
+
+    def test_teaser_has_a_hook_but_no_story(self):
+        tz = campaign(date(2026, 12, 20))["teaser"]
+        self.assertTrue(tz["hook"])
+        self.assertNotIn("invocation", tz)
+
+    def test_legend_secrets_open_later(self):
+        def legend(d, lid):
+            return next(x for x in campaign(d)["world"]["legends"] if x["id"] == lid)
+        k = legend(date(2027, 1, 10), "kassur")
+        self.assertEqual((len(k["bio"]), k["verse"], k["ties"]), (1, None, []))
+        self.assertEqual(len(legend(date(2027, 5, 3), "kassur")["bio"]), 1)    # his secret is told in the desert
+        self.assertGreater(len(legend(date(2027, 9, 2), "kassur")["bio"]), 1)
+        self.assertEqual(len(legend(date(2029, 1, 5), "hephra")["bio"]), 1)    # her secret waits for the Undercroft
+        self.assertGreater(len(legend(date(2032, 9, 2), "hephra")["bio"]), 1)
+
+    def test_history_and_tiers_open_with_the_climb(self):
+        lore = campaign(date(2027, 1, 10))["world"]["lore"]
+        self.assertEqual(len(lore["stair"]), 1)
+        eras = [h["era"] for h in lore["history"]]
+        self.assertNotIn("What Really Happened", eras)
+        blob = json.dumps(campaign(date(2027, 1, 10)), ensure_ascii=False)
+        self.assertNotIn("Sevrin", blob)
+        self.assertEqual(len(campaign(date(2029, 1, 5))["world"]["lore"]["stair"]), 3)
+        eras = [h["era"] for h in campaign(date(2032, 5, 3))["world"]["lore"]["history"]]
+        self.assertIn("What Really Happened", eras)
+
+    def test_every_season_is_fully_written(self):
+        for e in manifest()["seasons"]:
+            s = season(e["key"])
+            self.assertEqual(len(s["chapters"]), 6, e["key"])
+            self.assertTrue(all(len(c["text"].split()) >= 60 for c in s["chapters"]), e["key"])
+            self.assertEqual(len(s["whispers"]), 17, e["key"])

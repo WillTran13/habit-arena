@@ -6,7 +6,8 @@ This folder holds the campaign: ten years of seasons, 2027 to 2036, three per ye
 - `sealed/`: one file per season, plus `world.seal` (regions, Legends, how they connect).
   Each file is gzip + base64, so opening it in an editor or on GitHub shows no text.
 - The app shows a season in steps: a locked card, then a teaser 14 days before it starts,
-  then the full season on its first day. Story chapters unlock on season weeks 1, 3, 6, 9, 12, and 15.
+  then the full season on its first day. Story chapters unlock on season weeks 1, 3, 6, 9, 12, and 15,
+  one whisper shows each week, and the epilogue and tier gift open when the season ends.
   The numbers live in `config/rules.json` under `campaign`.
 
 ## Editing
@@ -28,3 +29,6 @@ python3 tools/content.py seal 2027-S1   # seal it back; runs the checks
 4. Rite seasons keep every element of the tower look. Bloom seasons mix: some break out, some keep parts.
 5. Season rules change LP or CP by at most 25%. Mechanics come from a fixed list the engine knows.
 6. Each season introduces one new Legend. Every Legend, region, and cameo exists in the world file.
+7. Every season is fully written: an invocation and an epilogue (4+ lines each), 6 chapters of 60+ words,
+   17 whispers, lore for the mechanic, event, and finale, reward flavor, and a tier gift.
+8. Every region has lore and a saying; every Legend has a bio, quotes, and a verse.
