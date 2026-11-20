@@ -145,6 +145,14 @@ export function paceMessage(pace) {
   return n === 0 ? t("deadlines.week_done") : n === 1 ? t("deadlines.week_one") : t("deadlines.week_n", { n });
 }
 
+// A Busy day reason: new ones are keys (rest, short_night), old ones are the label text.
+export function busyReason(reason) {
+  if (!reason) return t("deadlines.busy_title");
+  const key = `deadlines.busy_reasons.${reason}`;
+  const label = t(key);
+  return label === key ? reason : label;
+}
+
 // "Workout or run logged", "Reading match: Shipped" — from the action's kind and details.
 export function actionLabel(a) {
   if (!a) return "";
@@ -154,6 +162,7 @@ export function actionLabel(a) {
   if (v.state) v.state = t(`tree.${v.state}`);
   if (v.date) v.date = shortDate(v.date);
   if (a.kind.startsWith("schedule_") && v.type) v.shift = v.type === "unset" ? t("schedule.not_set") : t(`schedule.types.${v.type}`);
+  if (v.reason) v.reason = busyReason(v.reason);
   for (const k of ["title", "name", "champion"]) if (v[k] === undefined) v[k] = "";
   const key = `undo.labels.${a.kind}`;
   const label = t(key, v);

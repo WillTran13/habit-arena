@@ -95,6 +95,7 @@ def _day_brief(p: Dict[str, Any]) -> Dict[str, Any]:
 def _schedule_settings(prefs: Dict[str, Any]) -> Dict[str, Any]:
     """Settings screen values: shift times, sleep, and prime hours by day type."""
     out = {"get_ready_minutes": prefs["get_ready"], "wind_down_minutes": prefs["wind_down"],
+           "travel_minutes": prefs["travel"],
            "regular_bedtime": prefs["regular_bedtime"], "sleep_target_hours": prefs["sleep_target"]}
     for t in WORK_TYPES:
         out[f"day_{t}_start"] = prefs["types"][t]["start"]
@@ -133,6 +134,13 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         "next_week_set": sum(1 for i in range(7, 14) if (week + timedelta(days=i)) in sched_entries),
         "this_week_set": sum(1 for i in range(7) if (week + timedelta(days=i)) in sched_entries),
     }
+    # Healthy-week check for this week and next week (S2): enough sleep, one rest day.
+    from core.health import check_weeks
+    this_health, next_health = check_weeks(conn, [week, week + timedelta(days=7)], sched_entries, prefs, today)
+    schedule_state["health"] = {"this_week": this_health, "next_week": next_health}
+    schedule_state["today_rest"] = any(r["date"] == today.isoformat() and (r["reason"] or "").lower() == "rest"
+                                       for r in conn.execute("SELECT date, reason FROM busy_days WHERE date = ?",
+                                                             (today.isoformat(),)))
 
     # ---------------------------------------------------------------- matches
     matches = [dict(r) for r in conn.execute("SELECT * FROM matches ORDER BY start_time DESC")]

@@ -1,8 +1,9 @@
-// Schedule: your work shifts, day by day (Revision 3, chunk S1).
+// Schedule: your work shifts, day by day (Revision 3, chunks S1 and S2).
 // You edit two weeks as a draft, then save in one click (one undoable action).
-// While you edit, the server previews bedtime, sleep, and prime hours.
+// While you edit, the server previews bedtime, sleep, prime hours, and the
+// healthy-week check. Suggestions mark rest days and Busy days; they never change a shift.
 import { html, t, store, get, post, shortDate, weekdayName, addDays } from "../core.js";
-import { ic } from "../components.js";
+import { ic, busyReason } from "../components.js";
 
 export const TYPES = ["am", "pm", "full", "off"];
 
@@ -80,6 +81,7 @@ export function renderSchedule() {
       <div class="section-head"><h2 class="section-title">${weekName(w)}</h2>
         ${i === 1 ? html`<button class="btn btn-ghost sm" data-action="schedule-copy">${ic("archive", "sm")}${t("schedule.copy_prev")}</button>` : ""}</div>
       <div class="sched-week">${w.map(dayCell)}</div>
+      ${data.health ? healthPanel(data.health[i], i, n) : ""}
     </section>`)}
     <p class="hint" style="margin-top:20px;max-width:75ch">${t("schedule.how", { h: store.state.settings.sleep_target_hours })} ${t("schedule.not_set_hint")}</p>
   </div>`;
@@ -107,7 +109,56 @@ function dayCell(d) {
       <span class="${d.short_after ? "short" : ""}">${t("schedule.sleep", { h: fmtHours(d.sleep_after) })}</span>
     </div>
     <div class="sd-prime">${d.prime ? t("schedule.prime", { start: d.prime.start, end: d.prime.end }) : t("schedule.no_prime")}</div>
+    ${busyChip(store.ui.schedule.busy?.[d.date])}
   </article>`;
+}
+
+function busyChip(reason) {
+  if (reason === undefined) return "";
+  return String(reason).toLowerCase() === "rest"
+    ? html`<span class="chip good sd-busy">${ic("leaf", "sm")}${t("schedule.rest_chip")}</span>`
+    : html`<span class="chip sd-busy">${t("schedule.busy_chip", { reason: busyReason(reason) })}</span>`;
+}
+
+const dayName = (iso) => `${weekdayName(iso).slice(0, 3)} ${shortDate(iso)}`;
+
+// The healthy-week check for one week, with the suggested plan and Apply.
+function healthPanel(h, week, drafts) {
+  if (!h) return "";
+  const title = h.status === "healthy" ? t("schedule.health.healthy")
+    : h.status === "planned" ? t("schedule.health.planned")
+      : h.to_fix === 1 ? t("schedule.health.fix_one") : t("schedule.health.fix_many", { n: h.to_fix });
+  const lines = [];
+  // Each line: [ok, icon, text]. Sleep lines use the moon, the rest-day line the leaf.
+  if (h.sleep.ok) lines.push([true, "moon", t("schedule.health.sleep_ok", { h: h.sleep.target })]);
+  for (const n of h.sleep.nights) {
+    lines.push([n.handled, "moon", html`${t("schedule.health.short", { day: dayName(n.date), bed: n.bedtime, wake: n.wake, hours: fmtHours(n.hours) })}${n.handled ? html` <span class="faint">${t("schedule.health.handled")}</span>` : ""}`]);
+  }
+  if (h.rest.planned.length) lines.push([true, "leaf", t("schedule.health.rest_planned", { days: h.rest.planned.map(dayName).join(", ") })]);
+  else if (h.rest.done.length) lines.push([true, "leaf", t("schedule.health.rest_done", { days: h.rest.done.map(dayName).join(", ") })]);
+  else lines.push([false, "leaf", t("schedule.health.rest_missing")]);
+  const unset = h.unset.length;
+  const sug = h.suggestions || [];
+  const blocked = drafts > 0;
+  return html`<div class="health ${h.status}" role="status">
+    <div class="health-head">${ic(h.status === "fix" ? "info" : "check", "sm")}<span>${title}</span></div>
+    <ul class="health-list">${lines.map(([ok, icon, text]) => html`<li class="${ok ? "ok" : "bad"}">${ic(ok ? "check" : icon, "sm")}<span>${text}</span></li>`)}
+      ${unset ? html`<li class="note">${ic("info", "sm")}<span>${unset === 1 ? t("schedule.health.unset_one") : t("schedule.health.unset_many", { n: unset })}</span></li>` : ""}</ul>
+    ${sug.length ? html`<div class="health-plan">
+      <div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <span class="label">${t("schedule.health.suggest_title")}</span>
+        ${sug.length > 1 ? html`<button class="btn btn-gold sm" data-action="schedule-apply" data-week="${week}" ${blocked ? "disabled" : ""}>${ic("check", "sm")}${t("schedule.health.apply_all")}</button>` : ""}
+      </div>
+      <p class="hint">${blocked ? t("schedule.health.save_first") : t("schedule.health.suggest_note")}</p>
+      ${sug.map((x) => html`<div class="health-sug">${ic(x.kind === "rest" ? "leaf" : "shield", "sm")}<span class="grow">${suggestionText(x)}</span>
+        <button class="btn sm" data-action="schedule-apply" data-week="${week}" data-id="${x.id}" ${blocked ? "disabled" : ""}>${t("schedule.health.apply")}</button></div>`)}
+    </div>` : ""}
+  </div>`;
+}
+
+function suggestionText(x) {
+  const vars = { day: dayName(x.date), hours: x.hours != null ? fmtHours(x.hours) : "" };
+  return x.kind === "rest" ? t(`schedule.health.rest_${x.why}`, vars) : t("schedule.health.busy_short_night", vars);
 }
 
 function fmtHours(h) {

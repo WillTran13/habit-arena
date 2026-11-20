@@ -436,7 +436,7 @@ function renderNodeForm(o) {
 function renderBusyForm(o) {
   const reasons = tObj("deadlines.busy_reasons");
   const body = html`<p class="muted">${t("deadlines.busy_hint")}</p>
-    <div class="chips" style="margin-top:16px">${Object.entries(reasons).map(([k, label]) => html`<button class="btn sm" data-action="busy-reason" data-date="${o.date}" data-reason="${label}">${label}</button>`)}</div>`;
+    <div class="chips" style="margin-top:16px">${Object.entries(reasons).map(([k, label]) => html`<button class="btn sm" data-action="busy-reason" data-date="${o.date}" data-reason="${k}">${label}</button>`)}</div>`;
   return modal(`${t("deadlines.busy_title")}: ${shortDate(o.date)}`, body);
 }
 

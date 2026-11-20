@@ -2,7 +2,7 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 3 in progress (November 20, 2026): Undo and the day-by-day schedule (S1) done; healthy-week check next. 106/106 tests passing  
+> **Status:** Revision 3 in progress (November 20, 2026): Undo, the day-by-day schedule (S1), and the healthy-week check (S2) done; S3 (screens, Checkup, Codex) next. 120/120 tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
@@ -31,8 +31,8 @@
 | U2 | Undo button on messages, ⌘Z and ⇧⌘Z, "Undo this match" | Done |
 | U3 | Today's log, Codex (Quick Start), docs, tests | Done |
 | S1 | Work schedule per day (AM, PM, Full day, Off) | Done |
-| S2 | Healthy-week check and suggested plan | Next |
-| S3 | Week editor, Today, Weekly Checkup, Codex | Planned |
+| S2 | Healthy-week check and suggested plan | Done |
+| S3 | Week editor, Today, Weekly Checkup, Codex | Next |
 
 ### R3.1 Undo: how it works
 
@@ -68,22 +68,23 @@
 Agreed with Will on November 20, 2026:
 - Each day is **AM** (07:30–16:00), **PM** (15:00–23:30), **Full day** (07:30–23:30), or **Off**. Times can be edited for any single day. A day with nothing set counts as Off.
 - You enter a week at a time and can edit it later.
-- A healthy week means: **enough sleep** (7.5 hours between bedtime and waking), **no short nights** (a late shift followed by an early one), and **one rest day** with no matches. *(The check comes in S2.)*
-- When a week looks unhealthy, the app **suggests** changes; nothing changes until you tap Apply. *(S2.)*
-- **Get-ready time:** 60 minutes from waking up to the start of a shift. **Wind-down time:** 60 minutes from the end of a shift to sleep. Both are in Settings → Work and sleep.
+- A healthy week means: **enough sleep** (7.5 hours between bedtime and waking), **no short nights** (a late shift followed by an early one), and **one rest day** with no matches. See R3.7.
+- When a week looks unhealthy, the app **suggests** changes; nothing changes until you tap Apply.
+- **Work sets the shifts** (5 of 7 days, new each week), so a suggestion never changes a shift.
+- **Get-ready time:** 60 minutes from waking up to leaving home. **Travel:** 10 minutes each way. **Wind-down time:** 60 minutes from getting home to sleep. All three are in Settings → Work and sleep.
 - **Regular bedtime:** 23:30. It is the bedtime before a day off and the latest bedtime on other nights.
 - "Slept in my window" (+15 CP) and the sleep-window guard use the bedtime from your schedule, so going to sleep on time after a PM shift is what earns the CP.
 
 **Bedtime for the night after day D:**
 
 ```text
-earliest = end of D's shift + wind-down          (no shift on D: no earliest)
-latest   = start of D+1's shift − get-ready − 7.5 h   (D+1 off: no latest)
+earliest = end of D's shift + travel + wind-down          (no shift on D: no earliest)
+latest   = start of D+1's shift − travel − get-ready − 7.5 h   (D+1 off: no latest)
 bedtime  = the later of earliest and (the earlier of regular bedtime and latest)
-wake     = the earlier of (bedtime + 7.5 h) and (start of D+1's shift − get-ready)
+wake     = the earlier of (bedtime + 7.5 h) and (start of D+1's shift − travel − get-ready)
 ```
 
-Examples with the defaults: AM before AM → bed 23:00. PM before PM → bed 00:30, 7.5 h. PM before AM → bed 00:30, wake 06:30, **6 h: a short night**. Full day before Off → bed 00:30.
+Examples with the defaults: AM before AM → bed 22:50. PM before PM → bed 00:40, 7.5 h. PM before AM → bed 00:40, wake 06:20, **5.7 h: a short night**. Full day before Off → bed 00:40.
 
 **What follows the day's shift (not a weekly setting any more):**
 
@@ -103,17 +104,42 @@ Old matches keep their LP: the ledger uses the schedule and settings **as they w
 | :-- | :-- |
 | **Schedule** page (sidebar; on iPhone size under More) | Two weeks side by side. Tap AM, PM, Full day, or Off for each day; tap the times to give one day its own times. Each day shows that night's bedtime, hours of sleep (amber when short), and prime hours. Changes are a draft until **Save week**; one save is one action, so Undo and ⌘Z take it back. **Copy last week** copies the first week into the second. Arrows move by a week. |
 | Today | Under the date: today's shift and tonight's bedtime, with a link to the Schedule. |
-| Settings → Work and sleep | Default shift times, regular bedtime, get-ready and wind-down minutes, prime hours per day type, weekly capacity. |
+| Settings → Work and sleep | Default shift times, regular bedtime, get-ready, wind-down, and travel minutes, prime hours per day type, weekly capacity. |
 
 ### R3.6 Work schedule: files and API
 
-- `config/rules.json`: `schedule` (day types and default times, sleep target 7.5 h, get-ready 60, wind-down 60, regular bedtime 23:30, late-shift hour 20) and `prime_hours` per day type. The old `shifts` block is gone.
+- `config/rules.json`: `schedule` (day types and default times, sleep target 7.5 h, get-ready 60, wind-down 60, travel 10, regular bedtime 23:30, late-shift hour 20) and `prime_hours` per day type. The old `shifts` block is gone.
 - `core/schedule.py` (new): `prefs_from()` merges Settings over the rules; `plan_day()` gives one day's shift, prime hours, bedtime, wake, sleep hours, short night and turnaround flags; `ScheduleHistory` gives the schedule as it was at a time.
 - Events: `schedule_week_set` (many days) and `schedule_day_set` (one day). Each day: `date`, `type` (`am`, `pm`, `full`, `off`, or `unset` to clear), optional `start` and `end`. Tables `schedule_days` and `schedule_history`.
 - `server.py`: `GET /api/schedule?week=YYYY-MM-DD` (two weeks of day plans from that Monday, plus default times); `POST /api/schedule/week` and `POST /api/schedule/day` (both undoable actions); `POST /api/schedule/preview` (the same two weeks with unsaved changes on top; saves nothing). The app state has `schedule` (today, tomorrow, this week, days set), `shift` (today's type), `bedtime`, and `prime`.
 - `core/ledger.py`, `core/stats.py`, `core/queries.py`: use the day's plan instead of a weekly shift.
 - `static/js/views/schedule.js` (new), `views/settings.js`, `views/today.js`; text under `schedule` and `settings` in `locales/en.json`.
 - Tests: `tests/test_schedule.py` (bedtime and sleep, prime hours by day, input checks, ledger uses the schedule as it was, shutdown CP) and `TestScheduleOverHttp` in `tests/test_api_flow.py`.
+
+### R3.7 Healthy-week check (chunk S2)
+
+**In one sentence:** for each week, the app checks sleep and the rest day, and suggests lighter days around the shifts work gives you.
+
+| Check | Passes when | Notes |
+| :-- | :-- | :-- |
+| Sleep | Every night gives 7.5 h or more | A night is short only when a late shift is followed by an early one, so "enough sleep" and "no short nights" find the same nights. The night into Monday (from the Sunday before) counts. |
+| Rest day | At least one day with no matches | A planned rest day is a Busy day with the reason `rest`. A day of the week that already passed with no matches also counts. A Busy day for another reason (Exam, Long shift) does not. |
+
+**Status:** `healthy` (nothing to fix), `planned` (the rest day is set, and every short night is followed by a Busy day or the rest day), or `fix`. A week with a turnaround can never be `healthy`, because work sets the shift; `planned` is the best it can be.
+
+**Suggestions** (only for days still ahead; today counts while it has no match):
+1. **Rest day.** When no rest day is set, pick the hardest day ahead. Score (`schedule.health.rest_score` in `rules.json`): +3 after a short night, +2 for a Full day, +1 for an AM or PM day, 0 for a day off. Ties go to the later day.
+2. **Busy day after a short night.** For each short night into a day that is not already a Busy day or the rest day. A Busy day keeps the streak safe and shrinks weekly goals (goal × free days ÷ 7).
+
+**Apply:** you approve each suggestion (Apply) or all of them (Apply all). Applying writes `busy_day_marked` events with the reason `rest` or `short_night`. One Apply is one action, so Undo and ⌘Z take it back. Apply is off while the week has unsaved changes.
+
+**Where:** under each week on the Schedule page. Days show a "Rest day" or "Busy: …" chip. The app state has `schedule.health.this_week` and `schedule.health.next_week` (S3 uses them on Today and in the Weekly Checkup).
+
+**Files and API:**
+- `core/health.py` (new): `check_week()` (pure: plans, Busy days, match days, today) and `check_weeks()` (reads the database).
+- `server.py`: `GET /api/schedule` and `POST /api/schedule/preview` return `health` (two weeks) and `busy`; `POST /api/schedule/apply` with `items: [{kind: "rest" | "busy", date}]`.
+- Busy-day reasons are now stored as keys (`rest`, `short_night`, `shift`, `travel`, …) and shown with `deadlines.busy_reasons` in `en.json`. Older Busy days stored the label text; the app still shows those as they are.
+- Tests: `tests/test_health.py` (sleep, the night into Monday, past days, travel, rest-day choice, status) and `TestHealthyWeekOverHttp` in `tests/test_api_flow.py`.
 
 ---
 
@@ -193,7 +219,7 @@ Smaller fixes: prime hours are your own window per shift (spec 4e.6 and 4e "Prim
 
 ### 0.6 How it was checked
 
-- 80 automated tests passed at the end of Revision 2 (106 after Revision 3's Undo and schedule S1; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
+- 80 automated tests passed at the end of Revision 2 (120 after Revision 3's Undo, schedule S1, and health check S2; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
 - A headless browser ran every screen and overlay at 1440×900 and 390×844 (phone size) on 11 weeks of demo data: start → arena → outcome → victory with a promotion → recall; capture; every form; Weekly Checkup; Clash start and finish; recap stories; keyboard shortcuts; auto-refresh while typing. No console errors.
 
 ### 0.7 Front-end files (new)

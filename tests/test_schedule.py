@@ -1,7 +1,8 @@
 """
 Day-by-day work schedule (Revision 3, chunk S1).
-Bedtime for a night = max(today's shift end + wind-down,
-                          min(regular bedtime, next shift start - get-ready - 7.5 h)).
+Bedtime for a night = max(today's shift end + travel + wind-down,
+                          min(regular bedtime, next shift start - travel - get-ready - 7.5 h)).
+Defaults: travel 10 min each way, get-ready 60, wind-down 60.
 """
 import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
 
@@ -35,28 +36,28 @@ def week(*types, start=THU):
 class TestBedtimeAndSleep(unittest.TestCase):
     def test_am_before_am(self):
         p = plan_day(THU, week("am", "am"), prefs())
-        self.assertEqual(p["bedtime"], "23:00")          # 07:30 - 1 h - 7.5 h
-        self.assertEqual(p["next_wake"], "06:30")
+        self.assertEqual(p["bedtime"], "22:50")          # 07:30 - 10 min - 1 h - 7.5 h
+        self.assertEqual(p["next_wake"], "06:20")
         self.assertEqual(p["sleep_after"], 7.5)
         self.assertFalse(p["short_after"])
 
     def test_pm_before_am_is_a_short_night(self):
         p = plan_day(THU, week("pm", "am"), prefs())
-        self.assertEqual(p["bedtime"], "00:30")          # 23:30 + 1 h wind-down
-        self.assertEqual(p["sleep_after"], 6.0)          # 00:30 to 06:30
+        self.assertEqual(p["bedtime"], "00:40")          # 23:30 + 10 min + 1 h wind-down
+        self.assertEqual(p["sleep_after"], 5.67)         # 00:40 to 06:20
         self.assertTrue(p["short_after"])
         self.assertTrue(p["turnaround_after"])
 
     def test_full_day_before_am_is_short_and_before_off_is_fine(self):
         self.assertTrue(plan_day(THU, week("full", "am"), prefs())["turnaround_after"])
         p = plan_day(THU, week("full", "off"), prefs())
-        self.assertEqual(p["bedtime"], "00:30")
+        self.assertEqual(p["bedtime"], "00:40")
         self.assertFalse(p["short_after"])
 
     def test_pm_before_pm_sleeps_in(self):
         p = plan_day(THU, week("pm", "pm"), prefs())
-        self.assertEqual(p["bedtime"], "00:30")
-        self.assertEqual(p["next_wake"], "08:00")
+        self.assertEqual(p["bedtime"], "00:40")
+        self.assertEqual(p["next_wake"], "08:10")
         self.assertFalse(p["short_after"])
 
     def test_off_and_unset_days_use_the_regular_bedtime(self):
@@ -71,15 +72,19 @@ class TestBedtimeAndSleep(unittest.TestCase):
         entries = week("off")
         entries[THU + timedelta(days=1)] = {"type": "am", "start": "06:00", "end": "14:00"}
         p = plan_day(THU, entries, prefs())
-        self.assertEqual(p["bedtime"], "21:30")          # 06:00 - 1 h - 7.5 h
+        self.assertEqual(p["bedtime"], "21:20")          # 06:00 - 10 min - 1 h - 7.5 h
         nxt = plan_day(THU + timedelta(days=1), entries, prefs())
         self.assertTrue(nxt["custom"])
         self.assertEqual((nxt["start"], nxt["end"]), ("06:00", "14:00"))
 
-    def test_get_ready_and_wind_down_are_settings(self):
+    def test_get_ready_wind_down_and_travel_are_settings(self):
         p = plan_day(THU, week("pm", "am"), prefs(get_ready_minutes="45", wind_down_minutes="30"))
-        self.assertEqual(p["bedtime"], "00:00")
-        self.assertEqual(p["next_wake"], "06:45")
+        self.assertEqual(p["bedtime"], "00:10")          # 23:30 + 10 + 30
+        self.assertEqual(p["next_wake"], "06:35")        # 07:30 - 10 - 45
+        p = plan_day(THU, week("pm", "am"), prefs(travel_minutes="0"))
+        self.assertEqual((p["bedtime"], p["next_wake"]), ("00:30", "06:30"))
+        p = plan_day(THU, week("pm", "am"), prefs(travel_minutes="30"))
+        self.assertEqual((p["bedtime"], p["next_wake"]), ("01:00", "06:00"))
 
 
 class TestPrimeHoursByDay(unittest.TestCase):
@@ -135,31 +140,31 @@ class TestLedgerUsesTheSchedule(unittest.TestCase):
 
     def test_am_tomorrow_moves_the_sleep_window_earlier(self):
         self.schedule(datetime(2026, 11, 16, 9), **{"2026-11-19": "off", "2026-11-20": "am"})
-        early = self.match(datetime(2026, 11, 19, 21, 30))   # bedtime 23:00: window from 22:00
+        early = self.match(datetime(2026, 11, 19, 21, 30))   # bedtime 22:50: window from 21:50
         late = self.match(datetime(2026, 11, 19, 22, 15))
         g = self.guards()
         self.assertGreater(g[early][0], 0)
         self.assertEqual(g[late], (0, "sleep_window"))
 
-    def test_after_a_pm_shift_the_window_starts_at_2330(self):
+    def test_after_a_pm_shift_the_window_starts_at_2340(self):
         self.schedule(datetime(2026, 11, 16, 9), **{"2026-11-19": "pm", "2026-11-20": "pm"})
         ok = self.match(datetime(2026, 11, 19, 6, 45))       # morning before work
-        night = self.match(datetime(2026, 11, 19, 23, 40))   # bedtime 00:30: window from 23:30
+        night = self.match(datetime(2026, 11, 19, 23, 50))   # bedtime 00:40: window from 23:40
         g = self.guards()
         self.assertGreater(g[ok][0], 0)
         self.assertEqual(g[night][1], "sleep_window")
 
     def test_a_later_schedule_change_never_rewrites_the_past(self):
         self.schedule(datetime(2026, 11, 16, 9), **{"2026-11-19": "off", "2026-11-20": "am"})
-        m = self.match(datetime(2026, 11, 19, 22, 10))       # in the window (bedtime 23:00)
+        m = self.match(datetime(2026, 11, 19, 22, 10))       # in the window (bedtime 22:50)
         self.schedule(datetime(2026, 11, 21, 9), **{"2026-11-20": "off"})  # edited later
         self.assertEqual(self.guards()[m][1], "sleep_window")
 
     def test_shutdown_note_cp_uses_the_bedtime_of_that_night(self):
         self.schedule(datetime(2026, 11, 16, 9), **{"2026-11-19": "pm", "2026-11-20": "pm",
                                                      "2026-11-21": "am", "2026-11-22": "am"})
-        self.add("shutdown_note_saved", {"note": "a"}, datetime(2026, 11, 20, 0, 10))   # Thu night, bed 00:30
-        self.add("shutdown_note_saved", {"note": "b"}, datetime(2026, 11, 21, 23, 40))  # Sat night, bed 23:00
+        self.add("shutdown_note_saved", {"note": "a"}, datetime(2026, 11, 20, 0, 10))   # Thu night, bed 00:40
+        self.add("shutdown_note_saved", {"note": "b"}, datetime(2026, 11, 21, 23, 40))  # Sat night, bed 22:50
         rebuild_database(events_dir=self.events, db_path=self.db)
         conn = init_db(self.db)
         res = compute_ledger(conn, today=date(2026, 11, 25), now=datetime(2026, 11, 25, 12))

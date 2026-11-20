@@ -343,6 +343,15 @@ export const actions = {
     hooks.rerender();
     toast(t("schedule.copied"), { undo: false });
   },
+  "schedule-apply": async (el) => {
+    const h = store.ui.schedule.health[Number(el.dataset.week)];
+    const picked = (h.suggestions || []).filter((x) => !el.dataset.id || x.id === el.dataset.id);
+    if (!picked.length) return;
+    await post("/api/schedule/apply", { items: picked.map((x) => ({ kind: x.kind, date: x.date })) });
+    await loadSchedule({ id: store.ui.scheduleWeek });
+    hooks.rerender();
+    toast(t("schedule.health.applied"));
+  },
   "schedule-save": async () => {
     const days = draftList();
     if (!days.length) { toast(t("schedule.nothing")); return; }

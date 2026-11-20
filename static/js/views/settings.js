@@ -35,6 +35,7 @@ export function renderSettings() {
       ${row(t("settings.regular_bedtime"), t("settings.regular_bedtime_hint", { h: store.rules.limits.bedtime_cutoff_hours }), timeInput("regular_bedtime", st.regular_bedtime, t("settings.regular_bedtime")))}
       ${row(t("settings.get_ready"), t("settings.get_ready_hint"), minutesInput("get_ready_minutes", st.get_ready_minutes, t("settings.get_ready")))}
       ${row(t("settings.wind_down"), t("settings.wind_down_hint"), minutesInput("wind_down_minutes", st.wind_down_minutes, t("settings.wind_down")))}
+      ${row(t("settings.travel"), t("settings.travel_hint"), minutesInput("travel_minutes", st.travel_minutes, t("settings.travel")))}
       ${row(t("settings.prime"), t("settings.prime_hint"), html`
         <div class="time-grid">${["am", "pm", "full", "off"].map((ty) => html`
           <span class="faint">${t(`settings.prime_${ty}`)}</span>${timeInput(`prime_${ty}_start`, st[`prime_${ty}_start`], `${t(`settings.prime_${ty}`)} ${t("settings.from")}`)}<span class="faint">${t("settings.to")}</span>${timeInput(`prime_${ty}_end`, st[`prime_${ty}_end`], `${t(`settings.prime_${ty}`)} ${t("settings.to")}`)}`)}

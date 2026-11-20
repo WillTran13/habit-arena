@@ -544,7 +544,9 @@
       "travel": "Travel",
       "exam": "Exam",
       "sick": "Sick",
-      "family": "Family"
+      "family": "Family",
+      "rest": "Rest day",
+      "short_night": "Short night"
     },
     "capacity": "Capacity check",
     "capacity_line": "Planned {planned} matches this week. Capacity {capacity}.",
@@ -1247,10 +1249,12 @@
     "shift_times_hint": "Used when a day has no own times. Edit one day on the Schedule page.",
     "regular_bedtime": "Regular bedtime",
     "regular_bedtime_hint": "Your bedtime before a day off, and the latest bedtime on other nights. Matches that start less than {h} h before bedtime earn 0 LP. They still count.",
-    "get_ready": "Wake-up to shift start",
-    "get_ready_hint": "Minutes to get ready and travel.",
-    "wind_down": "Shift end to sleep",
-    "wind_down_hint": "Minutes to travel home and wind down after work.",
+    "get_ready": "Get ready",
+    "get_ready_hint": "Minutes from waking up to leaving home.",
+    "wind_down": "Wind down",
+    "wind_down_hint": "Minutes from getting home to falling asleep.",
+    "travel": "Travel each way",
+    "travel_hint": "Minutes between home and work, one way.",
     "prime_am": "AM days",
     "prime_pm": "PM days",
     "prime_full": "Full days",
@@ -1293,7 +1297,8 @@
     "undo_already": "This action is already undone.",
     "undo_nothing": "Nothing to undo today.",
     "redo_nothing": "Nothing to redo.",
-    "schedule_empty": "Pick a shift for at least one day."
+    "schedule_empty": "Pick a shift for at least one day.",
+    "apply_empty": "Nothing to apply."
   },
   "recaps": {
     "season_1_title": "Season Summary",
@@ -1385,7 +1390,9 @@
       "champion_activated": "{name} activated",
       "other": "Action",
       "schedule_week": "Schedule saved: {n} days",
-      "schedule_day": "Schedule {date}: {shift}"
+      "schedule_day": "Schedule {date}: {shift}",
+      "schedule_apply": "Healthy-week plan: {n} days marked",
+      "schedule_apply_one": "{reason}: {date}"
     }
   },
   "log": {
@@ -1435,6 +1442,33 @@
     "today_line": "{shift}. Bedtime {bed}.",
     "today_unset": "No shift set for today",
     "set_link": "Set schedule",
-    "how": "Bedtime for each night: after a late shift, your shift end plus wind-down time. Before an early shift, early enough for {h} hours of sleep. Otherwise your regular bedtime."
+    "how": "Bedtime for each night: after a shift, the shift end plus travel and wind-down time. Before an early shift, early enough for {h} hours of sleep. Otherwise your regular bedtime.",
+    "rest_chip": "Rest day",
+    "busy_chip": "Busy: {reason}",
+    "health": {
+      "healthy": "Healthy week",
+      "planned": "Planned around the short nights",
+      "fix_one": "1 thing to fix",
+      "fix_many": "{n} things to fix",
+      "sleep_ok": "Sleep: every night gives {h} h or more.",
+      "short": "Short night into {day}: bed {bed}, up {wake}. {hours} h of sleep.",
+      "handled": "Lighter day planned.",
+      "rest_planned": "Rest day: {days}.",
+      "rest_done": "Rest day: {days}, with no matches.",
+      "rest_missing": "No rest day yet. A rest day is a day with no matches.",
+      "unset_one": "1 day is not set. It counts as a day off.",
+      "unset_many": "{n} days are not set. They count as days off.",
+      "suggest_title": "Suggested plan",
+      "suggest_note": "Your work sets the shifts, so these only plan lighter days. Nothing changes until you apply.",
+      "rest_short_night": "Make {day} your rest day. It follows a short night ({hours} h).",
+      "rest_full_day": "Make {day} your rest day. It is a Full day, so you have little free time anyway.",
+      "rest_work_day": "Make {day} your rest day.",
+      "rest_off_day": "Make {day} your rest day.",
+      "busy_short_night": "Mark {day} as a Busy day. It follows a short night ({hours} h), so your goals shrink and your streak is safe.",
+      "apply": "Apply",
+      "apply_all": "Apply all",
+      "applied": "Plan applied.",
+      "save_first": "Save your schedule changes first."
+    }
   }
 }

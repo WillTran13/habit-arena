@@ -445,7 +445,7 @@
   ],
   "tier_scale": 1.32,
   "schedule": {
-    "_note": "Day-by-day work schedule. A date with no entry counts as Off. Bedtime for a night = max(today's shift end + wind-down, min(regular bedtime, next shift start - get-ready - sleep target)).",
+    "_note": "Day-by-day work schedule. A date with no entry counts as Off. Bedtime for a night = max(today's shift end + travel + wind-down, min(regular bedtime, next shift start - travel - get-ready - sleep target)). Travel is one way, home to work.",
     "day_types": {
       "am": {
         "start": "07:30",
@@ -464,7 +464,12 @@
     "sleep_target_hours": 7.5,
     "get_ready_minutes": 60,
     "wind_down_minutes": 60,
+    "travel_minutes": 10,
     "regular_bedtime": "23:30",
-    "late_end_hour": 20
+    "late_end_hour": 20,
+    "health": {
+      "_note": "Healthy-week check (core/health.py). The rest-day suggestion picks the day ahead with the highest score; ties go to the later day.",
+      "rest_score": {"after_short_night": 3, "full": 2, "work": 1, "off": 0}
+    }
   }
 }

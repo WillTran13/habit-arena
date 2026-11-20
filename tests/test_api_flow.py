@@ -214,20 +214,53 @@ class TestScheduleOverHttp(TestApiFlow):
         today_type = types[(_d.fromisoformat(today) - mon).days]
         self.assertEqual(res["state"]["shift"], today_type)
 
-        # Wednesday PM followed by Thursday PM: bedtime 00:30. Friday full day before Saturday off: 00:30.
+        # Wednesday PM followed by Thursday PM: bedtime 00:40. Friday full day before Saturday off: 00:40.
         plans = self.get(f"/api/schedule?week={week}")["days"]
-        self.assertEqual(plans[2]["bedtime"], "00:30")
-        self.assertEqual(plans[4]["bedtime"], "00:30")
-        self.assertEqual(plans[0]["bedtime"], "23:00")                   # AM tomorrow
+        self.assertEqual(plans[2]["bedtime"], "00:40")
+        self.assertEqual(plans[4]["bedtime"], "00:40")
+        self.assertEqual(plans[0]["bedtime"], "22:50")                   # AM tomorrow
 
         # One day with its own times, then undo it.
         res = self.post("/api/schedule/day", {"date": days[1]["date"], "type": "am", "start": "06:00", "end": "14:00"})
         plans = self.get(f"/api/schedule?week={week}")["days"]
         self.assertTrue(plans[1]["custom"])
-        self.assertEqual(plans[0]["bedtime"], "21:30")
+        self.assertEqual(plans[0]["bedtime"], "21:20")
         self.post("/api/actions/undo", {"action_id": res["action"]["id"]})
         plans = self.get(f"/api/schedule?week={week}")["days"]
         self.assertFalse(plans[1]["custom"])
 
         bad = self.post("/api/schedule/day", {"date": "2026-02-30", "type": "am"}, expect_ok=False)
         self.assertEqual(bad["code"], "schedule_empty")
+
+
+class TestHealthyWeekOverHttp(TestApiFlow):
+    """S2: next week's check, suggestions, Apply as one action, and Undo."""
+
+    test_full_click_path = None  # runs once, in TestApiFlow
+
+    def test_check_apply_and_undo(self):
+        from datetime import date as _d, timedelta as _td
+        state = self.get("/api/state")
+        nxt = _d.fromisoformat(state["now"]["week_start"]) + _td(days=7)
+        types = ["pm", "am", "pm", "pm", "off", "full", "am"]
+        days = [{"date": (nxt + _td(days=i)).isoformat(), "type": t} for i, t in enumerate(types)]
+        self.post("/api/schedule/week", {"week_start": nxt.isoformat(), "days": days})
+
+        week = self.get(f"/api/schedule?week={nxt.isoformat()}")
+        health = week["health"][0]
+        self.assertEqual((health["status"], health["to_fix"]), ("fix", 3))
+        self.assertEqual(self.get("/api/state")["schedule"]["health"]["next_week"]["to_fix"], 3)
+        items = [{"kind": s["kind"], "date": s["date"]} for s in health["suggestions"]]
+        self.assertEqual(len(items), 2)                     # rest day on Sunday, Busy day on Tuesday
+
+        res = self.post("/api/schedule/apply", {"items": items})
+        self.assertEqual(res["action"]["kind"], "schedule_apply")
+        self.assertEqual(res["state"]["schedule"]["health"]["next_week"]["status"], "planned")
+        busy = self.get(f"/api/schedule?week={nxt.isoformat()}")["busy"]
+        self.assertEqual(sorted(busy.values()), ["rest", "short_night"])
+
+        self.post("/api/actions/undo", {"action_id": res["action"]["id"]})
+        self.assertEqual(self.get(f"/api/schedule?week={nxt.isoformat()}")["busy"], {})
+
+        bad = self.post("/api/schedule/apply", {"items": [{"kind": "shift", "date": days[0]["date"]}]}, expect_ok=False)
+        self.assertEqual(bad["code"], "apply_empty")

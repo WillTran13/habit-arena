@@ -29,6 +29,7 @@ from core.database import init_db  # noqa: E402
 from core.deadlines import (finish_clash, get_deadlines_summary, start_clash, toggle_busy_day)  # noqa: E402
 from core.events import append_event, create_event, new_id, rebuild_database, user_action  # noqa: E402
 from core.undo import UndoError, redo_action, undo_action  # noqa: E402
+from core.health import REST, SHORT_NIGHT, busy_map, check_weeks  # noqa: E402
 from core.schedule import clean_day, load_entries, plan_days, prefs_from  # noqa: E402
 from core.focus import set_macos_focus_mode  # noqa: E402
 from core.profile import champion_profile, season_history  # noqa: E402
@@ -57,7 +58,7 @@ SETTINGS_KEYS = {
     "trello_api_key", "trello_token", "trello_list_id", "trello_champion_id", "year_goal", "reduce_motion",
     # Work schedule (Revision 3): default shift times, sleep, and prime hours by day type.
     "day_am_start", "day_am_end", "day_pm_start", "day_pm_end", "day_full_start", "day_full_end",
-    "get_ready_minutes", "wind_down_minutes", "regular_bedtime",
+    "get_ready_minutes", "wind_down_minutes", "travel_minutes", "regular_bedtime",
     "prime_am_start", "prime_am_end", "prime_pm_start", "prime_pm_end",
     "prime_full_start", "prime_full_end", "prime_off_start", "prime_off_end",
 }
@@ -111,6 +112,7 @@ ACTION_KINDS = {
     "/api/trello/import": "trello_import",
     "/api/schedule/week": "schedule_week",
     "/api/schedule/day": "schedule_day",
+    "/api/schedule/apply": "schedule_apply",
 }
 
 
@@ -166,6 +168,12 @@ def _describe_action(ctx, path: str, body: Dict[str, Any], result: Dict[str, Any
         v.update(date=result.get("week_start"), n=len(result.get("days") or []))
     elif kind == "schedule_day":
         v.update(date=result.get("date"), type=result.get("type"))
+    elif kind == "schedule_apply":
+        marked = result.get("marked") or []
+        v.update(n=len(marked), date=marked[0]["date"] if len(marked) == 1 else None,
+                 reason=marked[0]["reason"] if len(marked) == 1 else None)
+        if len(marked) == 1:
+            ctx.kind = "schedule_apply_one"
     for key in [k for k, val in v.items() if val is None]:
         del v[key]
 
@@ -314,6 +322,7 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             "/api/schedule/week": self.schedule_week,
             "/api/schedule/day": self.schedule_day,
             "/api/schedule/preview": self.schedule_preview,
+            "/api/schedule/apply": self.schedule_apply,
             "/api/actions/redo": self.redo,
         }
         handler = routes.get(path)
@@ -732,6 +741,24 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         except UndoError as err:
             raise ApiError(str(err), 409, err.code)
 
+    def schedule_apply(self, body):
+        """Apply healthy-week suggestions you approved: mark rest days and Busy days. Never changes a shift."""
+        reasons = {"rest": REST, "busy": SHORT_NIGHT}
+        marked, seen = [], set()
+        for item in body.get("items") or []:
+            if not isinstance(item, dict) or item.get("kind") not in reasons:
+                continue
+            day = clean_day({"date": item.get("date"), "type": "off"})
+            if not day or day["date"] in seen:
+                continue
+            seen.add(day["date"])
+            marked.append({"date": day["date"], "reason": reasons[item["kind"]]})
+        if not marked:
+            raise ApiError("Nothing to apply.", code="apply_empty")
+        for m in marked:
+            _event("busy_day_marked", m)
+        return {"marked": marked}
+
     def schedule_preview(self, body):
         """The same two weeks with unsaved changes on top. Nothing is saved."""
         changes = [clean_day(x) for x in (body.get("days") or []) if isinstance(x, dict)]
@@ -759,7 +786,12 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 entries[d] = {"type": c["type"], "start": c["start"], "end": c["end"]}
         prefs = prefs_from(settings.get)
         days = plan_days((start + _td(days=i) for i in range(14)), entries, prefs)
-        return {"week_start": start.isoformat(), "days": days,
+        conn = init_db()
+        today = to_logical_day(now_utc())
+        health = check_weeks(conn, [start, start + _td(days=7)], entries, prefs, today)
+        busy = {d.isoformat(): r for d, r in busy_map(conn, start, start + _td(days=13)).items()}
+        conn.close()
+        return {"week_start": start.isoformat(), "days": days, "health": health, "busy": busy,
                 "defaults": {t: prefs["types"][t] for t in prefs["types"]}}
 
     # ---------------------------------------------------------- seasons

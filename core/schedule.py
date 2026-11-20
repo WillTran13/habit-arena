@@ -12,9 +12,10 @@ From the schedule, every day gets:
 
 Bedtime for the night after day D (all times local):
     preferred = your regular bedtime (default 23:30)
-    latest    = next day's shift start - get-ready time - sleep target (7.5 h)
-    earliest  = today's shift end + wind-down time
+    latest    = next day's shift start - travel - get-ready time - sleep target (7.5 h)
+    earliest  = today's shift end + travel + wind-down time
     bedtime   = max(earliest, min(preferred, latest))
+    wake      = min(bedtime + sleep target, next shift start - travel - get-ready time)
 So an AM shift tomorrow pulls bedtime earlier; a late shift today pushes it
 later. When the two collide (PM today, AM tomorrow), the night is short.
 """
@@ -95,6 +96,7 @@ def prefs_from(get: Callable[[str], Any], rules: Optional[Dict[str, Any]] = None
         "prime": prime,
         "get_ready": minutes("get_ready_minutes", sc["get_ready_minutes"]),
         "wind_down": minutes("wind_down_minutes", sc["wind_down_minutes"]),
+        "travel": minutes("travel_minutes", sc.get("travel_minutes", 0)),
         "regular_bedtime": bedtime if valid_hhmm(bedtime) else sc["regular_bedtime"],
         "sleep_target": float(sc["sleep_target_hours"]),
         "late_end_hour": int(sc.get("late_end_hour", 20)),
@@ -133,8 +135,11 @@ def night_after(d: date, day: Dict[str, Any], next_day: Dict[str, Any], prefs: D
     preferred = _clock(d, prefs["regular_bedtime"], after_midnight_before=12)
     span = work_span(d, day)
     next_span = work_span(d + timedelta(days=1), next_day)
-    earliest = span[1] + timedelta(minutes=prefs["wind_down"]) if span else None
-    latest = next_span[0] - timedelta(minutes=prefs["get_ready"]) - target if next_span else None
+    travel = timedelta(minutes=prefs.get("travel", 0))
+    # After a shift: travel home, then wind down. Before a shift: wake, get ready, then travel.
+    earliest = span[1] + travel + timedelta(minutes=prefs["wind_down"]) if span else None
+    wake_by = next_span[0] - travel - timedelta(minutes=prefs["get_ready"]) if next_span else None
+    latest = wake_by - target if next_span else None
     bed = preferred
     if latest is not None and latest < bed:
         bed = latest
@@ -142,8 +147,8 @@ def night_after(d: date, day: Dict[str, Any], next_day: Dict[str, Any], prefs: D
         bed = earliest
     # You wake after a full night, or earlier when the next shift needs it.
     wake = bed + target
-    if next_span is not None:
-        wake = min(wake, next_span[0] - timedelta(minutes=prefs["get_ready"]))
+    if wake_by is not None:
+        wake = min(wake, wake_by)
     hours = (wake - bed).total_seconds() / 3600
     short = next_span is not None and hours < prefs["sleep_target"] - 1e-6
     late_end = span is not None and (span[1].hour >= prefs["late_end_hour"] or span[1].date() > d)

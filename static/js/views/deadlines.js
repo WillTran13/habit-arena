@@ -1,6 +1,6 @@
 // Deadlines: pace against a plan line, busy days, and Clash (section 4j).
 import { html, t, store, esc, shortDate, addDays, weekdayName, longDate } from "../core.js";
-import { ic, champById, champDot, paceStatus, paceBar, daysLeftText, notice, paceMessage } from "../components.js";
+import { ic, champById, champDot, paceStatus, paceBar, daysLeftText, notice, paceMessage, busyReason } from "../components.js";
 
 export function renderDeadlines() {
   const s = store.state;
@@ -98,9 +98,9 @@ function busyStrip(s) {
       const busy = s.busy_days.includes(d);
       const wd = weekdayName(d);
       const cls = [busy ? "busy" : "", d === today ? "today" : "", wd === "Saturday" || wd === "Sunday" ? "weekend" : ""].join(" ");
-      const tip = busy ? `${shortDate(d)}: ${detail.get(d) || t("deadlines.busy_title")}` : shortDate(d);
+      const tip = busy ? `${shortDate(d)}: ${busyReason(detail.get(d))}` : shortDate(d);
       return html`<button class="busy-day ${cls}" data-action="toggle-busy" data-date="${d}" aria-pressed="${busy}" data-tip="${esc(tip)}">
-        <span>${wd.slice(0, 3)}</span><b>${Number(d.slice(8, 10))}</b>${busy ? html`<span class="busy-tag">${(detail.get(d) || "").slice(0, 10)}</span>` : ""}</button>`;
+        <span>${wd.slice(0, 3)}</span><b>${Number(d.slice(8, 10))}</b>${busy ? html`<span class="busy-tag">${detail.get(d) ? busyReason(detail.get(d)).slice(0, 11) : ""}</span>` : ""}</button>`;
     })}</div>
   </section>`;
 }
