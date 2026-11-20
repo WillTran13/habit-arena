@@ -75,6 +75,24 @@ def best_rank_ever(conn: sqlite3.Connection, champion_id: str, current_lp: int, 
     return {"display_name": rp["display_name"], "tier": rp["crest_tier"], "lp": best_lp, "season_key": best_key}
 
 
+def _campaign_brief(today):
+    """The current season of Vael and any teaser, in a few fields (full data: /api/campaign)."""
+    try:
+        from core.content import campaign
+        c = campaign(today)
+    except Exception:  # content is optional; the app works without it
+        return None
+    if not c.get("available"):
+        return None
+    cur, tz = c.get("current"), c.get("teaser")
+    return {
+        "current": {"key": cur["key"], "name": cur["name"], "saga": cur["saga"], "kind": cur["kind"],
+                    "theme": cur["theme"], "week": cur["week"]} if cur else None,
+        "teaser": {"key": tz["key"], "name": tz["name"], "tagline": tz["tagline"], "days_left": tz["days_left"]} if tz else None,
+        "saga": c.get("saga"),
+    }
+
+
 def get_current_app_state(db_path: Optional[str] = None, events_dir: Optional[str] = None) -> Dict[str, Any]:
     """Compute the full live state for the screens."""
     rebuild_database(events_dir=events_dir, db_path=db_path)
@@ -446,6 +464,7 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         "busy_days": [r["date"] for r in busy_rows],
         "busy_days_detail": [{"date": r["date"], "reason": r["reason"] or ""} for r in busy_rows],
         "today_is_busy": today in busy,
+        "campaign": _campaign_brief(today),
         "season": {
             "key": skey,
             "number": season_number(today, rules),

@@ -6,3 +6,4 @@ events/*.jsonl
 events/*.json
 .DS_Store
 data/codex/
+content/_open/

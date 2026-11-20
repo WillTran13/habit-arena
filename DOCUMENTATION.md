@@ -2,7 +2,7 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 3 done (November 20, 2026): Undo, the day-by-day work schedule, and the healthy-week check. 121/121 tests passing  
+> **Status:** Revision 4 in progress (November 20, 2026): campaign content C1 done (30 seasons sealed); theme engine next. 129/129 tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
@@ -20,6 +20,38 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## Revision 4: The campaign (season content for 2027 to 2036)
+
+**In one sentence:** ten years of seasons (30 in all) are written, sealed, and stored as data in `content/`; the app reveals each one only when its time comes.
+
+| Chunk | What | Status |
+| :-- | :-- | :-- |
+| C1 | World and 30 seasons as sealed content files, reveal rules, `/api/campaign`, checks | Done |
+| C2 | Theme engine: each season's colors, borders, textures, and light; Season page; teaser and reveal | Next |
+| C3 | Story chapters, season mechanics and rules in the ledger, mid-season event, finale, rewards, Codex | Planned |
+| Later | Sound (each season has a sound palette already) | Planned |
+
+Also queued from the same discussion: a History page to edit any log (current season only), Apple Health sleep import (a Shortcut writes the last 48 hours to iCloud Drive), and a sleep streak (30-minute grace, no shields).
+
+### R4.1 Design rules (agreed with Will, November 20, 2026)
+
+- **Structure:** each year is one saga and one tier of a ten-tier tower. Each saga has three seasons: a **Rite** (the mood-board look: stone, iron, crimson, gold, slits of light), a **Voyage** (a related world), and a **Bloom** (a contrast, bright or eerie). The order changes from year to year, so it is not predictable.
+- **Bloom seasons and the tower look:** some break out fully; some keep parts (stepped borders, light slits, reliefs, iron frames, gold rules). The mix is fixed in the files and checked.
+- **World:** like League, each season brings one new Legend from one region, and Legends are connected (family, rivals, teachers) and appear in each other's seasons.
+- **Culture:** places are inspired by real cultures, but no real name is used, like Vice City for Miami. A check fails if a real name appears.
+- **Tone:** discipline is chosen, never forced. A missed day is weather, not sin.
+- **Spoilers:** future seasons stay sealed. The app shows a locked card, then a teaser 14 days before, then the full season. Chapters unlock on weeks 1, 3, 6, 9, 12, and 15. Year 1 has full chapter text; later years have chapter outlines, to be written out in the December before each year.
+- **Visuals first, sound later.**
+
+### R4.2 Files and API
+
+- `content/manifest.json`, `content/sealed/*.seal`, `content/README.md` (how to edit without spoilers).
+- `core/content.py`: unseal, reveal stage per date (`sealed`, `teaser`, `current`, `past`), `campaign(today)` (only what may show), and `check_all()`.
+- `tools/content.py`: `check`, `list`, `open KEY`, `seal KEY`. Opened files go to `content/_open/` (ignored by git).
+- `config/rules.json` → `campaign`: `teaser_days` 14, `chapter_weeks`, `max_rule_pct` 25.
+- `GET /api/campaign`; the app state has `campaign` (current season name and theme, teaser, saga).
+- Tests: `tests/test_content.py` (every file valid, nothing shows early, chapters by week, no leaks, past seasons open fully).
 
 ## Revision 3: Undo and the Day-by-Day Schedule
 
@@ -236,7 +268,7 @@ Smaller fixes: prime hours are your own window per shift (spec 4e.6 and 4e "Prim
 
 ### 0.6 How it was checked
 
-- 80 automated tests passed at the end of Revision 2 (121 after Revision 3; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
+- 80 automated tests passed at the end of Revision 2 (129 after Revision 4 C1; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
 - A headless browser ran every screen and overlay at 1440×900 and 390×844 (phone size) on 11 weeks of demo data: start → arena → outcome → victory with a promotion → recall; capture; every form; Weekly Checkup; Clash start and finish; recap stories; keyboard shortcuts; auto-refresh while typing. No console errors.
 
 ### 0.7 Front-end files (new)

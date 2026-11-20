@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "campaign": "Vael",
+  "first": "2027-S1",
+  "last": "2036-S3",
+  "world": "sealed/world.seal",
+  "seasons": [
+    {
+      "key": "2027-S1",
+      "saga": 1,
+      "file": "sealed/2027-S1.seal"
+    },
+    {
+      "key": "2027-S2",
+      "saga": 1,
+      "file": "sealed/2027-S2.seal"
+    },
+    {
+      "key": "2027-S3",
+      "saga": 1,
+      "file": "sealed/2027-S3.seal"
+    },
+    {
+      "key": "2028-S1",
+      "saga": 2,
+      "file": "sealed/2028-S1.seal"
+    },
+    {
+      "key": "2028-S2",
+      "saga": 2,
+      "file": "sealed/2028-S2.seal"
+    },
+    {
+      "key": "2028-S3",
+      "saga": 2,
+      "file": "sealed/2028-S3.seal"
+    },
+    {
+      "key": "2029-S1",
+      "saga": 3,
+      "file": "sealed/2029-S1.seal"
+    },
+    {
+      "key": "2029-S2",
+      "saga": 3,
+      "file": "sealed/2029-S2.seal"
+    },
+    {
+      "key": "2029-S3",
+      "saga": 3,
+      "file": "sealed/2029-S3.seal"
+    },
+    {
+      "key": "2030-S1",
+      "saga": 4,
+      "file": "sealed/2030-S1.seal"
+    },
+    {
+      "key": "2030-S2",
+      "saga": 4,
+      "file": "sealed/2030-S2.seal"
+    },
+    {
+      "key": "2030-S3",
+      "saga": 4,
+      "file": "sealed/2030-S3.seal"
+    },
+    {
+      "key": "2031-S1",
+      "saga": 5,
+      "file": "sealed/2031-S1.seal"
+    },
+    {
+      "key": "2031-S2",
+      "saga": 5,
+      "file": "sealed/2031-S2.seal"
+    },
+    {
+      "key": "2031-S3",
+      "saga": 5,
+      "file": "sealed/2031-S3.seal"
+    },
+    {
+      "key": "2032-S1",
+      "saga": 6,
+      "file": "sealed/2032-S1.seal"
+    },
+    {
+      "key": "2032-S2",
+      "saga": 6,
+      "file": "sealed/2032-S2.seal"
+    },
+    {
+      "key": "2032-S3",
+      "saga": 6,
+      "file": "sealed/2032-S3.seal"
+    },
+    {
+      "key": "2033-S1",
+      "saga": 7,
+      "file": "sealed/2033-S1.seal"
+    },
+    {
+      "key": "2033-S2",
+      "saga": 7,
+      "file": "sealed/2033-S2.seal"
+    },
+    {
+      "key": "2033-S3",
+      "saga": 7,
+      "file": "sealed/2033-S3.seal"
+    },
+    {
+      "key": "2034-S1",
+      "saga": 8,
+      "file": "sealed/2034-S1.seal"
+    },
+    {
+      "key": "2034-S2",
+      "saga": 8,
+      "file": "sealed/2034-S2.seal"
+    },
+    {
+      "key": "2034-S3",
+      "saga": 8,
+      "file": "sealed/2034-S3.seal"
+    },
+    {
+      "key": "2035-S1",
+      "saga": 9,
+      "file": "sealed/2035-S1.seal"
+    },
+    {
+      "key": "2035-S2",
+      "saga": 9,
+      "file": "sealed/2035-S2.seal"
+    },
+    {
+      "key": "2035-S3",
+      "saga": 9,
+      "file": "sealed/2035-S3.seal"
+    },
+    {
+      "key": "2036-S1",
+      "saga": 10,
+      "file": "sealed/2036-S1.seal"
+    },
+    {
+      "key": "2036-S2",
+      "saga": 10,
+      "file": "sealed/2036-S2.seal"
+    },
+    {
+      "key": "2036-S3",
+      "saga": 10,
+      "file": "sealed/2036-S3.seal"
+    }
+  ]
+}

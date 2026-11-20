@@ -221,6 +221,10 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(compute_weekly_recap())
             if path == "/api/deadlines":
                 return self.send_json({"deadlines": get_deadlines_summary()})
+            if path == "/api/campaign":
+                # Season content of Vael: only what today may show (core/content.py).
+                from core.content import campaign
+                return self.send_json(campaign(to_logical_day(now_utc())))
             if path == "/api/season/recap":
                 key = q("key")
                 if key:
