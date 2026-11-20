@@ -157,7 +157,7 @@ def accept_overload_rest_day(
     Section 4i: Accepting an overload suggestion grants a free shield
     and marks today as a Planned Rest Day (+10 CP).
     """
-    today_str = datetime.now().strftime("%Y-%m-%d")
+    today_str = to_logical_day(datetime.now(timezone.utc)).isoformat()
 
     # 1. Log planned rest day (+10 CP)
     rest_res = log_care_action("planned_rest_day", events_dir=events_dir, db_path=db_path)
