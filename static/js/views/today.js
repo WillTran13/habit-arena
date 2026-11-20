@@ -2,6 +2,7 @@
 import { html, raw, t, store, esc, hours, longDate, weekdayName, shortDate } from "../core.js";
 import { crest, flame, shieldPips, marks } from "../art.js";
 import { ic, rosterRow, questRow, champById, champDot, notice, paceStatus, activeChampions, daysLeftText, streakTip, bestText, paceMessage, actionRow } from "../components.js";
+import { fmtHours } from "./schedule.js";
 
 const CARE = [
   ["workout_or_run", "run"], ["meal_outside_people", "people"], ["sleep_in_window", "moon"],
@@ -56,8 +57,30 @@ function dayLine(s) {
   const shift = d.is_set
     ? (work ? t("home.shift_times", { shift: t(`schedule.types_long.${d.type}`), start: d.start, end: d.end }) : t("schedule.types_long.off"))
     : t("schedule.today_unset");
-  return html`<p class="day-line">${ic(work ? "briefcase" : "leaf", "sm")}<span>${t("schedule.today_line", { shift, bed: d.bedtime })}</span>
+  return html`<p class="day-line">${ic(work ? "briefcase" : "leaf", "sm")}<span>${t("schedule.today_line", { shift, bed: d.bedtime, wake: d.next_wake })}</span>
     <a href="#/schedule" class="${d.is_set ? "faint" : ""}">${d.is_set ? t("common.edit") : t("schedule.set_link")}</a></p>`;
+}
+
+// From the Schedule: a rest day today, a short night tonight, and next week's check.
+function scheduleNotices(s) {
+  const out = [];
+  const sc = s.schedule;
+  if (sc.today_rest) {
+    const logged = (s.today_actions || []).some((a) => a.kind === "care" && !a.undone && a.vars?.type === "planned_rest_day");
+    out.push(notice({ kind: "sage", iconName: "leaf", title: t("schedule.notice.rest_title"), body: t("schedule.notice.rest_body"),
+      actions: logged ? "" : html`<button class="btn sm" data-action="log-care" data-type="planned_rest_day">${t("schedule.notice.rest_log", { cp: store.rules ? store.rules.care_points.planned_rest_day : 10 })}</button>` }));
+  }
+  const d = sc.today;
+  if (d.short_after) {
+    out.push(notice({ kind: "amber", iconName: "moon", title: t("schedule.notice.short_title", { h: fmtHours(d.sleep_after) }),
+      body: t("schedule.notice.short_body", { bed: d.bedtime, wake: d.next_wake, guard: store.rules ? store.rules.limits.bedtime_cutoff_hours : 1 }) }));
+  }
+  const next = sc.health?.next_week;
+  if (next && next.days_set > 0 && next.to_fix > 0 && !s.is_checkup_ready) {
+    out.push(notice({ iconName: "calendar", title: next.to_fix === 1 ? t("schedule.notice.next_fix_one") : t("schedule.notice.next_fix_many", { n: next.to_fix }),
+      actions: html`<a class="btn sm" href="#/schedule">${t("schedule.notice.open")}</a>` }));
+  }
+  return out;
 }
 
 function notices(s) {
@@ -69,6 +92,7 @@ function notices(s) {
   } else if (s.recovery && s.recovery.active) {
     out.push(notice({ kind: "sage", iconName: "leaf", title: t("clash.recovery", { date: shortDate(s.recovery.end) }) }));
   }
+  out.push(...scheduleNotices(s));
   if (s.pending_recap) {
     out.push(notice({ iconName: "trophy", title: t("season.pending"),
       actions: html`<button class="btn sm" data-action="play-recap" data-key="${s.pending_recap}">${t("season.play_recap")}</button>` }));
@@ -137,7 +161,8 @@ function hero(s) {
   const fromNote = !(q && q.physical_action) && !!s.last_shutdown_note;
   const prime = s.is_prime_hours;
   const lines = [];
-  if (s.today_is_busy) lines.push(t("home.busy_today"));
+  if (s.schedule.today_rest) lines.push(t("schedule.notice.rest_hero"));
+  else if (s.today_is_busy) lines.push(t("home.busy_today"));
   if (s.focus.limit_reached) lines.push(t("home.focus_limit", { hours: s.focus.daily_limit_hours }));
   else if (s.in_sleep_window) lines.push(t("home.sleep_window"));
   return html`

@@ -2,7 +2,7 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 3 in progress (November 20, 2026): Undo, the day-by-day schedule (S1), and the healthy-week check (S2) done; S3 (screens, Checkup, Codex) next. 120/120 tests passing  
+> **Status:** Revision 3 done (November 20, 2026): Undo, the day-by-day work schedule, and the healthy-week check. 121/121 tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
@@ -32,7 +32,7 @@
 | U3 | Today's log, Codex (Quick Start), docs, tests | Done |
 | S1 | Work schedule per day (AM, PM, Full day, Off) | Done |
 | S2 | Healthy-week check and suggested plan | Done |
-| S3 | Week editor, Today, Weekly Checkup, Codex | Next |
+| S3 | Today, Weekly Checkup, Schedule badge, Codex, docs | Done |
 
 ### R3.1 Undo: how it works
 
@@ -94,7 +94,7 @@ Examples with the defaults: AM before AM → bed 22:50. PM before PM → bed 00:
 | Bedtime | Two fixed times (morning shift, evening shift) | Computed each night from the schedule (formula above) |
 | Sleep-window guard (0 LP for a match that starts less than 1 h before bedtime) | Fixed bedtime | That night's bedtime, as the schedule was when the match started |
 | Shutdown note CP | Before the fixed bedtime | Before that night's bedtime |
-| Weekly Checkup | Asked for next week's shift | Shows how many days of next week are set; the full editor joins the Checkup in S3 |
+| Weekly Checkup | Asked for next week's shift | The Plan step has the week's shifts and the healthy-week check (R3.8) |
 
 Old matches keep their LP: the ledger uses the schedule and settings **as they were** when each match started (`schedule_history`, `settings_history`), so a later edit never rewrites the past.
 
@@ -103,7 +103,7 @@ Old matches keep their LP: the ledger uses the schedule and settings **as they w
 | Place | What it does |
 | :-- | :-- |
 | **Schedule** page (sidebar; on iPhone size under More) | Two weeks side by side. Tap AM, PM, Full day, or Off for each day; tap the times to give one day its own times. Each day shows that night's bedtime, hours of sleep (amber when short), and prime hours. Changes are a draft until **Save week**; one save is one action, so Undo and ⌘Z take it back. **Copy last week** copies the first week into the second. Arrows move by a week. |
-| Today | Under the date: today's shift and tonight's bedtime, with a link to the Schedule. |
+| Today | Under the date: today's shift, tonight's bedtime, and tomorrow's wake-up, with a link to the Schedule. More in R3.8. |
 | Settings → Work and sleep | Default shift times, regular bedtime, get-ready, wind-down, and travel minutes, prime hours per day type, weekly capacity. |
 
 ### R3.6 Work schedule: files and API
@@ -133,13 +133,30 @@ Old matches keep their LP: the ledger uses the schedule and settings **as they w
 
 **Apply:** you approve each suggestion (Apply) or all of them (Apply all). Applying writes `busy_day_marked` events with the reason `rest` or `short_night`. One Apply is one action, so Undo and ⌘Z take it back. Apply is off while the week has unsaved changes.
 
-**Where:** under each week on the Schedule page. Days show a "Rest day" or "Busy: …" chip. The app state has `schedule.health.this_week` and `schedule.health.next_week` (S3 uses them on Today and in the Weekly Checkup).
+**Where:** under each week on the Schedule page, and in the Weekly Checkup (R3.8). Days show a "Rest day" or "Busy: …" chip. The app state has `schedule.health.this_week` and `schedule.health.next_week`.
+
+**What counts as "to fix":** only what can still change: a missing rest day while days are left in the week, and short nights still ahead with no lighter day after them. A short night that already happened is shown as "Already past" and does not count.
 
 **Files and API:**
 - `core/health.py` (new): `check_week()` (pure: plans, Busy days, match days, today) and `check_weeks()` (reads the database).
 - `server.py`: `GET /api/schedule` and `POST /api/schedule/preview` return `health` (two weeks) and `busy`; `POST /api/schedule/apply` with `items: [{kind: "rest" | "busy", date}]`.
 - Busy-day reasons are now stored as keys (`rest`, `short_night`, `shift`, `travel`, …) and shown with `deadlines.busy_reasons` in `en.json`. Older Busy days stored the label text; the app still shows those as they are.
 - Tests: `tests/test_health.py` (sleep, the night into Monday, past days, travel, rest-day choice, status) and `TestHealthyWeekOverHttp` in `tests/test_api_flow.py`.
+
+### R3.8 Schedule on Today, in the Checkup, and in the Codex (chunk S3)
+
+| Place | What you see |
+| :-- | :-- |
+| Today, under the date | "PM shift 15:00–23:30. Bedtime 00:40, up 06:20." and an Edit link. No shift set: "No shift set for today" and a Set schedule link. |
+| Today, notice: rest day | On a planned rest day: "Rest day. No matches needed today." with **Log planned rest day · +10 CP** (the button hides once logged). The hero says the same. |
+| Today, notice: short night tonight | When tonight is short: bedtime, wake-up, hours of sleep, and the 0 LP rule for late matches. |
+| Today, notice: next week | When next week has days set and something to fix (and the Checkup card is not showing): a link to the Schedule. |
+| Sidebar badge on Schedule | How many things you can still fix this week and next week (weeks with no days set are not counted). |
+| Weekly Checkup → Plan | The shifts for the planned week (7 days, AM / PM / Full / Off), with bedtime and sleep per night, then the healthy-week check with Apply. Changes are a draft until **Save shifts**; Next, a step tab, or Commit saves the draft first; Skip drops it. Commit shows "N of 7 days set" and the week's status. |
+| Leaving the Schedule page with unsaved changes | A message says the draft stays, with **Back to Schedule**. |
+| Codex | Quick Start (enter your shifts), Matches (prime hours by day type), LP (the sleep window uses that night's bedtime), Vitality and Balance (bedtime rules, healthy week, suggestions), Busy days (rest day, short night), Weekly Checkup (shifts in Plan). Still 11 chapters; numbers come from `rules.json`. |
+
+The planned week in the Checkup is the week after the week it reviews: on Sunday, next week; on Monday, the week that just started.
 
 ---
 
@@ -219,7 +236,7 @@ Smaller fixes: prime hours are your own window per shift (spec 4e.6 and 4e "Prim
 
 ### 0.6 How it was checked
 
-- 80 automated tests passed at the end of Revision 2 (120 after Revision 3's Undo, schedule S1, and health check S2; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
+- 80 automated tests passed at the end of Revision 2 (121 after Revision 3; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
 - A headless browser ran every screen and overlay at 1440×900 and 390×844 (phone size) on 11 weeks of demo data: start → arena → outcome → victory with a promotion → recall; capture; every form; Weekly Checkup; Clash start and finish; recap stories; keyboard shortcuts; auto-refresh while typing. No console errors.
 
 ### 0.7 Front-end files (new)

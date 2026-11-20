@@ -237,15 +237,51 @@ export const actions = {
   // ── Weekly Checkup ───────────────────────────────────────────────────
   "open-checkup": async (el) => {
     const recap = await get("/api/checkup/recap");
-    openOverlay({ type: "checkup", step: "look", recap, answers: {}, plans: {}, hintDone: {}, capacity: store.state.settings.capacity, returnFocus: el });
+    // The plan is for the week after the reviewed week; its shifts come from the Schedule.
+    const week = addDays(recap.week_start, 7);
+    const data = await get(`/api/schedule?week=${week}`).catch(() => null);
+    openOverlay({ type: "checkup", step: "look", recap, answers: {}, plans: {}, hintDone: {}, capacity: store.state.settings.capacity,
+      sched: { week, data, draft: {} }, returnFocus: el });
   },
-  "checkup-step": (el) => { collectCheckup(); updateOverlay({ step: el.dataset.step }); },
-  "checkup-next": () => { collectCheckup(); updateOverlay({ step: STEPS[Math.min(3, STEPS.indexOf(currentOverlay().step) + 1)] }); },
+  "checkup-step": async (el) => { collectCheckup(); await saveCheckupShifts(); updateOverlay({ step: el.dataset.step }); },
+  "checkup-next": async () => {
+    collectCheckup();
+    await saveCheckupShifts();
+    updateOverlay({ step: STEPS[Math.min(STEPS.length - 1, STEPS.indexOf(currentOverlay().step) + 1)] });
+  },
+  "checkup-shift": async (el) => {
+    collectCheckup();
+    const o = currentOverlay();
+    const { date, type } = el.dataset;
+    // The saved days, taken while there is no draft yet (then the data is the saved schedule).
+    if (!o.sched.saved) o.sched.saved = Object.fromEntries(o.sched.data.days.map((d) => [d.date, d]));
+    const saved = o.sched.saved[date];
+    const same = saved && saved.is_set && saved.type === type && !saved.custom;
+    if (same) delete o.sched.draft[date];
+    else o.sched.draft[date] = { type };
+    await previewCheckupShifts(o);
+    renderOverlay(true);
+  },
+  "checkup-shifts-save": async () => { collectCheckup(); await saveCheckupShifts(); renderOverlay(true); },
+  "checkup-apply": async (el) => {
+    collectCheckup();
+    const o = currentOverlay();
+    const picked = (o.sched.data.health[0].suggestions || []).filter((x) => !el.dataset.id || x.id === el.dataset.id);
+    if (!picked.length) return;
+    await post("/api/schedule/apply", { items: picked.map((x) => ({ kind: x.kind, date: x.date })) });
+    o.sched.data = await get(`/api/schedule?week=${o.sched.week}`);
+    renderOverlay(true);
+    toast(t("schedule.health.applied"));
+  },
   "checkup-back": () => { collectCheckup(); updateOverlay({ step: STEPS[Math.max(0, STEPS.indexOf(currentOverlay().step) - 1)] }); },
-  "checkup-skip": () => {
+  "checkup-skip": async () => {
     const o = currentOverlay();
     if (o.step === "commit") { closeOverlay(); return; }
     collectCheckup();
+    if (o.step === "plan" && o.sched && Object.keys(o.sched.draft).length) {
+      o.sched.draft = {};  // skipping the plan drops unsaved shifts
+      await previewCheckupShifts(o);
+    }
     updateOverlay({ step: STEPS[STEPS.indexOf(o.step) + 1] });
   },
   "checkup-prev": (el) => { collectCheckup(); const o = currentOverlay(); o.answers.prev_change_helped = el.dataset.value; renderOverlay(true); },
@@ -259,6 +295,7 @@ export const actions = {
     renderOverlay(true);
   },
   "checkup-commit": async () => {
+    await saveCheckupShifts();
     const o = currentOverlay();
     const champs = store.state.champions.filter((c) => !c.is_vitality);
     const plans = champs.map((c) => {
@@ -411,6 +448,25 @@ export const actions = {
 
 // ── Checkup helpers ─────────────────────────────────────────────────────
 const STEPS = ["look", "reflect", "plan", "commit"];
+
+// Weekly Checkup shifts: a draft in the overlay, previewed by the server, saved as one action.
+async function previewCheckupShifts(o) {
+  const days = Object.entries(o.sched.draft).map(([date, d]) => ({ date, ...d }));
+  o.sched.data = days.length
+    ? await post("/api/schedule/preview", { week_start: o.sched.week, days })
+    : await get(`/api/schedule?week=${o.sched.week}`);
+}
+async function saveCheckupShifts() {
+  const o = currentOverlay();
+  if (!o || o.type !== "checkup" || !o.sched) return;
+  const days = Object.entries(o.sched.draft).map(([date, d]) => ({ date, ...d }));
+  if (!days.length) return;
+  await post("/api/schedule/week", { week_start: o.sched.week, days });
+  o.sched.draft = {};
+  o.sched.saved = null;
+  o.sched.data = await get(`/api/schedule?week=${o.sched.week}`);
+  toast(t("checkup.shifts_saved"));
+}
 function collectCheckup() {
   const o = currentOverlay();
   if (!o || o.type !== "checkup") return;

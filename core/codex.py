@@ -61,6 +61,16 @@ def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
         "max_branches": r["tree"]["max_branches"], "min_branches": r["tree"]["min_branches"],
         "tier_scale": f"{r.get('tier_scale', 1.0):g}",
     }
+    # Work schedule and sleep (Revision 3): the defaults from rules.json.
+    sc = r.get("schedule", {})
+    v.update({
+        "sleep_target": f"{sc.get('sleep_target_hours', 7.5):g}", "travel": sc.get("travel_minutes", 0),
+        "wind_down": sc.get("wind_down_minutes", 60), "get_ready": sc.get("get_ready_minutes", 60),
+        "regular_bedtime": sc.get("regular_bedtime", "23:30"),
+    })
+    for key, w in r.get("prime_hours", {}).items():
+        if isinstance(w, dict) and w.get("start"):
+            v[f"prime_{key}"] = f"{w['start']}–{w['end']}"
     for name, lp in tiers.items():
         v[f"t_{name}"] = lp
     for key, x in seasons.items():

@@ -65,6 +65,8 @@ def check_week(week_start: date, entries: Dict[date, Dict[str, Any]], prefs: Dic
             "short_by": round(target - p["sleep_before"], 2), "turnaround": p["turnaround_before"],
             # Work sets the shift, so the fix is a lighter day: a Busy day or the rest day.
             "handled": d in busy,
+            # The night into today or an earlier day already happened: nothing left to plan.
+            "past": d <= today,
         })
 
     # 2. Rest day.
@@ -103,13 +105,16 @@ def check_week(week_start: date, entries: Dict[date, Dict[str, Any]], prefs: Dic
 
     unset = [p["date"] for p in plans if not p["is_set"]]
     healthy = not nights and rest_ok
-    planned_around = rest_ok and all(n["handled"] for n in nights)
+    # Count only what can still change: a rest day while days are left, short nights still ahead.
+    rest_fixable = not rest_ok and any(ahead(d) for d in days)
+    to_fix = int(rest_fixable) + sum(1 for n in nights if not n["handled"] and not n["past"])
     return {
         "week_start": week_start.isoformat(),
         "healthy": healthy,
-        # healthy: nothing to fix; planned: short nights you can't avoid, each followed by a lighter day.
-        "status": "healthy" if healthy else "planned" if planned_around else "fix",
-        "to_fix": (0 if rest_ok else 1) + sum(1 for n in nights if not n["handled"]),
+        # healthy: nothing to fix; planned: nothing left to fix, but the week is not perfect
+        # (short nights from the work schedule, or a past week without a rest day); fix: to_fix > 0.
+        "status": "healthy" if healthy else "fix" if to_fix else "planned",
+        "to_fix": to_fix,
         "days_set": 7 - len(unset),
         "unset": unset,
         "sleep": {"ok": not nights, "target": target, "nights": nights},

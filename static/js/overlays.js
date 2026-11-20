@@ -1,10 +1,11 @@
 // Overlays: start sheet, match arena, outcome, victory, recall, capture,
 // forms, Weekly Checkup, and the story recaps.
-import { html, raw, t, tObj, store, esc, $, $$, get, post, attempt, toast, chime, clock, hooks, matchElapsed, shortDate, reduceMotion, dayDiff, addDays, captureFields, restoreFields } from "./core.js";
+import { html, raw, t, tObj, store, esc, $, $$, get, post, attempt, toast, chime, clock, hooks, matchElapsed, shortDate, weekdayName, reduceMotion, dayDiff, addDays, captureFields, restoreFields } from "./core.js";
 import { icon, CHAMPION_ICONS } from "./icons.js";
 import { crest, crestMask, marks, flame, dial, dialCircumference, rays } from "./art.js";
 import { ic, champById, activeChampions, champDot, actionRow } from "./components.js";
 import { bars, mountCharts } from "./charts.js";
+import { healthPanel, fmtHours } from "./views/schedule.js";
 
 const STATE = { current: null };
 const LIVE = new Set(["arena", "log"]);           // re-render when app state changes
@@ -499,7 +500,7 @@ function renderCheckup(o) {
     const pace = (store.state.deadlines || []).filter((d) => !d.is_done).reduce((s2, d) => s2 + (d.pace.matches_this_week || 0), 0);
     const capacity = Number(o.capacity || store.state.settings.capacity);
     const over = planned + pace > capacity;
-    body = html`<form id="checkup-plan" autocomplete="off">
+    body = html`${checkupShifts(o)}<form id="checkup-plan" autocomplete="off">
       <div class="label" style="margin-bottom:6px">${t("checkup.plan_goals")}</div>
       ${champs.map((c) => html`<div class="plan-row"><span class="row" style="gap:8px">${champDot(c)}${c.name}</span>
         <input class="input" type="number" min="1" max="21" name="goal_${c.id}" value="${plans[c.id]?.weekly_goal ?? c.weekly_goal}" aria-label="${t("champion_form.goal")} ${c.name}" data-input="checkup-plan">
@@ -507,10 +508,7 @@ function renderCheckup(o) {
       <div class="notice ${over ? "amber" : ""}" style="margin-top:14px">${ic(over ? "info" : "check", "lg")}<div class="grow"><div class="n-body" style="color:var(--ivory)">${over ? t("deadlines.capacity_over", { planned: planned + pace, capacity }) : t("deadlines.capacity_line", { planned: planned + pace, capacity })}</div></div>
         <input class="input" type="number" min="1" max="80" name="capacity" value="${capacity}" style="width:80px" aria-label="${t("settings.capacity")}" data-input="checkup-plan"></div>
       ${(r.hints || []).length ? html`<div class="label" style="margin-top:18px">${t("checkup.hints")}</div>${r.hints.map((h, i) => o.hintDone?.[i] ? "" : html`<div class="hint-card">${ic("sparkle", "sm")}<span class="grow">${h.text}</span>${h.kind === "lower_goal" ? html`<button type="button" class="btn sm" data-action="checkup-hint" data-i="${i}" data-apply="1">${t("checkup.accept")}</button>` : ""}<button type="button" class="btn btn-ghost sm" data-action="checkup-hint" data-i="${i}">${t("checkup.ignore")}</button></div>`)}` : ""}
-      <div class="grid2" style="margin-top:18px">
-        <div class="field"><label for="ck-mq">${t("checkup.plan_main")}</label><select id="ck-mq" class="input" name="main_quest_id"><option value="">${t("checkup.no_main")}</option>${(store.state.open_tasks || []).map((q) => html`<option value="${q.id}" ${(o.answers.main_quest_id ?? (store.state.main_quest?.id || "")) === q.id ? "selected" : ""}>${q.title}</option>`)}</select></div>
-        <div class="field"><span class="label">${t("checkup.plan_schedule")}</span><p class="muted" style="margin:8px 0 0">${t("checkup.schedule_count", { n: store.state.schedule.next_week_set })}</p><p class="hint">${t("checkup.schedule_hint")}</p></div>
-      </div>
+      <div class="field" style="margin-top:18px"><label for="ck-mq">${t("checkup.plan_main")}</label><select id="ck-mq" class="input" name="main_quest_id"><option value="">${t("checkup.no_main")}</option>${(store.state.open_tasks || []).map((q) => html`<option value="${q.id}" ${(o.answers.main_quest_id ?? (store.state.main_quest?.id || "")) === q.id ? "selected" : ""}>${q.title}</option>`)}</select></div>
     </form>`;
   } else {
     const champs = store.state.champions.filter((c) => !c.is_vitality);
@@ -520,7 +518,7 @@ function renderCheckup(o) {
       <dl class="palette-preview" style="padding:10px 0 0">
         <dt>${t("checkup_card.change")}</dt><dd>${o.answers.change_note || "—"}</dd>
         <dt>${t("checkup_card.main")}</dt><dd>${mq ? mq.title : t("checkup.no_main")}</dd>
-        <dt>${t("checkup.plan_schedule")}</dt><dd>${t("checkup.schedule_count", { n: store.state.schedule.next_week_set })}</dd>
+        <dt>${t("checkup.plan_schedule")}</dt><dd>${shiftsSummary(o)}</dd>
         <dt>${t("checkup_card.goals")}</dt><dd><span class="chips">${champs.map((c) => { const p = o.plans[c.id] || {}; const mode = p.mode || (c.is_benched ? "bench" : c.mode); return html`<span class="chip">${c.name}: ${mode === "bench" ? t("checkup.mode_bench") : mode === "normal" ? t("champion_form.normal") : (p.weekly_goal ?? c.weekly_goal)}</span>`; })}</span></dd>
       </dl></div></div>`;
   }
@@ -529,6 +527,39 @@ function renderCheckup(o) {
     ${stepIdx > 0 ? html`<button class="btn" data-action="checkup-back">${t("common.back")}</button>` : ""}
     ${o.step === "commit" ? html`<button class="btn btn-gold" data-action="checkup-commit">${t("checkup.commit")} · +${store.rules.care_points.weekly_checkup} CP</button>` : html`<button class="btn btn-gold" data-action="checkup-next">${t("common.next")}</button>`}`;
   return modal(t("checkup.title"), html`${stepper}${body}`, { wide: true, foot });
+}
+
+// Plan step: next week's shifts from your work schedule, and the healthy-week check.
+function checkupShifts(o) {
+  const sc = o.sched;
+  if (!sc || !sc.data) return "";
+  const days = sc.data.days.slice(0, 7);
+  const n = Object.keys(sc.draft).length;
+  const set = days.filter((d) => d.is_set).length;
+  return html`<section class="ck-shifts-sec">
+    <div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px">
+      <span class="label">${t("checkup.plan_shifts", { date: shortDate(sc.week) })}</span>
+      <span class="row" style="gap:8px">${n
+        ? html`<span class="chip warn">${(n === 1 ? t("schedule.unsaved_one") : t("schedule.unsaved", { n }))}</span><button class="btn btn-gold sm" data-action="checkup-shifts-save">${ic("check", "sm")}${t("checkup.save_shifts")}</button>`
+        : html`<span class="faint" style="font-size:13px">${t("checkup.schedule_count", { n: set })}</span>`}</span>
+    </div>
+    <div class="ck-shifts">${days.map((d) => html`<div class="sched-day compact t-${d.type}${d.is_set ? "" : " unset"}${sc.draft[d.date] ? " draft" : ""}">
+      <div class="sd-head"><span class="sd-wd">${weekdayName(d.date).slice(0, 3)}</span><span class="sd-date num">${shortDate(d.date)}</span></div>
+      <div class="sd-types" role="group" aria-label="${shortDate(d.date)}">${["am", "pm", "full", "off"].map((ty) => html`<button type="button" data-action="checkup-shift" data-date="${d.date}" data-type="${ty}" aria-pressed="${d.is_set && d.type === ty}">${t(`schedule.types_short.${ty}`)}</button>`)}</div>
+      <div class="sd-night"><span>${t("schedule.bed", { time: d.bedtime })}</span><span class="${d.short_after ? "short" : ""}">${t("schedule.sleep", { h: fmtHours(d.sleep_after) })}</span></div>
+    </div>`)}</div>
+    <p class="hint" style="margin:8px 0 0">${t("checkup.shifts_hint")}</p>
+    ${healthPanel(sc.data.health[0], { action: "checkup-apply", blocked: n > 0 })}
+  </section>`;
+}
+
+function shiftsSummary(o) {
+  const h = o.sched?.data?.health?.[0];
+  if (!h) return t("checkup.schedule_count", { n: store.state.schedule.next_week_set });
+  const status = h.status === "healthy" ? t("schedule.health.healthy")
+    : h.status === "planned" ? t("schedule.health.planned_short")
+      : h.to_fix === 1 ? t("schedule.health.fix_one") : t("schedule.health.fix_many", { n: h.to_fix });
+  return t("checkup.shifts_summary", { n: h.days_set, status });
 }
 
 // ── Story recap ──────────────────────────────────────────────────────────

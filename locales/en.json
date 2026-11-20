@@ -664,9 +664,13 @@
     "skip_step": "Skip step",
     "no_main": "No Main Quest",
     "capacity": "Capacity {capacity} matches",
-    "plan_schedule": "Next week's schedule",
+    "plan_schedule": "Next week's shifts",
     "schedule_count": "{n} of 7 days set",
-    "schedule_hint": "Set your shifts on the Schedule page."
+    "plan_shifts": "Shifts for the week of {date}",
+    "save_shifts": "Save shifts",
+    "shifts_saved": "Shifts saved.",
+    "shifts_hint": "Pick the shift work gave you for each day. To give a day its own times, use the Schedule page.",
+    "shifts_summary": "{n} of 7 days set. {status}."
   },
   "season": {
     "title": "Season",
@@ -750,6 +754,7 @@
         "one_line": "Pick a Champion, play a {match_default}-minute match, tap how it went, and watch your rank climb.",
         "how_it_works": [
           "Create a Champion for one project or skill, for example Deep Learning.",
+          "Enter your work shifts on the Schedule page: AM, PM, Full day, or Off for each day. Bedtime and prime hours follow each day's shift.",
           "Press Start match (or Space). The default match is {match_default} minutes.",
           "Work until the ring closes. A match of {min_win} minutes or more is a win.",
           "Tap one outcome: Shipped, Progress, or Stuck.",
@@ -793,7 +798,8 @@
           "Progress means real work moved forward. It gives {lp_progress} LP.",
           "Stuck means time spent with no progress. It gives {lp_stuck} LP and asks what blocked you. Stuck still counts for streaks.",
           "After a match, a {recall}-minute Recall break gives +{cp_recall} CP. After {long_break_after} matches in a row, take a {long_break}-minute break.",
-          "On a low-energy day, a {warmup}-minute warm-up match still counts for the daily streak."
+          "On a low-energy day, a {warmup}-minute warm-up match still counts for the daily streak.",
+          "Prime hours are your best focus hours, and they follow the day: AM days {prime_am}, PM days {prime_pm}, days off {prime_off}, Full days none. The Start button glows during them. Change them in Settings."
         ],
         "numbers": [
           {
@@ -834,7 +840,7 @@
           "A Balanced Week adds +{balanced_bonus} LP to every Champion that met its goal, when the week ends.",
           "Finishing a skill tree node adds +{node_bonus} LP, once per node. A Clash Victory adds +{clash_bonus} LP.",
           "Only the first {daily_cap} wins per Champion per day earn LP.",
-          "After {focus_limit} hours of matches in a day ({focus_limit_clash} hours in Clash), or for a match that starts less than {bedtime_guard} hour before bedtime, LP rests. These matches still count for streaks, pace, and stats.",
+          "After {focus_limit} hours of matches in a day ({focus_limit_clash} hours in Clash), or for a match that starts less than {bedtime_guard} hour before that night's bedtime (from your schedule), LP rests. These matches still count for streaks, pace, and stats.",
           "The Mac computes every point from the event log, so the iPhone and the Mac always agree."
         ],
         "numbers": [
@@ -1054,7 +1060,10 @@
           "You can earn up to {max_cp} CP a day. The Weekly Checkup adds +{cp_checkup} CP outside this cap.",
           "The Balance meter shows this week's split. {balanced_min}% CP or more is a Balanced Week.",
           "If CP stays under {overload_cp}% for {overload_weeks} weeks, Home asks: \"Heavy two weeks. Plan a rest day?\" Yes gives a free shield.",
-          "Low CP never removes LP. The guards only pause new LP."
+          "Low CP never removes LP. The guards only pause new LP.",
+          "Your schedule sets each night's bedtime. After a shift: the shift end, plus {travel} minutes of travel and {wind_down} minutes of wind-down. Before an early shift: early enough for {sleep_target} hours of sleep ({get_ready} minutes to get ready, then travel). Otherwise: {regular_bedtime}. \"Sleep in your window\" and the shutdown note use that bedtime.",
+          "A healthy week has {sleep_target} hours of sleep every night and one rest day with no matches. A night is short when a late shift is followed by an early one.",
+          "Work sets your shifts, so the Schedule page and the Weekly Checkup suggest lighter days instead: a rest day on the hardest day ahead, and a Busy day after each short night. Nothing changes until you press Apply."
         ],
         "numbers": [
           {
@@ -1072,6 +1081,14 @@
           {
             "item": "Workout or run",
             "value": "+{cp_workout} CP"
+          },
+          {
+            "item": "Sleep target",
+            "value": "{sleep_target} h a night"
+          },
+          {
+            "item": "Rest day",
+            "value": "1 a week, no matches"
           }
         ],
         "example": "200 LP of matches and 70 CP of care this week: 26% CP, a Balanced Week, so each Champion that met its goal gets +{balanced_bonus} LP.",
@@ -1087,7 +1104,7 @@
         "how_it_works": [
           "Add a deadline with its size in matches: small {size_small}, medium {size_medium}, large {size_large}, or your own number.",
           "The plan spreads the matches until the due date and keeps {buffer_days} buffer day at the end. The card shows Ahead, On pace, or Behind.",
-          "Mark Busy days (long shift, travel, exam, sick, family). Weekly goals shrink: goal × free days ÷ 7, rounded up.",
+          "Mark Busy days (long shift, travel, exam, sick, family, rest day, short night). Weekly goals shrink: goal × free days ÷ 7, rounded up.",
           "Clash is a sprint of up to {clash_days} days for one deadline that is {clash_trigger} days away or less.",
           "In Clash, other Champions freeze (no goal, nothing lost) and the focus limit rises to {focus_limit_clash} hours.",
           "On time or early: Clash Victory and +{clash_bonus} LP. Late: no badge, nothing lost.",
@@ -1129,7 +1146,7 @@
           "It opens {checkup_window}. A gold badge on Home shows it is ready.",
           "Look: last week's focus hours, wins, Ship rate, Balance, and goals met, with 4 weeks of bars.",
           "Reflect: what worked, what blocked you, and one change for next week.",
-          "Plan: each Champion's goal and mode, and the Main Quest. The app warns when the plan is over capacity.",
+          "Plan: next week's shifts with the healthy-week check, each Champion's goal and mode, and the Main Quest. The app warns when the plan is over capacity.",
           "Commit: a card with the plan stays pinned on Home all week.",
           "Finishing gives +{cp_checkup} CP. Every step can be skipped, and skipping never breaks a streak."
         ],
@@ -1392,7 +1409,8 @@
       "schedule_week": "Schedule saved: {n} days",
       "schedule_day": "Schedule {date}: {shift}",
       "schedule_apply": "Healthy-week plan: {n} days marked",
-      "schedule_apply_one": "{reason}: {date}"
+      "schedule_apply_one": "{reason}: {date}",
+      "schedule_week_one": "Schedule saved: 1 day"
     }
   },
   "log": {
@@ -1439,7 +1457,7 @@
     "wake": "Up {time}",
     "prime": "Prime {start}–{end}",
     "no_prime": "No prime hours",
-    "today_line": "{shift}. Bedtime {bed}.",
+    "today_line": "{shift}. Bedtime {bed}, up {wake}.",
     "today_unset": "No shift set for today",
     "set_link": "Set schedule",
     "how": "Bedtime for each night: after a shift, the shift end plus travel and wind-down time. Before an early shift, early enough for {h} hours of sleep. Otherwise your regular bedtime.",
@@ -1468,7 +1486,31 @@
       "apply": "Apply",
       "apply_all": "Apply all",
       "applied": "Plan applied.",
-      "save_first": "Save your schedule changes first."
-    }
+      "save_first": "Save your schedule changes first.",
+      "past": "Already past.",
+      "nothing_left": "Nothing left to fix this week",
+      "planned_short": "Planned around the short nights"
+    },
+    "types_short": {
+      "am": "AM",
+      "pm": "PM",
+      "full": "Full",
+      "off": "Off"
+    },
+    "notice": {
+      "rest_title": "Rest day",
+      "rest_body": "No matches needed today. Your streak is safe.",
+      "rest_log": "Log planned rest day · +{cp} CP",
+      "rest_hero": "Rest day. No matches needed today.",
+      "short_title": "Short night tonight: {h} h of sleep",
+      "short_body": "Go to bed by {bed}. You get up at {wake}. Matches you start less than {guard} h before bedtime earn 0 LP.",
+      "next_fix_one": "Next week's schedule has 1 thing to fix",
+      "next_fix_many": "Next week's schedule has {n} things to fix",
+      "open": "Open Schedule"
+    },
+    "left_unsaved": "Schedule: {n} unsaved changes. They stay until you save or discard them.",
+    "back_to": "Back to Schedule",
+    "unsaved_one": "1 unsaved change",
+    "left_unsaved_one": "Schedule: 1 unsaved change. It stays until you save or discard it."
   }
 }

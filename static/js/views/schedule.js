@@ -73,7 +73,7 @@ export function renderSchedule() {
         <span class="muted num" style="font-size:13.5px">${shortDate(weeks[0][0].date)} – ${shortDate(weeks[1][6].date)}</span>
       </div>
       <div class="row" style="gap:8px">
-        ${n ? html`<span class="chip warn">${t("schedule.unsaved", { n })}</span><button class="btn btn-ghost sm" data-action="schedule-discard">${t("schedule.discard")}</button>` : ""}
+        ${n ? html`<span class="chip warn">${(n === 1 ? t("schedule.unsaved_one") : t("schedule.unsaved", { n }))}</span><button class="btn btn-ghost sm" data-action="schedule-discard">${t("schedule.discard")}</button>` : ""}
         <button class="btn btn-gold sm" data-action="schedule-save" ${n ? "" : "disabled"}>${ic("check", "sm")}${t("schedule.save_week")}</button>
       </div>
     </div>
@@ -81,7 +81,7 @@ export function renderSchedule() {
       <div class="section-head"><h2 class="section-title">${weekName(w)}</h2>
         ${i === 1 ? html`<button class="btn btn-ghost sm" data-action="schedule-copy">${ic("archive", "sm")}${t("schedule.copy_prev")}</button>` : ""}</div>
       <div class="sched-week">${w.map(dayCell)}</div>
-      ${data.health ? healthPanel(data.health[i], i, n) : ""}
+      ${data.health ? healthPanel(data.health[i], { action: "schedule-apply", week: i, blocked: n > 0 }) : ""}
     </section>`)}
     <p class="hint" style="margin-top:20px;max-width:75ch">${t("schedule.how", { h: store.state.settings.sleep_target_hours })} ${t("schedule.not_set_hint")}</p>
   </div>`;
@@ -120,38 +120,40 @@ function busyChip(reason) {
     : html`<span class="chip sd-busy">${t("schedule.busy_chip", { reason: busyReason(reason) })}</span>`;
 }
 
-const dayName = (iso) => `${weekdayName(iso).slice(0, 3)} ${shortDate(iso)}`;
+export const dayName = (iso) => `${weekdayName(iso).slice(0, 3)} ${shortDate(iso)}`;
 
 // The healthy-week check for one week, with the suggested plan and Apply.
-function healthPanel(h, week, drafts) {
+// Used on the Schedule page and in the Weekly Checkup (action names the Apply handler).
+export function healthPanel(h, { action, week = 0, blocked = false }) {
   if (!h) return "";
   const title = h.status === "healthy" ? t("schedule.health.healthy")
-    : h.status === "planned" ? t("schedule.health.planned")
+    : h.status === "planned" ? (h.sleep.nights.length ? t("schedule.health.planned") : t("schedule.health.nothing_left"))
       : h.to_fix === 1 ? t("schedule.health.fix_one") : t("schedule.health.fix_many", { n: h.to_fix });
   const lines = [];
   // Each line: [ok, icon, text]. Sleep lines use the moon, the rest-day line the leaf.
   if (h.sleep.ok) lines.push([true, "moon", t("schedule.health.sleep_ok", { h: h.sleep.target })]);
   for (const n of h.sleep.nights) {
-    lines.push([n.handled, "moon", html`${t("schedule.health.short", { day: dayName(n.date), bed: n.bedtime, wake: n.wake, hours: fmtHours(n.hours) })}${n.handled ? html` <span class="faint">${t("schedule.health.handled")}</span>` : ""}`]);
+    const state = n.handled ? true : n.past ? "past" : false;
+    const tail = n.handled ? t("schedule.health.handled") : n.past ? t("schedule.health.past") : "";
+    lines.push([state, "moon", html`${t("schedule.health.short", { day: dayName(n.date), bed: n.bedtime, wake: n.wake, hours: fmtHours(n.hours) })}${tail ? html` <span class="faint">${tail}</span>` : ""}`]);
   }
   if (h.rest.planned.length) lines.push([true, "leaf", t("schedule.health.rest_planned", { days: h.rest.planned.map(dayName).join(", ") })]);
   else if (h.rest.done.length) lines.push([true, "leaf", t("schedule.health.rest_done", { days: h.rest.done.map(dayName).join(", ") })]);
   else lines.push([false, "leaf", t("schedule.health.rest_missing")]);
   const unset = h.unset.length;
   const sug = h.suggestions || [];
-  const blocked = drafts > 0;
   return html`<div class="health ${h.status}" role="status">
     <div class="health-head">${ic(h.status === "fix" ? "info" : "check", "sm")}<span>${title}</span></div>
-    <ul class="health-list">${lines.map(([ok, icon, text]) => html`<li class="${ok ? "ok" : "bad"}">${ic(ok ? "check" : icon, "sm")}<span>${text}</span></li>`)}
+    <ul class="health-list">${lines.map(([ok, icon, text]) => html`<li class="${ok === "past" ? "note" : ok ? "ok" : "bad"}">${ic(ok === true ? "check" : icon, "sm")}<span>${text}</span></li>`)}
       ${unset ? html`<li class="note">${ic("info", "sm")}<span>${unset === 1 ? t("schedule.health.unset_one") : t("schedule.health.unset_many", { n: unset })}</span></li>` : ""}</ul>
     ${sug.length ? html`<div class="health-plan">
       <div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap">
         <span class="label">${t("schedule.health.suggest_title")}</span>
-        ${sug.length > 1 ? html`<button class="btn btn-gold sm" data-action="schedule-apply" data-week="${week}" ${blocked ? "disabled" : ""}>${ic("check", "sm")}${t("schedule.health.apply_all")}</button>` : ""}
+        ${sug.length > 1 ? html`<button class="btn btn-gold sm" data-action="${action}" data-week="${week}" ${blocked ? "disabled" : ""}>${ic("check", "sm")}${t("schedule.health.apply_all")}</button>` : ""}
       </div>
       <p class="hint">${blocked ? t("schedule.health.save_first") : t("schedule.health.suggest_note")}</p>
       ${sug.map((x) => html`<div class="health-sug">${ic(x.kind === "rest" ? "leaf" : "shield", "sm")}<span class="grow">${suggestionText(x)}</span>
-        <button class="btn sm" data-action="schedule-apply" data-week="${week}" data-id="${x.id}" ${blocked ? "disabled" : ""}>${t("schedule.health.apply")}</button></div>`)}
+        <button class="btn sm" data-action="${action}" data-week="${week}" data-id="${x.id}" ${blocked ? "disabled" : ""}>${t("schedule.health.apply")}</button></div>`)}
     </div>` : ""}
   </div>`;
 }
@@ -161,6 +163,6 @@ function suggestionText(x) {
   return x.kind === "rest" ? t(`schedule.health.rest_${x.why}`, vars) : t("schedule.health.busy_short_night", vars);
 }
 
-function fmtHours(h) {
+export function fmtHours(h) {
   return Number.isInteger(h) ? String(h) : h.toFixed(1);
 }

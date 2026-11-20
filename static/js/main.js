@@ -1,5 +1,5 @@
 // App entry: shell, router, actions, keyboard, refresh.
-import { store, setState, onState, get, attempt, t, $, esc, initTooltips, clock, hooks, navigate, matchElapsed, captureFields, restoreFields } from "./core.js";
+import { store, setState, onState, get, attempt, t, $, esc, initTooltips, clock, hooks, navigate, matchElapsed, captureFields, restoreFields, toast } from "./core.js";
 import { icon } from "./icons.js";
 import { renderToday } from "./views/today.js";
 import { renderChampions, renderProfile, loadProfile } from "./views/champions.js";
@@ -59,7 +59,10 @@ function renderShell() {
 function renderRail() {
   const s = store.state;
   const current = ROUTES[store.route.name].nav;
-  const badges = { today: s.is_checkup_ready ? "1" : "", deadlines: s.deadlines.filter((d) => !d.is_done && d.pace.status === "Behind").length || "" };
+  // Schedule badge: what you can still fix in weeks you have entered.
+  const health = Object.values(s.schedule?.health || {}).filter((h) => h && h.days_set > 0);
+  const toFix = health.reduce((n, h) => n + (h.to_fix || 0), 0);
+  const badges = { today: s.is_checkup_ready ? "1" : "", deadlines: s.deadlines.filter((d) => !d.is_done && d.pace.status === "Behind").length || "", schedule: toFix || "" };
   $("#nav").innerHTML = NAV.map(([key, ico]) => `<a href="#/${key}" ${current === key ? 'aria-current="page"' : ""}>${icon(ico)}<span class="lbl">${esc(t(`nav.${key}`))}</span>${badges[key] ? `<span class="badge">${badges[key]}</span>` : ""}</a>`).join("");
   const m = s.active_match;
   const left = m ? Math.max(0, m.planned_minutes * 60 - matchElapsed(m)) : 0;
@@ -100,7 +103,14 @@ function renderView({ keepScroll = true } = {}) {
 }
 
 async function onRoute() {
+  const from = store.route.name;
   store.route = parseHash();
+  // Leaving the Schedule with unsaved shifts: the draft stays, but say so and offer the way back.
+  const unsaved = Object.keys(store.ui.scheduleDraft?.days || {}).length;
+  if (from === "schedule" && store.route.name !== "schedule" && unsaved) {
+    toast(unsaved === 1 ? t("schedule.left_unsaved_one") : t("schedule.left_unsaved", { n: unsaved }), { undo: false, timeout: 7000,
+      action: { label: t("schedule.back_to"), run: () => navigate(`#/schedule/${store.ui.scheduleWeek || ""}`) } });
+  }
   const key = `${store.route.name}/${store.route.params.id || ""}`;
   const changed = key !== lastRouteKey;
   lastRouteKey = key;

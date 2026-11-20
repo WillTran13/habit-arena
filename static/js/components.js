@@ -164,7 +164,7 @@ export function actionLabel(a) {
   if (a.kind.startsWith("schedule_") && v.type) v.shift = v.type === "unset" ? t("schedule.not_set") : t(`schedule.types.${v.type}`);
   if (v.reason) v.reason = busyReason(v.reason);
   for (const k of ["title", "name", "champion"]) if (v[k] === undefined) v[k] = "";
-  const key = `undo.labels.${a.kind}`;
+  const key = a.kind === "schedule_week" && v.n === 1 ? "undo.labels.schedule_week_one" : `undo.labels.${a.kind}`;
   const label = t(key, v);
   return label === key ? t("undo.labels.other") : label;
 }

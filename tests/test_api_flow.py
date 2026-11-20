@@ -264,3 +264,17 @@ class TestHealthyWeekOverHttp(TestApiFlow):
 
         bad = self.post("/api/schedule/apply", {"items": [{"kind": "shift", "date": days[0]["date"]}]}, expect_ok=False)
         self.assertEqual(bad["code"], "apply_empty")
+
+    def test_rest_day_today_and_the_codex(self):
+        today = self.get("/api/state")["now"]["logical_day"]
+        self.assertFalse(self.get("/api/state")["schedule"]["today_rest"])
+        res = self.post("/api/schedule/apply", {"items": [{"kind": "rest", "date": today}]})
+        self.assertEqual(res["action"]["kind"], "schedule_apply_one")
+        self.assertTrue(res["state"]["schedule"]["today_rest"])
+        self.assertTrue(res["state"]["today_is_busy"])          # a rest day is a Busy day: the streak is safe
+        # The Codex explains the schedule with numbers from rules.json, and every placeholder is filled.
+        import json as _json
+        import re as _re
+        blob = _json.dumps(self.get("/api/codex"), ensure_ascii=False)
+        self.assertIn("AM days 17:30–20:00", blob)
+        self.assertEqual(_re.findall(r"\{[a-z_]+\}", blob), [])

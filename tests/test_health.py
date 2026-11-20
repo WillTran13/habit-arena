@@ -71,6 +71,8 @@ class TestSleepCheck(unittest.TestCase):
                     busy={MON + timedelta(days=5): "rest"}, today=today)
         self.assertFalse(res["sleep"]["ok"])
         self.assertEqual(res["suggestions"], [])
+        self.assertTrue(res["sleep"]["nights"][0]["past"])
+        self.assertEqual((res["status"], res["to_fix"]), ("planned", 0))   # nothing left to change
 
     def test_travel_time_counts(self):
         # With no travel, PM then AM is 00:30 to 06:30 (6 h); travel adds 10 minutes each side.
@@ -118,6 +120,7 @@ class TestRestDayCheck(unittest.TestCase):
         res = check(["off"] * 7, match_days=played, today=sun)
         self.assertFalse(res["rest"]["ok"])
         self.assertEqual(res["suggestions"], [])               # nothing left to plan
+        self.assertEqual(res["to_fix"], 0)
         res = check(["off"] * 7, match_days=played[:6], today=sun)
         self.assertEqual(res["suggestions"][0]["date"], sun.isoformat())
 
