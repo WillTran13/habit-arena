@@ -153,6 +153,7 @@ export function actionLabel(a) {
   if (v.outcome) v.outcome = t(`outcomes.${v.outcome}`);
   if (v.state) v.state = t(`tree.${v.state}`);
   if (v.date) v.date = shortDate(v.date);
+  if (a.kind.startsWith("schedule_") && v.type) v.shift = v.type === "unset" ? t("schedule.not_set") : t(`schedule.types.${v.type}`);
   for (const k of ["title", "name", "champion"]) if (v[k] === undefined) v[k] = "";
   const key = `undo.labels.${a.kind}`;
   const label = t(key, v);

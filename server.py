@@ -29,6 +29,7 @@ from core.database import init_db  # noqa: E402
 from core.deadlines import (finish_clash, get_deadlines_summary, start_clash, toggle_busy_day)  # noqa: E402
 from core.events import append_event, create_event, new_id, rebuild_database, user_action  # noqa: E402
 from core.undo import UndoError, redo_action, undo_action  # noqa: E402
+from core.schedule import clean_day, load_entries, plan_days, prefs_from  # noqa: E402
 from core.focus import set_macos_focus_mode  # noqa: E402
 from core.profile import champion_profile, season_history  # noqa: E402
 from core.queries import get_current_app_state  # noqa: E402
@@ -52,10 +53,13 @@ mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 # Settings the app may change through /api/settings.
 SETTINGS_KEYS = {
-    "shift", "low_decision_mode", "capacity", "obsidian_vault", "icloud_folder", "focus_mode", "sound",
-    "prime_morning_start", "prime_morning_end", "prime_evening_start", "prime_evening_end",
-    "bedtime_morning", "bedtime_evening", "trello_api_key", "trello_token", "trello_list_id",
-    "trello_champion_id", "year_goal", "reduce_motion",
+    "low_decision_mode", "capacity", "obsidian_vault", "icloud_folder", "focus_mode", "sound",
+    "trello_api_key", "trello_token", "trello_list_id", "trello_champion_id", "year_goal", "reduce_motion",
+    # Work schedule (Revision 3): default shift times, sleep, and prime hours by day type.
+    "day_am_start", "day_am_end", "day_pm_start", "day_pm_end", "day_full_start", "day_full_end",
+    "get_ready_minutes", "wind_down_minutes", "regular_bedtime",
+    "prime_am_start", "prime_am_end", "prime_pm_start", "prime_pm_end",
+    "prime_full_start", "prime_full_end", "prime_off_start", "prime_off_end",
 }
 
 
@@ -105,6 +109,8 @@ ACTION_KINDS = {
     "/api/clash/finish": "clash_finished",
     "/api/codex/propose": "rule_proposed",
     "/api/trello/import": "trello_import",
+    "/api/schedule/week": "schedule_week",
+    "/api/schedule/day": "schedule_day",
 }
 
 
@@ -156,6 +162,10 @@ def _describe_action(ctx, path: str, body: Dict[str, Any], result: Dict[str, Any
         v.update(title=str(body.get("what", ""))[:80])
     elif kind == "trello_import":
         v.update(n=result.get("imported_count", 0))
+    elif kind == "schedule_week":
+        v.update(date=result.get("week_start"), n=len(result.get("days") or []))
+    elif kind == "schedule_day":
+        v.update(date=result.get("date"), type=result.get("type"))
     for key in [k for k, val in v.items() if val is None]:
         del v[key]
 
@@ -218,6 +228,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(season_history())
             if path == "/api/year/wrapped":
                 return self.send_json(self._year_wrapped(int(q("year", to_logical_day(now_utc()).year))))
+            if path == "/api/schedule":
+                return self.send_json(self._schedule(q("week")))
             if path == "/api/unlocks":
                 return self.send_json(get_unlocks_status())
             if path.startswith("/api/champions/"):
@@ -299,6 +311,9 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             "/api/shortcuts/simulate": self.simulate_shortcut,
             "/api/trello/import": self.trello_import,
             "/api/actions/undo": self.undo,
+            "/api/schedule/week": self.schedule_week,
+            "/api/schedule/day": self.schedule_day,
+            "/api/schedule/preview": self.schedule_preview,
             "/api/actions/redo": self.redo,
         }
         handler = routes.get(path)
@@ -686,6 +701,24 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
     def finish_clash(self, body):
         return finish_clash(body.get("clash_id"), bool(body.get("is_victorious", True)))
 
+    # ---------------------------------------------------------- schedule
+    def schedule_week(self, body):
+        """Save many days at once. Each day: date, type (am, pm, full, off, unset), optional start and end."""
+        days = [clean_day(x) for x in (body.get("days") or []) if isinstance(x, dict)]
+        days = [d for d in days if d]
+        if not days:
+            raise ApiError("Pick a shift for at least one day.", code="schedule_empty")
+        week_start = body.get("week_start") or min(d["date"] for d in days)
+        _event("schedule_week_set", {"week_start": week_start, "days": days})
+        return {"week_start": week_start, "days": days}
+
+    def schedule_day(self, body):
+        day = clean_day(body)
+        if not day:
+            raise ApiError("Pick a date and a shift.", code="schedule_empty")
+        _event("schedule_day_set", day)
+        return day
+
     # -------------------------------------------------------- undo, redo
     def undo(self, body):
         try:
@@ -698,6 +731,36 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             return {"action": redo_action(body.get("action_id"))}
         except UndoError as err:
             raise ApiError(str(err), 409, err.code)
+
+    def schedule_preview(self, body):
+        """The same two weeks with unsaved changes on top. Nothing is saved."""
+        changes = [clean_day(x) for x in (body.get("days") or []) if isinstance(x, dict)]
+        data = self._schedule(body.get("week_start"), [c for c in changes if c])
+        data["state"] = None  # a preview never changes the app state
+        return data
+
+    def _schedule(self, week: Optional[str], overrides: Optional[list] = None) -> Dict[str, Any]:
+        """Two weeks of day plans (shift, bedtime, sleep, prime hours) from a Monday."""
+        from datetime import date as _date, timedelta as _td
+        from core.streaks import week_start_of
+        try:
+            start = week_start_of(_date.fromisoformat(week) if week else to_logical_day(now_utc()))
+        except ValueError:
+            raise ApiError("Unknown week", 400, "bad_request")
+        conn = init_db()
+        settings = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")}
+        entries = load_entries(conn, start - _td(days=1), start + _td(days=15))
+        conn.close()
+        for c in overrides or []:
+            d = _date.fromisoformat(c["date"])
+            if c["type"] == "unset":
+                entries.pop(d, None)
+            else:
+                entries[d] = {"type": c["type"], "start": c["start"], "end": c["end"]}
+        prefs = prefs_from(settings.get)
+        days = plan_days((start + _td(days=i) for i in range(14)), entries, prefs)
+        return {"week_start": start.isoformat(), "days": days,
+                "defaults": {t: prefs["types"][t] for t in prefs["types"]}}
 
     # ---------------------------------------------------------- seasons
     def _season_recap(self, season: int, year: int) -> Dict[str, Any]:

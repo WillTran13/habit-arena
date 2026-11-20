@@ -7,24 +7,30 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.guards import is_in_prime_hours, is_champion_inactive_10d
+from core.schedule import prefs_from
 
 
 class TestPrimeAndGuards(unittest.TestCase):
     def test_prime_hours(self):
         """
-        Prime hours are the best focus hours, picked per shift (section 4g).
-        Defaults in rules.json sit outside work: morning shift 07:00-09:30,
-        evening shift 09:30-13:00. Settings can change each window.
+        Prime hours are the best focus hours, picked per day type (Revision 3).
+        Defaults in rules.json sit outside work: AM days 17:30-20:00, PM days
+        and days off 09:00-12:00, Full days none. Settings can change each window.
         """
-        self.assertTrue(is_in_prime_hours(datetime(2026, 11, 19, 8, 0), shift="morning"))
-        self.assertFalse(is_in_prime_hours(datetime(2026, 11, 19, 14, 0), shift="morning"))
-        self.assertTrue(is_in_prime_hours(datetime(2026, 11, 19, 11, 0), shift="evening"))
-        self.assertFalse(is_in_prime_hours(datetime(2026, 11, 19, 19, 30), shift="evening"))
+        def window(day_type, **settings):
+            w = prefs_from(lambda k: settings.get(k))["prime"][day_type]
+            return w
+
+        self.assertTrue(is_in_prime_hours(datetime(2026, 11, 19, 18, 0), window=window("am")))
+        self.assertFalse(is_in_prime_hours(datetime(2026, 11, 19, 8, 0), window=window("am")))
+        self.assertTrue(is_in_prime_hours(datetime(2026, 11, 19, 11, 0), window=window("pm")))
+        self.assertFalse(is_in_prime_hours(datetime(2026, 11, 19, 19, 30), window=window("pm")))
+        self.assertFalse(is_in_prime_hours(datetime(2026, 11, 19, 18, 0), window=window("full")))  # no window
 
         # A window from Settings wins over the default.
-        custom = {"prime_morning_start": "19:00", "prime_morning_end": "21:30"}
-        self.assertTrue(is_in_prime_hours(datetime(2026, 11, 19, 20, 0), shift="morning", settings=custom))
-        self.assertFalse(is_in_prime_hours(datetime(2026, 11, 19, 8, 0), shift="morning", settings=custom))
+        custom = window("am", prime_am_start="19:00", prime_am_end="21:30")
+        self.assertTrue(is_in_prime_hours(datetime(2026, 11, 19, 20, 0), window=custom))
+        self.assertFalse(is_in_prime_hours(datetime(2026, 11, 19, 18, 0), window=custom))
 
         # A window can cross midnight.
         self.assertTrue(is_in_prime_hours(datetime(2026, 11, 19, 0, 30), window=("22:00", "01:00")))

@@ -20,6 +20,7 @@ export function renderToday() {
       <div>
         <h1 class="page-title">${t("home.title")}</h1>
         <p class="page-sub">${greetingDate}</p>
+        ${dayLine(s)}
       </div>
       <div class="head-actions">
         <button class="btn" data-action="open-capture">${ic("plus", "sm")}${t("nav.capture")}<kbd>⌘K</kbd></button>
@@ -46,6 +47,17 @@ export function renderToday() {
       </aside>
     </div>
   </div>`;
+}
+
+// Today's shift and tonight's bedtime, from the Schedule.
+function dayLine(s) {
+  const d = s.schedule.today;
+  const work = d.type !== "off";
+  const shift = d.is_set
+    ? (work ? t("home.shift_times", { shift: t(`schedule.types_long.${d.type}`), start: d.start, end: d.end }) : t("schedule.types_long.off"))
+    : t("schedule.today_unset");
+  return html`<p class="day-line">${ic(work ? "briefcase" : "leaf", "sm")}<span>${t("schedule.today_line", { shift, bed: d.bedtime })}</span>
+    <a href="#/schedule" class="${d.is_set ? "faint" : ""}">${d.is_set ? t("common.edit") : t("schedule.set_link")}</a></p>`;
 }
 
 function notices(s) {
@@ -146,7 +158,7 @@ function hero(s) {
       ${q ? html`<button class="btn lg" data-action="complete-quest" data-id="${q.id}">${ic("check", "sm")}${t("common.done")}</button>` : html`<button class="btn lg" data-action="add-quest">${ic("plus", "sm")}${t("home.add_quest")}</button>`}
       ${q && !isMain ? html`<button class="btn btn-ghost lg" data-action="make-main" data-id="${q.id}">${ic("star", "sm")}${t("home.pick_main")}</button>` : ""}
       ${q ? html`<button class="icon-btn" data-action="edit-quest" data-id="${q.id}" aria-label="${t("common.edit")}">${ic("edit")}</button>` : ""}
-      ${prime ? html`<span class="prime-note">${ic("bolt", "sm")}${t("home.prime_now", { end: s.prime.end })}</span>` : ""}
+      ${prime && s.prime ? html`<span class="prime-note">${ic("bolt", "sm")}${t("home.prime_now", { end: s.prime.end })}</span>` : ""}
     </div>
   </div></section>`;
 }

@@ -255,14 +255,19 @@
     500
   ],
   "prime_hours": {
-    "_note": "Prime hours are the best focus hours outside work. Each shift has its own window. Settings can change them.",
-    "morning": {
-      "start": "07:00",
-      "end": "09:30"
+    "_note": "Prime hours are your best focus hours outside work, by day type. Settings can change each window. Full days have none by default.",
+    "am": {
+      "start": "17:30",
+      "end": "20:00"
     },
-    "evening": {
-      "start": "09:30",
-      "end": "13:00"
+    "pm": {
+      "start": "09:00",
+      "end": "12:00"
+    },
+    "full": {},
+    "off": {
+      "start": "09:00",
+      "end": "12:00"
     }
   },
   "tree": {
@@ -276,18 +281,6 @@
     "close_hour": 23,
     "close_minute": 59,
     "reward_cp": 10
-  },
-  "shifts": {
-    "morning": {
-      "work_start": "10:00",
-      "work_end": "18:00",
-      "bedtime": "23:00"
-    },
-    "evening": {
-      "work_start": "15:00",
-      "work_end": "23:30",
-      "bedtime": "01:30"
-    }
   },
   "care_cap_exempt": [
     "weekly_checkup"
@@ -450,5 +443,28 @@
       "has_divisions": false
     }
   ],
-  "tier_scale": 1.32
+  "tier_scale": 1.32,
+  "schedule": {
+    "_note": "Day-by-day work schedule. A date with no entry counts as Off. Bedtime for a night = max(today's shift end + wind-down, min(regular bedtime, next shift start - get-ready - sleep target)).",
+    "day_types": {
+      "am": {
+        "start": "07:30",
+        "end": "16:00"
+      },
+      "pm": {
+        "start": "15:00",
+        "end": "23:30"
+      },
+      "full": {
+        "start": "07:30",
+        "end": "23:30"
+      },
+      "off": {}
+    },
+    "sleep_target_hours": 7.5,
+    "get_ready_minutes": 60,
+    "wind_down_minutes": 60,
+    "regular_bedtime": "23:30",
+    "late_end_hour": 20
+  }
 }

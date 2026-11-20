@@ -100,8 +100,9 @@ class TestApiFlow(unittest.TestCase):
         self.assertEqual(prev["champion_id"], cid)
         care = self.post("/api/care/log", {"action_type": "workout_or_run"})
         self.assertEqual(care["care_action"]["cp_awarded"], 20)
-        self.post("/api/settings", {"shift": "evening", "prime_evening_start": "10:00"})
-        self.assertEqual(self.get("/api/state")["settings"]["prime_evening_start"], "10:00")
+        self.post("/api/settings", {"prime_pm_start": "10:00", "regular_bedtime": "23:15"})
+        st = self.get("/api/state")["settings"]
+        self.assertEqual((st["prime_pm_start"], st["regular_bedtime"]), ("10:00", "23:15"))
         self.post("/api/shutdown", {"note": "Open the notebook at Q2"})
 
         # Deadlines and Clash.
@@ -189,3 +190,44 @@ def new_match(case, cid, minutes=20):
                                         "planned_duration_minutes": 25})
     append_event(ev)
     return "m_undo_test"
+
+
+class TestScheduleOverHttp(TestApiFlow):
+    """S1: a week of shifts in one click, one day edited, and Undo."""
+
+    test_full_click_path = None  # runs once, in TestApiFlow
+
+    def test_week_day_and_undo(self):
+        state = self.get("/api/state")
+        week = state["now"]["week_start"]
+        today = state["now"]["logical_day"]
+        self.assertFalse(state["schedule"]["today"]["is_set"])          # nothing set yet: a day off
+        from datetime import date as _d, timedelta as _td
+        mon = _d.fromisoformat(week)
+        types = ["am", "am", "pm", "pm", "full", "off", "off"]
+        days = [{"date": (mon + _td(days=i)).isoformat(), "type": t} for i, t in enumerate(types)]
+        res = self.post("/api/schedule/week", {"week_start": week, "days": days})
+        self.assertEqual(res["action"]["kind"], "schedule_week")
+        sched = res["state"]["schedule"]
+        self.assertEqual(sched["this_week_set"], 7)
+        self.assertEqual([d["type"] for d in sched["this_week"]], types)
+        today_type = types[(_d.fromisoformat(today) - mon).days]
+        self.assertEqual(res["state"]["shift"], today_type)
+
+        # Wednesday PM followed by Thursday PM: bedtime 00:30. Friday full day before Saturday off: 00:30.
+        plans = self.get(f"/api/schedule?week={week}")["days"]
+        self.assertEqual(plans[2]["bedtime"], "00:30")
+        self.assertEqual(plans[4]["bedtime"], "00:30")
+        self.assertEqual(plans[0]["bedtime"], "23:00")                   # AM tomorrow
+
+        # One day with its own times, then undo it.
+        res = self.post("/api/schedule/day", {"date": days[1]["date"], "type": "am", "start": "06:00", "end": "14:00"})
+        plans = self.get(f"/api/schedule?week={week}")["days"]
+        self.assertTrue(plans[1]["custom"])
+        self.assertEqual(plans[0]["bedtime"], "21:30")
+        self.post("/api/actions/undo", {"action_id": res["action"]["id"]})
+        plans = self.get(f"/api/schedule?week={week}")["days"]
+        self.assertFalse(plans[1]["custom"])
+
+        bad = self.post("/api/schedule/day", {"date": "2026-02-30", "type": "am"}, expect_ok=False)
+        self.assertEqual(bad["code"], "schedule_empty")

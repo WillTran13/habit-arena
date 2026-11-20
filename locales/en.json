@@ -84,7 +84,8 @@
     "codex": "Codex",
     "settings": "Settings",
     "capture": "Capture",
-    "more": "More"
+    "more": "More",
+    "schedule": "Schedule"
   },
   "common": {
     "save": "Save",
@@ -168,7 +169,8 @@
     "sleep_window": "Sleep window. Matches still count, but LP rests until tomorrow.",
     "focus_limit": "{hours} hours today. Matches still count, but LP is done for today. Rest well.",
     "busy_today": "Busy day. Your goals shrink to fit, and your streak is safe.",
-    "shutdown_cp": "+{cp} CP before {time}."
+    "shutdown_cp": "+{cp} CP before {time}.",
+    "shift_times": "{shift} {start}–{end}"
   },
   "board": {
     "weekly_streak": "Weekly streak",
@@ -650,9 +652,6 @@
     "q_prev": "Last week's change: \"{change}\". Did it help?",
     "plan_goals": "Goals and modes for next week",
     "plan_main": "Main Quest for next week",
-    "plan_shift": "Next week's shift",
-    "shift_morning": "Morning shift",
-    "shift_evening": "Evening shift",
     "mode_bench": "Bench",
     "hints": "Suggestions",
     "accept": "Apply",
@@ -662,7 +661,10 @@
     "reward": "Checkup done. +{cp} CP.",
     "skip_step": "Skip step",
     "no_main": "No Main Quest",
-    "capacity": "Capacity {capacity} matches"
+    "capacity": "Capacity {capacity} matches",
+    "plan_schedule": "Next week's schedule",
+    "schedule_count": "{n} of 7 days set",
+    "schedule_hint": "Set your shifts on the Schedule page."
   },
   "season": {
     "title": "Season",
@@ -1125,7 +1127,7 @@
           "It opens {checkup_window}. A gold badge on Home shows it is ready.",
           "Look: last week's focus hours, wins, Ship rate, Balance, and goals met, with 4 weeks of bars.",
           "Reflect: what worked, what blocked you, and one change for next week.",
-          "Plan: each Champion's goal and mode, the Main Quest, and next week's shift. The app warns when the plan is over capacity.",
+          "Plan: each Champion's goal and mode, and the Main Quest. The app warns when the plan is over capacity.",
           "Commit: a card with the plan stays pinned on Home all week.",
           "Finishing gives +{cp_checkup} CP. Every step can be skipped, and skipping never breaks a streak."
         ],
@@ -1181,17 +1183,8 @@
   "settings": {
     "title": "Settings",
     "subtitle": "Everything stays on this Mac, unless you turn on a link.",
-    "schedule": "Schedule",
-    "shift": "This week's shift",
-    "shift_hint": "Prime hours and bedtime follow the shift.",
-    "morning": "Morning shift (about 10:00 to 18:00)",
-    "evening": "Evening shift (about 15:00 to 23:30)",
     "prime": "Prime hours",
-    "prime_hint": "Your best focus hours outside work. The Start button glows during them.",
-    "prime_morning": "On morning shifts",
-    "prime_evening": "On evening shifts",
-    "bedtime": "Bedtime",
-    "bedtime_hint": "Matches that start less than 1 hour before bedtime earn 0 LP. They still count.",
+    "prime_hint": "Your best focus hours outside work, by day type. The Start button glows during them. Clear both times for none.",
     "from": "From",
     "to": "to",
     "capacity": "Weekly capacity",
@@ -1248,7 +1241,22 @@
     "timezone": "Day starts at {h}:00 local time.",
     "version": "Habit Arena 2.0 · local-first",
     "trello_hint": "Imports cards from your In Progress list as quests.",
-    "trello_saved": "Saved. Leave empty to keep it."
+    "trello_saved": "Saved. Leave empty to keep it.",
+    "work": "Work and sleep",
+    "shift_times": "Default shift times",
+    "shift_times_hint": "Used when a day has no own times. Edit one day on the Schedule page.",
+    "regular_bedtime": "Regular bedtime",
+    "regular_bedtime_hint": "Your bedtime before a day off, and the latest bedtime on other nights. Matches that start less than {h} h before bedtime earn 0 LP. They still count.",
+    "get_ready": "Wake-up to shift start",
+    "get_ready_hint": "Minutes to get ready and travel.",
+    "wind_down": "Shift end to sleep",
+    "wind_down_hint": "Minutes to travel home and wind down after work.",
+    "prime_am": "AM days",
+    "prime_pm": "PM days",
+    "prime_full": "Full days",
+    "prime_off": "Days off",
+    "edit_schedule": "Edit schedule",
+    "minutes": "min"
   },
   "keys": {
     "title": "Keyboard",
@@ -1284,7 +1292,8 @@
     "undo_too_old": "Only today's actions can be undone.",
     "undo_already": "This action is already undone.",
     "undo_nothing": "Nothing to undo today.",
-    "redo_nothing": "Nothing to redo."
+    "redo_nothing": "Nothing to redo.",
+    "schedule_empty": "Pick a shift for at least one day."
   },
   "recaps": {
     "season_1_title": "Season Summary",
@@ -1374,7 +1383,9 @@
       "champion_retired": "{name} retired",
       "champion_benched": "{name} moved to the Bench",
       "champion_activated": "{name} activated",
-      "other": "Action"
+      "other": "Action",
+      "schedule_week": "Schedule saved: {n} days",
+      "schedule_day": "Schedule {date}: {shift}"
     }
   },
   "log": {
@@ -1384,5 +1395,46 @@
     "hint": "Undo works on anything you logged today (since 04:00), on this Mac or your iPhone.",
     "iphone": "iPhone",
     "undone": "Undone"
+  },
+  "schedule": {
+    "title": "Schedule",
+    "subtitle": "Your work shifts, day by day. Bedtime, sleep, and prime hours follow them.",
+    "types": {
+      "am": "AM",
+      "pm": "PM",
+      "full": "Full day",
+      "off": "Off"
+    },
+    "types_long": {
+      "am": "AM shift",
+      "pm": "PM shift",
+      "full": "Full day",
+      "off": "Day off"
+    },
+    "not_set": "Not set",
+    "not_set_hint": "Not set counts as a day off.",
+    "week_of": "Week of {date}",
+    "this_week": "This week",
+    "next_week": "Next week",
+    "prev": "Earlier week",
+    "next": "Later week",
+    "save_week": "Save week",
+    "discard": "Discard changes",
+    "unsaved": "{n} unsaved changes",
+    "saved": "Schedule saved.",
+    "nothing": "No changes to save.",
+    "copy_prev": "Copy last week",
+    "copied": "Last week copied. Check it, then save.",
+    "own_times": "Own times",
+    "reset_times": "Default times",
+    "bed": "Bed {time}",
+    "sleep": "{h} h sleep",
+    "wake": "Up {time}",
+    "prime": "Prime {start}–{end}",
+    "no_prime": "No prime hours",
+    "today_line": "{shift}. Bedtime {bed}.",
+    "today_unset": "No shift set for today",
+    "set_link": "Set schedule",
+    "how": "Bedtime for each night: after a late shift, your shift end plus wind-down time. Before an early shift, early enough for {h} hours of sleep. Otherwise your regular bedtime."
   }
 }

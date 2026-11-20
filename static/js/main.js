@@ -8,6 +8,7 @@ import { renderStats, loadStats } from "./views/stats.js";
 import { renderSeason, loadSeason } from "./views/season.js";
 import { renderCodex, loadCodex } from "./views/codex.js";
 import { renderSettings, loadSettings } from "./views/settings.js";
+import { renderSchedule, loadSchedule } from "./views/schedule.js";
 import { overlays, openOverlay, overlayOpen, renderOverlay, tickOverlay } from "./overlays.js";
 import { actions, submits, changes, inputs } from "./actions.js";
 import { mountCharts } from "./charts.js";
@@ -17,13 +18,14 @@ const ROUTES = {
   champions: { render: renderChampions, nav: "champions" },
   champion: { render: renderProfile, load: loadProfile, nav: "champions" },
   deadlines: { render: renderDeadlines, nav: "deadlines" },
+  schedule: { render: renderSchedule, load: loadSchedule, nav: "schedule" },
   stats: { render: renderStats, load: loadStats, nav: "stats" },
   season: { render: renderSeason, load: loadSeason, nav: "season" },
   codex: { render: renderCodex, load: loadCodex, nav: "codex" },
   settings: { render: renderSettings, load: loadSettings, nav: "settings" },
 };
 const NAV = [
-  ["today", "today"], ["champions", "champions"], ["deadlines", "deadlines"], ["stats", "stats"],
+  ["today", "today"], ["champions", "champions"], ["deadlines", "deadlines"], ["schedule", "calendar"], ["stats", "stats"],
   ["season", "season"], ["codex", "codex"], ["settings", "settings"],
 ];
 
@@ -70,7 +72,7 @@ function renderRail() {
     </a>
     <div class="level-row" data-tip="${esc(t("board.level_help", { points: s.account_points }))}"><span>${esc(t("board.level", { n: "" }).trim())}</span><strong class="num">${s.account_level}</strong></div>`;
   const tabs = [["today", "today"], ["champions", "champions"], ["deadlines", "deadlines"], ["stats", "stats"]];
-  const moreOn = ["season", "codex", "settings"].includes(current);
+  const moreOn = ["schedule", "season", "codex", "settings"].includes(current);
   $("#tabbar").innerHTML = tabs.map(([key, ico]) => `<a href="#/${key}" ${current === key ? 'aria-current="page"' : ""}>${icon(ico)}<span>${esc(t(`nav.${key}`))}</span></a>`).join("")
     + `<button data-action="open-more" ${moreOn ? 'aria-current="page"' : ""}>${icon("menu")}<span>${esc(t("nav.more"))}</span></button>`;
 }

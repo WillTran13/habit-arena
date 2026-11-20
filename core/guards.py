@@ -2,8 +2,8 @@
 Guards and rhythm helpers for Habit Arena (sections 4b, 4d, 4g, 4i).
 
 Prime hours, the sleep window, and the 10-day inactivity hint.
-All default numbers come from config/rules.json. Settings can override
-prime hours and bedtime per shift.
+All default numbers come from config/rules.json. The prime-hours window and
+the bedtime of each day come from the work schedule (core/schedule.py).
 """
 
 from datetime import datetime
@@ -24,27 +24,15 @@ def _minutes(hm: Tuple[int, int]) -> int:
     return hm[0] * 60 + hm[1]
 
 
-def prime_window(shift: str = "morning", settings: Optional[Dict[str, Any]] = None) -> Tuple[str, str]:
-    """Start and end of prime hours for a shift, as "HH:MM" strings."""
-    shift = "evening" if str(shift).lower() == "evening" else "morning"
-    settings = settings or {}
-    cfg = rules_readonly().get("prime_hours", {}).get(shift, {})
-    start = settings.get(f"prime_{shift}_start") or cfg.get("start", "07:00")
-    end = settings.get(f"prime_{shift}_end") or cfg.get("end", "09:30")
-    return start, end
-
-
-def is_in_prime_hours(
-    dt: datetime,
-    shift: str = "morning",
-    window: Optional[Tuple[str, str]] = None,
-    settings: Optional[Dict[str, Any]] = None,
-) -> bool:
+def is_in_prime_hours(dt: datetime, window: Optional[Tuple[str, str]] = None) -> bool:
     """
-    True when local time dt is inside the prime-hours window of the shift.
+    True when local time dt is inside a prime-hours window ("HH:MM", "HH:MM").
+    The window comes from the day's schedule (core/schedule.py); no window = False.
     A window may cross midnight, for example 22:00-01:00.
     """
-    start, end = window if window else prime_window(shift, settings)
+    if not window or not window[0] or not window[1]:
+        return False
+    start, end = window
     s = _minutes(parse_hhmm(start))
     e = _minutes(parse_hhmm(end))
     t = dt.hour * 60 + dt.minute
@@ -53,13 +41,6 @@ def is_in_prime_hours(
     if s < e:
         return s <= t < e
     return t >= s or t < e
-
-
-def bedtime_for(shift: str = "morning", settings: Optional[Dict[str, Any]] = None) -> str:
-    shift = "evening" if str(shift).lower() == "evening" else "morning"
-    settings = settings or {}
-    cfg = rules_readonly().get("shifts", {}).get(shift, {})
-    return settings.get(f"bedtime_{shift}") or cfg.get("bedtime", "23:00")
 
 
 def is_in_sleep_window(local_dt: datetime, bedtime: str) -> bool:

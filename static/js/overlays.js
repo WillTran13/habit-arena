@@ -509,7 +509,7 @@ function renderCheckup(o) {
       ${(r.hints || []).length ? html`<div class="label" style="margin-top:18px">${t("checkup.hints")}</div>${r.hints.map((h, i) => o.hintDone?.[i] ? "" : html`<div class="hint-card">${ic("sparkle", "sm")}<span class="grow">${h.text}</span>${h.kind === "lower_goal" ? html`<button type="button" class="btn sm" data-action="checkup-hint" data-i="${i}" data-apply="1">${t("checkup.accept")}</button>` : ""}<button type="button" class="btn btn-ghost sm" data-action="checkup-hint" data-i="${i}">${t("checkup.ignore")}</button></div>`)}` : ""}
       <div class="grid2" style="margin-top:18px">
         <div class="field"><label for="ck-mq">${t("checkup.plan_main")}</label><select id="ck-mq" class="input" name="main_quest_id"><option value="">${t("checkup.no_main")}</option>${(store.state.open_tasks || []).map((q) => html`<option value="${q.id}" ${(o.answers.main_quest_id ?? (store.state.main_quest?.id || "")) === q.id ? "selected" : ""}>${q.title}</option>`)}</select></div>
-        <div class="field"><label for="ck-sh">${t("checkup.plan_shift")}</label><select id="ck-sh" class="input" name="shift">${["morning", "evening"].map((sh) => html`<option value="${sh}" ${(o.answers.shift || store.state.shift) === sh ? "selected" : ""}>${t(`checkup.shift_${sh}`)}</option>`)}</select></div>
+        <div class="field"><span class="label">${t("checkup.plan_schedule")}</span><p class="muted" style="margin:8px 0 0">${t("checkup.schedule_count", { n: store.state.schedule.next_week_set })}</p><p class="hint">${t("checkup.schedule_hint")}</p></div>
       </div>
     </form>`;
   } else {
@@ -520,7 +520,7 @@ function renderCheckup(o) {
       <dl class="palette-preview" style="padding:10px 0 0">
         <dt>${t("checkup_card.change")}</dt><dd>${o.answers.change_note || "—"}</dd>
         <dt>${t("checkup_card.main")}</dt><dd>${mq ? mq.title : t("checkup.no_main")}</dd>
-        <dt>${t("checkup.plan_shift")}</dt><dd>${t(`checkup.shift_${o.answers.shift || store.state.shift}`)}</dd>
+        <dt>${t("checkup.plan_schedule")}</dt><dd>${t("checkup.schedule_count", { n: store.state.schedule.next_week_set })}</dd>
         <dt>${t("checkup_card.goals")}</dt><dd><span class="chips">${champs.map((c) => { const p = o.plans[c.id] || {}; const mode = p.mode || (c.is_benched ? "bench" : c.mode); return html`<span class="chip">${c.name}: ${mode === "bench" ? t("checkup.mode_bench") : mode === "normal" ? t("champion_form.normal") : (p.weekly_goal ?? c.weekly_goal)}</span>`; })}</span></dd>
       </dl></div></div>`;
   }
@@ -594,7 +594,7 @@ function renderLog() {
 }
 
 function renderMore() {
-  const links = [["season", "season"], ["codex", "codex"], ["settings", "settings"]];
+  const links = [["schedule", "calendar"], ["season", "season"], ["codex", "codex"], ["settings", "settings"]];
   return html`<div class="scrim sheet-scrim" data-action="scrim-close"><nav class="sheet" aria-label="${t("nav.more")}">
     ${links.map(([key, ico]) => html`<a href="#/${key}" data-action="close-overlay">${ic(ico)}<span>${t(`nav.${key}`)}</span></a>`)}
     <button data-action="open-capture">${ic("plus")}<span>${t("nav.capture")}</span></button>

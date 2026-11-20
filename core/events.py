@@ -466,6 +466,21 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
             json.dumps(data.get("champion_plans", [])), ts,
         ))
 
+    elif ev_type in ("schedule_week_set", "schedule_day_set"):
+        from core.schedule import clean_day
+        items = data.get("days", []) if ev_type == "schedule_week_set" else [data]
+        for item in items:
+            day = clean_day(item or {})
+            if day is None:
+                continue
+            if day["type"] == "unset":
+                conn.execute("DELETE FROM schedule_days WHERE date = ?", (day["date"],))
+            else:
+                conn.execute("""INSERT OR REPLACE INTO schedule_days (date, type, start, end, updated_at)
+                                VALUES (?, ?, ?, ?, ?)""", (day["date"], day["type"], day["start"], day["end"], ts))
+            conn.execute("""INSERT INTO schedule_history (date, type, start, end, effective_at)
+                            VALUES (?, ?, ?, ?, ?)""", (day["date"], day["type"], day["start"], day["end"], ts))
+
     elif ev_type == "changelog_entry":
         conn.execute("INSERT OR REPLACE INTO changelog (id, date, rule_name, reason, created_at) VALUES (?, ?, ?, ?, ?)",
                      (data.get("id", ev_id), data.get("date", ts[:10]), data.get("rule_name", ""),

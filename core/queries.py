@@ -15,7 +15,8 @@ from core.clock import now_local, now_utc, parse_local
 from core.database import init_db
 from core.deadlines import get_active_clash_info, get_deadlines_summary, recovery_info
 from core.events import rebuild_database
-from core.guards import bedtime_for, is_champion_inactive_10d, is_in_prime_hours, is_in_sleep_window, prime_window
+from core.guards import is_champion_inactive_10d, is_in_prime_hours, is_in_sleep_window
+from core.schedule import DAY_TYPES, WORK_TYPES, load_entries, plan_day, plan_days, prefs_from
 from core.scoring import calculate_mastery, load_rules, rank_progress
 from core.seasons_calc import season_bounds, season_key, season_number, season_week_number
 from core.streaks import (compute_daily_streaks, compute_weekly_streaks, to_logical_day, week_start_of)
@@ -85,6 +86,26 @@ def get_current_app_state(db_path: Optional[str] = None, events_dir: Optional[st
         conn.close()
 
 
+def _day_brief(p: Dict[str, Any]) -> Dict[str, Any]:
+    keys = ("date", "type", "is_set", "start", "end", "custom", "bedtime", "sleep_after", "short_after",
+            "turnaround_after", "prime")
+    return {k: p[k] for k in keys}
+
+
+def _schedule_settings(prefs: Dict[str, Any]) -> Dict[str, Any]:
+    """Settings screen values: shift times, sleep, and prime hours by day type."""
+    out = {"get_ready_minutes": prefs["get_ready"], "wind_down_minutes": prefs["wind_down"],
+           "regular_bedtime": prefs["regular_bedtime"], "sleep_target_hours": prefs["sleep_target"]}
+    for t in WORK_TYPES:
+        out[f"day_{t}_start"] = prefs["types"][t]["start"]
+        out[f"day_{t}_end"] = prefs["types"][t]["end"]
+    for t in DAY_TYPES:
+        w = prefs["prime"].get(t)
+        out[f"prime_{t}_start"] = w[0] if w else ""
+        out[f"prime_{t}_end"] = w[1] if w else ""
+    return out
+
+
 def _today_actions(conn: sqlite3.Connection, today) -> List[Dict[str, Any]]:
     from core.undo import today_actions
     return today_actions(conn, today.isoformat())
@@ -99,9 +120,19 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
     s_start, s_end = season_bounds(today, rules)
     settings = _settings(conn)
 
-    shift = settings.get("shift", "morning")
-    prime_start, prime_end = prime_window(shift, settings)
-    bedtime = bedtime_for(shift, settings)
+    # ------------------------------------------------------------- schedule
+    prefs = prefs_from(settings.get, rules)
+    sched_entries = load_entries(conn, week - timedelta(days=1), week + timedelta(days=15))
+    today_plan = plan_day(today, sched_entries, prefs)
+    prime = today_plan["prime"]
+    bedtime = today_plan["bedtime"]
+    schedule_state = {
+        "today": today_plan,
+        "tomorrow": plan_day(today + timedelta(days=1), sched_entries, prefs),
+        "this_week": [_day_brief(p) for p in plan_days((week + timedelta(days=i) for i in range(7)), sched_entries, prefs)],
+        "next_week_set": sum(1 for i in range(7, 14) if (week + timedelta(days=i)) in sched_entries),
+        "this_week_set": sum(1 for i in range(7) if (week + timedelta(days=i)) in sched_entries),
+    }
 
     # ---------------------------------------------------------------- matches
     matches = [dict(r) for r in conn.execute("SELECT * FROM matches ORDER BY start_time DESC")]
@@ -375,26 +406,21 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         "account_level": level_points // 100 + 1,
         "account_points": level_points,
         "account_level_progress": (level_points % 100) / 100.0,
-        "is_prime_hours": is_in_prime_hours(local_now, shift, settings=settings),
-        "prime": {"start": prime_start, "end": prime_end},
-        "shift": shift,
+        "is_prime_hours": bool(prime) and is_in_prime_hours(local_now, window=(prime["start"], prime["end"])),
+        "prime": prime,
+        "shift": today_plan["type"],
         "bedtime": bedtime,
         "in_sleep_window": is_in_sleep_window(local_now, bedtime),
+        "schedule": schedule_state,
         "low_decision_mode": low_decision,
         "settings": {
-            "shift": shift,
             "capacity": int(settings.get("capacity", rules.get("capacity", {}).get("default_weekly_matches", 10))),
             "obsidian_vault": settings.get("obsidian_vault", ""),
             "icloud_folder": settings.get("icloud_folder", ""),
             "trello_configured": bool(settings.get("trello_list_id")),
             "focus_mode": _bool(settings.get("focus_mode", "false")),
             "sound": _bool(settings.get("sound", "false")),
-            "prime_morning_start": prime_window("morning", settings)[0],
-            "prime_morning_end": prime_window("morning", settings)[1],
-            "prime_evening_start": prime_window("evening", settings)[0],
-            "prime_evening_end": prime_window("evening", settings)[1],
-            "bedtime_morning": bedtime_for("morning", settings),
-            "bedtime_evening": bedtime_for("evening", settings),
+            **_schedule_settings(prefs),
             "year_goal": settings.get("year_goal", ""),
         },
         "last_shutdown_note": settings.get("last_shutdown_note", ""),

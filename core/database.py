@@ -14,7 +14,7 @@ from typing import Optional
 
 from core import paths
 
-SCHEMA_VERSION = "3"
+SCHEMA_VERSION = "4"
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -196,6 +196,25 @@ CREATE TABLE IF NOT EXISTS checkups (
     created_at TEXT NOT NULL
 );
 
+-- The work schedule: one row per date (AM, PM, Full day, Off). No row = Off.
+CREATE TABLE IF NOT EXISTS schedule_days (
+    date TEXT PRIMARY KEY,
+    type TEXT NOT NULL,
+    start TEXT,
+    end TEXT,
+    updated_at TEXT NOT NULL
+);
+
+-- Every change, so the ledger can use the schedule as it was at match time.
+CREATE TABLE IF NOT EXISTS schedule_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    type TEXT NOT NULL,
+    start TEXT,
+    end TEXT,
+    effective_at TEXT NOT NULL
+);
+
 -- One row per user action (a group of events), for Undo and today's list.
 CREATE TABLE IF NOT EXISTS actions (
     id TEXT PRIMARY KEY,
@@ -274,7 +293,7 @@ ALL_TABLES = [
     "meta", "processed_events", "champions", "champion_history", "matches", "active_matches",
     "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants",
     "busy_days", "deadlines", "clashes", "checkups", "changelog", "lp_ledger", "weeks",
-    "season_results", "season_snapshots", "year_snapshots", "actions",
+    "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history",
 ]
 
 # Written outside the event log, so a replay keeps them.

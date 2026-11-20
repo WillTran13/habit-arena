@@ -1,8 +1,9 @@
 // Every button (data-action), form (data-submit), and control change
 // (data-change / data-input) in the app is handled here.
-import { store, get, post, attempt, t, toast, chime, hooks, navigate, matchElapsed, $, $$, undoHooks } from "./core.js";
+import { store, get, post, attempt, t, toast, chime, hooks, navigate, matchElapsed, $, $$, undoHooks, addDays } from "./core.js";
 import { activeChampions, champById, actionLabel } from "./components.js";
 import { openOverlay, closeOverlay, updateOverlay, currentOverlay, renderOverlay, finishVictory, storyStep } from "./overlays.js";
+import { loadSchedule, previewSchedule, setDraftDay, draftList } from "./views/schedule.js";
 
 const MIN = () => store.rules?.match?.min_win_minutes || 10;
 
@@ -270,7 +271,7 @@ export const actions = {
       worked_note: o.answers.worked_note || "", blocked_note: o.answers.blocked_note || "",
       change_note: o.answers.change_note || "", prev_change_helped: o.answers.prev_change_helped || "",
       main_quest_id: o.answers.main_quest_id || null, main_quest_title: mq ? mq.title : "",
-      champion_plans: plans, shift: o.answers.shift || store.state.shift, capacity: Number(o.capacity) || store.state.settings.capacity,
+      champion_plans: plans, capacity: Number(o.capacity) || store.state.settings.capacity,
     });
     closeOverlay();
     chime("care");
@@ -298,6 +299,60 @@ export const actions = {
     renderOverlay(true);
   },
 
+  // ── Schedule ─────────────────────────────────────────────────────────
+  "schedule-shift": (el) => {
+    const week = store.ui.scheduleWeek || store.state.now.week_start;
+    navigate(`#/schedule/${addDays(week, 7 * Number(el.dataset.weeks))}`);
+  },
+  "schedule-type": async (el) => {
+    const { date, type } = el.dataset;
+    const shown = store.ui.schedule.days.find((d) => d.date === date);
+    if (shown && shown.is_set && shown.type === type) return;  // already this type
+    setDraftDay(date, { type });
+    if (store.ui.scheduleTimes === date && type === "off") store.ui.scheduleTimes = null;
+    await previewSchedule();
+    hooks.rerender();
+  },
+  "schedule-edit-times": (el) => {
+    store.ui.scheduleTimes = el.dataset.date;
+    hooks.rerender();
+    $(`input[data-date="${el.dataset.date}"][data-edge="start"]`)?.focus();
+  },
+  "schedule-reset-times": async (el) => {
+    setDraftDay(el.dataset.date, { type: el.dataset.type });
+    store.ui.scheduleTimes = null;
+    await previewSchedule();
+    hooks.rerender();
+  },
+  "schedule-discard": async () => {
+    store.ui.scheduleDraft = { days: {} };
+    store.ui.scheduleTimes = null;
+    await previewSchedule();
+    hooks.rerender();
+  },
+  "schedule-copy": async () => {
+    const days = store.ui.schedule.days;
+    for (let i = 0; i < 7; i++) {
+      const src = days[i];
+      const dst = days[i + 7].date;
+      if (!src.is_set) setDraftDay(dst, { type: "unset" });
+      else if (src.custom) setDraftDay(dst, { type: src.type, start: src.start, end: src.end });
+      else setDraftDay(dst, { type: src.type });
+    }
+    await previewSchedule();
+    hooks.rerender();
+    toast(t("schedule.copied"), { undo: false });
+  },
+  "schedule-save": async () => {
+    const days = draftList();
+    if (!days.length) { toast(t("schedule.nothing")); return; }
+    await post("/api/schedule/week", { week_start: store.ui.scheduleWeek, days });
+    store.ui.scheduleDraft = { days: {} };
+    await loadSchedule({ id: store.ui.scheduleWeek });
+    hooks.rerender();
+    toast(t("schedule.saved"));
+  },
+
   // ── Stats, Codex, Settings ───────────────────────────────────────────
   "set-period": (el) => { store.ui.statsPeriod = el.dataset.period; hooks.reload(); },
   "toggle-table": (el) => {
@@ -316,7 +371,6 @@ export const actions = {
     await post("/api/settings", { [key]: on });
     toast(t("settings.saved"));
   },
-  "set-shift": async (el) => { await post("/api/settings", { shift: el.dataset.shift }); toast(t("settings.saved")); },
   "backup-now": async () => { await post("/api/backups/create"); toast(t("settings.backup_done")); await hooks.reload(); },
   "restore-backup": (el) => {
     const name = el.dataset.name;
@@ -369,8 +423,6 @@ function collectCheckup() {
     if (cap) o.capacity = cap.value;
     const mq = plan.querySelector('[name="main_quest_id"]');
     if (mq) o.answers.main_quest_id = mq.value;
-    const sh = plan.querySelector('[name="shift"]');
-    if (sh) o.answers.shift = sh.value;
   }
 }
 
@@ -479,6 +531,17 @@ export const changes = {
     await post("/api/settings", { [key]: value });
     toast(t("settings.saved"));
   },
+};
+changes["schedule-time"] = async (el) => {
+  const date = el.dataset.date;
+  const shown = store.ui.schedule.days.find((d) => d.date === date);
+  const box = el.closest(".sd-times");
+  const start = box.querySelector('[data-edge="start"]').value;
+  const end = box.querySelector('[data-edge="end"]').value;
+  if (!shown || !start || !end) return;
+  setDraftDay(date, { type: shown.type, start, end });
+  await previewSchedule();
+  hooks.rerender();
 };
 export const inputs = {
   "checkup-plan": () => { collectCheckup(); renderOverlay(true); },

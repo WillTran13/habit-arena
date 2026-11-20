@@ -173,7 +173,8 @@ def generate_summary_json(db_path: Optional[str] = None) -> Dict[str, Any]:
         "is_recovery_week": state.get("is_recovery_week", False),
         "account_level": state.get("account_level", 1),
         "account_points": state.get("account_points", 0),
-        "shift": state.get("shift", "morning"),
+        "shift": state.get("shift", "off"),
+        "bedtime": state.get("bedtime"),
         "is_prime_hours": state.get("is_prime_hours", False),
     }
 

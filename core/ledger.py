@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from core.clock import now_local, parse_local
 from core.guards import is_in_sleep_window, parse_hhmm
+from core.schedule import ScheduleHistory, plan_day, prefs_from
 from core.scoring import load_rules
 from core.seasons_calc import season_bounds, season_key, calculate_season_reset
 from core.streaks import calculate_effective_weekly_goal, week_start_of
@@ -128,7 +129,6 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
     min_win = rules["match"]["min_win_minutes"]
     balanced_min = rules["balance"]["balanced_week_min_cp_percent"]
     dl_cfg = rules.get("deadlines", {})
-    shifts_cfg = rules.get("shifts", {})
 
     res = LedgerResult()
 
@@ -307,6 +307,13 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
         v = settings_hist.value_at(key, at, None, before_first="default")
         return default if v in (None, "") else v
 
+    sched_hist = ScheduleHistory(conn)
+
+    def bedtime_on(day: date, at: datetime) -> str:
+        """Bedtime for the night after `day`, from the schedule and settings as they were at `at`."""
+        prefs = prefs_from(lambda k: setting_at(k, at, None), rules)
+        return plan_day(day, sched_hist.entries_around(day, at), prefs)["bedtime"]
+
     def streak_before(cid: str, before_week: date) -> int:
         n = 0
         wk_ = before_week - timedelta(days=7)
@@ -430,8 +437,7 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
             base = scoring["outcome_lp"].get(outcome, scoring["outcome_lp"]["progress"])
             first_bonus = scoring["first_win_of_day_bonus_lp"] if n_before == 0 else 0
             limit_h = limits["daily_focus_hours_limit_clash"] if clash_on(day) else limits["daily_focus_hours_limit"]
-            shift = str(setting_at("shift", at, "morning")).lower()
-            bedtime = setting_at(f"bedtime_{shift}", at, shifts_cfg.get(shift, {}).get("bedtime", "23:00"))
+            bedtime = bedtime_on(day, at)
 
             if n_before >= limits["max_daily_lp_wins_per_champion"]:
                 guard_name = "daily_cap"
@@ -481,9 +487,7 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
             else:
                 base_cp = int(c.get("base_cp") or 0)
             if key == "shutdown_note":
-                shift = str(setting_at("shift", at, "morning")).lower()
-                bedtime = setting_at(f"bedtime_{shift}", at, shifts_cfg.get(shift, {}).get("bedtime", "23:00"))
-                bh, bm = parse_hhmm(bedtime, (23, 0))
+                bh, bm = parse_hhmm(bedtime_on(day, at), (23, 0))
                 # "Shutdown note done before the cutoff": the cutoff is bedtime.
                 t = (at.hour * 60 + at.minute - dsh * 60) % 1440
                 b = (bh * 60 + bm - dsh * 60) % 1440

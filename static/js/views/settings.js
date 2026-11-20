@@ -1,4 +1,4 @@
-// Settings: schedule, today view, sound and motion, links, iPhone, data.
+// Settings: work and sleep, today view, sound and motion, links, iPhone, data.
 import { html, t, store, esc, get } from "../core.js";
 import { ic, champDot } from "../components.js";
 
@@ -15,6 +15,7 @@ export async function loadSettings() {
 
 const toggle = (key, on, label) => html`<button class="toggle" role="switch" aria-checked="${!!on}" data-action="toggle-setting" data-key="${key}" aria-label="${label}"></button>`;
 const row = (label, hint, ctl, id = "") => html`<div class="set-row"${id ? html` id="${id}"` : ""}><div><span class="label">${label}</span>${hint ? html`<span class="hint">${hint}</span>` : ""}</div><div class="ctl">${ctl}</div></div>`;
+const minutesInput = (name, value, label) => html`<input class="input" style="width:90px" type="number" min="0" max="240" step="5" name="${name}" value="${value}" data-change="setting" aria-label="${label}"><span class="faint">${t("settings.minutes")}</span>`;
 const timeInput = (name, value, label) => html`<input class="input time" type="time" name="${name}" value="${value || ""}" data-change="setting" aria-label="${label}">`;
 
 export function renderSettings() {
@@ -26,19 +27,20 @@ export function renderSettings() {
   <div class="page settings">
     <header class="page-head"><div><h1 class="page-title">${t("settings.title")}</h1><p class="page-sub">${t("settings.subtitle")}</p></div></header>
 
-    <section class="set-group"><h2>${t("settings.schedule")}</h2>
-      ${row(t("settings.shift"), t("settings.shift_hint"), html`<div class="seg">${["morning", "evening"].map((sh) => html`<button data-action="set-shift" data-shift="${sh}" aria-pressed="${s.shift === sh}">${t(`checkup.shift_${sh}`)}</button>`)}</div>`)}
-      ${row(t("settings.prime"), t("settings.prime_hint"), html`
-        <div class="time-grid">
-          <span class="faint">${t("settings.prime_morning")}</span>${timeInput("prime_morning_start", st.prime_morning_start, `${t("settings.prime_morning")} ${t("settings.from")}`)}<span class="faint">${t("settings.to")}</span>${timeInput("prime_morning_end", st.prime_morning_end, `${t("settings.prime_morning")} ${t("settings.to")}`)}
-          <span class="faint">${t("settings.prime_evening")}</span>${timeInput("prime_evening_start", st.prime_evening_start, `${t("settings.prime_evening")} ${t("settings.from")}`)}<span class="faint">${t("settings.to")}</span>${timeInput("prime_evening_end", st.prime_evening_end, `${t("settings.prime_evening")} ${t("settings.to")}`)}
+    <section class="set-group" id="work"><h2>${t("settings.work")}</h2>
+      ${row(t("settings.shift_times"), t("settings.shift_times_hint"), html`
+        <div class="time-grid">${["am", "pm", "full"].map((ty) => html`
+          <span class="faint">${t(`schedule.types_long.${ty}`)}</span>${timeInput(`day_${ty}_start`, st[`day_${ty}_start`], `${t(`schedule.types_long.${ty}`)} ${t("settings.from")}`)}<span class="faint">${t("settings.to")}</span>${timeInput(`day_${ty}_end`, st[`day_${ty}_end`], `${t(`schedule.types_long.${ty}`)} ${t("settings.to")}`)}`)}
         </div>`)}
-      ${row(t("settings.bedtime"), t("settings.bedtime_hint"), html`
-        <div class="time-grid two">
-          <span class="faint">${t("settings.prime_morning")}</span>${timeInput("bedtime_morning", st.bedtime_morning, `${t("settings.bedtime")} ${t("settings.prime_morning")}`)}
-          <span class="faint">${t("settings.prime_evening")}</span>${timeInput("bedtime_evening", st.bedtime_evening, `${t("settings.bedtime")} ${t("settings.prime_evening")}`)}
+      ${row(t("settings.regular_bedtime"), t("settings.regular_bedtime_hint", { h: store.rules.limits.bedtime_cutoff_hours }), timeInput("regular_bedtime", st.regular_bedtime, t("settings.regular_bedtime")))}
+      ${row(t("settings.get_ready"), t("settings.get_ready_hint"), minutesInput("get_ready_minutes", st.get_ready_minutes, t("settings.get_ready")))}
+      ${row(t("settings.wind_down"), t("settings.wind_down_hint"), minutesInput("wind_down_minutes", st.wind_down_minutes, t("settings.wind_down")))}
+      ${row(t("settings.prime"), t("settings.prime_hint"), html`
+        <div class="time-grid">${["am", "pm", "full", "off"].map((ty) => html`
+          <span class="faint">${t(`settings.prime_${ty}`)}</span>${timeInput(`prime_${ty}_start`, st[`prime_${ty}_start`], `${t(`settings.prime_${ty}`)} ${t("settings.from")}`)}<span class="faint">${t("settings.to")}</span>${timeInput(`prime_${ty}_end`, st[`prime_${ty}_end`], `${t(`settings.prime_${ty}`)} ${t("settings.to")}`)}`)}
         </div>`)}
       ${row(t("settings.capacity"), t("settings.capacity_hint"), html`<input class="input" style="width:100px" type="number" min="1" max="80" name="capacity" value="${st.capacity}" data-change="setting" aria-label="${t("settings.capacity")}"><span class="faint">${t("common.matches")}</span>`)}
+      <div class="set-row"><div></div><div class="ctl"><a class="btn sm" href="#/schedule">${ic("calendar", "sm")}${t("settings.edit_schedule")}</a></div></div>
     </section>
 
     <section class="set-group"><h2>${t("settings.focus")}</h2>

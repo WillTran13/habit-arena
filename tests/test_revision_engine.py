@@ -153,7 +153,7 @@ class TestLedger(LedgerCase):
         long_ids = [self.match(day, 6 + i, minutes=60, cid="c1") for i in range(4)]  # 4 hours
         self.champion("c2")
         after_limit = self.match(day, 12, cid="c2")
-        night = self.match(date(2026, 11, 12), 22, cid="c2")  # 22:00 with bedtime 23:00
+        night = self.match(date(2026, 11, 12), 23, cid="c2")  # 23:00; no schedule = day off, bedtime 23:30
         res = self.run_ledger(date(2026, 11, 15))
         self.assertGreater(self.match_lp(res, long_ids[0])[0], 0)
         self.assertEqual(self.match_lp(res, after_limit)[3], "focus_limit")
@@ -162,15 +162,15 @@ class TestLedger(LedgerCase):
     def test_later_setting_change_never_rewrites_past_lp(self):
         """Changing bedtime today must not give LP to an old sleep-window match."""
         self.champion("c2")
-        night = self.match(date(2026, 11, 12), 22, cid="c2")  # 22:00, default bedtime 23:00
+        night = self.match(date(2026, 11, 12), 23, cid="c2")  # 23:00; regular bedtime 23:30 by default
         later = datetime(2026, 11, 14, 12, 0, tzinfo=timezone.utc).isoformat()
-        self.conn.execute("INSERT INTO settings_history (key, value, effective_at) VALUES ('bedtime_morning', '01:30', ?)",
+        self.conn.execute("INSERT INTO settings_history (key, value, effective_at) VALUES ('regular_bedtime', '01:30', ?)",
                           (later,))
         res = self.run_ledger(date(2026, 11, 15))
         self.assertEqual(self.match_lp(res, night)[0], 0)
         self.assertEqual(self.match_lp(res, night)[3], "sleep_window")
         # A match after the change uses the new bedtime.
-        after = self.match(date(2026, 11, 14), 22, cid="c2")
+        after = self.match(date(2026, 11, 14), 23, cid="c2")
         res = self.run_ledger(date(2026, 11, 15))
         self.assertGreater(self.match_lp(res, after)[0], 0)
 

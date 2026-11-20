@@ -16,6 +16,7 @@ from core.clock import now_local, now_utc, parse_local
 from core.database import init_db
 from core.events import append_event, create_event, new_id, rebuild_database
 from core.guards import is_in_prime_hours
+from core.schedule import ScheduleHistory, plan_day, prefs_from
 from core.ledger import History
 from core.scoring import load_rules
 from core.seasons_calc import season_bounds
@@ -103,17 +104,17 @@ def _settings_history(conn: sqlite3.Connection) -> History:
         if at:
             h.add(r["key"], at, r["value"])
     h.finish()
+    h.schedule = ScheduleHistory(conn)  # prime hours come from each day's schedule
     return h
 
 
 def _prime_hit(m: Dict[str, Any], hist: History, settings: Dict[str, str]) -> bool:
-    shift = hist.value_at("shift", m["_local"], settings.get("shift", "morning")) or "morning"
-    window_settings = dict(settings)
-    for key in ("prime_morning_start", "prime_morning_end", "prime_evening_start", "prime_evening_end"):
-        v = hist.value_at(key, m["_local"], None)
-        if v:
-            window_settings[key] = v
-    return is_in_prime_hours(m["_local"], shift, settings=window_settings)
+    """Did the match start inside the prime hours of its day (schedule and settings as they were)?"""
+    at = m["_local"]
+    prefs = prefs_from(lambda k: hist.value_at(k, at, None, before_first="default"))
+    plan = plan_day(m["_day"], hist.schedule.entries_around(m["_day"], at), prefs)
+    prime = plan["prime"]
+    return bool(prime) and is_in_prime_hours(at, window=(prime["start"], prime["end"]))
 
 
 def _period_start(period: str, today: date) -> Optional[date]:
@@ -495,7 +496,7 @@ def submit_checkup(data: Dict[str, Any], events_dir: Optional[str] = None,
     """
     Save the 4-step Weekly Checkup (section 4p):
     the answers, +10 CP (outside the daily cap), next week's goals and modes,
-    the Main Quest, the shift, and an optional Markdown note for Obsidian.
+    the Main Quest, and an optional Markdown note for Obsidian.
     """
     rules = load_rules()
     reward_cp = rules.get("checkup", {}).get("reward_cp", 10)
@@ -533,8 +534,6 @@ def submit_checkup(data: Dict[str, Any], events_dir: Optional[str] = None,
               "main_quest_title": data.get("main_quest_title", ""), "champion_plans": plans,
               "committed_at": now_utc().isoformat()}
     add("settings_updated", {"pinned_checkup": json.dumps(pinned)})
-    if data.get("shift") in ("morning", "evening"):
-        add("settings_updated", {"shift": data["shift"]})
     if data.get("capacity"):
         add("settings_updated", {"capacity": str(int(data["capacity"]))})
     rebuild_database(events_dir=events_dir, db_path=db_path)

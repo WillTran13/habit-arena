@@ -2,7 +2,7 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 3 in progress (November 20, 2026): Undo done; day-by-day work schedule next. 92/92 tests passing  
+> **Status:** Revision 3 in progress (November 20, 2026): Undo and the day-by-day schedule (S1) done; healthy-week check next. 106/106 tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
@@ -30,8 +30,8 @@
 | U1 | Undo engine: actions, undo and redo events, replay | Done |
 | U2 | Undo button on messages, ⌘Z and ⇧⌘Z, "Undo this match" | Done |
 | U3 | Today's log, Codex (Quick Start), docs, tests | Done |
-| S1 | Work schedule per day (AM, PM, Full day, Off) | Next |
-| S2 | Healthy-week check and suggested plan | Planned |
+| S1 | Work schedule per day (AM, PM, Full day, Off) | Done |
+| S2 | Healthy-week check and suggested plan | Next |
 | S3 | Week editor, Today, Weekly Checkup, Codex | Planned |
 
 ### R3.1 Undo: how it works
@@ -58,19 +58,62 @@
 
 - `core/events.py`: `user_action()` groups events; `compute_voided()` finds what to skip; the replay in `rebuild_database()`.
 - `core/undo.py`: `today_actions()`, `undo_action()`, `redo_action()`.
-- `core/database.py`: the `actions` table; schema version 3 (the first start rebuilds once).
+- `core/database.py`: the `actions` table (schema version 3; version 4 adds the schedule tables). A new schema version rebuilds from the log once on first start.
 - `server.py`: `ACTION_KINDS` says which requests are actions; `POST /api/actions/undo` and `POST /api/actions/redo` (no `action_id` means the newest, like ⌘Z); the app state has `today_actions`.
 - `static/js`: Undo on messages (`core.js`), labels (`components.js`, `undo.labels` in `en.json`), ⌘Z (`main.js`), today's log (`views/today.js`, `overlays.js`).
 - Tests: `tests/test_undo.py` (engine, phone events, today only, redo order, append-only log) and `TestUndoOverHttp` in `tests/test_api_flow.py`.
 
-### R3.4 Work schedule (chunks S1–S3, next)
+### R3.4 Work schedule: the rules
 
 Agreed with Will on November 20, 2026:
-- Each day is **AM** (07:30–16:00), **PM** (15:00–23:30), **Full day** (07:30–23:30), or **Off**. Times can be edited for any single day.
+- Each day is **AM** (07:30–16:00), **PM** (15:00–23:30), **Full day** (07:30–23:30), or **Off**. Times can be edited for any single day. A day with nothing set counts as Off.
 - You enter a week at a time and can edit it later.
-- A healthy week means: **enough sleep** (7.5 hours between bedtime and waking), **no short nights** (a late shift followed by an early one), and **one rest day** with no matches.
-- When a week looks unhealthy, the app **suggests** changes; nothing changes until you tap Apply.
-- Sleep math uses **1 hour** from waking up to the start of a shift, and a **1-hour** wind-down target after a late shift (both editable). "Slept in my window" (+15 CP) will use the bedtime from your schedule, so it rewards going to sleep on time.
+- A healthy week means: **enough sleep** (7.5 hours between bedtime and waking), **no short nights** (a late shift followed by an early one), and **one rest day** with no matches. *(The check comes in S2.)*
+- When a week looks unhealthy, the app **suggests** changes; nothing changes until you tap Apply. *(S2.)*
+- **Get-ready time:** 60 minutes from waking up to the start of a shift. **Wind-down time:** 60 minutes from the end of a shift to sleep. Both are in Settings → Work and sleep.
+- **Regular bedtime:** 23:30. It is the bedtime before a day off and the latest bedtime on other nights.
+- "Slept in my window" (+15 CP) and the sleep-window guard use the bedtime from your schedule, so going to sleep on time after a PM shift is what earns the CP.
+
+**Bedtime for the night after day D:**
+
+```text
+earliest = end of D's shift + wind-down          (no shift on D: no earliest)
+latest   = start of D+1's shift − get-ready − 7.5 h   (D+1 off: no latest)
+bedtime  = the later of earliest and (the earlier of regular bedtime and latest)
+wake     = the earlier of (bedtime + 7.5 h) and (start of D+1's shift − get-ready)
+```
+
+Examples with the defaults: AM before AM → bed 23:00. PM before PM → bed 00:30, 7.5 h. PM before AM → bed 00:30, wake 06:30, **6 h: a short night**. Full day before Off → bed 00:30.
+
+**What follows the day's shift (not a weekly setting any more):**
+
+| Thing | Before (Revision 2) | Now |
+| :-- | :-- | :-- |
+| Prime hours | One window for the week's shift (morning or evening) | A window per day type: AM days 17:30–20:00, PM days and days off 09:00–12:00, Full days none. Editable in Settings. |
+| Bedtime | Two fixed times (morning shift, evening shift) | Computed each night from the schedule (formula above) |
+| Sleep-window guard (0 LP for a match that starts less than 1 h before bedtime) | Fixed bedtime | That night's bedtime, as the schedule was when the match started |
+| Shutdown note CP | Before the fixed bedtime | Before that night's bedtime |
+| Weekly Checkup | Asked for next week's shift | Shows how many days of next week are set; the full editor joins the Checkup in S3 |
+
+Old matches keep their LP: the ledger uses the schedule and settings **as they were** when each match started (`schedule_history`, `settings_history`), so a later edit never rewrites the past.
+
+### R3.5 Work schedule: where you use it
+
+| Place | What it does |
+| :-- | :-- |
+| **Schedule** page (sidebar; on iPhone size under More) | Two weeks side by side. Tap AM, PM, Full day, or Off for each day; tap the times to give one day its own times. Each day shows that night's bedtime, hours of sleep (amber when short), and prime hours. Changes are a draft until **Save week**; one save is one action, so Undo and ⌘Z take it back. **Copy last week** copies the first week into the second. Arrows move by a week. |
+| Today | Under the date: today's shift and tonight's bedtime, with a link to the Schedule. |
+| Settings → Work and sleep | Default shift times, regular bedtime, get-ready and wind-down minutes, prime hours per day type, weekly capacity. |
+
+### R3.6 Work schedule: files and API
+
+- `config/rules.json`: `schedule` (day types and default times, sleep target 7.5 h, get-ready 60, wind-down 60, regular bedtime 23:30, late-shift hour 20) and `prime_hours` per day type. The old `shifts` block is gone.
+- `core/schedule.py` (new): `prefs_from()` merges Settings over the rules; `plan_day()` gives one day's shift, prime hours, bedtime, wake, sleep hours, short night and turnaround flags; `ScheduleHistory` gives the schedule as it was at a time.
+- Events: `schedule_week_set` (many days) and `schedule_day_set` (one day). Each day: `date`, `type` (`am`, `pm`, `full`, `off`, or `unset` to clear), optional `start` and `end`. Tables `schedule_days` and `schedule_history`.
+- `server.py`: `GET /api/schedule?week=YYYY-MM-DD` (two weeks of day plans from that Monday, plus default times); `POST /api/schedule/week` and `POST /api/schedule/day` (both undoable actions); `POST /api/schedule/preview` (the same two weeks with unsaved changes on top; saves nothing). The app state has `schedule` (today, tomorrow, this week, days set), `shift` (today's type), `bedtime`, and `prime`.
+- `core/ledger.py`, `core/stats.py`, `core/queries.py`: use the day's plan instead of a weekly shift.
+- `static/js/views/schedule.js` (new), `views/settings.js`, `views/today.js`; text under `schedule` and `settings` in `locales/en.json`.
+- Tests: `tests/test_schedule.py` (bedtime and sleep, prime hours by day, input checks, ledger uses the schedule as it was, shutdown CP) and `TestScheduleOverHttp` in `tests/test_api_flow.py`.
 
 ---
 
@@ -150,7 +193,7 @@ Smaller fixes: prime hours are your own window per shift (spec 4e.6 and 4e "Prim
 
 ### 0.6 How it was checked
 
-- 80 automated tests passed at the end of Revision 2 (92 after Revision 3's Undo; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
+- 80 automated tests passed at the end of Revision 2 (106 after Revision 3's Undo and schedule S1; `./run.sh test`), with new tests for local time, the open week, the ledger, settings history, deadline counting, and a full HTTP flow.
 - A headless browser ran every screen and overlay at 1440×900 and 390×844 (phone size) on 11 weeks of demo data: start → arena → outcome → victory with a promotion → recall; capture; every form; Weekly Checkup; Clash start and finish; recap stories; keyboard shortcuts; auto-refresh while typing. No console errors.
 
 ### 0.7 Front-end files (new)
