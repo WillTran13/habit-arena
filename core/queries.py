@@ -78,8 +78,8 @@ def best_rank_ever(conn: sqlite3.Connection, champion_id: str, current_lp: int, 
 def _campaign_brief(today):
     """The current season of Vael and any teaser, in a few fields (full data: /api/campaign)."""
     try:
-        from core.content import campaign
-        c = campaign(today)
+        from core.content import campaign, campaign_today
+        c = campaign(campaign_today())
     except Exception:  # content is optional; the app works without it
         return None
     if not c.get("available"):
@@ -87,8 +87,12 @@ def _campaign_brief(today):
     cur, tz = c.get("current"), c.get("teaser")
     return {
         "current": {"key": cur["key"], "name": cur["name"], "saga": cur["saga"], "kind": cur["kind"],
-                    "theme": cur["theme"], "week": cur["week"]} if cur else None,
-        "teaser": {"key": tz["key"], "name": tz["name"], "tagline": tz["tagline"], "days_left": tz["days_left"]} if tz else None,
+                    "theme": cur["theme"], "week": cur["week"], "tagline": cur["tagline"],
+                    "whisper": cur.get("whisper"),
+                    "chapters": [{"n": ch["n"], "title": ch["title"], "unlock_week": ch["unlock_week"]} for ch in cur["chapters"]],
+                    "chapters_locked": cur["chapters_locked"]} if cur else None,
+        "ended": ({"key": c["past"][-1]["key"], "name": c["past"][-1]["name"]} if c.get("past") else None),
+        "teaser": {k: tz.get(k) for k in ("key", "name", "tagline", "hook", "kind", "days_left", "starts", "theme")} if tz else None,
         "saga": c.get("saga"),
     }
 

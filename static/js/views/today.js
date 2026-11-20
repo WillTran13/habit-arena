@@ -3,6 +3,8 @@ import { html, raw, t, store, esc, hours, longDate, weekdayName, shortDate } fro
 import { crest, flame, shieldPips, marks } from "../art.js";
 import { ic, rosterRow, questRow, champById, champDot, notice, paceStatus, activeChampions, daysLeftText, streakTip, bestText, paceMessage, actionRow } from "../components.js";
 import { fmtHours } from "./schedule.js";
+import { teaserCard } from "./season.js";
+import { seen } from "../campaign.js";
 
 const CARE = [
   ["workout_or_run", "run"], ["meal_outside_people", "people"], ["sleep_in_window", "moon"],
@@ -22,6 +24,7 @@ export function renderToday() {
         <h1 class="page-title">${t("home.title")}</h1>
         <p class="page-sub">${greetingDate}</p>
         ${dayLine(s)}
+        ${whisperLine(s)}
       </div>
       <div class="head-actions">
         <button class="btn" data-action="open-capture">${ic("plus", "sm")}${t("nav.capture")}<kbd>⌘K</kbd></button>
@@ -29,6 +32,7 @@ export function renderToday() {
     </header>
     <div class="today-grid">
       <div class="today-main">
+        ${s.campaign?.teaser ? teaserCard(s.campaign.teaser, { compact: true }) : ""}
         ${notices(s)}
         ${s.pinned_checkup ? pinnedPlan(s.pinned_checkup) : ""}
         ${champs.length ? hero(s) : emptyHero()}
@@ -59,6 +63,23 @@ function dayLine(s) {
     : t("schedule.today_unset");
   return html`<p class="day-line">${ic(work ? "briefcase" : "leaf", "sm")}<span>${t("schedule.today_line", { shift, bed: d.bedtime, wake: d.next_wake })}</span>
     <a href="#/schedule" class="${d.is_set ? "faint" : ""}">${d.is_set ? t("common.edit") : t("schedule.set_link")}</a></p>`;
+}
+
+// The campaign's line of the week, under the day line.
+function whisperLine(s) {
+  const cur = s.campaign?.current;
+  if (!cur?.whisper) return "";
+  return html`<p class="whisper-line small">${ic("pen", "sm")}<span>${cur.whisper}</span><a href="#/season/story" class="faint">${cur.name}</a></p>`;
+}
+
+// A chapter that opened and has not been read here yet.
+function chapterNotice(s) {
+  const cur = s.campaign?.current;
+  if (!cur) return [];
+  const ch = [...cur.chapters].reverse().find((c) => !seen.isRead(cur.key, c.n));
+  if (!ch) return [];
+  return [notice({ kind: "lore", iconName: "book", title: t("campaign.chapter_new", { title: ch.title }), body: cur.name,
+    actions: html`<button class="btn sm btn-gold" data-action="open-chapter" data-key="${cur.key}" data-n="${ch.n}">${t("campaign.chapter_read")}</button>` })];
 }
 
 // From the Schedule: a rest day today, a short night tonight, and next week's check.
@@ -92,6 +113,7 @@ function notices(s) {
   } else if (s.recovery && s.recovery.active) {
     out.push(notice({ kind: "sage", iconName: "leaf", title: t("clash.recovery", { date: shortDate(s.recovery.end) }) }));
   }
+  out.push(...chapterNotice(s));
   out.push(...scheduleNotices(s));
   if (s.pending_recap) {
     out.push(notice({ iconName: "trophy", title: t("season.pending"),

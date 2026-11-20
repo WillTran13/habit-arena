@@ -4,6 +4,7 @@ import { store, get, post, attempt, t, toast, chime, hooks, navigate, matchElaps
 import { activeChampions, champById, actionLabel } from "./components.js";
 import { openOverlay, closeOverlay, updateOverlay, currentOverlay, renderOverlay, finishVictory, storyStep } from "./overlays.js";
 import { loadSchedule, previewSchedule, setDraftDay, draftList } from "./views/schedule.js";
+import { revealPages } from "./campaign.js";
 
 const MIN = () => store.rules?.match?.min_win_minutes || 10;
 
@@ -326,6 +327,26 @@ export const actions = {
     const year = el.dataset.year || store.state.season.year;
     const data = await get(`/api/year/wrapped?year=${encodeURIComponent(year)}`);
     openOverlay({ type: "story", kind: "year", title: t("season.play_wrapped", { year }), cards: data.cards || [], index: 0, returnFocus: el });
+  },
+  // ── Campaign (Revision 4, V2) ─────────────────────────────────────────
+  "open-chapter": async (el) => {
+    if (!store.ui.campaign) store.ui.campaign = await get("/api/campaign");
+    const o = { key: el.dataset.key, n: Number(el.dataset.n) };
+    if (currentOverlay()?.type === "chapter") updateOverlay(o);
+    else openOverlay({ type: "chapter", ...o, returnFocus: el });
+  },
+  "open-legend": async (el) => {
+    if (!store.ui.campaign) store.ui.campaign = await get("/api/campaign");
+    openOverlay({ type: "legend", id: el.dataset.id, returnFocus: el });
+  },
+  "campaign-reveal": async (el) => {
+    store.ui.campaign = await get("/api/campaign");
+    const pages = revealPages(store.ui.campaign, { replay: true });
+    if (pages.length) openOverlay({ type: "reveal", pages, index: 0, returnFocus: el });
+  },
+  "reveal-next": () => {
+    const o = currentOverlay();
+    if (o?.type === "reveal" && o.index < o.pages.length - 1) updateOverlay({ index: o.index + 1 });
   },
   "story-next": (el, e) => { if (e && e.target.closest("input, textarea, select, form, a")) return; storyStep(1); },
   "story-prev": () => storyStep(-1),

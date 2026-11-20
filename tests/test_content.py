@@ -82,9 +82,6 @@ class TestReveal(unittest.TestCase):
         self.assertEqual(c["saga"]["saga"], 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class TestLoreReveal(unittest.TestCase):
     """The lore opens week by week and season by season, never early."""
@@ -132,3 +129,72 @@ class TestLoreReveal(unittest.TestCase):
             self.assertEqual(len(s["chapters"]), 6, e["key"])
             self.assertTrue(all(len(c["text"].split()) >= 60 for c in s["chapters"]), e["key"])
             self.assertEqual(len(s["whispers"]), 17, e["key"])
+
+
+class TestCampaignHub(unittest.TestCase):
+    """The Season hub and Today read the campaign through these (Revision 4, chunk V2)."""
+
+    def setUp(self):
+        import os
+        self._env = {k: os.environ.get(k) for k in ("HABIT_ARENA_DEV", "HABIT_ARENA_CAMPAIGN_DATE")}
+
+    def tearDown(self):
+        import os
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_date_override_only_in_dev_mode(self):
+        import os
+        from core.content import campaign_today
+        os.environ["HABIT_ARENA_CAMPAIGN_DATE"] = "2027-02-15"
+        os.environ.pop("HABIT_ARENA_DEV", None)
+        self.assertNotEqual(campaign_today(), date(2027, 2, 15))
+        os.environ["HABIT_ARENA_DEV"] = "1"
+        self.assertEqual(campaign_today(), date(2027, 2, 15))
+
+    def test_campaign_names_its_day(self):
+        self.assertEqual(campaign(date(2027, 2, 15))["today"], "2027-02-15")
+
+    def test_brief_for_today_and_the_rail(self):
+        import os
+        from core.queries import _campaign_brief
+        os.environ["HABIT_ARENA_DEV"] = "1"
+        os.environ["HABIT_ARENA_CAMPAIGN_DATE"] = "2027-02-15"      # week 7 of the first season
+        b = _campaign_brief(None)
+        cur = b["current"]
+        self.assertEqual((cur["key"], cur["week"]), ("2027-S1", 7))
+        self.assertTrue(cur["whisper"])
+        self.assertEqual([c["n"] for c in cur["chapters"]], [1, 2, 3])
+        self.assertEqual(cur["chapters_locked"], 3)
+        self.assertTrue(all("text" not in c for c in cur["chapters"]))   # chapter text stays in /api/campaign
+        self.assertIsNone(b["ended"])
+        os.environ["HABIT_ARENA_CAMPAIGN_DATE"] = "2027-05-10"      # the second season: the first has ended
+        b = _campaign_brief(None)
+        self.assertEqual((b["current"]["key"], b["ended"]["key"]), ("2027-S2", "2027-S1"))
+
+    def test_teaser_brief_has_colors_and_hook_but_no_story(self):
+        import os
+        from core.queries import _campaign_brief
+        os.environ["HABIT_ARENA_DEV"] = "1"
+        os.environ["HABIT_ARENA_CAMPAIGN_DATE"] = "2026-12-20"
+        b = _campaign_brief(None)
+        self.assertIsNone(b["current"])
+        tz = b["teaser"]
+        self.assertEqual(tz["days_left"], 12)
+        self.assertTrue(tz["hook"] and tz["theme"]["colors"]["primary"])
+        self.assertEqual(set(tz), {"key", "name", "tagline", "hook", "kind", "days_left", "starts", "theme"})
+
+    def test_nothing_before_the_teaser(self):
+        import os
+        from core.queries import _campaign_brief
+        os.environ["HABIT_ARENA_DEV"] = "1"
+        os.environ["HABIT_ARENA_CAMPAIGN_DATE"] = "2026-11-20"
+        b = _campaign_brief(None)
+        self.assertEqual((b["current"], b["teaser"], b["ended"]), (None, None, None))
+
+
+if __name__ == "__main__":
+    unittest.main()

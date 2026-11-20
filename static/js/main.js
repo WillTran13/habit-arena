@@ -14,6 +14,7 @@ import { actions, submits, changes, inputs } from "./actions.js";
 import { mountCharts } from "./charts.js";
 import { applySeasonTheme } from "./theme.js";
 import { initFeel, enterView } from "./feel.js";
+import { emblem, seen, revealDue, revealPages } from "./campaign.js";
 
 const ROUTES = {
   today: { render: renderToday, nav: "today" },
@@ -70,11 +71,7 @@ function renderRail() {
   const left = m ? Math.max(0, m.planned_minutes * 60 - matchElapsed(m)) : 0;
   $("#rail-foot").innerHTML = `
     ${m && !overlayOpen("arena") ? `<button class="match-pill" data-action="open-arena">${icon("timer")}<span><span class="t" id="pill-time">${clock(left)}</span><span class="n" style="display:block">${esc(m.champion_name)}</span></span></button>` : ""}
-    <a class="season-chip" href="#/season" aria-label="${esc(t("season.current", { n: s.season.number, theme: s.season.theme }))}">
-      <span class="s-text"><span class="s-name">${esc(t("season.current", { n: s.season.number, theme: s.season.theme }))}</span>
-      <span class="s-week" style="display:block">${esc(t("season.week", { week: s.season.week_number, total: s.season.total_weeks }))}</span></span>
-      <span class="meter" style="display:block"><i style="width:${Math.min(100, (s.season.week_number / s.season.total_weeks) * 100).toFixed(0)}%;background:var(--accent-2)"></i></span>
-    </a>
+    ${seasonChip(s)}
     <div class="level-row" data-tip="${esc(t("board.level_help", { points: s.account_points }))}"><span>${esc(t("board.level", { n: "" }).trim())}</span><strong class="num">${s.account_level}</strong></div>`;
   const tabs = [["today", "today"], ["champions", "champions"], ["deadlines", "deadlines"], ["stats", "stats"]];
   const moreOn = ["schedule", "season", "codex", "settings"].includes(current);
@@ -131,6 +128,33 @@ function titleFor() {
     return t("match.title_tag", { time: clock(left), name: m.champion_name });
   }
   return `${t(`nav.${ROUTES[store.route.name].nav}`)} — Habit Arena`;
+}
+
+// The rail's season chip: the campaign season's name when one is running.
+function seasonChip(s) {
+  const cur = s.campaign?.current;
+  const week = cur ? cur.week : s.season.week_number;
+  const name = cur ? cur.name : t("season.current", { n: s.season.number, theme: s.season.theme });
+  const unread = cur ? cur.chapters.some((ch) => !seen.isRead(cur.key, ch.n)) : false;
+  return `<a class="season-chip${cur ? " campaign" : ""}" href="#/season" aria-label="${esc(name)}">
+      ${cur ? `<span class="s-mark">${emblem(cur.kind, { size: 26 })}</span>` : ""}
+      <span class="s-text"><span class="s-name">${esc(name)}</span>
+      <span class="s-week" style="display:block">${esc(t("season.week", { week, total: s.season.total_weeks }))}</span></span>
+      ${unread ? `<span class="s-new" aria-hidden="true"></span>` : ""}
+      <span class="meter" style="display:block"><i style="width:${Math.min(100, (week / s.season.total_weeks) * 100).toFixed(0)}%;background:var(--accent-2)"></i></span>
+    </a>`;
+}
+
+// The season opening plays once, on its own, when a new campaign season has begun.
+let revealing = false;
+async function maybeReveal() {
+  if (revealing || overlayOpen() || !revealDue(store.state.campaign)) return;
+  revealing = true;
+  try {
+    store.ui.campaign = await get("/api/campaign");
+    const pages = revealPages(store.ui.campaign);
+    if (pages.length && !overlayOpen()) openOverlay({ type: "reveal", pages, index: 0, returnFocus: document.activeElement });
+  } catch { /* the opening can wait for the next visit */ } finally { revealing = false; }
 }
 
 // ── Theme ─────────────────────────────────────────────────────────────────
@@ -267,7 +291,7 @@ async function boot() {
   const preview = new URLSearchParams(location.search).get("preview");
   if (preview) store.ui.previewTheme = await get(`/api/campaign/preview?key=${encodeURIComponent(preview)}`).catch(() => null);
   applyTheme();
-  onState(() => { applyTheme(); renderRail(); renderView(); renderOverlay(); });
+  onState(() => { applyTheme(); renderRail(); renderView(); renderOverlay(); if (!store.state.active_match) maybeReveal(); });
   await onRoute();
   startTimers();
   get("/api/unlocks").then((u) => {
@@ -281,6 +305,8 @@ async function boot() {
     actions["start-match"](null, null, { champion: startId, skipEnergy: false });
   } else if (store.state.active_match) {
     openOverlay({ type: "arena" });
+  } else {
+    maybeReveal();
   }
 }
 

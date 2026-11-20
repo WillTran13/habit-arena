@@ -33,5 +33,18 @@ class TestSeasonThemes(unittest.TestCase):
         self.assertEqual(json.loads(out.stdout), [])
 
 
+@unittest.skipUnless(shutil.which("node"), "Node.js not installed")
+class TestCampaignScreens(unittest.TestCase):
+    """The season opening plays once per season, the ending once, and replay works (static/js/campaign.js)."""
+    def test_reveal_rules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "campaign.mjs").write_text((ROOT / "static" / "js" / "campaign.js").read_text())
+            (tmp / "check.mjs").write_text((ROOT / "tests" / "campaign_check.mjs").read_text())
+            out = subprocess.run(["node", str(tmp / "check.mjs"), str(tmp)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout), [])
+
+
 if __name__ == "__main__":
     unittest.main()

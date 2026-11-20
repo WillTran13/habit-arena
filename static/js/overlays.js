@@ -7,6 +7,8 @@ import { ic, champById, activeChampions, champDot, actionRow } from "./component
 import { bars, mountCharts } from "./charts.js";
 import { healthPanel, fmtHours } from "./views/schedule.js";
 import { ghostOut, overlayIn } from "./feel.js";
+import { emblem, monogram, roman, seen } from "./campaign.js";
+import { applySeasonTheme } from "./theme.js";
 
 const STATE = { current: null };
 const LIVE = new Set(["arena", "log"]);           // re-render when app state changes
@@ -30,6 +32,8 @@ export function closeOverlay() {
   ghostOut(root);
   if (root) root.innerHTML = "";
   if (was && was.returnFocus && document.contains(was.returnFocus)) was.returnFocus.focus();
+  if (was?.type === "reveal") applySeasonTheme(store.ui.previewTheme || store.state.campaign?.current || null);
+  if (was && (was.type === "chapter" || was.type === "reveal")) hooks.rerender(); // read marks changed
   hooks.rail();
 }
 export function updateOverlay(patch) {
@@ -90,6 +94,7 @@ export const overlays = {
       if (e.key === "ArrowLeft") { e.preventDefault(); storyStep(-1); return true; }
     }
     if (o.type === "victory" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); finishVictory(); return true; }
+    if (o.type === "reveal" && !typing && e.key === "ArrowRight" && o.index < o.pages.length - 1) { e.preventDefault(); updateOverlay({ index: o.index + 1 }); return true; }
     if (o.type === "start" && !typing && /^[123]$/.test(e.key)) {
       e.preventDefault(); $(`#overlay-root [data-energy="${["low", "medium", "high"][Number(e.key) - 1]}"]`)?.click(); return true;
     }
@@ -635,7 +640,108 @@ function renderMore() {
   </nav></div>`;
 }
 
+// ── Campaign: chapter reader, Legend page, season reveal (Revision 4, V2) ──
+function campaignSeason(key) {
+  const c = store.ui.campaign;
+  if (!c) return null;
+  return c.current?.key === key ? c.current : (c.past || []).find((p) => p.key === key) || null;
+}
+function verse(v, cls = "") {
+  if (!v) return "";
+  return html`<div class="verse ${cls}">${v.title ? html`<span class="verse-title">${v.title}</span>` : ""}${v.lines.map((l) => html`<span>${l || raw("&nbsp;")}</span>`)}</div>`;
+}
+
+function renderChapter(o) {
+  const s = campaignSeason(o.key);
+  const list = s ? s.chapters : [];
+  const i = list.findIndex((c) => c.n === o.n);
+  const ch = list[i];
+  if (!ch) return modal(t("campaign.chapters"), html`<p class="muted">${t("common.loading")}…</p>`);
+  const prev = list[i - 1], next = list[i + 1];
+  return html`<div class="scrim reader-scrim" data-action="scrim-close"><article class="reader" role="dialog" aria-modal="true" aria-label="${ch.title}">
+    <button class="icon-btn reader-close" data-action="close-overlay" aria-label="${t("common.close")}">${ic("close")}</button>
+    <div class="reader-kicker">${s.name} · ${t("campaign.chapter_label", { n: roman(ch.n) })}</div>
+    <h2 class="reader-title">${ch.title}</h2>
+    <div class="reader-rule" aria-hidden="true"><i></i>${raw(emblem(s.kind, { size: 22 }))}<i></i></div>
+    <div class="reader-text">${ch.text.split(/\n\s*\n/).map((p) => html`<p>${p}</p>`)}</div>
+    <nav class="reader-nav">
+      ${prev ? html`<button class="btn btn-ghost" data-action="open-chapter" data-key="${o.key}" data-n="${prev.n}">${ic("left", "sm")}${t("campaign.chapter_prev")}</button>` : html`<span></span>`}
+      ${next ? html`<button class="btn btn-gold" data-action="open-chapter" data-key="${o.key}" data-n="${next.n}">${t("campaign.chapter_next")}${ic("right", "sm")}</button>`
+        : html`<button class="btn btn-gold" data-action="close-overlay">${t("common.done")}</button>`}
+    </nav>
+  </article></div>`;
+}
+function mountChapter(o) {
+  seen.markRead(o.key, o.n);
+  const r = $("#overlay-root .reader");
+  if (r && o._shownN !== o.n) { r.scrollTop = 0; o._shownN = o.n; }
+}
+
+function renderLegend(o) {
+  const w = store.ui.campaign?.world;
+  const lg = w?.legends.find((x) => x.id === o.id);
+  if (!lg) return modal(t("campaign.tabs.legends"), html`<p class="muted">${t("campaign.legends_empty")}</p>`);
+  const known = Object.fromEntries(w.legends.map((x) => [x.id, x.name]));
+  const region = (w.regions || []).find((r) => r.id === lg.region);
+  const debut = campaignSeason(lg.debut);
+  const full = (lg.ties || []).length || lg.verse;
+  const body = html`<div class="legend-page">
+    <div class="legend-head">${raw(monogram(lg.name, 64))}<div>
+      ${lg.title ? html`<div class="lg-title">${lg.title}</div>` : ""}
+      <div class="faint" style="font-size:13px;margin-top:2px">${region ? t("campaign.from_region", { region: region.name }) : ""}${debut ? html` · ${t("campaign.met_in", { season: debut.name })}` : ""}</div>
+    </div></div>
+    <p class="legend-about">${lg.about}</p>
+    ${(lg.bio || []).map((p) => html`<p>${p}</p>`)}
+    ${full ? "" : html`<p class="hint legend-lock">${ic("lock", "sm")}<span>${t("campaign.legend_more_later")}</span></p>`}
+    ${(lg.quotes || []).length ? html`<div class="legend-quotes"><div class="lc-label">${t("campaign.quotes")}</div>${lg.quotes.map((q) => html`<blockquote>${q}</blockquote>`)}</div>` : ""}
+    ${verse(lg.verse, "center")}
+    ${(lg.ties || []).length ? html`<div class="legend-ties"><div class="lc-label">${t("campaign.ties")}</div><dl class="factions">${lg.ties.map(([id, how]) => html`<dt>${known[id] || t("campaign.tie_unknown")}</dt><dd>${how}</dd>`)}</dl></div>` : ""}
+  </div>`;
+  return modal(lg.name, body, { wide: true });
+}
+
+// The season opening: the last season's ending (once), then the new season's mark, name and invocation.
+function renderReveal(o) {
+  const page = o.pages[o.index];
+  const last = o.index === o.pages.length - 1;
+  let inner;
+  if (page.kind === "epilogue") {
+    inner = html`<div class="reveal-page epilogue">
+      <div class="reveal-kicker">${t("campaign.reveal_end", { name: page.season.name })}</div>
+      <div class="verse center">${page.season.epilogue.title ? html`<span class="verse-title">${page.season.epilogue.title}</span>` : ""}${page.season.epilogue.lines.map((l, i) => html`<span style="--i:${i}">${l || raw("&nbsp;")}</span>`)}</div>
+      ${page.season.gift ? html`<p class="reveal-gift">${ic("gem", "sm")}${t("campaign.reveal_gift", { name: page.season.gift.name })}</p>
+        <p class="reveal-gift-lore">${page.season.gift.lore}</p>` : ""}
+    </div>`;
+  } else {
+    const s = page.season;
+    inner = html`<div class="reveal-page open">
+      <div class="reveal-emblem">${raw(emblem(s.kind, { size: 180, tier: s.saga, draw: true }))}</div>
+      <div class="reveal-kicker r1">${page.saga ? t("campaign.tier", { n: roman(page.saga.tier), name: page.saga.name }) : t("campaign.reveal_tier", { n: roman(s.saga) })} · ${t(`campaign.kinds.${s.kind}`)}</div>
+      <h2 class="reveal-name r2">${s.name}</h2>
+      <p class="reveal-tagline r3">${s.tagline}</p>
+      <div class="verse center r4">${(s.invocation?.lines || []).map((l, i) => html`<span style="--i:${i}">${l || raw("&nbsp;")}</span>`)}</div>
+    </div>`;
+  }
+  return html`<section class="reveal${o.index ? " turned" : ""}" role="dialog" aria-modal="true" aria-label="${page.season.name}">
+    <div class="reveal-glow" aria-hidden="true"></div>
+    <button class="btn btn-ghost sm reveal-skip" data-action="close-overlay">${t("campaign.reveal_skip")}</button>
+    ${inner}
+    <div class="reveal-foot">
+      ${last ? html`<button class="btn btn-gold" data-action="close-overlay" autofocus>${page.kind === "epilogue" ? t("common.done") : t("campaign.reveal_enter")}</button>`
+        : html`<button class="btn btn-gold" data-action="reveal-next" autofocus>${t("campaign.reveal_continue")}${ic("right", "sm")}</button>`}
+    </div>
+  </section>`;
+}
+// The ending wears the old season's colors; Continue turns the world to the new one.
+function mountReveal(o) {
+  const page = o.pages[o.index];
+  if (o._themed !== o.index) { applySeasonTheme(page.season); o._themed = o.index; }
+  if (page.kind === "epilogue") seen.setEpilogue(page.season.key);
+  else seen.setReveal(page.season.key);
+}
+
 const RENDER = {
+  chapter: renderChapter, legend: renderLegend, reveal: renderReveal,
   more: renderMore,
   log: renderLog,
   start: renderStart, arena: renderArena, outcome: renderOutcome, victory: renderVictory, recall: renderRecall,
@@ -649,4 +755,4 @@ function mountCheckup(o) {
   const first = $("#overlay-root .modal input:not([type=hidden]), #overlay-root .modal select") || $("#overlay-root .modal-foot .btn-gold");
   if (first) first.focus({ preventScroll: true });
 }
-const MOUNT = { victory: mountVictory, capture: mountCapture, checkup: mountCheckup };
+const MOUNT = { victory: mountVictory, capture: mountCapture, checkup: mountCheckup, chapter: mountChapter, reveal: mountReveal };

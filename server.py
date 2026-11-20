@@ -229,13 +229,14 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 s = content_season(key)
                 if not s:
                     raise ApiError("Unknown season", 404, "not_found")
-                if stage(key, to_logical_day(now_utc())) == "sealed" and os.environ.get("HABIT_ARENA_DEV") != "1":
+                from core.content import campaign_today
+                if stage(key, campaign_today()) == "sealed" and os.environ.get("HABIT_ARENA_DEV") != "1":
                     raise ApiError("This season is still sealed.", 403, "sealed")
                 return self.send_json({"key": key, "kind": s["kind"], "theme": s["theme"]})
             if path == "/api/campaign":
                 # Season content of Vael: only what today may show (core/content.py).
-                from core.content import campaign
-                return self.send_json(campaign(to_logical_day(now_utc())))
+                from core.content import campaign, campaign_today
+                return self.send_json(campaign(campaign_today()))
             if path == "/api/season/recap":
                 key = q("key")
                 if key:

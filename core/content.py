@@ -48,6 +48,16 @@ BANNED = ["vietnam", "viet", "japan", "japanese", "china", "chinese", "greek", "
           "gondola", "mid-autumn", "lunar new year", "christian", "catholic", "islam", "buddha", "buddhist", "hindu"]
 
 
+def campaign_today() -> date:
+    """Today's logical day for the campaign. In dev mode, HABIT_ARENA_CAMPAIGN_DATE can stand in for it."""
+    import os
+    from core.streaks import to_logical_day
+    from core.clock import now_utc
+    if os.environ.get("HABIT_ARENA_DEV") == "1" and os.environ.get("HABIT_ARENA_CAMPAIGN_DATE"):
+        return date.fromisoformat(os.environ["HABIT_ARENA_CAMPAIGN_DATE"])
+    return to_logical_day(now_utc())
+
+
 # ── Sealing ─────────────────────────────────────────────────────────────────
 def seal_text(obj: Dict[str, Any], label: str) -> str:
     raw = gzip.compress(json.dumps(obj, ensure_ascii=False, indent=1).encode(), mtime=0)
@@ -205,6 +215,7 @@ def campaign(today: date, root: Path = CONTENT_DIR, rules: Optional[Dict[str, An
         }
     return {
         "available": True,
+        "today": today.isoformat(),
         "world": {"name": wd["name"] if seen or teaser else None,
                   "premise": wd["premise"] if seen else [],
                   "rule_of_tone": wd["rule_of_tone"] if seen else None,

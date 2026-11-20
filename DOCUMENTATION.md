@@ -2,12 +2,13 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 4 in progress (November 20, 2026): campaign written and sealed; the game feel and season theme engine are in (V1); Season hub and reveal next (V2). 135/135 tests passing  
+> **Status:** Revision 4 in progress (November 20, 2026): campaign written and sealed; game feel and season themes (V1); Season hub, teaser, and season opening (V2). C3 (season rules in play) next. 141/141 tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
 
 ## Table of Contents
+- [Revision 4: The campaign (season content for 2027 to 2036)](#revision-4-the-campaign-season-content-for-2027-to-2036)
 - [Revision 3: Undo and the Day-by-Day Schedule](#revision-3-undo-and-the-day-by-day-schedule)
 0. [Revision 2: What Changed and Why](#0-revision-2-what-changed-and-why)
 1. [Project Overview & Philosophy](#1-project-overview--philosophy)
@@ -30,8 +31,8 @@
 | C1 | World and 30 seasons as sealed content files, reveal rules, `/api/campaign`, checks | Done |
 | Lore | Full writing for all 10 years: world myth and history, the ten tiers, regions, Legend bios, and every season's poems, chapters, and weekly whispers | Done |
 | V1 | The game feel (presses, gold shimmer, page entrances, overlay open and close) and the season theme engine | Done |
-| V2 | Season hub (story, whispers, Legends, world), teaser on Today, the season reveal | Next |
-| C3 | Story chapters, season mechanics and rules in the ledger, mid-season event, finale, rewards, Codex | Planned |
+| V2 | Season hub (story, whispers, Legends, world), teaser on Today, the season reveal | Done |
+| C3 | Season mechanics and rules in the ledger, mid-season event, finale, rewards, Codex. **Must ship before January 1, 2027:** the Season page already describes each season's rules. | Next |
 | Later | Sound (each season has a sound palette already) | Planned |
 
 Also queued from the same discussion: a History page to edit any log (current season only), Apple Health sleep import (a Shortcut writes the last 48 hours to iCloud Drive), and a sleep streak (30-minute grace, no shields).
@@ -100,6 +101,31 @@ The world file holds the creation verse, the history of Vael, the ten tiers with
 - `config/rules.json` → `campaign`: `teaser_days` 14, `chapter_weeks`, `max_rule_pct` 25.
 - `GET /api/campaign`; `GET /api/campaign/preview?key=` (a season's theme; sealed seasons only with `HABIT_ARENA_DEV=1`); the app state has `campaign` (current season name and theme, teaser, saga).
 - Tests: `tests/test_content.py` (every file valid, nothing shows early, chapters by week, no leaks, past seasons open fully).
+
+### R4.5 The Season hub and the season opening (chunk V2)
+
+**Season page** (`#/season`, tabs as routes `#/season/story`, `/legends`, `/world`):
+
+| Tab | Before January 1, 2027 | During a season |
+| :-- | :-- | :-- |
+| Season | Prologue card (first teaser date), or the teaser card from December 18; then the ranked season, unlocks, milestones, history | The season's mark and tier, region, first lines of the invocation, week and act, buttons (read the story, replay the opening, recap); whisper of the week; four cards (mechanic, season rule, mid-season event, finale) with lore; rewards; then the ranked parts |
+| Story | Locked note | Invocation, premise, acts (later acts show only their name and start week), chapters (locked ones show the week they open), whispers so far, past seasons (ending, gift, all chapters) |
+| Legends | Locked note | Everyone met so far; the new Legend first. A Legend opens a page: about, bio (more after their season), quotes, verse and ties when open. A tie to someone not met yet stays unnamed |
+| World | Locked note | Premise, the rule of the climb, creation verse, the tower (ten tiers; reached ones show name and inscription), history, regions visited, factions, sayings, words |
+
+**Today:** a teaser card in the coming season's colors (December 18 to 31, and two weeks before every later season); a whisper line under the day line; a notice for the newest chapter not read yet. The rail chip shows the campaign season's mark, name, week, and a small diamond while a chapter is unread.
+
+**The season opening** (`reveal` overlay) plays once per season, on its own, the first time the app opens in a new season (not during a match or another overlay). It shows the last season's ending and gift in the old season's colors, then the new season: the mark draws itself, the tier and kind, the name, the tagline, and the invocation line by line. Skip and Escape close it; "Replay the opening" on the Season page plays it again. Reduced motion shows everything at once.
+
+**Seen marks** (chapters read, opening played, ending shown) are per browser, in `localStorage` (`ha.chapters`, `ha.reveal`, `ha.epilogue`). They are conveniences only: nothing is scored from them, and a new browser simply shows the opening once more.
+
+**Season marks** are drawn in code (`static/js/campaign.js`, `emblem()`): a stepped tower for a Rite, a horizon for a Voyage, five petals for a Bloom, with the tier in Roman numerals. Legends get a lettered diamond (`monogram()`).
+
+**Dev date:** with `HABIT_ARENA_DEV=1`, `HABIT_ARENA_CAMPAIGN_DATE=YYYY-MM-DD` makes `/api/campaign` and the app state act as if it were that day (to test the teaser, a season, or an ending). Without dev mode the variable is ignored.
+
+**Files:** `static/js/campaign.js` (new: marks, numerals, seen marks, `revealPages`, `revealDue`), `static/js/views/season.js` (rewritten as the hub), `static/js/overlays.js` (`chapter`, `legend`, `reveal`), `static/js/views/today.js`, `static/js/main.js` (rail chip, opening on its own), `static/js/actions.js` (`open-chapter`, `open-legend`, `campaign-reveal`, `reveal-next`), `static/app.css` section 19, `locales/en.json` → `campaign`, `core/content.py` (`campaign_today`, `today` in `/api/campaign`), `core/queries.py` (`campaign` in the state: current week, whisper, chapter list without text, ended season, teaser with colors and hook).
+
+**Tests:** `tests/test_content.py` → `TestCampaignHub` (dev date only in dev mode, state brief at week 7, after a season ends, during the teaser, before the teaser); `tests/test_theme.py` → `TestCampaignScreens` runs `tests/campaign_check.mjs` (opening once per season, ending then opening, replay, chapter read marks, marks for all three kinds).
 
 ## Revision 3: Undo and the Day-by-Day Schedule
 
