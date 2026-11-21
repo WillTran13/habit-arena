@@ -1274,8 +1274,8 @@ button.chapter:active { transform: translateY(1px); }
 .claim-undo { margin-top: 10px; }
 .rewards-page .camp-tabs { margin-top: 26px; }
 .world-locked .frame-in { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 24px; color: var(--slate); text-align: center; }
-.world-locked p { display: inline-flex; align-items: center; gap: 8px; max-width: 52ch; }
-.world-locked .icon { color: var(--gold); flex: none; }
+.world-locked p { max-width: 52ch; }
+.world-locked p .icon { display: inline-block; vertical-align: -2px; margin-right: 6px; color: var(--gold); }
 .locked-arts { display: grid; grid-template-columns: repeat(3, 150px); gap: 14px; opacity: .55; --rc-bg: var(--well); --rc-primary: var(--gold); --rc-text: var(--slate); }
 .locked-arts .pj-art { max-width: 150px; }
 /* The Ember gem (static/js/gem.js). */
