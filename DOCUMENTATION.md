@@ -2,7 +2,7 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 5 (November 20, 2026): Rewards with Embers, the Wishlist (E1), and World projects (E2). Revision 4: campaign, game feel, Season hub done; C3 (season rules in play) must ship before January 1, 2027. 149 tests; a few older ones fail only in the afternoon (see R5.5)  
+> **Status:** Revision 5 (November 20, 2026): Rewards with Embers, the Wishlist (E1), and World projects (E2). Revision 4: campaign, game feel, Season hub done; C3 (season rules in play) must ship before January 1, 2027. 149 tests; a few older ones fail only in the afternoon (see R5.6)  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
@@ -62,7 +62,14 @@
 - **Content:** the project text source sits next to the other content sources; `content.py check` asks for one small, one medium, and one large project per region, with unique ids and all four texts.
 - **Tests:** `tests/test_shop.py` → `TestWorldProjects`; `tests/test_api_flow.py` → `TestRewardsOverHttp.test_world_projects`.
 
-### R5.5 Known test issue (not from this change)
+### R5.5 The look: the Ember gem and the project drawings
+
+- **Ember gem** (`static/js/gem.js`, `emberGem(size, options)`): a cut flame-crystal, drawn in code. Following common currency-icon practice: a strong silhouette that reads at 14 px, a dark rim in the gem's own color (not black), one highlight from the top left, and a simpler version under 28 px. The large version adds five facets, a bright core, facet lines, a gold claw setting, a glint that sweeps now and then, and two twinkling stars. Its colors are fixed (not themed), so the currency looks the same in every season. Shared gradients are added to the page once (`ensureGemDefs`). Class names start with `egem` (`.gem` is the Season page's milestone card).
+- **Where it shows:** rail balance, prices, buttons, the Rewards hero (with slow light rays), the claim question, the claim moment (big gem, rays, a ring, gem shards that burst when the stamp lands, rising diamond sparks), and the victory screen ("+N Embers").
+- **Project drawings** (`static/js/projectart.js`): 43 line drawings (lamp, forge, bell, bridge, lighthouse, and so on); each project names one (`art` in the world file; `content.py check` and a test keep the names in step). The frame shape tells the size: round (small), arched (medium), pointed arch (large). Not funded: a dashed plan on a faint grid. Funded part: warm light fills the drawing from the bottom, with a glowing edge line; after you give Embers, small gems fly from the button into the drawing and the light rises to the new level. Built: gold frame, gold drawing with a glow, the Ember at the frame's crown, and two twinkles. The built moment shows the drawing itself.
+- **Region colors:** each region's banner and cards use the colors of the season that took you there (`colors` and `mode` on each region in `/api/shop`), so every place looks like its season. Light seasons get darker amber lines so the drawing stays readable.
+
+### R5.6 Known test issue (not from this change)
 
 Five older tests (`test_full_click_path`, `test_rebuild_from_single_device`, `test_full_stage10_cross_device_sync_lifecycle`, `test_stage7_full_lifecycle`, `test_undo_finished_match_removes_the_whole_match`) finish a match "now" in UTC. Between 22:30 and 04:00 UTC (2:30 pm to 8 pm in California) the sleep-window guard gives that match 0 LP, and the tests fail. They pass at other hours. Fix planned: give tests a fixed clock.
 

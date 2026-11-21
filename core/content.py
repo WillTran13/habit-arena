@@ -39,6 +39,12 @@ TOWER_ELEMENTS = {"stepped_border", "light_slits", "carved_relief", "iron_frame"
 COLOR_KEYS = ["bg", "surface", "raised", "line", "text", "muted", "primary", "accent", "accent2"]
 
 # The campaign is inspired by real places and stories but never names them.
+# Line drawings the app can draw for world projects (static/js/projectart.js, MOTIFS).
+PROJECT_ART = {"lamp", "anvil", "bell", "cairn", "well", "arcade", "lantern", "boat", "bridge", "beacon", "loom", "pier",
+               "drum", "coral", "stilthouse", "stall", "sign", "stairs", "logs", "sled", "hall", "trough", "tower", "table",
+               "oven", "windmill", "book", "dome", "bench", "house", "kite", "tent", "starmap", "lighthouse", "wall", "mask",
+               "cup", "pavilion", "fountain", "tree", "gate", "charm", "shrine"}
+
 BANNED = ["vietnam", "viet", "japan", "japanese", "china", "chinese", "greek", "greece", "spain", "spanish",
           "arrakis", "arrakeen", "blasphemous", "odyssey", "odysseus", "penelope", "ithaca", "athens",
           "parthenon", "miami", "venice", "venetian", "mongol", "mongolian", "polynesia", "polynesian", "hawaii",
@@ -340,6 +346,8 @@ def check_all(root: Path = CONTENT_DIR, rules: Optional[Dict[str, Any]] = None) 
                 problems.append(f"project in {r['id']}: needs an id, a name, about, and built")
             if p.get("size") not in rules["shop"]["project_costs"]:
                 problems.append(f"project {p.get('id')}: unknown size")
+            if p.get("art") not in PROJECT_ART:
+                problems.append(f"project {p.get('id')}: unknown art '{p.get('art')}'")
     if len(project_ids) != len(set(project_ids)):
         problems.append("world: two projects share an id")
     for lg in legends.values():

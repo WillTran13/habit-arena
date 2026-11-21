@@ -6,6 +6,7 @@ import { openOverlay, closeOverlay, updateOverlay, currentOverlay, renderOverlay
 import { loadSchedule, previewSchedule, setDraftDay, draftList } from "./views/schedule.js";
 import { revealPages } from "./campaign.js";
 import { findWish } from "./views/rewards.js";
+import { emberGem } from "./gem.js";
 
 const MIN = () => store.rules?.match?.min_win_minutes || 10;
 
@@ -349,12 +350,14 @@ export const actions = {
   "project-fund": async (el) => {
     if (el.dataset.busy) return;
     el.dataset.busy = "1";
+    flyGems(el, el.closest(".project")?.querySelector(".pj-art"));
     try {
       const res = await post("/api/shop/fund", { id: el.dataset.id, amount: Number(el.dataset.amount) });
       store.ui.shop = res.shop;
       if (res.built_now) {
         chime("win");
-        openOverlay({ type: "built", project: res.project, region: res.region, actionId: res.action?.id });
+        const region = res.shop.projects.regions.find((r) => r.id === res.region.id) || res.region;
+        openOverlay({ type: "built", project: res.project, region, actionId: res.action?.id });
       } else {
         toast(t("rewards.given_toast", { n: res.amount.toLocaleString("en-US"), name: res.project.name }));
       }
@@ -700,3 +703,25 @@ export const inputs = {
   "checkup-plan": () => { collectCheckup(); renderOverlay(true); },
   "codex-search": (el) => { store.ui.codexQuery = el.value; hooks.rerender(); },
 };
+
+// A few Embers fly from the button into the project's drawing (Rewards, E2).
+function flyGems(from, to) {
+  if (!from || !to || document.documentElement.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const x0 = a.left + 18, y0 = a.top + a.height / 2, x1 = b.left + b.width / 2, y1 = b.top + b.height * 0.62;
+  for (let i = 0; i < 5; i++) {
+    const g = document.createElement("span");
+    g.className = "gem-fly";
+    g.innerHTML = emberGem(16);
+    g.style.left = `${x0 - 8}px`;
+    g.style.top = `${y0 - 8}px`;
+    document.body.appendChild(g);
+    const lift = 40 + i * 14, dx = x1 - x0, dy = y1 - y0;
+    g.animate([
+      { transform: "translate(0, 0) scale(.6)", opacity: 0 },
+      { transform: `translate(${dx * 0.45 + (i - 2) * 10}px, ${dy * 0.45 - lift}px) scale(1.1)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.4)`, opacity: 0.2 },
+    ], { duration: 620 + i * 60, delay: i * 55, easing: "cubic-bezier(.3, .7, .4, 1)", fill: "forwards" }).onfinish = () => g.remove();
+  }
+}
+

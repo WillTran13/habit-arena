@@ -16,6 +16,7 @@ import { mountCharts } from "./charts.js";
 import { applySeasonTheme } from "./theme.js";
 import { initFeel, enterView } from "./feel.js";
 import { emblem, seen, revealDue, revealPages } from "./campaign.js";
+import { emberGem } from "./gem.js";
 
 const ROUTES = {
   today: { render: renderToday, nav: "today" },
@@ -74,7 +75,7 @@ function renderRail() {
   $("#rail-foot").innerHTML = `
     ${m && !overlayOpen("arena") ? `<button class="match-pill" data-action="open-arena">${icon("timer")}<span><span class="t" id="pill-time">${clock(left)}</span><span class="n" style="display:block">${esc(m.champion_name)}</span></span></button>` : ""}
     ${seasonChip(s)}
-    ${s.embers ? `<a class="level-row ember-row" href="#/rewards" data-tip="${esc(t("rewards.embers_help"))}"><span>${icon("ember", "sm")}${esc(t("rewards.embers"))}</span><strong class="num">${Number(s.embers.balance).toLocaleString("en-US")}</strong></a>` : ""}
+    ${s.embers ? `<a class="level-row ember-row" href="#/rewards" data-tip="${esc(t("rewards.embers_help"))}"><span>${emberGem(15)}${esc(t("rewards.embers"))}</span><strong class="num">${Number(s.embers.balance).toLocaleString("en-US")}</strong></a>` : ""}
     <div class="level-row" data-tip="${esc(t("board.level_help", { points: s.account_points }))}"><span>${esc(t("board.level", { n: "" }).trim())}</span><strong class="num">${s.account_level}</strong></div>`;
   const tabs = [["today", "today"], ["champions", "champions"], ["deadlines", "deadlines"], ["stats", "stats"]];
   const moreOn = ["schedule", "season", "rewards", "codex", "settings"].includes(current);

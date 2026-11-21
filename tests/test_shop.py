@@ -186,3 +186,12 @@ class TestWorldProjects(unittest.TestCase):
         with self.assertRaises(ShopError) as e:
             fund_amount(10, left=0, balance=1000)
         self.assertEqual(e.exception.code, "project_done")
+
+
+class TestProjectArt(unittest.TestCase):
+    def test_every_drawing_named_in_content_exists_in_the_app(self):
+        import re
+        from core.content import PROJECT_ART
+        js = (Path(__file__).parent.parent / "static" / "js" / "projectart.js").read_text()
+        block = js[js.index("export const MOTIFS = {"):js.index("};", js.index("export const MOTIFS = {"))]
+        self.assertEqual(set(re.findall(r"^\s{2}([a-z]+):", block, re.M)), PROJECT_ART)

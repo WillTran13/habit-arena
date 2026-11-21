@@ -107,14 +107,15 @@ def world_projects(conn: sqlite3.Connection, regions: List[Dict[str, Any]],
         for p in reg.get("projects", []):
             cost = int(costs[p["size"]])
             got = min(cost, funded.get(p["id"], 0))
-            item = {"id": p["id"], "name": p["name"], "size": p["size"], "about": p["about"], "cost": cost,
+            item = {"id": p["id"], "art": p.get("art", "lamp"), "name": p["name"], "size": p["size"], "about": p["about"], "cost": cost,
                     "funded": got, "left": cost - got, "pct": got * 100 // cost, "done": got >= cost}
             if item["done"]:
                 item["built"] = p["built"]
                 item["built_day"] = _day(last[p["id"]])
                 built.append({**item, "region": reg["name"], "region_id": reg["id"]})
             items.append(item)
-        out.append({"id": reg["id"], "name": reg["name"], "feeling": reg.get("feeling", ""), "projects": items})
+        out.append({"id": reg["id"], "name": reg["name"], "feeling": reg.get("feeling", ""), "kind": reg.get("kind"),
+                    "colors": reg.get("colors"), "projects": items})
     built.sort(key=lambda b: b["built_day"], reverse=True)
     return {"regions": out, "built": built}
 

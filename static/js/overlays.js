@@ -9,6 +9,8 @@ import { healthPanel, fmtHours } from "./views/schedule.js";
 import { ghostOut, overlayIn } from "./feel.js";
 import { emblem, monogram, roman, seen } from "./campaign.js";
 import { applySeasonTheme } from "./theme.js";
+import { emberGem } from "./gem.js";
+import { projectArt } from "./projectart.js";
 
 const STATE = { current: null };
 const LIVE = new Set(["arena", "log"]);           // re-render when app state changes
@@ -253,7 +255,7 @@ function renderVictory(o) {
       ${promo ? html`<div class="promo-banner">${v.is_apex_promotion ? t("victory.apex", { tier: nr.tier }) : v.is_tier_promotion ? t("victory.tier", { tier: nr.tier }) : t("victory.promotion", { rank: nr.display_name })}</div>` : html`<div class="victory-rank">${nr.display_name}</div>`}
       ${nr.marks_total ? raw(marks(nr.marks, nr.marks_total, { large: true, pop: final ? -1 : popIndex })) : ""}
       <div class="victory-lp" id="victory-lp">${final ? `+${v.lp_earned}` : "+0"} <span style="font-size:24px">LP</span></div>
-      ${v.lp_earned > 0 ? html`<p class="victory-embers">${ic("ember", "sm")}${t("rewards.victory_embers", { n: v.lp_earned * (store.rules?.shop?.embers_per_point || 1) })}</p>` : ""}
+      ${v.lp_earned > 0 ? html`<p class="victory-embers">${raw(emberGem(18))}${t("rewards.victory_embers", { n: v.lp_earned * (store.rules?.shop?.embers_per_point || 1) })}</p>` : ""}
       ${why ? html`<p class="victory-note">${why}</p>` : ""}
       ${lines.length ? html`<div class="victory-lines">${lines.map(([label, pts], i) => html`<div style="animation-delay:${final ? 0 : 0.9 + i * 0.18}s"><span>${label}</span><b>+${pts}</b></div>`)}</div>` : ""}
       ${weekly && weekly.goal ? html`<p class="victory-note">${weekly.met ? t("victory.weekly_met", { wins: weekly.wins, goal: weekly.goal }) : t("victory.weekly", { wins: weekly.wins, goal: weekly.goal })}${v.daily_streak_after > v.daily_streak_before ? ` · ${t("victory.streak", { n: v.daily_streak_after })}` : ""}</p>` : ""}
@@ -650,7 +652,7 @@ function renderWishForm(o) {
   const body = html`<form data-submit="wish-edit" autocomplete="off">
     <div class="field"><label for="we-n">${t("rewards.name")}</label><input id="we-n" class="input" name="name" maxlength="${shop.name_max || 80}" value="${w.name}" required autofocus></div>
     <div class="field" style="margin-top:14px"><label for="we-p">${t("rewards.price")}</label>
-      <div class="price-input">${ic("ember", "sm")}<input id="we-p" class="input num" name="price" type="number" min="${shop.price_min || 1}" max="${shop.price_max || 100000}" value="${w.price}" required></div></div>
+      <div class="price-input">${raw(emberGem(16))}<input id="we-p" class="input num" name="price" type="number" min="${shop.price_min || 1}" max="${shop.price_max || 100000}" value="${w.price}" required></div></div>
     <div class="field" style="margin-top:14px"><label for="we-o">${t("rewards.note")}</label><input id="we-o" class="input" name="note" maxlength="${shop.note_max || 200}" value="${w.note || ""}"></div>
     <div class="modal-foot"><button type="button" class="btn" data-action="close-overlay">${t("common.cancel")}</button><button type="submit" class="btn btn-gold">${t("rewards.save")}</button></div>
   </form>`;
@@ -667,6 +669,16 @@ function sparks(n) {
   return `<div class="sparks" aria-hidden="true">${out}</div>`;
 }
 
+// Small gem shards that burst out when the stamp lands.
+function shards(n) {
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    const a = (360 / n) * i + ((i * 17) % 11), dist = 70 + ((i * 23) % 40), s = 5 + ((i * 7) % 5);
+    out += `<i style="--a:${a}deg;--dist:${dist}px;--s:${s}px;--d:${((i * 13) % 7) / 40}s"></i>`;
+  }
+  return `<span class="shards">${out}</span>`;
+}
+
 function renderClaim(o) {
   const w = o.wish;
   if (o.stage === "won") {
@@ -674,7 +686,7 @@ function renderClaim(o) {
     return html`<div class="claim-won" role="dialog" aria-modal="true" aria-label="${t("rewards.won_title")}: ${w.name}">
       ${raw(sparks(30))}
       <div class="claim-card">
-        <div class="claim-seal" aria-hidden="true"><span class="seal-ring"></span>${ic("ember", "lg")}</div>
+        <div class="claim-seal" aria-hidden="true"><span class="trinket-rays"></span><span class="seal-ring"></span>${raw(shards(16))}${raw(emberGem(156, { setting: true, glint: true, halo: true, sparkle: true }))}</div>
         <div class="claim-stamp">${t("rewards.won_title")}</div>
         <h2 class="claim-name">${w.name}</h2>
         <div class="claim-price num">−${fmtN(w.price)} ${t("rewards.embers")}</div>
@@ -688,27 +700,29 @@ function renderClaim(o) {
   const bal = store.ui.shop?.embers.balance ?? store.state.embers?.balance ?? 0;
   return html`<div class="scrim" data-action="scrim-close"><div class="modal claim-ask" role="dialog" aria-modal="true" aria-label="${t("rewards.confirm_title")}">
     <div class="frame"><div class="frame-in">
-      <div class="claim-ask-seal" aria-hidden="true">${ic("ember", "lg")}</div>
+      <div class="claim-ask-seal" aria-hidden="true">${raw(emberGem(84, { setting: true, halo: true, sparkle: true }))}</div>
       <h2 class="modal-title" style="text-align:center">${t("rewards.confirm_title")}</h2>
       <p class="claim-ask-name">${w.name}</p>
       <p class="muted" style="text-align:center">${t("rewards.confirm_body", { name: w.name, price: fmtN(w.price), left: fmtN(bal - w.price) })}</p>
       <div class="modal-foot" style="justify-content:center"><button class="btn" data-action="close-overlay">${t("rewards.confirm_no")}</button>
-        <button class="btn btn-gold" data-action="wish-claim-confirm" autofocus>${ic("ember", "sm")}${t("rewards.confirm_yes")}</button></div>
+        <button class="btn btn-gold" data-action="wish-claim-confirm" autofocus>${raw(emberGem(15))}${t("rewards.confirm_yes")}</button></div>
     </div></div></div></div>`;
 }
 
 // A world project is finished: the same seal, with the region's name and what changed there.
 function renderBuilt(o) {
   const p = o.project;
-  return html`<div class="claim-won built-won" role="dialog" aria-modal="true" aria-label="${t("rewards.built_title", { region: o.region.name })}: ${p.name}">
+  const c = o.region.colors || {};
+  const style = c.bg ? `--rc-bg:${c.bg};--rc-primary:${c.primary};--rc-text:${c.text};--rc-accent:${c.accent2}` : "";
+  return html`<div class="claim-won built-won project-region" data-mode="${c.mode || "dark"}" style="${style}" role="dialog" aria-modal="true" aria-label="${t("rewards.built_title", { region: o.region.name })}: ${p.name}">
     ${raw(sparks(30))}
     <div class="claim-card">
-      <div class="claim-seal" aria-hidden="true"><span class="seal-ring"></span>${ic("ember", "lg")}</div>
+      <div class="built-art" aria-hidden="true"><span class="trinket-rays"></span><span class="seal-ring"></span>${raw(shards(16))}${raw(projectArt({ ...p, id: `built-${p.id}`, done: true, pct: 100 }))}</div>
       <div class="claim-stamp">${t("rewards.built_label")}</div>
       <p class="built-region">${t("rewards.built_title", { region: o.region.name })}</p>
       <h2 class="claim-name">${p.name}</h2>
       <p class="claim-line built-line">${p.built}</p>
-      <div class="claim-price num" style="margin-bottom:22px">${fmtN(p.cost)} ${t("rewards.embers")}</div>
+      <div class="claim-price num" style="margin-bottom:22px">${raw(emberGem(18))} ${t("rewards.built_cost", { n: fmtN(p.cost) })}</div>
       <button class="btn btn-gold" data-action="close-overlay" autofocus>${t("rewards.built_continue")}</button>
       ${o.actionId ? html`<button class="btn btn-ghost sm claim-undo" data-action="undo-claim">${ic("undo", "sm")}${t("common.undo")}</button>` : ""}
     </div>

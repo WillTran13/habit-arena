@@ -80,6 +80,10 @@ def _shop() -> Dict[str, Any]:
         try:
             c = campaign(campaign_today())
             regions = c["world"]["regions"] if c.get("available") else []
+            # Each region wears the colors of the season that took you there.
+            shown = (c.get("past") or []) + ([c["current"]] if c.get("current") else [])
+            colors = {x["region"]["id"]: {**x["theme"]["colors"], "mode": x["theme"].get("mode", "dark")} for x in shown}
+            regions = [{**r, "colors": colors.get(r["id"])} for r in regions]
             out["projects_open"] = bool(c.get("current") or c.get("past"))
             out["climb_starts"] = (c.get("locked") or [{}])[0].get("starts")
         except Exception:

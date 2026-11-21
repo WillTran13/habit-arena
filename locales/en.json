@@ -1695,6 +1695,8 @@
     "built_title": "Built in {region}",
     "built_continue": "Back to the world",
     "you_built": "You built here",
-    "built_count": "{n} built"
+    "built_count": "{n} built",
+    "built_of": "{n} of {total} built",
+    "built_cost": "Built with {n} Embers"
   }
 }
