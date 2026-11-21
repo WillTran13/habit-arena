@@ -278,3 +278,55 @@ class TestHealthyWeekOverHttp(TestApiFlow):
         blob = _json.dumps(self.get("/api/codex"), ensure_ascii=False)
         self.assertIn("AM days 17:30–20:00", blob)
         self.assertEqual(_re.findall(r"\{[a-z_]+\}", blob), [])
+
+
+class TestRewardsOverHttp(TestApiFlow):
+    """E1: earn Embers with a match, add wishes, claim one, undo the claim."""
+
+    test_full_click_path = None  # runs once, in TestApiFlow
+
+    def test_wishlist_claim_and_undo(self):
+        state = self.get("/api/state")
+        self.assertEqual(state["embers"]["balance"], 0)
+        res = self.post("/api/shop/wish", {"name": "Fancy coffee", "price": 20})
+        self.assertEqual(res["action"]["kind"], "wish_added")
+        coffee = res["shop"]["wishes"][0]
+        self.post("/api/shop/wish", {"name": "Ski day", "price": 5000})
+        bad = self.post("/api/shop/wish", {"name": "Free", "price": 0}, expect_ok=False)
+        self.assertEqual(bad["code"], "wish_price")
+
+        # Not enough Embers yet: the claim waits.
+        res = self.post("/api/shop/claim", {"id": coffee["id"]}, expect_ok=False)
+        self.assertEqual(res["code"], "not_enough_embers")
+
+        # Earn points: a run gives CP (care points count as Embers too; a match at night would give 0 LP).
+        self.post("/api/care", {"action_type": "workout_or_run"})
+        lp = self.get("/api/state")["embers"]["balance"]
+        self.assertGreaterEqual(lp, 20)
+        shop = self.get("/api/shop")
+        self.assertEqual(shop["embers"]["balance"], lp)
+        self.assertTrue(shop["wishes"][0]["can_claim"])
+        self.assertEqual(self.get("/api/state")["embers"]["claimable"], 1)
+
+        # Claim: Embers go down, LP and rank stay the same.
+        lp_before = [c["season_lp"] for c in self.get("/api/state")["champions"]]
+        res = self.post("/api/shop/claim", {"id": coffee["id"]})
+        self.assertEqual(res["action"]["kind"], "wish_claimed")
+        self.assertEqual(res["balance_before"], lp)
+        self.assertEqual(res["shop"]["embers"]["balance"], lp - 20)
+        self.assertEqual([w["name"] for w in res["shop"]["claimed"]], ["Fancy coffee"])
+        self.assertEqual([c["season_lp"] for c in res["state"]["champions"]], lp_before)
+        again = self.post("/api/shop/claim", {"id": coffee["id"]}, expect_ok=False)   # once only
+        self.assertEqual(again["code"], "wish_not_found")
+
+        # Undo the claim: the wish is open again and the Embers come back.
+        self.post("/api/actions/undo", {"id": res["action"]["id"]})
+        shop = self.get("/api/shop")
+        self.assertEqual(shop["embers"]["balance"], lp)
+        self.assertEqual(shop["claimed"], [])
+
+        # Edit and remove.
+        self.post("/api/shop/wish/update", {"id": coffee["id"], "price": 25})
+        self.assertEqual(self.get("/api/shop")["wishes"][0]["price"], 25)
+        self.post("/api/shop/wish/remove", {"id": coffee["id"]})
+        self.assertEqual([w["name"] for w in self.get("/api/shop")["wishes"]], ["Ski day"])

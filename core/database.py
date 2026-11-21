@@ -227,6 +227,18 @@ CREATE TABLE IF NOT EXISTS actions (
     undone_at TEXT
 );
 
+-- Rewards (Revision 5): things you plan to buy in real life with Embers.
+CREATE TABLE IF NOT EXISTS wishes (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    price INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    claimed_at TEXT,
+    claimed_price INTEGER,
+    removed INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS changelog (
     id TEXT PRIMARY KEY,
     date TEXT NOT NULL,
@@ -294,6 +306,7 @@ ALL_TABLES = [
     "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants",
     "busy_days", "deadlines", "clashes", "checkups", "changelog", "lp_ledger", "weeks",
     "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history",
+    "wishes",
 ]
 
 # Written outside the event log, so a replay keeps them.

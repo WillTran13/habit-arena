@@ -469,13 +469,36 @@
     "late_end_hour": 20,
     "health": {
       "_note": "Healthy-week check (core/health.py). The rest-day suggestion picks the day ahead with the highest score; ties go to the later day.",
-      "rest_score": {"after_short_night": 3, "full": 2, "work": 1, "off": 0}
+      "rest_score": {
+        "after_short_night": 3,
+        "full": 2,
+        "work": 1,
+        "off": 0
+      }
     }
   },
   "campaign": {
     "_note": "Season content (content/). A season shows a teaser this many days before it starts and opens fully on its first day. Chapters unlock on these season weeks. Season rules may change LP or CP by at most max_rule_pct.",
     "teaser_days": 14,
-    "chapter_weeks": [1, 3, 6, 9, 12, 15],
+    "chapter_weeks": [
+      1,
+      3,
+      6,
+      9,
+      12,
+      15
+    ],
     "max_rule_pct": 25
+  },
+  "shop": {
+    "_about": "Rewards (Revision 5). Embers: earned with every LP and CP point, never with season carry-over. Banked forever. LP itself is never spent.",
+    "embers_per_point": 1,
+    "excluded_sources": [
+      "season_carry"
+    ],
+    "price_min": 1,
+    "price_max": 100000,
+    "name_max": 80,
+    "note_max": 200
   }
 }

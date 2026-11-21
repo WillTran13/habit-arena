@@ -33,6 +33,7 @@ from core.undo import UndoError, redo_action, undo_action  # noqa: E402
 from core.health import REST, SHORT_NIGHT, busy_map, check_weeks  # noqa: E402
 from core.schedule import clean_day, load_entries, plan_days, prefs_from  # noqa: E402
 from core.focus import set_macos_focus_mode  # noqa: E402
+from core.shop import ShopError, clean_wish, wishlist  # noqa: E402
 from core.profile import champion_profile, season_history  # noqa: E402
 from core.queries import get_current_app_state  # noqa: E402
 from core.scoring import load_rules, rank_progress  # noqa: E402
@@ -67,6 +68,23 @@ SETTINGS_KEYS = {
 
 def _event(event_type: str, data: Dict[str, Any]) -> Dict[str, Any]:
     return append_event(create_event(event_type, data))
+
+
+def _shop() -> Dict[str, Any]:
+    rebuild_database()
+    conn = init_db()
+    try:
+        return wishlist(conn)
+    finally:
+        conn.close()
+
+
+def _open_wish(wid: Optional[str]) -> Dict[str, Any]:
+    """A wish that is still open (not claimed, not removed)."""
+    w = next((x for x in _shop()["wishes"] if x["id"] == wid), None)
+    if not w:
+        raise ApiError("This reward is not on your list.", 404, "wish_not_found")
+    return {"id": w["id"], "name": w["name"], "price": w["price"], "note": w["note"]}
 
 
 def _champion(state: Dict[str, Any], cid: str) -> Optional[Dict[str, Any]]:
@@ -114,6 +132,10 @@ ACTION_KINDS = {
     "/api/schedule/week": "schedule_week",
     "/api/schedule/day": "schedule_day",
     "/api/schedule/apply": "schedule_apply",
+    "/api/shop/wish": "wish_added",
+    "/api/shop/wish/update": "wish_edited",
+    "/api/shop/wish/remove": "wish_removed",
+    "/api/shop/claim": "wish_claimed",
 }
 
 
@@ -144,6 +166,9 @@ def _describe_action(ctx, path: str, body: Dict[str, Any], result: Dict[str, Any
         v.update(title=body.get("title") or _lookup("tree_nodes", "title", body.get("id")), state=body.get("state"))
     elif kind in ("deadline_added", "deadline_edited", "deadline_done"):
         v.update(title=body.get("title") or _lookup("deadlines", "title", body.get("id")))
+    elif kind.startswith("wish_"):
+        w = result.get("wish") or {}
+        v.update(name=w.get("name") or body.get("name") or _lookup("wishes", "name", body.get("id")), price=w.get("price"))
     elif kind == "busy_day":
         v.update(date=result.get("date"), reason=result.get("reason"))
         if result.get("is_busy") is False:
@@ -222,6 +247,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(compute_weekly_recap())
             if path == "/api/deadlines":
                 return self.send_json({"deadlines": get_deadlines_summary()})
+            if path == "/api/shop":
+                return self.send_json(_shop())
             if path == "/api/campaign/preview":
                 # A season's look, for checking a theme. A sealed season only with HABIT_ARENA_DEV=1.
                 from core.content import season as content_season, stage
@@ -340,6 +367,10 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             "/api/schedule/preview": self.schedule_preview,
             "/api/schedule/apply": self.schedule_apply,
             "/api/actions/redo": self.redo,
+            "/api/shop/wish": self.add_wish,
+            "/api/shop/wish/update": self.update_wish,
+            "/api/shop/wish/remove": self.remove_wish,
+            "/api/shop/claim": self.claim_wish,
         }
         handler = routes.get(path)
         try:
@@ -725,6 +756,41 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
 
     def finish_clash(self, body):
         return finish_clash(body.get("clash_id"), bool(body.get("is_victorious", True)))
+
+    # ----------------------------------------------------------- rewards
+    def add_wish(self, body):
+        try:
+            w = clean_wish(body)
+        except ShopError as err:
+            raise ApiError(str(err), code=err.code)
+        w["id"] = new_id("wish")
+        _event("wish_added", w)
+        return {"wish": w, "shop": _shop()}
+
+    def update_wish(self, body):
+        wish = _open_wish(body.get("id"))
+        try:
+            changes = clean_wish(body, partial=True)
+        except ShopError as err:
+            raise ApiError(str(err), code=err.code)
+        if changes:
+            _event("wish_updated", {"id": wish["id"], **changes})
+        return {"wish": {**wish, **changes}, "shop": _shop()}
+
+    def remove_wish(self, body):
+        wish = _open_wish(body.get("id"))
+        _event("wish_removed", {"id": wish["id"]})
+        return {"wish": wish, "shop": _shop()}
+
+    def claim_wish(self, body):
+        """You bought it in real life: its price leaves your Embers."""
+        wish = _open_wish(body.get("id"))
+        shop = _shop()
+        if shop["embers"]["balance"] < wish["price"]:
+            raise ApiError(f"You need {wish['price'] - shop['embers']['balance']} more Embers.", code="not_enough_embers")
+        _event("wish_claimed", {"id": wish["id"], "price": wish["price"]})
+        after = _shop()
+        return {"wish": wish, "shop": after, "balance_before": shop["embers"]["balance"]}
 
     # ---------------------------------------------------------- schedule
     def schedule_week(self, body):

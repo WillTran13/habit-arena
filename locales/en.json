@@ -85,7 +85,8 @@
     "settings": "Settings",
     "capture": "Capture",
     "more": "More",
-    "schedule": "Schedule"
+    "schedule": "Schedule",
+    "rewards": "Rewards"
   },
   "common": {
     "save": "Save",
@@ -1171,6 +1172,34 @@
         ]
       },
       {
+        "id": "rewards",
+        "title": "Rewards and Embers",
+        "one_line": "Every point you earn also gives Embers. Spend Embers on real things you buy; your LP never goes down.",
+        "how_it_works": [
+          "Every LP and CP point you earn gives {embers_per_point} Ember. Season carry-over does not count again.",
+          "Embers stay with you forever. They do not reset at the end of a season.",
+          "On the Rewards page, add things you want to buy in real life and give each one a price in Embers.",
+          "Each reward shows how close you are and about how many hours of matches it takes.",
+          "When you buy the real thing, press Claim. The price leaves your Embers. Your LP and rank stay the same.",
+          "Claimed by mistake? Undo it like any other action."
+        ],
+        "numbers": [
+          {
+            "item": "Embers per point",
+            "value": "{embers_per_point}"
+          },
+          {
+            "item": "Price range",
+            "value": "{price_min} to {price_max} Embers"
+          }
+        ],
+        "example": "You set New trail shoes at 1,500 Embers. After about 30 hours of matches you have enough. You buy the shoes, press Claim, and 1,500 Embers leave your balance.",
+        "related": [
+          "lp-scoring",
+          "vitality-balance"
+        ]
+      },
+      {
         "id": "changelog",
         "title": "Changelog",
         "one_line": "Every rule you added or changed, newest first, with the date.",
@@ -1410,7 +1439,11 @@
       "schedule_day": "Schedule {date}: {shift}",
       "schedule_apply": "Healthy-week plan: {n} days marked",
       "schedule_apply_one": "{reason}: {date}",
-      "schedule_week_one": "Schedule saved: 1 day"
+      "schedule_week_one": "Schedule saved: 1 day",
+      "wish_added": "Added reward: {name}",
+      "wish_edited": "Edited reward: {name}",
+      "wish_removed": "Removed reward: {name}",
+      "wish_claimed": "Claimed: {name} ({price} Embers)"
     }
   },
   "log": {
@@ -1590,5 +1623,49 @@
     "reveal_gift": "You receive: {name}",
     "rail_week": "Week {week}",
     "legends_more": "More Legends join as the seasons go on."
+  },
+  "rewards": {
+    "title": "Rewards",
+    "sub": "Spend Embers on real things you buy. Your LP and rank stay the same.",
+    "embers": "Embers",
+    "embers_help": "Embers: points you spend on rewards. Every LP and CP you earn gives the same number of Embers.",
+    "balance": "{n} Embers",
+    "earned": "Earned {n}",
+    "spent": "Spent {n}",
+    "per_hour": "About {n} Embers for each hour of matches",
+    "add_title": "Add a reward",
+    "name": "Reward",
+    "name_ph": "New trail shoes",
+    "price": "Price in Embers",
+    "note": "Note (optional)",
+    "note_ph": "The blue pair, size 10",
+    "add": "Add reward",
+    "price_hours": "About {h} hours of matches",
+    "list": "Your list",
+    "empty": "Add the first thing you want to buy. Give it a price in Embers.",
+    "ready": "Ready to claim",
+    "missing": "{n} more Embers",
+    "claim": "Claim",
+    "claim_help": "Claim it after you buy it in real life.",
+    "edit": "Edit",
+    "remove": "Remove",
+    "save": "Save reward",
+    "edit_title": "Edit reward",
+    "claimed": "Claimed",
+    "claimed_empty": "Rewards you claim stay here.",
+    "claimed_on": "Claimed {date}",
+    "hours_of_work": "{h} hours of work",
+    "confirm_title": "Did you buy it?",
+    "confirm_body": "Claim {name} for {price} Embers. You keep {left} Embers.",
+    "confirm_yes": "Claim it",
+    "confirm_no": "Not yet",
+    "won_title": "Claimed",
+    "won_line": "You earned this with about {h} hours of focused work.",
+    "won_line_no_hours": "You earned this with your work.",
+    "won_left": "{n} Embers left",
+    "won_continue": "Enjoy it",
+    "removed_toast": "Removed {name}.",
+    "added_toast": "Added {name}.",
+    "victory_embers": "+{n} Embers"
   }
 }

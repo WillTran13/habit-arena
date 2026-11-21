@@ -1187,6 +1187,101 @@ button.chapter:active { transform: translateY(1px); }
 @keyframes reveal-turn { from { opacity: 1; } to { opacity: 0; } }
 .reveal.turned .reveal-glow { animation-delay: 0s; }
 
+/* 20 ─ Rewards (Revision 5, E1) ────────────────────────────────────────
+   Embers are warm: the theme's gold pushed toward flame. One big moment:
+   the claim (.claim-won). The page itself stays calm. */
+:root { --ember: color-mix(in srgb, var(--gold) 62%, #ff5a1f); --ember-hi: color-mix(in srgb, var(--gold-hi) 70%, #ffb347); }
+.ember-row { margin-bottom: 6px; text-decoration: none; }
+.ember-row:hover { text-decoration: none; color: var(--ivory); }
+.ember-row span { display: inline-flex; align-items: center; gap: 6px; }
+.ember-row .icon { color: var(--ember); }
+.ember-row strong { color: var(--ember-hi); }
+
+.ember-hero .frame-in { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 26px; padding: 24px 28px;
+  background: radial-gradient(420px 200px at 8% 50%, color-mix(in srgb, var(--ember) 18%, transparent), transparent 70%), linear-gradient(120deg, var(--raised), var(--well) 80%); }
+.ember-seal { display: grid; place-items: center; width: 78px; height: 78px; border-radius: 50%; color: var(--ember-hi);
+  border: 1px solid color-mix(in srgb, var(--ember) 60%, transparent); background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--ember) 30%, transparent), transparent 70%);
+  box-shadow: 0 0 30px -6px color-mix(in srgb, var(--ember) 70%, transparent); }
+.ember-seal .icon { width: 36px; height: 36px; animation: ember-flicker 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes ember-flicker { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.04, .97) rotate(-2deg); } 60% { transform: scale(.98, 1.04) rotate(1.5deg); } }
+.ember-count { display: flex; flex-direction: column; }
+.ember-n { font-family: var(--display); font-size: 46px; font-weight: 600; line-height: 1; color: var(--ember-hi); text-shadow: 0 0 24px color-mix(in srgb, var(--ember) 45%, transparent); }
+.ember-word { margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--slate); }
+.ember-facts { display: flex; flex-wrap: wrap; gap: 6px 26px; align-items: baseline; justify-self: end; margin: 0; }
+.ember-facts div { display: flex; flex-direction: column; }
+.ember-facts dt { font-size: 12px; color: var(--faint); }
+.ember-facts dd { margin: 0; font-size: 18px; font-weight: 600; color: var(--ivory); }
+.ember-facts .hint { flex-basis: 100%; margin: 0; }
+
+.rewards-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+.add-col { position: sticky; top: 20px; }
+.wish-add .frame-in { padding: 20px; }
+.price-input { position: relative; }
+.price-input .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ember); pointer-events: none; }
+.price-input .input { padding-left: 36px; width: 100%; }
+.wishes { display: flex; flex-direction: column; gap: 10px; }
+.wish-empty { padding: 22px; border: 1px dashed var(--line); border-radius: var(--r); }
+.wish { padding: 16px 18px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--lacquer); transition: border-color .2s, box-shadow .2s; }
+.wish.ready { border-color: color-mix(in srgb, var(--ember) 55%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ember) 18%, transparent), 0 10px 30px -18px color-mix(in srgb, var(--ember) 80%, transparent); }
+.wish-top { display: flex; gap: 14px; align-items: flex-start; }
+.wish-name { font-family: var(--title-font); font-size: 17px; font-weight: 600; color: var(--ivory); }
+.wish-note { margin-top: 2px; font-size: 13.5px; color: var(--slate); }
+.wish-price { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 16px; color: var(--ember-hi); white-space: nowrap; }
+.wish-price .icon { color: var(--ember); }
+.wish-meter { height: 6px; margin: 12px 0 10px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.wish-meter i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--ember) 55%, var(--gold)), var(--ember-hi)); transition: width .6s var(--ease); }
+.wish.ready .wish-meter i { box-shadow: 0 0 10px var(--ember); }
+.wish-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.wish-status { font-size: 13px; color: var(--slate); }
+.wish-status b { color: var(--ember-hi); font-weight: 600; }
+.wish .btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+.claimed-shelf { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+.claimed-item { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-radius: var(--r); border: 1px solid var(--line-soft);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ember) 8%, transparent), transparent 60%); }
+.mini-stamp { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; border: 1.5px solid var(--ember); color: var(--ember-hi); transform: rotate(-10deg); }
+.ci-name { display: block; font-weight: 600; color: var(--ivory); }
+.ci-meta { display: block; font-size: 12.5px; color: var(--faint); }
+.ci-price { display: inline-flex; align-items: center; gap: 5px; color: var(--slate); font-weight: 600; }
+
+/* Asking first: claim means you bought it. */
+.claim-ask { max-width: 420px; }
+.claim-ask-seal { display: grid; place-items: center; width: 64px; height: 64px; margin: 4px auto 12px; border-radius: 50%; color: var(--ember-hi);
+  border: 1px solid color-mix(in srgb, var(--ember) 60%, transparent); background: radial-gradient(circle, color-mix(in srgb, var(--ember) 25%, transparent), transparent 70%); }
+.claim-ask-name { margin: 8px 0 6px; text-align: center; font-family: var(--title-font); font-size: 22px; font-weight: 600; color: var(--ember-hi); }
+
+/* The claim moment. */
+.claim-won { position: fixed; inset: 0; z-index: 85; display: grid; place-items: center; padding: 24px; overflow: hidden;
+  background: radial-gradient(700px 520px at 50% 46%, color-mix(in srgb, var(--ember) 26%, var(--abyss)), var(--abyss) 65%, var(--rail)); animation: fade-in .35s ease both; }
+.sparks { position: absolute; inset: 0; pointer-events: none; }
+.sparks i { position: absolute; bottom: -10px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%;
+  background: var(--ember-hi); box-shadow: 0 0 8px var(--ember), 0 0 16px color-mix(in srgb, var(--ember) 60%, transparent);
+  opacity: 0; animation: spark-rise 3.6s calc(.5s + var(--d)) ease-out infinite; }
+@keyframes spark-rise { 0% { transform: translate(0, 0) scale(1); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(var(--drift), -92vh) scale(.3); opacity: 0; } }
+.claim-card { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 520px; }
+.claim-seal { position: relative; display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%; color: var(--ember-hi);
+  background: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--ember) 45%, var(--raised)), var(--raised) 72%);
+  border: 2px solid var(--ember); box-shadow: 0 0 0 6px color-mix(in srgb, var(--ember) 14%, transparent), 0 0 60px -6px var(--ember);
+  animation: seal-stamp .7s .15s cubic-bezier(.2, 1.6, .4, 1) both; }
+.claim-seal .icon { width: 60px; height: 60px; animation: ember-flicker 2.4s 1s ease-in-out infinite; transform-origin: 50% 90%; }
+.seal-ring { position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--ember-hi); opacity: 0; animation: seal-ring 1s .55s ease-out both; }
+@keyframes seal-stamp { 0% { transform: scale(2.4); opacity: 0; filter: blur(4px); } 60% { opacity: 1; filter: none; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes seal-ring { 0% { transform: scale(.9); opacity: .9; } 100% { transform: scale(1.8); opacity: 0; } }
+.claim-stamp { margin-top: -18px; padding: 4px 14px; border: 2px solid var(--ember-hi); border-radius: 4px; outline: 1px solid color-mix(in srgb, var(--ember) 50%, transparent); outline-offset: 2px;
+  background: var(--abyss); color: var(--ember-hi); font-family: var(--display); font-size: 15px; font-weight: 600; letter-spacing: .08em;
+  transform: rotate(-7deg); animation: stamp-thump .45s .7s cubic-bezier(.3, 1.8, .5, 1) both; }
+@keyframes stamp-thump { 0% { transform: rotate(-7deg) scale(1.8); opacity: 0; } 100% { transform: rotate(-7deg) scale(1); opacity: 1; } }
+.claim-name { margin-top: 18px; font-family: var(--title-font); font-size: clamp(30px, 6vw, 48px); font-weight: 600; line-height: 1.1; color: var(--ivory);
+  text-shadow: 0 0 30px color-mix(in srgb, var(--ember) 40%, transparent); animation: line-in .6s 1s var(--ease) both; }
+.claim-price { margin-top: 8px; font-size: 18px; font-weight: 600; color: var(--ember-hi); animation: line-in .5s 1.2s var(--ease) both; }
+.claim-line { margin-top: 14px; max-width: 40ch; color: var(--slate); font-size: 15.5px; animation: line-in .5s 1.4s var(--ease) both; }
+.claim-left { margin: 6px 0 22px; font-size: 14px; color: var(--faint); animation: line-in .5s 1.5s var(--ease) both; }
+.claim-left .num { color: var(--ivory); font-weight: 600; }
+.claim-card .btn { animation: fade-in .5s 1.7s both; }
+.claim-undo { margin-top: 10px; }
+.victory-embers { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--ember-hi); }
+.victory-embers .icon { color: var(--ember); }
+
 /* 16 ─ Responsive ──────────────────────────────────────────────────── */
 @media (max-width: 1220px) {
   .today-grid { grid-template-columns: minmax(0, 1fr) 310px; gap: 28px; }
@@ -1268,4 +1363,13 @@ button.chapter:active { transform: translateY(1px); }
   .factions dd { margin-bottom: 8px; }
 }
 @media (min-width: 761px) and (max-width: 1100px) { .legend-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Rewards on small screens. */
+@media (max-width: 900px) {
+  .rewards-grid { grid-template-columns: 1fr; }
+  .add-col { position: static; order: -1; }
+  .ember-hero .frame-in { grid-template-columns: auto 1fr; gap: 18px; padding: 20px; }
+  .ember-facts { grid-column: 1 / -1; justify-self: start; }
+  .ember-n { font-size: 38px; }
+}
 

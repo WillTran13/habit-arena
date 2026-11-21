@@ -253,6 +253,7 @@ function renderVictory(o) {
       ${promo ? html`<div class="promo-banner">${v.is_apex_promotion ? t("victory.apex", { tier: nr.tier }) : v.is_tier_promotion ? t("victory.tier", { tier: nr.tier }) : t("victory.promotion", { rank: nr.display_name })}</div>` : html`<div class="victory-rank">${nr.display_name}</div>`}
       ${nr.marks_total ? raw(marks(nr.marks, nr.marks_total, { large: true, pop: final ? -1 : popIndex })) : ""}
       <div class="victory-lp" id="victory-lp">${final ? `+${v.lp_earned}` : "+0"} <span style="font-size:24px">LP</span></div>
+      ${v.lp_earned > 0 ? html`<p class="victory-embers">${ic("ember", "sm")}${t("rewards.victory_embers", { n: v.lp_earned * (store.rules?.shop?.embers_per_point || 1) })}</p>` : ""}
       ${why ? html`<p class="victory-note">${why}</p>` : ""}
       ${lines.length ? html`<div class="victory-lines">${lines.map(([label, pts], i) => html`<div style="animation-delay:${final ? 0 : 0.9 + i * 0.18}s"><span>${label}</span><b>+${pts}</b></div>`)}</div>` : ""}
       ${weekly && weekly.goal ? html`<p class="victory-note">${weekly.met ? t("victory.weekly_met", { wins: weekly.wins, goal: weekly.goal }) : t("victory.weekly", { wins: weekly.wins, goal: weekly.goal })}${v.daily_streak_after > v.daily_streak_before ? ` · ${t("victory.streak", { n: v.daily_streak_after })}` : ""}</p>` : ""}
@@ -633,11 +634,82 @@ function renderLog() {
 }
 
 function renderMore() {
-  const links = [["schedule", "calendar"], ["season", "season"], ["codex", "codex"], ["settings", "settings"]];
+  const links = [["schedule", "calendar"], ["season", "season"], ["rewards", "ember"], ["codex", "codex"], ["settings", "settings"]];
   return html`<div class="scrim sheet-scrim" data-action="scrim-close"><nav class="sheet" aria-label="${t("nav.more")}">
     ${links.map(([key, ico]) => html`<a href="#/${key}" data-action="close-overlay">${ic(ico)}<span>${t(`nav.${key}`)}</span></a>`)}
     <button data-action="open-capture">${ic("plus")}<span>${t("nav.capture")}</span></button>
   </nav></div>`;
+}
+
+// ── Rewards: edit a wish, and the claim moment (Revision 5, E1) ──────────
+const fmtN = (n) => Number(n || 0).toLocaleString("en-US");
+
+function renderWishForm(o) {
+  const w = o.wish;
+  const shop = store.rules?.shop || {};
+  const body = html`<form data-submit="wish-edit" autocomplete="off">
+    <div class="field"><label for="we-n">${t("rewards.name")}</label><input id="we-n" class="input" name="name" maxlength="${shop.name_max || 80}" value="${w.name}" required autofocus></div>
+    <div class="field" style="margin-top:14px"><label for="we-p">${t("rewards.price")}</label>
+      <div class="price-input">${ic("ember", "sm")}<input id="we-p" class="input num" name="price" type="number" min="${shop.price_min || 1}" max="${shop.price_max || 100000}" value="${w.price}" required></div></div>
+    <div class="field" style="margin-top:14px"><label for="we-o">${t("rewards.note")}</label><input id="we-o" class="input" name="note" maxlength="${shop.note_max || 200}" value="${w.note || ""}"></div>
+    <div class="modal-foot"><button type="button" class="btn" data-action="close-overlay">${t("common.cancel")}</button><button type="submit" class="btn btn-gold">${t("rewards.save")}</button></div>
+  </form>`;
+  return modal(t("rewards.edit_title"), body);
+}
+
+// Sparks that rise behind the claimed reward. Fixed per index, so a re-render does not jump.
+function sparks(n) {
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    const x = (i * 37) % 100, d = ((i * 53) % 23) / 10, s = 3 + ((i * 7) % 5), drift = ((i * 29) % 60) - 30;
+    out += `<i style="--x:${x}%;--d:${d}s;--s:${s}px;--drift:${drift}px"></i>`;
+  }
+  return `<div class="sparks" aria-hidden="true">${out}</div>`;
+}
+
+function renderClaim(o) {
+  const w = o.wish;
+  if (o.stage === "won") {
+    const left = o.after;
+    return html`<div class="claim-won" role="dialog" aria-modal="true" aria-label="${t("rewards.won_title")}: ${w.name}">
+      ${raw(sparks(30))}
+      <div class="claim-card">
+        <div class="claim-seal" aria-hidden="true"><span class="seal-ring"></span>${ic("ember", "lg")}</div>
+        <div class="claim-stamp">${t("rewards.won_title")}</div>
+        <h2 class="claim-name">${w.name}</h2>
+        <div class="claim-price num">−${fmtN(w.price)} ${t("rewards.embers")}</div>
+        <p class="claim-line">${w.hours ? t("rewards.won_line", { h: w.hours }) : t("rewards.won_line_no_hours")}</p>
+        <p class="claim-left"><span class="num" id="claim-left">${fmtN(o.final ? left : o.before)}</span>${t("rewards.won_left", { n: "" })}</p>
+        <button class="btn btn-gold" data-action="close-overlay" autofocus>${t("rewards.won_continue")}</button>
+        ${o.actionId ? html`<button class="btn btn-ghost sm claim-undo" data-action="undo-claim">${ic("undo", "sm")}${t("common.undo")}</button>` : ""}
+      </div>
+    </div>`;
+  }
+  const bal = store.ui.shop?.embers.balance ?? store.state.embers?.balance ?? 0;
+  return html`<div class="scrim" data-action="scrim-close"><div class="modal claim-ask" role="dialog" aria-modal="true" aria-label="${t("rewards.confirm_title")}">
+    <div class="frame"><div class="frame-in">
+      <div class="claim-ask-seal" aria-hidden="true">${ic("ember", "lg")}</div>
+      <h2 class="modal-title" style="text-align:center">${t("rewards.confirm_title")}</h2>
+      <p class="claim-ask-name">${w.name}</p>
+      <p class="muted" style="text-align:center">${t("rewards.confirm_body", { name: w.name, price: fmtN(w.price), left: fmtN(bal - w.price) })}</p>
+      <div class="modal-foot" style="justify-content:center"><button class="btn" data-action="close-overlay">${t("rewards.confirm_no")}</button>
+        <button class="btn btn-gold" data-action="wish-claim-confirm" autofocus>${ic("ember", "sm")}${t("rewards.confirm_yes")}</button></div>
+    </div></div></div></div>`;
+}
+
+function mountClaim(o) {
+  if (o.stage !== "won" || o.final || o._counting) return;
+  o._counting = true;
+  const el = $("#claim-left");
+  if (!el || reduceMotion()) { o.final = true; if (el) el.textContent = fmtN(o.after); return; }
+  const from = o.before, to = o.after, start = performance.now() + 900, dur = 1100;
+  const step = (now) => {
+    const k = Math.min(1, Math.max(0, (now - start) / dur));
+    const eased = 1 - Math.pow(1 - k, 3);
+    if (document.contains(el)) el.textContent = fmtN(Math.round(from + (to - from) * eased));
+    if (k < 1 && document.contains(el)) requestAnimationFrame(step); else o.final = true;
+  };
+  requestAnimationFrame(step);
 }
 
 // ── Campaign: chapter reader, Legend page, season reveal (Revision 4, V2) ──
@@ -742,6 +814,7 @@ function mountReveal(o) {
 
 const RENDER = {
   chapter: renderChapter, legend: renderLegend, reveal: renderReveal,
+  "wish-form": renderWishForm, claim: renderClaim,
   more: renderMore,
   log: renderLog,
   start: renderStart, arena: renderArena, outcome: renderOutcome, victory: renderVictory, recall: renderRecall,
@@ -755,4 +828,4 @@ function mountCheckup(o) {
   const first = $("#overlay-root .modal input:not([type=hidden]), #overlay-root .modal select") || $("#overlay-root .modal-foot .btn-gold");
   if (first) first.focus({ preventScroll: true });
 }
-const MOUNT = { victory: mountVictory, capture: mountCapture, checkup: mountCheckup, chapter: mountChapter, reveal: mountReveal };
+const MOUNT = { victory: mountVictory, capture: mountCapture, checkup: mountCheckup, chapter: mountChapter, reveal: mountReveal, claim: mountClaim };

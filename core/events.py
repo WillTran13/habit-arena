@@ -412,6 +412,26 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
         VALUES (?, 'shutdown_note', ?, 0, ?, ?)
         """, (f"care_shutdown_{ev_id}", int(rules["care_points"].get("shutdown_note", 5)), device, ts))
 
+    elif ev_type == "wish_added":
+        conn.execute("""INSERT OR REPLACE INTO wishes (id, name, price, note, created_at) VALUES (?, ?, ?, ?, ?)""",
+                     (data.get("id", ev_id), data.get("name", ""), _int(data.get("price"), 1), data.get("note", ""), ts))
+
+    elif ev_type == "wish_updated":
+        wid = data.get("id")
+        sets = [(k, data[k]) for k in ("name", "price", "note") if k in data]
+        if wid and sets:
+            conn.execute(f"UPDATE wishes SET {', '.join(k + ' = ?' for k, _ in sets)} WHERE id = ? AND claimed_at IS NULL",
+                         [v for _, v in sets] + [wid])
+
+    elif ev_type == "wish_removed":
+        if data.get("id"):
+            conn.execute("UPDATE wishes SET removed = 1 WHERE id = ?", (data["id"],))
+
+    elif ev_type == "wish_claimed":
+        if data.get("id"):
+            conn.execute("UPDATE wishes SET claimed_at = ?, claimed_price = ? WHERE id = ? AND claimed_at IS NULL",
+                         (ts, _int(data.get("price"), 0), data["id"]))
+
     elif ev_type == "deadline_created":
         conn.execute("""
         INSERT OR REPLACE INTO deadlines (

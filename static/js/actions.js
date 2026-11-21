@@ -5,6 +5,7 @@ import { activeChampions, champById, actionLabel } from "./components.js";
 import { openOverlay, closeOverlay, updateOverlay, currentOverlay, renderOverlay, finishVictory, storyStep } from "./overlays.js";
 import { loadSchedule, previewSchedule, setDraftDay, draftList } from "./views/schedule.js";
 import { revealPages } from "./campaign.js";
+import { findWish } from "./views/rewards.js";
 
 const MIN = () => store.rules?.match?.min_win_minutes || 10;
 
@@ -328,6 +329,41 @@ export const actions = {
     const data = await get(`/api/year/wrapped?year=${encodeURIComponent(year)}`);
     openOverlay({ type: "story", kind: "year", title: t("season.play_wrapped", { year }), cards: data.cards || [], index: 0, returnFocus: el });
   },
+  // ── Rewards (Revision 5, E1) ──────────────────────────────────────────
+  "wish-edit": (el) => {
+    const w = findWish(el.dataset.id);
+    if (w) openOverlay({ type: "wish-form", wish: w, returnFocus: el });
+  },
+  "wish-remove": async (el) => {
+    const w = findWish(el.dataset.id);
+    if (!w) return;
+    const res = await post("/api/shop/wish/remove", { id: w.id });
+    store.ui.shop = res.shop;
+    hooks.rerender();
+    toast(t("rewards.removed_toast", { name: w.name }));
+  },
+  "wish-claim": (el) => {
+    const w = findWish(el.dataset.id);
+    if (w?.can_claim) openOverlay({ type: "claim", stage: "confirm", wish: w, returnFocus: el });
+  },
+  "undo-claim": async () => {
+    const o = currentOverlay();
+    const id = o && o.actionId;
+    closeOverlay();
+    if (id) await undoAction(id);
+  },
+  "wish-claim-confirm": async () => {
+    const o = currentOverlay();
+    if (o?.type !== "claim" || o.busy) return;
+    o.busy = true;
+    try {
+      const res = await post("/api/shop/claim", { id: o.wish.id });
+      store.ui.shop = res.shop;
+      chime("win");
+      updateOverlay({ stage: "won", before: res.balance_before, after: res.shop.embers.balance, final: false, actionId: res.action?.id });
+      hooks.rerender();
+    } finally { o.busy = false; }
+  },
   // ── Campaign (Revision 4, V2) ─────────────────────────────────────────
   "open-chapter": async (el) => {
     if (!store.ui.campaign) store.ui.campaign = await get("/api/campaign");
@@ -516,6 +552,22 @@ function collectCheckup() {
 const clean = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined && !(typeof v === "number" && Number.isNaN(v))));
 
 export const submits = {
+  wish: async (form, data) => {
+    const res = await post("/api/shop/wish", { name: data.name || "", price: Number(data.price), note: data.note || "" });
+    store.ui.shop = res.shop;
+    // The view was drawn again with the typed values; empty the live form before the next draw.
+    document.querySelectorAll('form[data-submit="wish"] input').forEach((i) => { i.value = ""; });
+    hooks.rerender();
+    toast(t("rewards.added_toast", { name: res.wish.name }));
+    document.getElementById("wa-n")?.focus();
+  },
+  "wish-edit": async (form, data) => {
+    const o = currentOverlay();
+    const res = await post("/api/shop/wish/update", { id: o.wish.id, name: data.name || "", price: Number(data.price), note: data.note || "" });
+    store.ui.shop = res.shop;
+    closeOverlay();
+    hooks.rerender();
+  },
   outcome: async (form, data) => {
     const o = currentOverlay();
     const res = await post("/api/matches/finish", {

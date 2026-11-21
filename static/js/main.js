@@ -6,6 +6,7 @@ import { renderChampions, renderProfile, loadProfile } from "./views/champions.j
 import { renderDeadlines } from "./views/deadlines.js";
 import { renderStats, loadStats } from "./views/stats.js";
 import { renderSeason, loadSeason } from "./views/season.js";
+import { renderRewards, loadRewards } from "./views/rewards.js";
 import { renderCodex, loadCodex } from "./views/codex.js";
 import { renderSettings, loadSettings } from "./views/settings.js";
 import { renderSchedule, loadSchedule } from "./views/schedule.js";
@@ -24,12 +25,13 @@ const ROUTES = {
   schedule: { render: renderSchedule, load: loadSchedule, nav: "schedule" },
   stats: { render: renderStats, load: loadStats, nav: "stats" },
   season: { render: renderSeason, load: loadSeason, nav: "season" },
+  rewards: { render: renderRewards, load: loadRewards, nav: "rewards" },
   codex: { render: renderCodex, load: loadCodex, nav: "codex" },
   settings: { render: renderSettings, load: loadSettings, nav: "settings" },
 };
 const NAV = [
   ["today", "today"], ["champions", "champions"], ["deadlines", "deadlines"], ["schedule", "calendar"], ["stats", "stats"],
-  ["season", "season"], ["codex", "codex"], ["settings", "settings"],
+  ["season", "season"], ["rewards", "ember"], ["codex", "codex"], ["settings", "settings"],
 ];
 
 function parseHash() {
@@ -72,9 +74,10 @@ function renderRail() {
   $("#rail-foot").innerHTML = `
     ${m && !overlayOpen("arena") ? `<button class="match-pill" data-action="open-arena">${icon("timer")}<span><span class="t" id="pill-time">${clock(left)}</span><span class="n" style="display:block">${esc(m.champion_name)}</span></span></button>` : ""}
     ${seasonChip(s)}
+    ${s.embers ? `<a class="level-row ember-row" href="#/rewards" data-tip="${esc(t("rewards.embers_help"))}"><span>${icon("ember", "sm")}${esc(t("rewards.embers"))}</span><strong class="num">${Number(s.embers.balance).toLocaleString("en-US")}</strong></a>` : ""}
     <div class="level-row" data-tip="${esc(t("board.level_help", { points: s.account_points }))}"><span>${esc(t("board.level", { n: "" }).trim())}</span><strong class="num">${s.account_level}</strong></div>`;
   const tabs = [["today", "today"], ["champions", "champions"], ["deadlines", "deadlines"], ["stats", "stats"]];
-  const moreOn = ["schedule", "season", "codex", "settings"].includes(current);
+  const moreOn = ["schedule", "season", "rewards", "codex", "settings"].includes(current);
   $("#tabbar").innerHTML = tabs.map(([key, ico]) => `<a href="#/${key}" ${current === key ? 'aria-current="page"' : ""}>${icon(ico)}<span>${esc(t(`nav.${key}`))}</span></a>`).join("")
     + `<button data-action="open-more" ${moreOn ? 'aria-current="page"' : ""}>${icon("menu")}<span>${esc(t("nav.more"))}</span></button>`;
 }

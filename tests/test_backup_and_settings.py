@@ -40,9 +40,9 @@ class TestBackupAndCodex(unittest.TestCase):
         Verify Section 4h has all 11 chapters with live values.
         """
         chapters = get_codex_chapters()
-        self.assertEqual(len(chapters), 11)
+        self.assertEqual(len(chapters), 12)  # 11 from 4h, plus Rewards (Revision 5)
         self.assertEqual(chapters[0]["title"], "Quick Start")
-        self.assertEqual(chapters[10]["title"], "Changelog")
+        self.assertEqual(chapters[-1]["title"], "Changelog")
 
     def test_backup_creation_and_12_rotation(self):
         """

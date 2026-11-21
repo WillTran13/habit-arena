@@ -72,6 +72,7 @@ const P = {
   palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 1.8-1 1.3-2-.6-1.2.2-2.5 1.5-2.5H17a3.5 3.5 0 0 0 3.5-3.5C20.5 7.3 16.7 3.5 12 3.5z"/><circle cx="8" cy="11" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/>',
   language: '<path d="M4 5h9M8.5 3v2c0 4-2 7-5 9M6 9c1 2.5 3 4.5 6 5.5M13 21l4-10 4 10M14.5 17.5h5"/>',
   heart: '<path d="M12 20s-7.5-4.5-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10c0 5.5-7.5 10-7.5 10z"/>',
+  ember: '<path d="M12 21c-3.6 0-6.5-2.6-6.5-6.2 0-3.4 2.4-5.4 3.6-8.3.5 1.8 1.6 3 2.9 3.6-.2-2.7.9-5.4 3.2-7.1-.4 2.9 3.3 5.6 3.3 11.2 0 4-2.9 6.8-6.5 6.8z"/><path d="M12 21c-1.7 0-3-1.2-3-3 0-2 1.9-3.1 2.4-5 1.3 1.1 3.6 2.6 3.6 5 0 1.8-1.3 3-3 3z"/>',
   mountain: '<path d="M3 19l6-10 4 6 2-3 6 7z"/><path d="M8 11l1.5 1.5L11 11"/>',
 };
 export const CHAMPION_ICONS = ["brain", "briefcase", "book", "code", "pen", "music", "globe", "flask", "dumbbell", "chart", "camera", "compass", "cpu", "palette", "language", "mountain"];

@@ -75,6 +75,13 @@ def best_rank_ever(conn: sqlite3.Connection, champion_id: str, current_lp: int, 
     return {"display_name": rp["display_name"], "tier": rp["crest_tier"], "lp": best_lp, "season_key": best_key}
 
 
+def _embers_brief(conn, rules) -> Dict[str, Any]:
+    """Rewards (Revision 5): the Ember balance and how many wishes you can claim now."""
+    from core.shop import wishlist
+    w = wishlist(conn, rules)
+    return {"balance": w["embers"]["balance"], "claimable": sum(1 for x in w["wishes"] if x["can_claim"])}
+
+
 def _campaign_brief(today):
     """The current season of Vael and any teaser, in a few fields (full data: /api/campaign)."""
     try:
@@ -469,6 +476,7 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         "busy_days_detail": [{"date": r["date"], "reason": r["reason"] or ""} for r in busy_rows],
         "today_is_busy": today in busy,
         "campaign": _campaign_brief(today),
+        "embers": _embers_brief(conn, rules),
         "season": {
             "key": skey,
             "number": season_number(today, rules),

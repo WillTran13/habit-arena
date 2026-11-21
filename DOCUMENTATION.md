@@ -2,12 +2,13 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 4 in progress (November 20, 2026): campaign written and sealed; game feel and season themes (V1); Season hub, teaser, and season opening (V2). C3 (season rules in play) next. 141/141 tests passing  
+> **Status:** Revision 5 in progress (November 20, 2026): Rewards with Embers and the Wishlist (E1); World projects (E2) next. Revision 4: campaign, game feel, Season hub done; C3 (season rules in play) must ship before January 1, 2027. 149 tests; a few older ones fail only in the afternoon (see R5.4)  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
 
 ## Table of Contents
+- [Revision 5: Rewards (Embers and the Wishlist)](#revision-5-rewards-embers-and-the-wishlist)
 - [Revision 4: The campaign (season content for 2027 to 2036)](#revision-4-the-campaign-season-content-for-2027-to-2036)
 - [Revision 3: Undo and the Day-by-Day Schedule](#revision-3-undo-and-the-day-by-day-schedule)
 0. [Revision 2: What Changed and Why](#0-revision-2-what-changed-and-why)
@@ -21,6 +22,40 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## Revision 5: Rewards (Embers and the Wishlist)
+
+**In one sentence:** every point you earn also gives Embers, and you spend Embers on real things you buy; LP and rank never go down (SPEC 4s).
+
+| Chunk | What | Status |
+| :-- | :-- | :-- |
+| E1 | Embers, the Wishlist, Claim with a claim moment, Undo, Codex chapter | Done |
+| E2 | World projects: spend Embers to build things in Vael's regions | Next |
+
+### R5.1 How it works
+
+- **Embers earned** = all `lp_ledger` points except `season_carry`, times `shop.embers_per_point` (1). **Spent** = the prices of claimed rewards. **Balance** = earned − spent. Past points count, so the first balance is the lifetime total.
+- **Hours estimate:** lifetime Embers ÷ lifetime match hours gives Embers per hour; each reward shows its price in hours.
+- **Events:** `wish_added`, `wish_updated`, `wish_removed`, `wish_claimed` (with the price at claim time). Table `wishes`. Undoable action kinds: `wish_added`, `wish_edited`, `wish_removed`, `wish_claimed`.
+- **Claim rules:** only an open reward, only with enough Embers (`not_enough_embers`), only once (`wish_not_found` after). A claimed reward cannot be edited or removed; Undo opens it again and gives the Embers back.
+
+### R5.2 Screens
+
+- **Rewards page** (`#/rewards`, nav item with a flame icon): Ember balance with earned, spent, and Embers per hour; the list (cheapest first, progress bar, "Ready to claim" or "N more Embers", hours); the add form; the Claimed shelf (date and hours of work).
+- **Claim:** a confirm card ("Did you buy it?"), then the claim moment: the seal stamps in, a "Claimed" stamp lands, sparks rise, the reward name, the price, "You earned this with about N hours of focused work," and the balance counts down. Undo button there too. Reduced motion shows the end state.
+- **Rail:** Embers balance above Account level (links to Rewards). **Victory:** "+N Embers" under the LP.
+
+### R5.3 Files and API
+
+- `core/shop.py` (`embers`, `wishlist`, `clean_wish`), `core/events.py`, `core/database.py` (`wishes`), `core/queries.py` (`embers` in the state: balance and how many rewards you can claim), `core/codex.py` (values for the new chapter).
+- `GET /api/shop`; `POST /api/shop/wish`, `/api/shop/wish/update`, `/api/shop/wish/remove`, `/api/shop/claim`.
+- `config/rules.json` → `shop`; `locales/en.json` → `rewards`, `nav.rewards`, undo labels, Codex chapter "Rewards and Embers".
+- `static/js/views/rewards.js`, `static/js/overlays.js` (`wish-form`, `claim`), `static/js/actions.js`, `static/js/main.js`, `static/js/icons.js` (`ember`), `static/app.css` section 20.
+- Tests: `tests/test_shop.py`, `tests/test_api_flow.py` → `TestRewardsOverHttp`.
+
+### R5.4 Known test issue (not from this change)
+
+Five older tests (`test_full_click_path`, `test_rebuild_from_single_device`, `test_full_stage10_cross_device_sync_lifecycle`, `test_stage7_full_lifecycle`, `test_undo_finished_match_removes_the_whole_match`) finish a match "now" in UTC. Between 22:30 and 04:00 UTC (2:30 pm to 8 pm in California) the sleep-window guard gives that match 0 LP, and the tests fail. They pass at other hours. Fix planned: give tests a fixed clock.
 
 ## Revision 4: The campaign (season content for 2027 to 2036)
 
