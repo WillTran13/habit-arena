@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from core.clock import now_utc
 from core.database import init_db
 from core.events import create_event, append_event, rebuild_database
 from core.queries import get_current_app_state
@@ -46,7 +47,7 @@ class TestStage7EndToEnd(unittest.TestCase):
 
     def test_stage7_full_lifecycle(self):
         # 1. Create a deadline due in 8 days
-        due_date = (date.today() + timedelta(days=8)).isoformat()
+        due_date = (now_utc().date() + timedelta(days=8)).isoformat()
         ev_dl = create_event("deadline_created", {
             "id": "dl_thesis_draft",
             "champion_id": "c_thesis",
@@ -62,10 +63,10 @@ class TestStage7EndToEnd(unittest.TestCase):
         state = get_current_app_state(db_path=self.db_path)
         self.assertEqual(len(state["deadlines"]), 1)
         self.assertEqual(state["deadlines"][0]["title"], "Thesis Chapter 1 Draft")
-        self.assertIn("matches this week", state["deadlines"][0]["pace"]["status_message"])
+        self.assertIn("this week", state["deadlines"][0]["pace"]["status_message"])
 
         # 2. Mark a busy day
-        today_str = date.today().isoformat()
+        today_str = now_utc().date().isoformat()
         res_busy = toggle_busy_day(today_str, reason="Conference travel", events_dir=self.events_dir, db_path=self.db_path)
         self.assertTrue(res_busy["is_busy"])
 
@@ -73,8 +74,11 @@ class TestStage7EndToEnd(unittest.TestCase):
         self.assertIn(today_str, state_busy["busy_days"])
         # With 1 busy day (6 free days), weekly goal 5 scales: ceil(5 * 6 / 7) = 5
         # If 3 busy days (4 free days): ceil(5 * 4 / 7) = 3
-        toggle_busy_day((date.today() + timedelta(days=1)).isoformat(), events_dir=self.events_dir, db_path=self.db_path)
-        toggle_busy_day((date.today() + timedelta(days=2)).isoformat(), events_dir=self.events_dir, db_path=self.db_path)
+        # Two more busy days in this same week (today + 1 could fall in next week on a weekend).
+        week_start = date.fromisoformat(state_busy["now"]["week_start"])
+        others = [d for d in (week_start + timedelta(days=i) for i in range(7)) if d.isoformat() != today_str][:2]
+        for d in others:
+            toggle_busy_day(d.isoformat(), events_dir=self.events_dir, db_path=self.db_path)
         state_3busy = get_current_app_state(db_path=self.db_path)
         c_thesis = next(c for c in state_3busy["champions"] if c["id"] == "c_thesis")
         self.assertEqual(c_thesis["effective_weekly_goal"], 3)

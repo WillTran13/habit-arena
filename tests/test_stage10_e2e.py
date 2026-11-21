@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
+from core.clock import now_utc
 from core.events import create_event, append_event, rebuild_database
 from core.database import init_db
 from core.queries import get_current_app_state
@@ -60,7 +61,7 @@ class TestStage10EndToEnd(unittest.TestCase):
 
     def test_full_stage10_cross_device_sync_lifecycle(self):
         # Step 1: Mac logs a match
-        now = datetime.now(timezone.utc)
+        now = now_utc()
         m_start = (now - timedelta(minutes=25)).isoformat()
         m_end = now.isoformat()
 

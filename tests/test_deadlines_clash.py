@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from core.clock import now_utc
 from core.database import init_db
 from core.events import create_event, append_event, rebuild_database
 from core.deadlines import (
@@ -113,7 +114,7 @@ class TestDeadlinesAndClash(unittest.TestCase):
             "id": "dl_assignment3",
             "champion_id": "c_cs7643",
             "title": "CS 7643 Assignment 3",
-            "due_date": (date.today() + timedelta(days=10)).isoformat(),
+            "due_date": (now_utc().date() + timedelta(days=10)).isoformat(),
             "estimate_matches": 8,
             "next_action": "Open PyTorch notebook"
         }, device="mac")

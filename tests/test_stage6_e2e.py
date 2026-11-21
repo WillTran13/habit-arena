@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from core.clock import now_utc
 from core.database import init_db
 from core.events import create_event, append_event, rebuild_database
 from core.queries import get_current_app_state
@@ -43,7 +44,7 @@ class TestStage6EndToEnd(unittest.TestCase):
         shutil.rmtree(self.test_dir)
 
     def test_stats_and_checkup_end_to_end(self):
-        now = datetime.now(timezone.utc)
+        now = now_utc()
         w_start = to_logical_week_start(now)
 
         # Log 2 shipped matches and 1 stuck match

@@ -1,0 +1,2 @@
+{"event_id": "two-devices-0003", "device": "iphone", "event_type": "match_finished", "timestamp": "2026-11-17T17:30:00+00:00", "data": {"id": "m3", "champion_id": "c1", "start_time": "2026-11-17T17:00:00+00:00", "end_time": "2026-11-17T17:30:00+00:00", "duration_minutes": 30, "planned_minutes": 30, "outcome": "shipped"}}
+{"event_id": "two-devices-0004", "device": "iphone", "event_type": "care_action_logged", "timestamp": "2026-11-17T04:00:00+00:00", "data": {"id": "ip-care1", "action_type": "workout_or_run"}}

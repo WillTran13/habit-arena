@@ -25,6 +25,14 @@ python3 menubar.py   # terminal quick launcher (start ./run.sh first)
 
 ---
 
+## Your data
+
+Your history is the event log (`events/*.jsonl`); everything else is rebuilt from it. Where it lives, how it reaches the iPhone, and how it is backed up: **docs/DATA_AND_BACKUP.md**. See where your data is now:
+
+```bash
+python3 tools/storage.py status
+```
+
 ## Highlights
 
 - **Anti-Discouragement Core:** No LP loss, weekly streak primacy (the current week never breaks a streak), 3 automatic shields, neutral copy without guilt words.

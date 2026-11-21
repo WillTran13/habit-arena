@@ -8,6 +8,8 @@ from pathlib import Path
 from datetime import datetime
 from typing import Optional
 
+from core.clock import now_local
+
 VALID_SECTIONS = ["data", "school", "social", "life"]
 
 
@@ -31,7 +33,7 @@ def append_to_banked_md(
     target.parent.mkdir(parents=True, exist_ok=True)
 
     if timestamp_str is None:
-        timestamp_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+        timestamp_str = now_local().strftime("%Y-%m-%d %H:%M")
 
     entry_line = f"- {timestamp_str} {line.strip()}"
 

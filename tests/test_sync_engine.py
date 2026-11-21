@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
+from core.clock import now_utc
 from core.events import create_event, append_event, rebuild_database
 from core.database import init_db
 from core.sync import (
@@ -59,7 +60,7 @@ class TestSyncEngine(unittest.TestCase):
         Section 4n: Test events created on two devices while offline,
         then merged. No event must count twice, and state must be identical.
         """
-        now = datetime.now(timezone.utc)
+        now = now_utc()
         m_start = (now - timedelta(minutes=25)).isoformat()
         m_end = now.isoformat()
 

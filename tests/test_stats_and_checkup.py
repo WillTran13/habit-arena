@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from core.clock import now_utc
 from core.database import init_db
 from core.events import create_event, append_event, rebuild_database
 from core.stats import (
@@ -161,7 +162,7 @@ class TestStatsAndCheckup(unittest.TestCase):
         2. Updates champion goals
         3. Pins commit card
         """
-        cur_week = to_logical_week_start(datetime.now(timezone.utc)).isoformat()
+        cur_week = to_logical_week_start(now_utc()).isoformat()
         res = submit_checkup(
             {
                 "week_start": cur_week,

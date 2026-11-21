@@ -653,6 +653,16 @@ Goal: work should feel like it buys something real. LP is never spent, so a purc
 4. **World projects (shelf 2, chunk E2):** each region the campaign has shown has a small, a medium, and a large project. Give Embers a little at a time; when the funds reach the price, the project is built, a short moment plays, and it stays on the World tab for good.
 5. No real money, no random rewards, no buying LP, rank, or shields.
 
+## 4t. Where data lives and how it survives (added November 20, 2026, Revision 6)
+
+Goal: the history outlives any one computer, tool, or service. Full plan: docs/DATA_AND_BACKUP.md.
+
+1. The event log is the only thing that cannot be rebuilt. Its primary copy lives on each device (Mac: `~/Library/Application Support/HabitArena/events`). The database stays local and is never synced.
+2. iCloud Drive (`HabitArena/`) carries each device's own event file to the other devices. One writer per file.
+3. Backups keep history: weekly snapshots in iCloud Drive, a daily copy of the event files in a private Git repo, and Time Machine if available. A restore is tested at least once.
+4. The code lives in Git with a private GitHub remote, outside any synced folder.
+5. Engine contract: every app that scores Habit Arena reads the same config/rules.json and passes the cases in contract/.
+
 ## 5. Screens
 
 1. **Home:** the pinned Checkup card, the Today list (section 4d), the Balance meter (section 4i), and Champion cards. Each card shows the rank crest, marks, mastery level, and weekly streak flame, with a Play button.

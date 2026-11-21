@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from core.clock import now_utc
 from core.database import init_db
 from core.events import append_event, create_event, rebuild_database, user_action
 from core.undo import UndoError, redo_action, today_actions, undo_action
@@ -26,7 +27,7 @@ class UndoCase(unittest.TestCase):
         Path(self.events).mkdir()
         self.db = str(Path(self.dir) / "u.db")
         self.add("champion_created", {"id": "c1", "name": "Deep Learning", "weekly_goal": 3},
-                 at=datetime.now(timezone.utc) - timedelta(days=30))
+                 at=now_utc() - timedelta(days=30))
 
     def tearDown(self):
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -60,7 +61,7 @@ class UndoCase(unittest.TestCase):
         return n
 
     def finished_match(self, mid="m1", minutes=25):
-        start = datetime.now(timezone.utc) - timedelta(minutes=minutes + 1)
+        start = now_utc() - timedelta(minutes=minutes + 1)
         a_start = self.act("match_start", [("match_started", {"id": mid, "champion_id": "c1",
                                                                "start_time": start.isoformat(),
                                                                "planned_duration_minutes": 25})])
@@ -126,7 +127,7 @@ class TestUndoEngine(UndoCase):
         self.assertEqual(self.cp_today(), 0)
 
     def test_only_today_can_be_undone(self):
-        old = datetime.now(timezone.utc) - timedelta(days=2)
+        old = now_utc() - timedelta(days=2)
         with user_action("care", events_dir=self.events, type="workout_or_run") as ctx:
             self.add("care_action_logged", {"action_type": "workout_or_run"}, at=old)
         self.rebuild()
@@ -165,7 +166,7 @@ class TestTodaysLog(UndoCase):
     """U3: today's log lists actions newest first, with names, from every device."""
 
     def test_phone_match_shows_the_champion_name_and_undo_removes_it(self):
-        start = datetime.now(timezone.utc) - timedelta(minutes=30)
+        start = now_utc() - timedelta(minutes=30)
         self.add("match_started", {"id": "m_phone", "champion_id": "c1", "start_time": start.isoformat(),
                                    "planned_duration_minutes": 25}, device="iphone")
         fin = self.add("match_finished", {"start_id": "m_phone", "champion_id": "c1",

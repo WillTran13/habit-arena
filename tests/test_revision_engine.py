@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from core.clock import now_utc
 from core.database import init_db
 from core.deadlines import calculate_deadline_pace, get_deadlines_summary
 from core.events import append_event, create_event, rebuild_database
@@ -242,7 +243,7 @@ class TestPaceAndCapture(unittest.TestCase):
                                        "end_time": f"2026-01-0{i + 2}T16:25:00+00:00", "duration_minutes": 25,
                                        "outcome": "progress"})
             add("deadline_created", {"id": "dl", "champion_id": "c1", "title": "A3",
-                                     "due_date": (date.today() + timedelta(days=20)).isoformat(), "estimate_matches": 6})
+                                     "due_date": (now_utc().date() + timedelta(days=20)).isoformat(), "estimate_matches": 6})
             rebuild_database(events_dir=events, db_path=db)
             dl = get_deadlines_summary(db_path=db)[0]
             self.assertEqual(dl["matches_done"], 0)
@@ -302,7 +303,7 @@ class TestDeadlineMatchCounting(unittest.TestCase):
                                     "outcome": "progress", "deadline_id": deadline_id}, at + timedelta(minutes=25))
 
     def test_free_wins_count_once_and_only_after_creation(self):
-        today = to_logical_day(datetime.now(timezone.utc))
+        today = to_logical_day(now_utc())
         day = datetime(today.year, today.month, today.day, 5, 0, tzinfo=timezone.utc) - timedelta(days=2)
         self.add("champion_created", {"id": "c1", "name": "DL", "weekly_goal": 4}, day - timedelta(days=5))
         self.win("m_before", day + timedelta(hours=1))                         # before both deadlines

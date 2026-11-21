@@ -2,12 +2,13 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 5 (November 20, 2026): Rewards with Embers, the Wishlist (E1), and World projects (E2). Revision 4: campaign, game feel, Season hub done; C3 (season rules in play) must ship before January 1, 2027. 149 tests; a few older ones fail only in the afternoon (see R5.6)  
+> **Status:** Revision 6 in progress (November 20, 2026): a permanent home for the data and code. D1 (foundations) done; D2 (the move) next. Revision 5 (Rewards) done. C3 must ship before January 1, 2027. 162/162 tests passing at any hour  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
 
 ## Table of Contents
+- [Revision 6: A permanent home (data, backup, engine contract)](#revision-6-a-permanent-home-data-backup-engine-contract)
 - [Revision 5: Rewards (Embers and the Wishlist)](#revision-5-rewards-embers-and-the-wishlist)
 - [Revision 4: The campaign (season content for 2027 to 2036)](#revision-4-the-campaign-season-content-for-2027-to-2036)
 - [Revision 3: Undo and the Day-by-Day Schedule](#revision-3-undo-and-the-day-by-day-schedule)
@@ -22,6 +23,25 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## Revision 6: A permanent home (data, backup, engine contract)
+
+**In one sentence:** the event log moves out of the code folder to Apple's app-data folder, iCloud Drive carries it between devices, dated copies keep its history, the code goes to GitHub, and a set of contract cases keeps the coming phone app scoring exactly like the Mac. The full plan and the reasons are in **docs/DATA_AND_BACKUP.md**.
+
+| Build | What | Status |
+| :-- | :-- | :-- |
+| D1 | Folder settings (`storage.json`), the safe move tool, a fixed test clock, the engine contract | Done |
+| D2 | GitHub repo, code to `~/Developer/habit-arena`, data to `~/Library/Application Support/HabitArena` and iCloud Drive, Settings shows where data lives | Next (Will does three small steps) |
+| D3 | Daily history copy (`habit-arena-data` repo), weekly backups to iCloud, RECOVERY.md, a restore drill | Planned |
+| Then | Lite phone app (same rules.json, same contract cases) | Planned |
+
+### R6.1 D1: what changed
+
+- **Folders** (`core/paths.py`): each kind of file (`events`, `data`, `backups`, `cloud`) has its own location. Order: `HABIT_ARENA_HOME` (tests, demos), then `~/Library/Application Support/HabitArena/storage.json` (override with `HABIT_ARENA_STORAGE_FILE`), then the old place in the code folder. With no storage file, nothing changes. `core/sync.py` uses the `cloud` folder.
+- **The move** (`tools/storage.py`): `status` shows every folder, its files, and the totals. `move --dry-run` shows the plan. `move` copies the event files and backups, checks each copy byte for byte, writes `storage.json`, rebuilds from the new copy, and compares the totals before and after; if they differ it removes `storage.json` again. It never deletes anything, and it stops if a different file already sits at the target.
+- **Test clock** (`core/clock.py`, `tests/_sandbox.py`): `HABIT_ARENA_NOW` starts the clock at a fixed moment and lets it run forward. Tests start at 15:00 UTC today, so they no longer fail in the evening (the bedtime guard). Leftover direct calls to the system clock now go through `core/clock.py`. Two date-dependent tests were fixed (a busy-day test that crossed into next week on weekends, and a plural "match/matches" check). The suite passes on any day and at any hour.
+- **Engine contract** (`contract/`, `core/contract.py`, `tools/contract.py`, `tests/test_contract.py`): six sample event logs with the numbers the Python engine gives. The phone app must give the same numbers. See contract/README.md.
+- **Docs:** docs/DATA_AND_BACKUP.md (plan, reasons, sources, what to do when things go wrong), contract/README.md, SPEC.md section 4t.
 
 ## Revision 5: Rewards (Embers and the Wishlist)
 
@@ -69,9 +89,9 @@
 - **Project drawings** (`static/js/projectart.js`): 43 line drawings (lamp, forge, bell, bridge, lighthouse, and so on); each project names one (`art` in the world file; `content.py check` and a test keep the names in step). The frame shape tells the size: round (small), arched (medium), pointed arch (large). Not funded: a dashed plan on a faint grid. Funded part: warm light fills the drawing from the bottom, with a glowing edge line; after you give Embers, small gems fly from the button into the drawing and the light rises to the new level. Built: gold frame, gold drawing with a glow, the Ember at the frame's crown, and two twinkles. The built moment shows the drawing itself.
 - **Region colors:** each region's banner and cards use the colors of the season that took you there (`colors` and `mode` on each region in `/api/shop`), so every place looks like its season. Light seasons get darker amber lines so the drawing stays readable.
 
-### R5.6 Known test issue (not from this change)
+### R5.6 Known test issue: fixed in Revision 6
 
-Five older tests (`test_full_click_path`, `test_rebuild_from_single_device`, `test_full_stage10_cross_device_sync_lifecycle`, `test_stage7_full_lifecycle`, `test_undo_finished_match_removes_the_whole_match`) finish a match "now" in UTC. Between 22:30 and 04:00 UTC (2:30 pm to 8 pm in California) the sleep-window guard gives that match 0 LP, and the tests fail. They pass at other hours. Fix planned: give tests a fixed clock.
+Five older tests failed between 22:30 and 04:00 UTC because they finished a match "now" inside the bedtime window. Revision 6 (D1) gives tests a fixed clock; see R6.1.
 
 ## Revision 4: The campaign (season content for 2027 to 2036)
 

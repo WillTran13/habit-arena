@@ -1,0 +1,549 @@
+{
+  "today": {
+    "logical_day": "2026-11-20",
+    "week_start": "2026-11-16"
+  },
+  "season": {
+    "key": "2026-S3",
+    "week_number": 12
+  },
+  "account": {
+    "level": 57,
+    "points": 5670
+  },
+  "daily_streak": {
+    "current": 1,
+    "best": 18,
+    "total_wins": 56,
+    "shields_available": 1,
+    "shields_used": 7
+  },
+  "champions": [
+    {
+      "id": "c_dl",
+      "season_lp": 1440,
+      "carry_lp": 0,
+      "placements_left": 0,
+      "rank": {
+        "display_name": "Gold IV",
+        "tier": "Gold",
+        "division": "IV",
+        "marks": 2,
+        "marks_total": 4
+      },
+      "weekly": {
+        "wins": 3,
+        "goal": 5,
+        "met": false,
+        "frozen": false
+      },
+      "effective_weekly_goal": 5,
+      "weekly_streak": {
+        "current": 0,
+        "best": 2
+      },
+      "today_wins": 0,
+      "total_hours": 20.1,
+      "mastery_level": 3,
+      "today_cp": null
+    },
+    {
+      "id": "c_pm",
+      "season_lp": 780,
+      "carry_lp": 0,
+      "placements_left": 0,
+      "rank": {
+        "display_name": "Silver IV",
+        "tier": "Silver",
+        "division": "IV",
+        "marks": 2,
+        "marks_total": 4
+      },
+      "weekly": {
+        "wins": 1,
+        "goal": 3,
+        "met": false,
+        "frozen": false
+      },
+      "effective_weekly_goal": 3,
+      "weekly_streak": {
+        "current": 0,
+        "best": 1
+      },
+      "today_wins": 0,
+      "total_hours": 9.2,
+      "mastery_level": 2,
+      "today_cp": null
+    },
+    {
+      "id": "c_read",
+      "season_lp": 530,
+      "carry_lp": 0,
+      "placements_left": 0,
+      "rank": {
+        "display_name": "Bronze II",
+        "tier": "Bronze",
+        "division": "II",
+        "marks": 2,
+        "marks_total": 4
+      },
+      "weekly": {
+        "wins": 1,
+        "goal": 3,
+        "met": false,
+        "frozen": false
+      },
+      "effective_weekly_goal": 3,
+      "weekly_streak": {
+        "current": 0,
+        "best": 1
+      },
+      "today_wins": 0,
+      "total_hours": 8.3,
+      "mastery_level": 2,
+      "today_cp": null
+    },
+    {
+      "id": "c_site",
+      "season_lp": 810,
+      "carry_lp": 0,
+      "placements_left": 0,
+      "rank": {
+        "display_name": "Silver IV",
+        "tier": "Silver",
+        "division": "IV",
+        "marks": 3,
+        "marks_total": 4
+      },
+      "weekly": {
+        "wins": 2,
+        "goal": 4,
+        "met": false,
+        "frozen": false
+      },
+      "effective_weekly_goal": 4,
+      "weekly_streak": {
+        "current": 0,
+        "best": 2
+      },
+      "today_wins": 0,
+      "total_hours": 13.4,
+      "mastery_level": 2,
+      "today_cp": null
+    },
+    {
+      "id": "vitality",
+      "season_lp": 2110,
+      "carry_lp": 0,
+      "placements_left": 0,
+      "rank": {
+        "display_name": "Platinum IV",
+        "tier": "Platinum",
+        "division": "IV",
+        "marks": 2,
+        "marks_total": 4
+      },
+      "weekly": {
+        "wins": 12,
+        "goal": 1,
+        "met": true,
+        "frozen": false
+      },
+      "effective_weekly_goal": 1,
+      "weekly_streak": {
+        "current": 3,
+        "best": 6
+      },
+      "today_wins": 0,
+      "total_hours": 0.0,
+      "mastery_level": 0,
+      "today_cp": 0
+    }
+  ],
+  "ledger_by_source": {
+    "balanced_week": 40,
+    "care": 2110,
+    "match": 3180,
+    "node": 160,
+    "weekly_goal": 180
+  },
+  "match_lp": [
+    {
+      "id": "m_h1",
+      "lp": 50
+    },
+    {
+      "id": "m_h2",
+      "lp": 80
+    },
+    {
+      "id": "m_h3",
+      "lp": 50
+    },
+    {
+      "id": "m_h4",
+      "lp": 50
+    },
+    {
+      "id": "m_h5",
+      "lp": 80
+    },
+    {
+      "id": "m_h6",
+      "lp": 50
+    },
+    {
+      "id": "m_h7",
+      "lp": 50
+    },
+    {
+      "id": "m_h8",
+      "lp": 80
+    },
+    {
+      "id": "m_h9",
+      "lp": 30
+    },
+    {
+      "id": "m_h10",
+      "lp": 50
+    },
+    {
+      "id": "m_h11",
+      "lp": 50
+    },
+    {
+      "id": "m_h12",
+      "lp": 50
+    },
+    {
+      "id": "m_h13",
+      "lp": 40
+    },
+    {
+      "id": "m_h14",
+      "lp": 40
+    },
+    {
+      "id": "m_h15",
+      "lp": 20
+    },
+    {
+      "id": "m_h16",
+      "lp": 25
+    },
+    {
+      "id": "m_h17",
+      "lp": 50
+    },
+    {
+      "id": "m_h18",
+      "lp": 50
+    },
+    {
+      "id": "m_h19",
+      "lp": 20
+    },
+    {
+      "id": "m_h20",
+      "lp": 25
+    },
+    {
+      "id": "m_h21",
+      "lp": 40
+    },
+    {
+      "id": "m_h22",
+      "lp": 50
+    },
+    {
+      "id": "m_h23",
+      "lp": 25
+    },
+    {
+      "id": "m_h24",
+      "lp": 35
+    },
+    {
+      "id": "m_h25",
+      "lp": 50
+    },
+    {
+      "id": "m_h26",
+      "lp": 50
+    },
+    {
+      "id": "m_h27",
+      "lp": 80
+    },
+    {
+      "id": "m_h28",
+      "lp": 40
+    },
+    {
+      "id": "m_h29",
+      "lp": 40
+    },
+    {
+      "id": "m_h30",
+      "lp": 25
+    },
+    {
+      "id": "m_h31",
+      "lp": 30
+    },
+    {
+      "id": "m_h32",
+      "lp": 25
+    },
+    {
+      "id": "m_h33",
+      "lp": 15
+    },
+    {
+      "id": "m_h34",
+      "lp": 40
+    },
+    {
+      "id": "m_h35",
+      "lp": 25
+    },
+    {
+      "id": "m_h36",
+      "lp": 25
+    },
+    {
+      "id": "m_h37",
+      "lp": 50
+    },
+    {
+      "id": "m_h38",
+      "lp": 40
+    },
+    {
+      "id": "m_h39",
+      "lp": 25
+    },
+    {
+      "id": "m_h40",
+      "lp": 40
+    },
+    {
+      "id": "m_h41",
+      "lp": 25
+    },
+    {
+      "id": "m_h42",
+      "lp": 40
+    },
+    {
+      "id": "m_h43",
+      "lp": 15
+    },
+    {
+      "id": "m_h44",
+      "lp": 20
+    },
+    {
+      "id": "m_h45",
+      "lp": 15
+    },
+    {
+      "id": "m_h46",
+      "lp": 40
+    },
+    {
+      "id": "m_h47",
+      "lp": 40
+    },
+    {
+      "id": "m_h48",
+      "lp": 40
+    },
+    {
+      "id": "m_h49",
+      "lp": 40
+    },
+    {
+      "id": "m_h50",
+      "lp": 15
+    },
+    {
+      "id": "m_h51",
+      "lp": 25
+    },
+    {
+      "id": "m_h52",
+      "lp": 15
+    },
+    {
+      "id": "m_h53",
+      "lp": 25
+    },
+    {
+      "id": "m_h54",
+      "lp": 40
+    },
+    {
+      "id": "m_h55",
+      "lp": 25
+    },
+    {
+      "id": "m_h56",
+      "lp": 35
+    },
+    {
+      "id": "m_h57",
+      "lp": 25
+    },
+    {
+      "id": "m_h58",
+      "lp": 40
+    },
+    {
+      "id": "m_h59",
+      "lp": 0
+    },
+    {
+      "id": "m_h60",
+      "lp": 25
+    },
+    {
+      "id": "m_h61",
+      "lp": 40
+    },
+    {
+      "id": "m_h62",
+      "lp": 25
+    },
+    {
+      "id": "m_h63",
+      "lp": 25
+    },
+    {
+      "id": "m_h64",
+      "lp": 25
+    },
+    {
+      "id": "m_h65",
+      "lp": 25
+    },
+    {
+      "id": "m_h66",
+      "lp": 20
+    },
+    {
+      "id": "m_h67",
+      "lp": 40
+    },
+    {
+      "id": "m_h68",
+      "lp": 40
+    },
+    {
+      "id": "m_h69",
+      "lp": 40
+    },
+    {
+      "id": "m_h70",
+      "lp": 40
+    },
+    {
+      "id": "m_h71",
+      "lp": 25
+    },
+    {
+      "id": "m_h72",
+      "lp": 40
+    },
+    {
+      "id": "m_h73",
+      "lp": 25
+    },
+    {
+      "id": "m_h74",
+      "lp": 40
+    },
+    {
+      "id": "m_h75",
+      "lp": 20
+    },
+    {
+      "id": "m_h76",
+      "lp": 40
+    },
+    {
+      "id": "m_h77",
+      "lp": 15
+    },
+    {
+      "id": "m_h78",
+      "lp": 25
+    },
+    {
+      "id": "m_h79",
+      "lp": 25
+    },
+    {
+      "id": "m_h80",
+      "lp": 25
+    },
+    {
+      "id": "m_h81",
+      "lp": 15
+    },
+    {
+      "id": "m_h82",
+      "lp": 40
+    },
+    {
+      "id": "m_h83",
+      "lp": 40
+    },
+    {
+      "id": "m_h84",
+      "lp": 25
+    },
+    {
+      "id": "m_h85",
+      "lp": 25
+    },
+    {
+      "id": "m_h86",
+      "lp": 25
+    },
+    {
+      "id": "m_h87",
+      "lp": 40
+    },
+    {
+      "id": "m_h88",
+      "lp": 25
+    },
+    {
+      "id": "m_h89",
+      "lp": 25
+    },
+    {
+      "id": "m_h90",
+      "lp": 20
+    },
+    {
+      "id": "m_today0",
+      "lp": 40
+    },
+    {
+      "id": "m_today1",
+      "lp": 25
+    }
+  ],
+  "embers": {
+    "earned": 5670,
+    "spent": 0,
+    "balance": 5670
+  },
+  "wishes": {
+    "open": [],
+    "claimed": []
+  }
+}

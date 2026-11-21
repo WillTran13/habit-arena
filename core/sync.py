@@ -21,6 +21,7 @@ from core.database import init_db, get_db_path
 from core.events import rebuild_database, get_events_dir
 from core.queries import get_current_app_state
 from core.scoring import load_rules
+from core.clock import now_utc
 
 
 DEFAULT_ICLOUD_HABIT_ARENA = Path.home() / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "HabitArena"
@@ -37,11 +38,9 @@ def resolve_icloud_path(custom_path: Optional[str] = None, db_path: Optional[str
         p.mkdir(parents=True, exist_ok=True)
         return p
 
-    if paths.is_sandboxed():
-        # Tests and demos never touch the real iCloud Drive.
-        p = paths.data_home() / "icloud" / "HabitArena"
-        p.mkdir(parents=True, exist_ok=True)
-        return p
+    if paths.is_sandboxed() or paths.storage_config().get("cloud"):
+        # Tests and demos never touch the real iCloud Drive; a storage file names the folder.
+        return paths.cloud_dir()
 
     # Check database settings
     conn = init_db(db_path)
@@ -53,13 +52,10 @@ def resolve_icloud_path(custom_path: Optional[str] = None, db_path: Optional[str
         p.mkdir(parents=True, exist_ok=True)
         return p
 
-    # Try standard macOS iCloud Drive path
-    try:
-        if DEFAULT_ICLOUD_HABIT_ARENA.parent.exists():
-            DEFAULT_ICLOUD_HABIT_ARENA.mkdir(parents=True, exist_ok=True)
-            return DEFAULT_ICLOUD_HABIT_ARENA
-    except Exception:
-        pass
+    # The standard iCloud Drive folder, when iCloud Drive is on
+    p = paths.cloud_dir()
+    if p:
+        return p
 
     # Fallback to a local sync folder next to the data
     fallback = paths.data_home() / "events" / "sync"
@@ -73,7 +69,7 @@ def generate_summary_json(db_path: Optional[str] = None) -> Dict[str, Any]:
     and Lock Screen widgets (weekly streak flame, today's main quest, ranks & marks).
     """
     state = get_current_app_state(db_path=db_path)
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = now_utc().isoformat()
 
     # Find today's main quest
     main_quest = None
@@ -277,7 +273,7 @@ def sync_device_events(
     )
 
     # 5. Record sync timestamp
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = now_utc().isoformat()
     conn = init_db(db_path)
     with conn:
         conn.execute("""

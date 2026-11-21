@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from core.clock import now_utc
 from core.database import init_db
 from core.events import create_event, append_event, rebuild_database
 from core.queries import get_current_app_state
@@ -40,7 +41,7 @@ class TestStage5EndToEnd(unittest.TestCase):
 
     def test_vitality_state_and_overload_resolution(self):
         # 1. Simulate two heavy weeks (< 15% CP)
-        now = datetime.now(timezone.utc)
+        now = now_utc()
         cur_week = to_logical_week_start(now)
         w1 = cur_week - timedelta(days=7)
         w2 = cur_week - timedelta(days=14)

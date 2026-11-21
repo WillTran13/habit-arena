@@ -11,7 +11,7 @@ from typing import List, Set, Dict, Any, Optional, Iterable
 from dataclasses import dataclass
 
 from core.scoring import load_rules, rules_readonly
-from core.clock import to_local
+from core.clock import now_utc, to_local
 
 
 def to_logical_day(dt: datetime, tz_offset_hours: int = 0) -> date:
@@ -73,7 +73,7 @@ def compute_daily_streaks(
     total_wins = len(wins)
 
     if today_logical is None:
-        today_logical = wins[-1] if wins else date.today()
+        today_logical = wins[-1] if wins else to_logical_day(now_utc())
 
     if total_wins == 0:
         free = min(len([d for d in bonus if d <= today_logical]), max_shields)

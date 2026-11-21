@@ -1,0 +1,207 @@
+{
+  "today": {
+    "logical_day": "2027-01-06",
+    "week_start": "2027-01-04"
+  },
+  "season": {
+    "key": "2027-S1",
+    "week_number": 1
+  },
+  "account": {
+    "level": 10,
+    "points": 930
+  },
+  "daily_streak": {
+    "current": 2,
+    "best": 13,
+    "total_wins": 14,
+    "shields_available": 1,
+    "shields_used": 1
+  },
+  "champions": [
+    {
+      "id": "c1",
+      "season_lp": 390,
+      "carry_lp": 180,
+      "placements_left": 1,
+      "rank": {
+        "display_name": "Bronze III",
+        "tier": "Bronze",
+        "division": "III",
+        "marks": 1,
+        "marks_total": 4
+      },
+      "weekly": {
+        "wins": 4,
+        "goal": 2,
+        "met": true,
+        "frozen": false
+      },
+      "effective_weekly_goal": 2,
+      "weekly_streak": {
+        "current": 1,
+        "best": 2
+      },
+      "today_wins": 0,
+      "total_hours": 11.7,
+      "mastery_level": 2,
+      "today_cp": null
+    },
+    {
+      "id": "vitality",
+      "season_lp": 0,
+      "carry_lp": 0,
+      "placements_left": 0,
+      "rank": {
+        "display_name": "Iron IV",
+        "tier": "Iron",
+        "division": "IV",
+        "marks": 0,
+        "marks_total": 4
+      },
+      "weekly": {
+        "wins": 0,
+        "goal": 1,
+        "met": false,
+        "frozen": false
+      },
+      "effective_weekly_goal": 1,
+      "weekly_streak": {
+        "current": 0,
+        "best": 0
+      },
+      "today_wins": 0,
+      "total_hours": 0.0,
+      "mastery_level": 0,
+      "today_cp": 0
+    }
+  ],
+  "ledger_by_source": {
+    "match": 840,
+    "season_carry": 180,
+    "weekly_goal": 90
+  },
+  "match_lp": [
+    {
+      "id": "m2",
+      "lp": 40
+    },
+    {
+      "id": "m3",
+      "lp": 20
+    },
+    {
+      "id": "m4",
+      "lp": 25
+    },
+    {
+      "id": "m5",
+      "lp": 35
+    },
+    {
+      "id": "m6",
+      "lp": 25
+    },
+    {
+      "id": "m7",
+      "lp": 20
+    },
+    {
+      "id": "m8",
+      "lp": 40
+    },
+    {
+      "id": "m9",
+      "lp": 20
+    },
+    {
+      "id": "m10",
+      "lp": 25
+    },
+    {
+      "id": "m11",
+      "lp": 35
+    },
+    {
+      "id": "m12",
+      "lp": 25
+    },
+    {
+      "id": "m13",
+      "lp": 20
+    },
+    {
+      "id": "m14",
+      "lp": 40
+    },
+    {
+      "id": "m15",
+      "lp": 20
+    },
+    {
+      "id": "m16",
+      "lp": 25
+    },
+    {
+      "id": "m17",
+      "lp": 35
+    },
+    {
+      "id": "m18",
+      "lp": 25
+    },
+    {
+      "id": "m19",
+      "lp": 20
+    },
+    {
+      "id": "m20",
+      "lp": 40
+    },
+    {
+      "id": "m21",
+      "lp": 20
+    },
+    {
+      "id": "m22",
+      "lp": 25
+    },
+    {
+      "id": "m23",
+      "lp": 35
+    },
+    {
+      "id": "m24",
+      "lp": 25
+    },
+    {
+      "id": "m25",
+      "lp": 20
+    },
+    {
+      "id": "m26",
+      "lp": 50
+    },
+    {
+      "id": "m27",
+      "lp": 40
+    },
+    {
+      "id": "m28",
+      "lp": 50
+    },
+    {
+      "id": "m29",
+      "lp": 40
+    }
+  ],
+  "embers": {
+    "earned": 930,
+    "spent": 0,
+    "balance": 930
+  },
+  "wishes": {
+    "open": [],
+    "claimed": []
+  }
+}

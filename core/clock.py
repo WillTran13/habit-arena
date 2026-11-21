@@ -42,8 +42,26 @@ def to_local(dt: datetime) -> datetime:
     return local.replace(tzinfo=None)
 
 
+# Tests (and only tests) can start the clock at a fixed moment: HABIT_ARENA_NOW="2026-11-18T18:00:00Z".
+# The clock then runs forward from there in real time, so order and durations still work.
+_REAL_START = datetime.now(timezone.utc)
+
+
+def _clock_base() -> Optional[datetime]:
+    raw = os.environ.get("HABIT_ARENA_NOW", "").strip()
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
 def now_utc() -> datetime:
-    return datetime.now(timezone.utc)
+    real = datetime.now(timezone.utc)
+    base = _clock_base()
+    return base + (real - _REAL_START) if base else real
 
 
 def now_local() -> datetime:

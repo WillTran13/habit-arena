@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Optional, Dict, Any, Tuple
 
 from core.scoring import load_rules, rules_readonly
+from core.clock import now_local
 
 
 def parse_hhmm(text: str, default: Tuple[int, int] = (0, 0)) -> Tuple[int, int]:
@@ -66,6 +67,6 @@ def is_champion_inactive_10d(last_match_dt: Optional[datetime], now_dt: Optional
     if last_match_dt is None:
         return False
     if now_dt is None:
-        now_dt = datetime.now()
+        now_dt = now_local()
     limit_days = load_rules().get("balance", {}).get("inactive_champion_days_hint", 10)
     return (now_dt - last_match_dt).total_seconds() >= limit_days * 86400
