@@ -1181,6 +1181,7 @@
           "On the Rewards page, add things you want to buy in real life and give each one a price in Embers.",
           "Each reward shows how close you are and about how many hours of matches it takes.",
           "When you buy the real thing, press Claim. The price leaves your Embers. Your LP and rank stay the same.",
+          "World projects: each place the campaign has shown has a small, a medium, and a large project ({cost_small}, {cost_medium}, {cost_large} Embers). Give Embers a little at a time. When it is paid, it is built for good.",
           "Claimed by mistake? Undo it like any other action."
         ],
         "numbers": [
@@ -1191,6 +1192,10 @@
           {
             "item": "Price range",
             "value": "{price_min} to {price_max} Embers"
+          },
+          {
+            "item": "World projects",
+            "value": "{cost_small} / {cost_medium} / {cost_large} Embers"
           }
         ],
         "example": "You set New trail shoes at 1,500 Embers. After about 30 hours of matches you have enough. You buy the shoes, press Claim, and 1,500 Embers leave your balance.",
@@ -1443,7 +1448,8 @@
       "wish_added": "Added reward: {name}",
       "wish_edited": "Edited reward: {name}",
       "wish_removed": "Removed reward: {name}",
-      "wish_claimed": "Claimed: {name} ({price} Embers)"
+      "wish_claimed": "Claimed: {name} ({price} Embers)",
+      "project_funded": "Gave {n} Embers: {name}"
     }
   },
   "log": {
@@ -1622,7 +1628,8 @@
     "reveal_end": "The end of {name}",
     "reveal_gift": "You receive: {name}",
     "rail_week": "Week {week}",
-    "legends_more": "More Legends join as the seasons go on."
+    "legends_more": "More Legends join as the seasons go on.",
+    "you_built": "You built here"
   },
   "rewards": {
     "title": "Rewards",
@@ -1666,6 +1673,28 @@
     "won_continue": "Enjoy it",
     "removed_toast": "Removed {name}.",
     "added_toast": "Added {name}.",
-    "victory_embers": "+{n} Embers"
+    "victory_embers": "+{n} Embers",
+    "tabs": {
+      "wishlist": "Wishlist",
+      "world": "World projects"
+    },
+    "world_sub": "Build things in the places you have been. What you build stays.",
+    "world_locked": "World projects open on {date}, when the climb begins. Your Embers keep until then.",
+    "sizes": {
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    },
+    "give": "Give {n}",
+    "give_rest": "Finish it ({n})",
+    "give_all": "Give all {n}",
+    "left": "{n} Embers to go",
+    "built_on": "Built {date}",
+    "built_label": "Built",
+    "given_toast": "Gave {n} Embers to {name}.",
+    "built_title": "Built in {region}",
+    "built_continue": "Back to the world",
+    "you_built": "You built here",
+    "built_count": "{n} built"
   }
 }

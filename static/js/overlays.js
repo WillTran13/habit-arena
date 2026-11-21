@@ -697,6 +697,24 @@ function renderClaim(o) {
     </div></div></div></div>`;
 }
 
+// A world project is finished: the same seal, with the region's name and what changed there.
+function renderBuilt(o) {
+  const p = o.project;
+  return html`<div class="claim-won built-won" role="dialog" aria-modal="true" aria-label="${t("rewards.built_title", { region: o.region.name })}: ${p.name}">
+    ${raw(sparks(30))}
+    <div class="claim-card">
+      <div class="claim-seal" aria-hidden="true"><span class="seal-ring"></span>${ic("ember", "lg")}</div>
+      <div class="claim-stamp">${t("rewards.built_label")}</div>
+      <p class="built-region">${t("rewards.built_title", { region: o.region.name })}</p>
+      <h2 class="claim-name">${p.name}</h2>
+      <p class="claim-line built-line">${p.built}</p>
+      <div class="claim-price num" style="margin-bottom:22px">${fmtN(p.cost)} ${t("rewards.embers")}</div>
+      <button class="btn btn-gold" data-action="close-overlay" autofocus>${t("rewards.built_continue")}</button>
+      ${o.actionId ? html`<button class="btn btn-ghost sm claim-undo" data-action="undo-claim">${ic("undo", "sm")}${t("common.undo")}</button>` : ""}
+    </div>
+  </div>`;
+}
+
 function mountClaim(o) {
   if (o.stage !== "won" || o.final || o._counting) return;
   o._counting = true;
@@ -814,7 +832,7 @@ function mountReveal(o) {
 
 const RENDER = {
   chapter: renderChapter, legend: renderLegend, reveal: renderReveal,
-  "wish-form": renderWishForm, claim: renderClaim,
+  "wish-form": renderWishForm, claim: renderClaim, built: renderBuilt,
   more: renderMore,
   log: renderLog,
   start: renderStart, arena: renderArena, outcome: renderOutcome, victory: renderVictory, recall: renderRecall,

@@ -120,3 +120,69 @@ class TestCleanWish(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+REGIONS = [{"id": "r1", "name": "First Place", "feeling": "Calm.", "projects": [
+    {"id": "p-small", "size": "small", "name": "Lamps", "about": "Buy oil.", "built": "Lit."},
+    {"id": "p-medium", "size": "medium", "name": "Forge", "about": "Coal.", "built": "Hot."},
+    {"id": "p-large", "size": "large", "name": "Bell", "about": "Recast.", "built": "Rings."}]}]
+
+
+def _fund(conn, fid, pid, amount):
+    conn.execute("INSERT INTO project_funds (id, project_id, amount, created_at) VALUES (?, ?, ?, '2026-11-20T12:00:00Z')",
+                 (fid, pid, amount))
+
+
+class TestWorldProjects(unittest.TestCase):
+    """E2: Embers build things in the regions you have visited."""
+
+    def setUp(self):
+        self.tmp, self.conn = _db()
+        _ledger(self.conn, [("match", 1000)])
+        self.costs = load_rules()["shop"]["project_costs"]
+
+    def tearDown(self):
+        self.conn.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_costs_come_from_rules_and_funding_adds_up(self):
+        from core.shop import world_projects
+        _fund(self.conn, "f1", "p-small", 100)
+        _fund(self.conn, "f2", "p-small", 50)
+        view = world_projects(self.conn, REGIONS)
+        small = view["regions"][0]["projects"][0]
+        self.assertEqual(small["cost"], self.costs["small"])
+        self.assertEqual(small["funded"], 150)
+        self.assertEqual(small["left"], self.costs["small"] - 150)
+        self.assertFalse(small["done"])
+        self.assertNotIn("built", small)                      # the ending shows only when it is done
+        self.assertEqual(embers(self.conn)["spent"], 150)     # funding spends Embers
+
+    def test_a_finished_project_stays_built(self):
+        from core.shop import world_projects
+        _fund(self.conn, "f1", "p-small", self.costs["small"])
+        view = world_projects(self.conn, REGIONS)
+        small = view["regions"][0]["projects"][0]
+        self.assertTrue(small["done"])
+        self.assertEqual(small["built"], "Lit.")
+        self.assertEqual(small["pct"], 100)
+        self.assertEqual([b["id"] for b in view["built"]], ["p-small"])
+        self.assertEqual(view["built"][0]["region"], "First Place")
+
+    def test_no_regions_before_the_climb(self):
+        from core.shop import world_projects
+        self.assertEqual(world_projects(self.conn, [])["regions"], [])
+
+    def test_fund_amount_is_capped(self):
+        from core.shop import fund_amount
+        self.assertEqual(fund_amount(100, left=300, balance=1000), 100)
+        self.assertEqual(fund_amount(500, left=300, balance=1000), 300)     # never more than is left
+        with self.assertRaises(ShopError) as e:
+            fund_amount(500, left=300, balance=40)
+        self.assertEqual(e.exception.code, "not_enough_embers")
+        with self.assertRaises(ShopError) as e:
+            fund_amount(0, left=300, balance=1000)
+        self.assertEqual(e.exception.code, "fund_amount")
+        with self.assertRaises(ShopError) as e:
+            fund_amount(10, left=0, balance=1000)
+        self.assertEqual(e.exception.code, "project_done")

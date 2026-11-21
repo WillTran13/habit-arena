@@ -7,9 +7,13 @@ buying never moves your rank. Embers bank forever.
 
 A wish is something you plan to buy in real life. When you buy it, you
 claim it in the app: its price leaves your Embers.
+
+World projects (chunk E2) are things to build in the campaign regions you
+have visited. You fund them a little at a time; when the funds reach the
+cost, the project is built and stays built.
 """
 import sqlite3
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from core.clock import parse_ts
 from core.scoring import load_rules
@@ -31,6 +35,7 @@ def embers(conn: sqlite3.Connection, rules: Optional[Dict[str, Any]] = None) -> 
                           excluded).fetchone()[0] or 0
     earned = max(0, int(points)) * int(shop["embers_per_point"])
     spent = conn.execute("SELECT COALESCE(SUM(claimed_price), 0) FROM wishes WHERE claimed_at IS NOT NULL").fetchone()[0] or 0
+    spent += conn.execute("SELECT COALESCE(SUM(amount), 0) FROM project_funds").fetchone()[0] or 0
     minutes = conn.execute("SELECT COALESCE(SUM(duration_minutes), 0) FROM matches").fetchone()[0] or 0
     per_hour = round(earned / (minutes / 60.0)) if minutes >= 60 else None
     return {"earned": earned, "spent": int(spent), "balance": earned - int(spent), "per_hour": per_hour}
@@ -84,3 +89,48 @@ def clean_wish(body: Dict[str, Any], rules: Optional[Dict[str, Any]] = None, par
     if not partial or "note" in body:
         out["note"] = str(body.get("note") or "").strip()[: shop["note_max"]]
     return out
+
+
+# ── World projects (E2) ────────────────────────────────────────────────────
+def world_projects(conn: sqlite3.Connection, regions: List[Dict[str, Any]],
+                   rules: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Projects in the regions shown so far (from the campaign), with funding and what is built."""
+    costs = (rules or load_rules())["shop"]["project_costs"]
+    funded: Dict[str, int] = {}
+    last: Dict[str, str] = {}
+    for r in conn.execute("SELECT project_id, amount, created_at FROM project_funds ORDER BY created_at"):
+        funded[r["project_id"]] = funded.get(r["project_id"], 0) + int(r["amount"])
+        last[r["project_id"]] = r["created_at"]
+    out, built = [], []
+    for reg in regions:
+        items = []
+        for p in reg.get("projects", []):
+            cost = int(costs[p["size"]])
+            got = min(cost, funded.get(p["id"], 0))
+            item = {"id": p["id"], "name": p["name"], "size": p["size"], "about": p["about"], "cost": cost,
+                    "funded": got, "left": cost - got, "pct": got * 100 // cost, "done": got >= cost}
+            if item["done"]:
+                item["built"] = p["built"]
+                item["built_day"] = _day(last[p["id"]])
+                built.append({**item, "region": reg["name"], "region_id": reg["id"]})
+            items.append(item)
+        out.append({"id": reg["id"], "name": reg["name"], "feeling": reg.get("feeling", ""), "projects": items})
+    built.sort(key=lambda b: b["built_day"], reverse=True)
+    return {"regions": out, "built": built}
+
+
+def fund_amount(asked: int, left: int, balance: int) -> int:
+    """How many Embers a fund click really puts in: never more than is left, and only what you have."""
+    if left <= 0:
+        raise ShopError("project_done", "This project is already built.")
+    try:
+        asked = int(asked)
+    except (TypeError, ValueError):
+        asked = 0
+    if asked <= 0:
+        raise ShopError("fund_amount", "Choose how many Embers to give.")
+    amount = min(asked, left)
+    if amount > balance:
+        raise ShopError("not_enough_embers", f"You need {amount - balance} more Embers.")
+    return amount
+

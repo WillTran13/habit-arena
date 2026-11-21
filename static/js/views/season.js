@@ -10,8 +10,9 @@ const KIND_ICON = { theme: "sun", timer_ring: "timer", event: "flag", victory: "
 const TABS = ["overview", "story", "legends", "world"];
 
 export async function loadSeason() {
-  const [unlocks, history, campaign] = await Promise.all([
-    get("/api/unlocks"), get("/api/season/history"), get("/api/campaign").catch(() => null)]);
+  const [unlocks, history, campaign, shop] = await Promise.all([
+    get("/api/unlocks"), get("/api/season/history"), get("/api/campaign").catch(() => null), get("/api/shop").catch(() => null)]);
+  store.ui.shopForWorld = shop;
   store.ui.unlocksData = unlocks;
   store.ui.seasonHistory = history;
   store.ui.campaign = campaign;
@@ -262,6 +263,7 @@ function worldTab(c) {
       <div class="section-head"><h2 class="section-title">${t("campaign.regions")}</h2></div>
       <div class="lore-grid">${w.regions.map((r) => html`<article class="lore-card frame quiet"><div class="frame-in">
         <h3 class="lc-name">${r.name}</h3>${(r.lore || []).map((p) => html`<p class="lc-about">${p}</p>`)}<p class="lc-lore">“${r.saying}”</p>
+        ${builtIn(r.id)}
       </div></article>`)}</div>
     </section>` : ""}
     ${(lore.factions || []).length ? html`<section class="section">
@@ -274,6 +276,14 @@ function worldTab(c) {
       <div><div class="section-head"><h2 class="section-title">${t("campaign.words")}</h2></div>
         <dl class="factions">${Object.entries(w.terms || {}).map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl></div>
     </section>`;
+}
+
+// World projects you finished in this region (Rewards, E2).
+function builtIn(regionId) {
+  const built = (store.ui.shopForWorld?.projects?.built || []).filter((b) => b.region_id === regionId);
+  if (!built.length) return "";
+  return html`<div class="region-built"><span class="lc-label">${t("campaign.you_built")}</span>
+    <ul style="list-style:none;padding:0">${built.map((b) => html`<li>${ic("ember", "sm")}<span><b>${b.name}.</b> ${b.built}</span></li>`)}</ul></div>`;
 }
 
 function shortDateFrom(iso, days) {

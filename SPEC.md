@@ -650,7 +650,7 @@ Goal: work should feel like it buys something real. LP is never spent, so a purc
 1. **Embers:** every LP and CP point earned also gives Embers (`shop.embers_per_point`, 1). Season carry-over does not count again. Embers bank forever and never reset. Past points count, so the first balance is the lifetime total.
 2. **Wishlist (shelf 1):** the user adds rewards: a name, a price in Embers, and an optional note. Each one shows progress and about how many hours of matches it takes (lifetime Embers per match hour).
 3. **Claim:** after buying the real thing, the user presses Claim and confirms. The price leaves the balance, the reward moves to "Claimed" with its date, and a short claim moment plays. Claim works only with enough Embers. Undo works like any other action.
-4. **World projects (shelf 2, chunk E2):** spend Embers to build things in the campaign world's regions; finished projects stay on the World tab.
+4. **World projects (shelf 2, chunk E2):** each region the campaign has shown has a small, a medium, and a large project. Give Embers a little at a time; when the funds reach the price, the project is built, a short moment plays, and it stays on the World tab for good.
 5. No real money, no random rewards, no buying LP, rank, or shields.
 
 ## 5. Screens

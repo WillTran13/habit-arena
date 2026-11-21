@@ -491,7 +491,7 @@
     "max_rule_pct": 25
   },
   "shop": {
-    "_about": "Rewards (Revision 5). Embers: earned with every LP and CP point, never with season carry-over. Banked forever. LP itself is never spent.",
+    "_note": "Rewards (Revision 5). Embers: earned with every LP and CP point, never with season carry-over. Banked forever. LP itself is never spent. World projects cost Embers by size; fund_steps are the quick amounts on the fund buttons.",
     "embers_per_point": 1,
     "excluded_sources": [
       "season_carry"
@@ -499,6 +499,15 @@
     "price_min": 1,
     "price_max": 100000,
     "name_max": 80,
-    "note_max": 200
+    "note_max": 200,
+    "project_costs": {
+      "small": 300,
+      "medium": 1200,
+      "large": 4000
+    },
+    "fund_steps": [
+      100,
+      500
+    ]
   }
 }

@@ -2,7 +2,7 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 5 in progress (November 20, 2026): Rewards with Embers and the Wishlist (E1); World projects (E2) next. Revision 4: campaign, game feel, Season hub done; C3 (season rules in play) must ship before January 1, 2027. 149 tests; a few older ones fail only in the afternoon (see R5.4)  
+> **Status:** Revision 5 (November 20, 2026): Rewards with Embers, the Wishlist (E1), and World projects (E2). Revision 4: campaign, game feel, Season hub done; C3 (season rules in play) must ship before January 1, 2027. 149 tests; a few older ones fail only in the afternoon (see R5.5)  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
@@ -30,7 +30,7 @@
 | Chunk | What | Status |
 | :-- | :-- | :-- |
 | E1 | Embers, the Wishlist, Claim with a claim moment, Undo, Codex chapter | Done |
-| E2 | World projects: spend Embers to build things in Vael's regions | Next |
+| E2 | World projects: spend Embers to build things in Vael's regions | Done |
 
 ### R5.1 How it works
 
@@ -53,7 +53,16 @@
 - `static/js/views/rewards.js`, `static/js/overlays.js` (`wish-form`, `claim`), `static/js/actions.js`, `static/js/main.js`, `static/js/icons.js` (`ember`), `static/app.css` section 20.
 - Tests: `tests/test_shop.py`, `tests/test_api_flow.py` → `TestRewardsOverHttp`.
 
-### R5.4 Known test issue (not from this change)
+### R5.4 World projects (chunk E2)
+
+- **What:** every region of the campaign has three projects: small, medium, and large. Prices come from `shop.project_costs` (300, 1,200, 4,000). The text lives in the sealed world file (`regions[].projects`: `id`, `size`, `name`, `about`, `built`), so a region's projects show only when the campaign has shown that region. Before January 1, 2027, the tab says when projects open.
+- **Funding:** give Embers a little at a time (`shop.fund_steps`: 100 and 500), "Finish it" with the exact amount left, or "Give all" when you have less than that. Never more than is left, never more than your balance. Event `project_funded` (table `project_funds`); action kind `project_funded` (undoable). Funding counts as spent Embers.
+- **Built:** when funds reach the cost, the project is built for good. A built moment plays (seal, "Built" stamp, sparks, "Built in {region}", and what changed there). Built projects show their "built" line on the Rewards page and under the region on the Season page's World tab ("You built here").
+- **API:** `GET /api/shop` adds `projects` (`regions` with each project's cost, funded, left, pct, done, and `built`), `projects_open`, and `climb_starts`. `POST /api/shop/fund` (`id`, `amount`) returns the project, the region, the amount given, and `built_now`.
+- **Content:** the project text source sits next to the other content sources; `content.py check` asks for one small, one medium, and one large project per region, with unique ids and all four texts.
+- **Tests:** `tests/test_shop.py` → `TestWorldProjects`; `tests/test_api_flow.py` → `TestRewardsOverHttp.test_world_projects`.
+
+### R5.5 Known test issue (not from this change)
 
 Five older tests (`test_full_click_path`, `test_rebuild_from_single_device`, `test_full_stage10_cross_device_sync_lifecycle`, `test_stage7_full_lifecycle`, `test_undo_finished_match_removes_the_whole_match`) finish a match "now" in UTC. Between 22:30 and 04:00 UTC (2:30 pm to 8 pm in California) the sleep-window guard gives that match 0 LP, and the tests fail. They pass at other hours. Fix planned: give tests a fixed clock.
 

@@ -1279,6 +1279,29 @@ button.chapter:active { transform: translateY(1px); }
 .claim-left .num { color: var(--ivory); font-weight: 600; }
 .claim-card .btn { animation: fade-in .5s 1.7s both; }
 .claim-undo { margin-top: 10px; }
+.rewards-page .camp-tabs { margin-top: 26px; }
+.world-locked .frame-in { display: flex; align-items: center; gap: 14px; padding: 22px 24px; color: var(--slate); }
+.world-locked .icon { color: var(--gold); flex: none; }
+.projects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.project { display: flex; flex-direction: column; padding: 16px 18px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--lacquer); }
+.project.built { border-color: color-mix(in srgb, var(--ember) 45%, transparent);
+  background: radial-gradient(260px 140px at 100% 0%, color-mix(in srgb, var(--ember) 14%, transparent), transparent 70%), var(--lacquer); }
+.pj-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; }
+.pj-size { font-weight: 600; color: var(--gold); }
+.pj-cost { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--ember-hi); font-size: 14px; }
+.pj-stamp { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1.5px solid var(--ember); border-radius: 3px; color: var(--ember-hi); font-weight: 600; transform: rotate(-3deg); }
+.pj-name { margin-top: 8px; font-family: var(--title-font); font-size: 16.5px; font-weight: 600; color: var(--ivory); }
+.pj-about { margin-top: 4px; font-size: 13.5px; color: var(--slate); flex: 1; }
+.pj-built { margin-top: 6px; font-family: var(--verse-font); font-weight: 600; font-size: 16.5px; color: color-mix(in srgb, var(--ivory) 85%, var(--ember-hi)); }
+.pj-foot { display: flex; flex-direction: column; gap: 8px; }
+.pj-give { display: flex; flex-wrap: wrap; gap: 6px; }
+.built-region { margin-top: 16px; font-size: 13.5px; font-weight: 600; color: var(--gold); animation: line-in .5s .9s var(--ease) both; }
+.built-won .claim-name { margin-top: 6px; }
+.built-line { font-family: var(--verse-font); font-weight: 600; font-size: 19px; color: var(--ivory); max-width: 34ch; }
+.region-built { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.region-built li { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; color: var(--slate); margin-top: 4px; }
+.region-built li .icon { color: var(--ember); flex: none; transform: translateY(2px); }
+.region-built b { color: var(--ivory); font-weight: 600; }
 .victory-embers { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--ember-hi); }
 .victory-embers .icon { color: var(--ember); }
 
@@ -1366,7 +1389,7 @@ button.chapter:active { transform: translateY(1px); }
 
 /* Rewards on small screens. */
 @media (max-width: 900px) {
-  .rewards-grid { grid-template-columns: 1fr; }
+  .rewards-grid, .projects { grid-template-columns: 1fr; }
   .add-col { position: static; order: -1; }
   .ember-hero .frame-in { grid-template-columns: auto 1fr; gap: 18px; padding: 20px; }
   .ember-facts { grid-column: 1 / -1; justify-self: start; }

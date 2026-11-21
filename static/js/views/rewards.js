@@ -1,7 +1,7 @@
 // Rewards (Revision 5, chunk E1): Embers and the Wishlist.
 // Embers come with every LP and CP point. You spend them on real things you buy;
 // LP and rank never go down.
-import { html, t, store, get, shortDate, hooks } from "../core.js";
+import { html, t, store, get, shortDate, longDate, hooks } from "../core.js";
 import { ic } from "../components.js";
 
 export async function loadRewards() {
@@ -11,8 +11,9 @@ export async function loadRewards() {
 let refreshing = false;
 const fmt = (n) => Number(n || 0).toLocaleString("en-US");
 
-export function renderRewards() {
+export function renderRewards(params = {}) {
   const shop = store.ui.shop;
+  const tab = params.id === "world" ? "world" : "wishlist";
   if (!shop) return html`<div class="page"><p class="muted">${t("common.loading")}…</p></div>`;
   // An Undo elsewhere (Cmd+Z, Today's log) changes the balance: fetch the list again.
   if (store.state.embers && store.state.embers.balance !== shop.embers.balance && !refreshing) {
@@ -36,6 +37,14 @@ export function renderRewards() {
       </dl>
     </div></section>
 
+    <nav class="camp-tabs" aria-label="${t("rewards.title")}">${["wishlist", "world"].map((k) => html`<a href="#/rewards${k === "world" ? "/world" : ""}" aria-current="${k === tab ? "page" : "false"}">${t(`rewards.tabs.${k}`)}${k === "world" && shop.projects?.built.length ? html` <span class="faint">${shop.projects.built.length}</span>` : ""}</a>`)}</nav>
+    ${tab === "world" ? worldTab(shop) : wishTab(shop)}
+  </div>`;
+}
+
+function wishTab(shop) {
+  const e = shop.embers;
+  return html`
     <div class="rewards-grid">
       <section class="section wish-col">
         <div class="section-head"><h2 class="section-title">${t("rewards.list")}</h2><span class="section-note">${t("rewards.claim_help")}</span></div>
@@ -61,8 +70,48 @@ export function renderRewards() {
         <span class="grow"><span class="ci-name">${w.name}</span><span class="ci-meta">${t("rewards.claimed_on", { date: shortDate(w.claimed_day) })}${w.hours ? html` · ${t("rewards.hours_of_work", { h: w.hours })}` : ""}</span></span>
         <span class="ci-price num">${ic("ember", "sm")}${fmt(w.price)}</span>
       </li>`)}</ol>` : html`<p class="muted">${t("rewards.claimed_empty")}</p>`}
-    </section>
-  </div>`;
+    </section>`;
+}
+
+// ── World projects (E2) ─────────────────────────────────────────────────
+function worldTab(shop) {
+  const pr = shop.projects || { regions: [], built: [] };
+  if (!shop.projects_open || !pr.regions.length) {
+    return html`<section class="world-locked frame quiet"><div class="frame-in">${ic("lock")}<p>${t("rewards.world_locked", { date: shop.climb_starts ? longDate(shop.climb_starts) : "" })}</p></div></section>`;
+  }
+  const bal = shop.embers.balance;
+  return html`<p class="page-sub" style="margin:-6px 0 18px">${t("rewards.world_sub")}</p>
+    ${[...pr.regions].reverse().map((r) => html`<section class="section project-region">
+      <div class="section-head"><h2 class="section-title">${r.name}</h2><span class="section-note">${r.feeling}</span></div>
+      <div class="projects">${r.projects.map((p) => projectCard(p, bal))}</div>
+    </section>`)}`;
+}
+
+function projectCard(p, bal) {
+  if (p.done) {
+    return html`<article class="project built">
+      <div class="pj-top"><span class="pj-size">${t(`rewards.sizes.${p.size}`)}</span><span class="pj-stamp">${ic("check", "sm")}${t("rewards.built_on", { date: shortDate(p.built_day) })}</span></div>
+      <h3 class="pj-name">${p.name}</h3>
+      <p class="pj-built">${p.built}</p>
+    </article>`;
+  }
+  const steps = (store.rules?.shop?.fund_steps || [100, 500]).filter((n) => n < p.left && n <= bal);
+  const rest = p.left <= bal ? p.left : 0;
+  const all = !rest && bal > 0 && !steps.includes(bal) ? bal : 0;
+  return html`<article class="project">
+    <div class="pj-top"><span class="pj-size">${t(`rewards.sizes.${p.size}`)}</span><span class="pj-cost num">${ic("ember", "sm")}${fmt(p.cost)}</span></div>
+    <h3 class="pj-name">${p.name}</h3>
+    <p class="pj-about">${p.about}</p>
+    <div class="wish-meter"><i style="width:${p.pct}%"></i></div>
+    <div class="pj-foot">
+      <span class="wish-status">${t("rewards.left", { n: fmt(p.left) })}</span>
+      <span class="pj-give">
+        ${steps.map((n) => html`<button class="btn sm" data-action="project-fund" data-id="${p.id}" data-amount="${n}">${t("rewards.give", { n: fmt(n) })}</button>`)}
+        ${rest ? html`<button class="btn sm btn-gold" data-action="project-fund" data-id="${p.id}" data-amount="${rest}">${ic("ember", "sm")}${t("rewards.give_rest", { n: fmt(rest) })}</button>` : ""}
+        ${all ? html`<button class="btn sm" data-action="project-fund" data-id="${p.id}" data-amount="${all}">${t("rewards.give_all", { n: fmt(all) })}</button>` : ""}
+      </span>
+    </div>
+  </article>`;
 }
 
 function wishCard(w) {

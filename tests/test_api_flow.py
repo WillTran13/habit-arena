@@ -330,3 +330,31 @@ class TestRewardsOverHttp(TestApiFlow):
         self.assertEqual(self.get("/api/shop")["wishes"][0]["price"], 25)
         self.post("/api/shop/wish/remove", {"id": coffee["id"]})
         self.assertEqual([w["name"] for w in self.get("/api/shop")["wishes"]], ["Ski day"])
+
+    def test_world_projects(self):
+        """E2: before the climb nothing is open; in the first season the first region's projects are."""
+        shop = self.get("/api/shop")
+        if not shop["projects_open"]:
+            self.assertEqual(shop["projects"]["regions"], [])
+        os.environ["HABIT_ARENA_DEV"] = "1"
+        os.environ["HABIT_ARENA_CAMPAIGN_DATE"] = "2027-01-10"
+        try:
+            self.post("/api/care", {"action_type": "workout_or_run"})
+            shop = self.get("/api/shop")
+            self.assertTrue(shop["projects_open"])
+            region = shop["projects"]["regions"][0]
+            small = next(p for p in region["projects"] if p["size"] == "small")
+            bal = shop["embers"]["balance"]
+            res = self.post("/api/shop/fund", {"id": small["id"], "amount": 10})
+            self.assertEqual(res["action"]["kind"], "project_funded")
+            self.assertEqual((res["amount"], res["built_now"]), (10, False))
+            self.assertEqual(res["shop"]["embers"]["balance"], bal - 10)
+            too_much = self.post("/api/shop/fund", {"id": small["id"], "amount": 10 ** 6}, expect_ok=False)
+            self.assertEqual(too_much["code"], "not_enough_embers")
+            nope = self.post("/api/shop/fund", {"id": "no-such-project", "amount": 5}, expect_ok=False)
+            self.assertEqual(nope["code"], "project_not_found")
+            self.post("/api/actions/undo", {"id": res["action"]["id"]})
+            self.assertEqual(self.get("/api/shop")["embers"]["balance"], bal)
+        finally:
+            os.environ.pop("HABIT_ARENA_DEV", None)
+            os.environ.pop("HABIT_ARENA_CAMPAIGN_DATE", None)

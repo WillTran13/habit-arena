@@ -432,6 +432,11 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
             conn.execute("UPDATE wishes SET claimed_at = ?, claimed_price = ? WHERE id = ? AND claimed_at IS NULL",
                          (ts, _int(data.get("price"), 0), data["id"]))
 
+    elif ev_type == "project_funded":
+        if data.get("project_id") and _int(data.get("amount"), 0) > 0:
+            conn.execute("INSERT OR REPLACE INTO project_funds (id, project_id, amount, created_at) VALUES (?, ?, ?, ?)",
+                         (data.get("id", ev_id), data["project_id"], _int(data["amount"], 0), ts))
+
     elif ev_type == "deadline_created":
         conn.execute("""
         INSERT OR REPLACE INTO deadlines (

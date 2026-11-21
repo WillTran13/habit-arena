@@ -326,9 +326,22 @@ def check_all(root: Path = CONTENT_DIR, rules: Optional[Dict[str, Any]] = None) 
     wd = w["world"]
     if len(wd.get("stair", [])) != 10 or not wd.get("creation") or not wd.get("history"):
         problems.append("world: needs the creation verse, the history, and ten tiers")
+    project_ids = []
     for r in regions.values():
         if not r.get("lore") or not r.get("saying"):
             problems.append(f"region {r['id']}: needs lore and a saying")
+        # World projects (Revision 5, E2): one small, one medium, one large in every region.
+        ps = r.get("projects", [])
+        if sorted(p.get("size") for p in ps) != ["large", "medium", "small"]:
+            problems.append(f"region {r['id']}: needs one small, one medium, and one large project")
+        for p in ps:
+            project_ids.append(p.get("id"))
+            if not (p.get("id") and p.get("name") and p.get("about") and p.get("built")):
+                problems.append(f"project in {r['id']}: needs an id, a name, about, and built")
+            if p.get("size") not in rules["shop"]["project_costs"]:
+                problems.append(f"project {p.get('id')}: unknown size")
+    if len(project_ids) != len(set(project_ids)):
+        problems.append("world: two projects share an id")
     for lg in legends.values():
         if len(lg.get("bio", [])) < 2 or len(lg.get("quotes", [])) < 3 or not (lg.get("verse") or {}).get("lines"):
             problems.append(f"legend {lg['id']}: needs a bio, quotes, and a verse")

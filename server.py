@@ -33,7 +33,7 @@ from core.undo import UndoError, redo_action, undo_action  # noqa: E402
 from core.health import REST, SHORT_NIGHT, busy_map, check_weeks  # noqa: E402
 from core.schedule import clean_day, load_entries, plan_days, prefs_from  # noqa: E402
 from core.focus import set_macos_focus_mode  # noqa: E402
-from core.shop import ShopError, clean_wish, wishlist  # noqa: E402
+from core.shop import ShopError, clean_wish, fund_amount, wishlist, world_projects  # noqa: E402
 from core.profile import champion_profile, season_history  # noqa: E402
 from core.queries import get_current_app_state  # noqa: E402
 from core.scoring import load_rules, rank_progress  # noqa: E402
@@ -71,10 +71,22 @@ def _event(event_type: str, data: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _shop() -> Dict[str, Any]:
+    """The Wishlist, and the world projects in the regions the campaign has shown so far."""
+    from core.content import campaign, campaign_today
     rebuild_database()
     conn = init_db()
     try:
-        return wishlist(conn)
+        out = wishlist(conn)
+        try:
+            c = campaign(campaign_today())
+            regions = c["world"]["regions"] if c.get("available") else []
+            out["projects_open"] = bool(c.get("current") or c.get("past"))
+            out["climb_starts"] = (c.get("locked") or [{}])[0].get("starts")
+        except Exception:
+            regions = []
+            out["projects_open"] = False
+        out["projects"] = world_projects(conn, regions)
+        return out
     finally:
         conn.close()
 
@@ -136,6 +148,7 @@ ACTION_KINDS = {
     "/api/shop/wish/update": "wish_edited",
     "/api/shop/wish/remove": "wish_removed",
     "/api/shop/claim": "wish_claimed",
+    "/api/shop/fund": "project_funded",
 }
 
 
@@ -166,6 +179,8 @@ def _describe_action(ctx, path: str, body: Dict[str, Any], result: Dict[str, Any
         v.update(title=body.get("title") or _lookup("tree_nodes", "title", body.get("id")), state=body.get("state"))
     elif kind in ("deadline_added", "deadline_edited", "deadline_done"):
         v.update(title=body.get("title") or _lookup("deadlines", "title", body.get("id")))
+    elif kind == "project_funded":
+        v.update(name=(result.get("project") or {}).get("name"), n=result.get("amount"))
     elif kind.startswith("wish_"):
         w = result.get("wish") or {}
         v.update(name=w.get("name") or body.get("name") or _lookup("wishes", "name", body.get("id")), price=w.get("price"))
@@ -371,6 +386,7 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             "/api/shop/wish/update": self.update_wish,
             "/api/shop/wish/remove": self.remove_wish,
             "/api/shop/claim": self.claim_wish,
+            "/api/shop/fund": self.fund_project,
         }
         handler = routes.get(path)
         try:
@@ -791,6 +807,23 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         _event("wish_claimed", {"id": wish["id"], "price": wish["price"]})
         after = _shop()
         return {"wish": wish, "shop": after, "balance_before": shop["embers"]["balance"]}
+
+    def fund_project(self, body):
+        """Put Embers into a world project. When the funds reach the cost, it is built."""
+        shop = _shop()
+        project = next((p for r in shop["projects"]["regions"] for p in r["projects"] if p["id"] == body.get("id")), None)
+        if not project:
+            raise ApiError("This project is not open yet.", 404, "project_not_found")
+        try:
+            amount = fund_amount(body.get("amount"), project["left"], shop["embers"]["balance"])
+        except ShopError as err:
+            raise ApiError(str(err), code=err.code)
+        _event("project_funded", {"id": new_id("fund"), "project_id": project["id"], "amount": amount})
+        after = _shop()
+        done = next(p for r in after["projects"]["regions"] for p in r["projects"] if p["id"] == project["id"])
+        region = next(r for r in after["projects"]["regions"] if any(p["id"] == project["id"] for p in r["projects"]))
+        return {"project": done, "region": {"id": region["id"], "name": region["name"]}, "amount": amount,
+                "built_now": done["done"], "shop": after}
 
     # ---------------------------------------------------------- schedule
     def schedule_week(self, body):

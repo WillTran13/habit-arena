@@ -239,6 +239,14 @@ CREATE TABLE IF NOT EXISTS wishes (
     removed INTEGER NOT NULL DEFAULT 0
 );
 
+-- Rewards (Revision 5, E2): Embers put into world projects. A project is built when its funds reach its cost.
+CREATE TABLE IF NOT EXISTS project_funds (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS changelog (
     id TEXT PRIMARY KEY,
     date TEXT NOT NULL,
@@ -306,7 +314,7 @@ ALL_TABLES = [
     "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants",
     "busy_days", "deadlines", "clashes", "checkups", "changelog", "lp_ledger", "weeks",
     "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history",
-    "wishes",
+    "wishes", "project_funds",
 ]
 
 # Written outside the event log, so a replay keeps them.

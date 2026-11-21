@@ -346,6 +346,21 @@ export const actions = {
     const w = findWish(el.dataset.id);
     if (w?.can_claim) openOverlay({ type: "claim", stage: "confirm", wish: w, returnFocus: el });
   },
+  "project-fund": async (el) => {
+    if (el.dataset.busy) return;
+    el.dataset.busy = "1";
+    try {
+      const res = await post("/api/shop/fund", { id: el.dataset.id, amount: Number(el.dataset.amount) });
+      store.ui.shop = res.shop;
+      if (res.built_now) {
+        chime("win");
+        openOverlay({ type: "built", project: res.project, region: res.region, actionId: res.action?.id });
+      } else {
+        toast(t("rewards.given_toast", { n: res.amount.toLocaleString("en-US"), name: res.project.name }));
+      }
+      hooks.rerender();
+    } finally { delete el.dataset.busy; }
+  },
   "undo-claim": async () => {
     const o = currentOverlay();
     const id = o && o.actionId;
