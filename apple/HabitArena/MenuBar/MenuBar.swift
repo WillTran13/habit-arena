@@ -1,30 +1,87 @@
-// The menu bar item (plan section 2): a flame and today's daily streak when idle; the time
-// left during a match (gold when it ends); sage during a Recall break. Click it: a glass
-// panel with Now, Today, Care, Status and Capture. Plus the Capture panel (like Spotlight,
-// also from the global shortcut Option+Cmd+K), the Dock ring and the Dock menu.
+// The menu bar item (plan section 2): the app's crest (the shield and gem of the app icon) with
+// today's daily streak when idle, the time left during a match, and a hollow gem with the time
+// left during a Recall break. Click it: the panel with status, Now, Up next, Vitality and
+// Capture. Plus the Capture panel (like Spotlight, also from the global shortcut Option+Cmd+K),
+// the Dock ring and the Dock menu.
 
 import AppKit
 import ArenaCore
 import Carbon.HIToolbox
 import SwiftUI
 
-/// The status item. Each branch is one Text (symbols inline): macOS draws a plain Text in the
-/// menu bar's own ink, light or dark. An HStack is drawn once as a picture in the app's
-/// colors, and it was too dark to read on a dark menu bar.
+/// The status item. It is one template image (see MenuBarIcon): macOS drops a symbol put
+/// inside a Text in a status item, and tints a template image to the menu bar's own ink.
 /// It reads MenuTicker, not a TimelineView: a TimelineView in a menu bar
 /// label redraws in a tight loop at launch (the app hung and grew to 38 GB).
 struct MenuBarLabel: View {
     var model: AppModel
     var body: some View {
         let _ = BootTrace.once("menu bar label")
+        let streak = model.state.at("daily_streak.current").i
         if model.state["active_match"].on, let n = model.matchNumbers(at: MenuTicker.shared.now) {
-            Text("\(Image(systemName: n.left > 0 ? "timer" : "bell.fill")) \(n.left > 0 ? Fmt.clock(n.left) : "00:00")").monospacedDigit()
+            Image(nsImage: MenuBarIcon.image(text: n.left > 0 ? Fmt.clock(n.left) : "00:00"))
+                .accessibilityLabel("Habit Arena, \(n.m["champion_name"].str), \(Fmt.clock(max(0, n.left)))")
         } else if let r = model.recall, let s = r.started {
             let left = Double(r.minutes * 60) - MenuTicker.shared.now.timeIntervalSince(s)
-            Text("\(Image(systemName: "cup.and.saucer")) \(left > 0 ? Fmt.clock(left) : "✓")").monospacedDigit()
+            Image(nsImage: MenuBarIcon.image(text: left > 0 ? Fmt.clock(left) : "✓", resting: true))
+                .accessibilityLabel("Habit Arena, \(model.t("recall.title")), \(Fmt.clock(max(0, left)))")
         } else {
-            Text("\(Image(systemName: "flame")) \(model.state.at("daily_streak.current").i)").monospacedDigit()
+            Image(nsImage: MenuBarIcon.image(text: "\(streak)"))
+                .accessibilityLabel("Habit Arena, \(model.t("mac.status_streak", ["n": streak]))")
         }
+    }
+}
+
+/// The menu bar picture: the app icon's crest and a short text, drawn black on clear and marked
+/// as a template, so macOS paints it in the menu bar's ink (dark on a light menu bar, light on a
+/// dark one, and white when the panel is open). The crest is the icon's shield outline with
+/// the gem inside it; during a Recall break the gem is hollow.
+enum MenuBarIcon {
+    static let height: CGFloat = 18
+
+    static func image(text: String, resting: Bool = false) -> NSImage {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+        let words = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.black])
+        let size = text.isEmpty ? .zero : words.size()
+        let crest: CGFloat = 14, gap: CGFloat = text.isEmpty ? 0 : 5
+        let width = ceil(crest + gap + size.width)
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
+            // The icon's shapes live in a 512 box: the shield spans x 112...400 and y 70...432.
+            let k: CGFloat = 16 / 362
+            let dx = (crest - 288 * k) / 2 - 112 * k
+            func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: dx + x * k, y: 1 + (432 - y) * k) }
+            NSColor.black.set()
+            let shield = NSBezierPath()
+            shield.move(to: pt(256, 70))
+            shield.line(to: pt(400, 124))
+            shield.line(to: pt(400, 250))
+            shield.curve(to: pt(256, 432), controlPoint1: pt(400, 340), controlPoint2: pt(336, 400))
+            shield.curve(to: pt(112, 250), controlPoint1: pt(176, 400), controlPoint2: pt(112, 340))
+            shield.line(to: pt(112, 124))
+            shield.close()
+            shield.lineWidth = 1.6
+            shield.lineJoinStyle = .round
+            shield.stroke()
+            let gem = NSBezierPath()
+            gem.move(to: pt(256, 168))
+            gem.line(to: pt(314, 262))
+            gem.line(to: pt(256, 356))
+            gem.line(to: pt(198, 262))
+            gem.close()
+            if resting {
+                gem.lineWidth = 1.2
+                gem.lineJoinStyle = .round
+                gem.stroke()
+            } else {
+                gem.fill()
+            }
+            if !text.isEmpty {
+                words.draw(at: NSPoint(x: crest + gap, y: ((height - size.height) / 2).rounded()))
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 }
 

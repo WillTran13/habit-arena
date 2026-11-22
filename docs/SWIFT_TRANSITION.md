@@ -45,7 +45,7 @@ One app, two faces: a full window in the Dock for planning and review, and a men
 
 ### The menu bar item
 
-- **In the menu bar:** a flame and today's daily streak when idle. During a match: a timer and the time left, for example `18:42`; a bell when the time is up. During a Recall break: a cup and the time left. The label uses the menu bar's own ink, so it reads in light and dark mode (November 22, 2026: colors in the label were too faint).
+- **In the menu bar:** the app's crest (the shield and gem from the app icon) with today's daily streak when idle. During a match: the crest and the time left, for example `18:42`. During a Recall break: the crest with a hollow gem and the time left. It is one template image, so macOS tints it (a symbol inside text was dropped). The label uses the menu bar's own ink, so it reads in light and dark mode (November 22, 2026: colors in the label were too faint).
 - **Click it:** a panel 340 points wide opens, on the app's own opaque lacquer (not glass: the app's light text was unreadable on light glass). From top to bottom:
   1. **Status:** daily streak, weekly streak, Embers, and this week's wins with a meter. A "Read-only mode" chip before the switch.
   2. **Now:** the match ring with Champion, quest, Back to match and Finish; or the Recall ring with Finish break; or Start match: one row per Champion with this week's wins as pips.

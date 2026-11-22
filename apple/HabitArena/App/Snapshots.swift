@@ -97,6 +97,7 @@ enum Snapshots {
         shot("panel-menubar", MenuBarPanel(), width: 340)
         // The same panel on a white desk in light mode: no part of it may let the desk through.
         shot("panel-menubar-light", MenuBarPanel().padding(24).background(Color.white).environment(\.colorScheme, .light), width: 388)
+        shot("menubar-icon", MenuBarIconStrips(), width: 420)
         // The forms as they open for something new (an edit form fills itself when it appears,
         // which a drawing never does).
         shot("sheet-quest", QuestForm(id: nil, champion: first), width: 520)
@@ -244,5 +245,28 @@ private struct SnapshotWindow: View {
             }
         }
         .frame(width: 1440, height: 900)
+    }
+}
+
+/// The menu bar picture as macOS tints a template: on a light menu bar and on a dark one,
+/// idle (the streak), during a match, and during a break.
+private struct MenuBarIconStrips: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            strip(background: Color(white: 0.93), ink: Color.black.opacity(0.85))
+            strip(background: Color(white: 0.16), ink: Color.white)
+        }
+    }
+
+    private func strip(background: Color, ink: Color) -> some View {
+        HStack(spacing: 26) {
+            Image(systemName: "wifi").foregroundStyle(ink)
+            Image(nsImage: MenuBarIcon.image(text: "12")).renderingMode(.template).foregroundStyle(ink)
+            Image(nsImage: MenuBarIcon.image(text: "18:42")).renderingMode(.template).foregroundStyle(ink)
+            Image(nsImage: MenuBarIcon.image(text: "03:25", resting: true)).renderingMode(.template).foregroundStyle(ink)
+            Text("10:03").font(.system(size: 13, weight: .medium)).foregroundStyle(ink)
+        }
+        .frame(maxWidth: .infinity).frame(height: 30)
+        .background(background)
     }
 }
