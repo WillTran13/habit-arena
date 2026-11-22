@@ -171,5 +171,32 @@ class TestReadOnlyApi(unittest.TestCase):
         self.assertEqual(status, 200, res)
 
 
+
+class TestWriterTool(unittest.TestCase):
+    """apple/tools/writer.py: switch to swift (a backup first), and back to python."""
+
+    def test_switch_and_back(self):
+        sys.path.insert(0, str(Path(__file__).parent.parent / "apple" / "tools"))
+        import writer
+        ev = events.get_events_dir()
+        lock = ev / ".writer"
+        bk = backup.get_backups_dir()
+        before = len(list(bk.glob("backup_*.json")))
+        try:
+            self.assertEqual(writer.main(["writer.py", "swift"]), 0)
+            self.assertEqual(writer_lock_owner(), "swift")
+            self.assertFalse(can_write())
+            self.assertEqual(len(list(bk.glob("backup_*.json"))), before + 1)
+            # Already swift: no backup this time (Python may not write one).
+            self.assertEqual(writer.main(["writer.py", "swift"]), 0)
+            self.assertEqual(len(list(bk.glob("backup_*.json"))), before + 1)
+            self.assertEqual(writer.main(["writer.py", "python"]), 0)
+            self.assertTrue(can_write())
+            self.assertEqual(writer.main(["writer.py", "nobody"]), 2)
+        finally:
+            if lock.exists():
+                lock.unlink()
+
+
 if __name__ == "__main__":
     unittest.main()

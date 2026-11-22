@@ -2,7 +2,7 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Swift Mac app (November 22, 2026): `apple/` holds a native Mac app on a Swift engine that matches Python table for table. It builds, and 40 screenshots of every page and moment were reviewed. It opens your data read-only until the switch (decision 14). The web app is unchanged and stays the writer. 182/182 Python tests passing  
+> **Status:** Swift Mac app (November 22, 2026): `apple/` holds a native Mac app on a Swift engine that matches Python table for table. It builds, and 40 screenshots of every page and moment were reviewed. It opens your data read-only until the switch (decision 14). The web app stays the writer until you switch with `apple/tools/writer.py`. 192/192 Python tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
@@ -34,7 +34,7 @@ The plan in `docs/SWIFT_TRANSITION.md` (path C): one shared Swift engine, Python
 
 | Part | What | Status |
 |------|------|--------|
-| Engine | `apple/HabitArenaKit` (ArenaCore): replay, ledger, scoring, streaks, guards, schedule, every read model and command, undo and redo | All 28 tables equal to Python on 6 contract cases and on the real log; 9 command scripts and 30 random ones equal |
+| Engine | `apple/HabitArenaKit` (ArenaCore): replay, ledger, scoring, streaks, guards, schedule, every read model and command, undo and redo | All 28 tables equal to Python on 6 contract cases and on the real log; 11 command scripts and 30 random ones equal |
 | Mac app | `apple/HabitArena`: SwiftUI, macOS 26, built with XcodeGen | Builds with no warnings; 40 screenshots reviewed |
 | Words | Every word comes from `locales/en.json`; Mac-only words are in its `mac` section | A key check runs before each build |
 
@@ -51,9 +51,22 @@ The plan in `docs/SWIFT_TRANSITION.md` (path C): one shared Swift engine, Python
 
 **Fixed in the screenshot review.** The app hung at launch: a clock in the menu bar label redrew in a loop and the app grew to 38 GB. The label now reads a once-a-second clock. Also: a dark square around the 4th stage crystal; the Champion profile now has the web's Deadlines, Mastery path, season names and Vitality body; the unlock timeline, milestones and Stats heatmap fill their rows. A shots run now writes `boot.txt` (each launch step) and, if it hangs, `sample.txt` (where it is stuck), then stops by itself.
 
-**Not in the Mac app yet** (the web app keeps doing these until the switch): backups and restore, the daily history copy, iPhone sync and the summary export, Trello import, and the Shortcuts recipes.
+**System features (P11).** These run only when the Mac app is the writer:
+- iCloud: the app syncs when the iPhone file changes, and on Sync now. `summary.json` follows every change, byte for byte the same as Python's.
+- Backups: weekly at launch and every hour; Back up now, the list, and Restore (a safety backup first).
+- The daily history copy: Settings shows its status; Copy now asks its launch agent to run.
+- Trello: the app fetches your In Progress cards; the engine turns them into quests.
+- The Shortcuts app gets 5 actions: Start Match, Finish Match, Log Care, Quick Capture, Get Status. Open the app once first.
+- One-time checks on your Mac (screen, iCloud, other apps): `apple/CHECKS.md`.
 
-**Next:** the switch is your call (decision 14). Until then, use the web app as usual.
+**The writer lock.** The file `events/.writer` names the one app that may write: `{"app": "python"}` or `{"app": "swift"}`. No file means Python. The other app opens read-only; the web app answers a write with "Read-only: the other app is active." (HTTP 409).
+
+**Switch steps** (decision 14, `docs/SWIFT_TRANSITION.md` section 9):
+1. Shadow run: each day for 7 days, run `cd ~/Developer/habit-arena/apple && ./build.sh events && ./build.sh parity`. Each run must print PARITY PASSED.
+2. Stop the web server.
+3. Run `python3 apple/tools/writer.py swift`. It makes a backup first, then gives the lock to the Mac app.
+4. Open the Mac app. The first time it writes, it copies the frozen Season Recaps and Year Wrapped from Python's database once.
+5. To go back: quit the Mac app and run `python3 apple/tools/writer.py python`. `writer.py` alone shows who writes now.
 
 ## UI pass U3: the League match screen (November 22, 2026)
 

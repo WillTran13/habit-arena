@@ -34,11 +34,12 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
   100 to 169, about 8,500 steps): all equal.
 - `world-projects` is private: the campaign opens on a stand-in day (2027-01-10) in memory only,
   nothing is saved, and a difference is reported by its path, never its text.
-- Not ported (system features, done in the app phase): backups create and restore, the history
-  copy, Finder reveal, opening Time Machine, iCloud export and pull, the Shortcuts simulator, Trello.
+- System features ported in P11 (commits 4a38ba2 and later): backups create, list and restore,
+  iCloud pull and push, summary.json, Trello import, the Shortcut recipes. Still Python only: the
+  Shortcuts simulator (a test tool). The history copy runs from its own launch agent for both apps.
 - Switch-over note: frozen Season Recaps and Year Wrapped snapshots live only in each app's own
-  database (they are not events). On the switch, the Swift app should import Python's snapshot rows
-  once, or recaps of old seasons will be rebuilt live from today's rules.
+  database (they are not events). Done: the first time the Mac app is the writer on your data, it
+  copies Python's snapshot rows once (`importPythonSnapshots`, opening `habit_arena.db` read-only).
 
 ## Mac app (plan P7 and P8)
 - `apple/HabitArena`: SwiftUI, macOS 26, XcodeGen (`project.yml`), on ArenaCore. `./build.sh app` builds
@@ -66,8 +67,16 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
   guards, and the web's Vitality body (CP per week, care log); the unlock timeline and milestones
   fill the row; the Stats heatmap is larger, with month and weekday labels; the app's own −/+
   stepper replaces AppKit's.
-- Not in the Mac app yet (the web app keeps doing these until the switch): backups and restore,
-  the history copy, iPhone sync and summary export, Trello import, Shortcuts recipes.
+- P11 system features (all write only when the Mac app is the writer):
+  - iCloud: on each refresh the app looks for a changed iPhone file and syncs (pull, push, rebuild,
+    summary.json); Sync now in Settings. summary.json follows every change, byte-equal to Python's.
+  - Backups: weekly at launch and every hour, Back up now, the list, Restore (safety backup first).
+  - The history copy: status from its `.status.json`; Copy now asks its launch agent to run.
+  - Trello: the app fetches the cards (the engine never goes online); the engine imports them.
+  - Shortcuts app: Start Match, Finish Match, Log Care, Quick Capture, Get Status (App Intents).
+  - The writer lock is in Python too (commit ee1e9ca): with the lock on swift, Python only reads.
+  - `apple/tools/writer.py swift|python` writes the lock on switch day (a backup first).
+  - Manual checks for your Mac: `apple/CHECKS.md`.
 
 ## Progress
 - [x] Foundation: JSON, SQLite, time, rules, words, folders (tests: FoundationTests)
@@ -78,3 +87,8 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] Commands: every POST endpoint the app needs, undo/redo, writer lock check (commits c91b320, f0dcdc5, cd2357a)
 - [x] Mac app builds: shell, design system, every page, Arena, overlays, menu bar, system features (commit 5948f6f)
 - [x] Mac app screenshots reviewed: 40 shots of every page, sheet and moment (`./build.sh shots`, run b25)
+- [x] P11 system features: iCloud sync and summary.json, backups and restore, Trello, Shortcuts actions,
+      the history status, snapshot import; command scripts 11 of 11 equal (sync-and-backups, trello-and-shortcuts)
+- [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
+- [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
+- [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)

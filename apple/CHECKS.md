@@ -1,0 +1,29 @@
+# Mac app: checks on your Mac (plan P11)
+
+The tests can't reach these, because they need your screen, your iCloud, or another app.
+Tick each one once. In read-only mode, the checks marked *(writer)* show the read-only tip
+instead; do those in the dev folder (Settings window → Data → Use dev folder) or after the switch.
+
+## Every day
+- [ ] The menu bar shows the flame and your daily streak; during a match, the time left.
+- [ ] Option+Cmd+K opens Capture over any app; Escape closes it.
+- [ ] Closing the window keeps the app in the menu bar; Cmd+Q quits it.
+- [ ] During a match the Dock icon has a thin ring; right-click the icon for its menu.
+- [ ] `habitarena://start?champion=<id>` (paste it in Safari) opens the app and starts a match. *(writer)*
+
+## Shortcuts and system
+- [ ] The Shortcuts app lists 5 Habit Arena actions: Start Match, Finish Match, Log Care,
+      Quick Capture, Get Status (open the app once first). Get Status says your streak.
+- [ ] Start Match from Shortcuts starts a match on the Champion you pick. *(writer)*
+- [ ] Settings window → Notifications: turn one on; macOS asks once; it arrives at its time.
+- [ ] Settings window → Mac → Open at login: the switch shows the real state after a restart.
+- [ ] Deep Work Focus turns on during a match (only if Focus is on in Settings).
+
+## Your data
+- [ ] Settings → Data → Back up now adds a file to the backups folder. *(writer)*
+- [ ] Restore from a backup brings the older numbers back, after a safety backup. *(writer, dev folder)*
+- [ ] Daily history copy → Copy now updates the status line (needs `tools/history.py install`).
+- [ ] Sync now shows "Devices: iphone, mac" once the iPhone has logged something. *(writer)*
+- [ ] A Shortcut on the iPhone that logs care shows up on the Mac within a minute. *(writer)*
+- [ ] summary.json in iCloud Drive/HabitArena changes after each action. *(writer)*
+- [ ] Trello → Import cards adds your In Progress cards as quests (only if you use Trello). *(writer)*
