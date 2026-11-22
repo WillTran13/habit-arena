@@ -459,7 +459,8 @@
     "energy_note_medium": "Champion's length",
     "pick_energy_first": "Pick your energy to start",
     "focused": "{min} min of focus",
-    "counts_at": "Counts as a win at {min} min"
+    "counts_in": "Counts as a win in {time}",
+    "left_of": "left of {min} min"
   },
   "outcome": {
     "title": "Match done. How did it go?",

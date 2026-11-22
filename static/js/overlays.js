@@ -179,10 +179,10 @@ function clockDigits(sec) {
 }
 function arenaSub(n) {
   const minWin = store.rules?.match?.min_win_minutes || 10;
-  const mins = Math.floor(n.elapsed / 60);
-  return n.elapsed >= minWin * 60 || n.m.is_warmup
-    ? t("match.focused", { min: mins })
-    : t("match.counts_at", { min: minWin });
+  const toWin = minWin * 60 - n.elapsed;
+  return toWin <= 0 || n.m.is_warmup
+    ? t("match.focused", { min: Math.floor(n.elapsed / 60) })
+    : t("match.counts_in", { time: clock(toWin) });
 }
 function renderArena() {
   const n = arenaNumbers();
@@ -202,7 +202,7 @@ function renderArena() {
     <div class="dial" id="arena-dial">${raw(dial(n.progress, { ring: ringStyle, winAt }))}
       <div class="dial-center">
         <div class="dial-time" id="arena-time" aria-hidden="true">${raw(clockDigits(n.left))}</div>
-        <div class="dial-label" id="arena-label">${t("match.left")}</div>
+        <div class="dial-label" id="arena-label">${t("match.left_of", { min: m.planned_minutes })}</div>
         <div class="dial-sub${counts ? " won" : ""}" id="arena-sub">${arenaSub(n)}</div>
       </div>
     </div>
