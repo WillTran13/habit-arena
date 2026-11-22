@@ -1,0 +1,405 @@
+{
+ "name": "odd-inputs",
+ "about": "Odd bodies a button could send: numbers and nulls for text, long text with emoji, Vietnamese and combining marks (cut by code point like Python), CRLF, every size word, branch limits, phone events.",
+ "tz": "America/Los_Angeles",
+ "start": "2026-11-19T19:00:00Z",
+ "steps": [
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": 123,
+    "weekly_goal": 2.9,
+    "default_duration": "45"
+   },
+   "save": "num"
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+    "role": null,
+    "color": null
+   },
+   "save": "longname"
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "éééééééééééééééééééééééééééééééééééééééééééééééééé café combining",
+    "icon": "sparkles"
+   },
+   "save": "comb"
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "  Vietnamese   spaces  ",
+    "banked_section": null
+   }
+  },
+  {
+   "post": "/api/tasks",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "title": "Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip ",
+    "physical_action": null,
+    "due_date": "",
+    "size": "huge"
+   },
+   "save": "t1"
+  },
+  {
+   "post": "/api/tasks",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "title": "Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 Đọc sách 📚 ",
+    "physical_action": "Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. ",
+    "due_date": "$today+3",
+    "is_main_quest": "yes"
+   },
+   "save": "t2"
+  },
+  {
+   "post": "/api/tasks",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "title": "\r\n  CRLF title \r\n"
+   }
+  },
+  {
+   "post": "/api/tasks",
+   "body": {
+    "title": 3.5
+   }
+  },
+  {
+   "post": "/api/tasks",
+   "body": {
+    "title": true
+   }
+  },
+  {
+   "post": "/api/tasks",
+   "body": {
+    "title": null
+   }
+  },
+  {
+   "post": "/api/tasks/update",
+   "body": {
+    "id": "$ref:t1.task.id",
+    "priority": "urgent",
+    "size": "L",
+    "due_date": null
+   }
+  },
+  {
+   "post": "/api/shutdown",
+   "body": {
+    "note": "Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. "
+   }
+  },
+  {
+   "post": "/api/shutdown",
+   "body": {
+    "note": 42
+   }
+  },
+  {
+   "post": "/api/codex/propose",
+   "body": {
+    "chapter_title": null,
+    "what": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "why": "Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. "
+   }
+  },
+  {
+   "post": "/api/settings",
+   "body": {
+    "focus_mode": false,
+    "low_decision_mode": "true",
+    "year_goal": {
+     "text": "Run a marathon",
+     "đích": "Sub 4"
+    },
+    "capacity": " 12 ",
+    "reduce_motion": 1,
+    "icloud_folder": [
+     "a",
+     "b"
+    ]
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "post": "/api/settings",
+   "body": {
+    "low_decision_mode": false
+   }
+  },
+  {
+   "post": "/api/deadlines",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "title": "Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip ",
+    "due_date": "2026-12-01T10:00",
+    "size": "medium",
+    "estimate_matches": "3",
+    "next_action": "Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. "
+   },
+   "save": "d1"
+  },
+  {
+   "post": "/api/deadlines",
+   "body": {
+    "title": "Size words",
+    "due_date": "2026-12-20",
+    "size": "tiny"
+   }
+  },
+  {
+   "post": "/api/deadlines",
+   "body": {
+    "title": "Zero estimate",
+    "due_date": "2026-12-21",
+    "estimate_matches": 0,
+    "size": "large"
+   }
+  },
+  {
+   "post": "/api/deadlines/update",
+   "body": {
+    "id": "$ref:d1.deadline_id",
+    "due_date": "2026-11-30",
+    "size": null
+   }
+  },
+  {
+   "post": "/api/busy-days/toggle",
+   "body": {
+    "date": "$today",
+    "reason": null
+   }
+  },
+  {
+   "post": "/api/busy-days/toggle",
+   "body": {
+    "date": "$today+1",
+    "reason": 7
+   }
+  },
+  {
+   "post": "/api/care",
+   "body": {
+    "action_type": 5
+   }
+  },
+  {
+   "post": "/api/care",
+   "body": {
+    "action_type": null
+   }
+  },
+  {
+   "post": "/api/care",
+   "body": {}
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "branch_name": "   ",
+    "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+   },
+   "save": "nd1"
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "branch_name": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "title": "Second branch"
+   }
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "branch_name": "Three",
+    "title": "Third"
+   }
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "branch_name": "Four",
+    "title": "Fourth"
+   }
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "branch_name": "Five",
+    "title": "Fifth"
+   }
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "branch_name": "Six",
+    "title": "Sixth"
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:nd1.node_id",
+    "state": "done"
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:nd1.node_id",
+    "state": "done"
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:nd1.node_id",
+    "state": 3
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:nd1.node_id"
+   }
+  },
+  {
+   "post": "/api/matches/start",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "planned_minutes": "abc"
+   }
+  },
+  {
+   "post": "/api/matches/start",
+   "body": {
+    "champion_id": "$ref:num.champion.id",
+    "energy": 7,
+    "is_warmup": 0
+   }
+  },
+  {
+   "advance": 46
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": null,
+    "note": "Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. Viết ghi chú dài với dấu tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư đ. ",
+    "blocker_note": "ignored"
+   }
+  },
+  {
+   "post": "/api/quick-capture",
+   "body": {
+    "text": "Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip Plan 👨‍👩‍👧‍👦 trip "
+   }
+  },
+  {
+   "post": "/api/quick-capture",
+   "body": {
+    "text": "#nope only a tag"
+   }
+  },
+  {
+   "post": "/api/quick-capture",
+   "body": {
+    "text": "!main"
+   }
+  },
+  {
+   "post": "/api/quick-capture",
+   "body": {
+    "text": "Call mom tonight #123 ~s !MAIN",
+    "champion_id": null
+   }
+  },
+  {
+   "event": "care_action_logged",
+   "device": "iphone",
+   "data": {
+    "id": "care_phone_1",
+    "action_type": "workout_or_run"
+   }
+  },
+  {
+   "event": "match_finished",
+   "device": "iphone",
+   "data": {
+    "id": "m_phone_1",
+    "champion_id": "$ref:num.champion.id",
+    "start_time": "$now-35m",
+    "end_time": "$now-5m",
+    "duration_minutes": 30,
+    "outcome": "progress",
+    "note": "on the train"
+   }
+  },
+  {
+   "event": "task_created",
+   "device": "iphone",
+   "data": {
+    "id": "t_phone_1",
+    "champion_id": "$ref:num.champion.id",
+    "title": "From the phone",
+    "size": "m"
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "post": "/api/actions/undo",
+   "body": {}
+  },
+  {
+   "post": "/api/actions/undo",
+   "body": {
+    "action_id": 12345
+   }
+  },
+  {
+   "post": "/api/actions/redo",
+   "body": {
+    "action_id": null
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "read": "summary"
+  },
+  {
+   "read": "capture_preview",
+   "args": [
+    "  "
+   ]
+  },
+  {
+   "read": "capture_preview",
+   "args": [
+    "Finish deck in 2 days #ééé"
+   ]
+  }
+ ]
+}

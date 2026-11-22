@@ -46,6 +46,10 @@ def python_run(script_path: str, home_dir: str) -> dict:
     os.environ["HABIT_ARENA_HOME"] = str(home)
     os.environ["HABIT_ARENA_TZ"] = script.get("tz", "America/Los_Angeles")
     os.environ["HABIT_ARENA_NOW"] = script["start"]
+    if script.get("campaign_date"):
+        # A stand-in day for the campaign (dev mode), so world projects can open in a test.
+        os.environ["HABIT_ARENA_DEV"] = "1"
+        os.environ["HABIT_ARENA_CAMPAIGN_DATE"] = script["campaign_date"]
 
     # Counting ids: the n-th uuid4 is UUID(int=n << 96), like Swift's IDSource.
     import uuid
@@ -85,7 +89,12 @@ def python_run(script_path: str, home_dir: str) -> dict:
             parts = s[5:].split(".")
             cur = saved[parts[0]]
             for p in parts[1:]:
-                cur = cur[int(p)] if p.lstrip("-").isdigit() else cur.get(p)
+                if isinstance(cur, list) and p.isdigit():
+                    cur = cur[int(p)] if int(p) < len(cur) else None
+                elif isinstance(cur, dict):
+                    cur = cur.get(p)
+                else:
+                    cur = None
             return cur
         m = re.fullmatch(r"\$now(?:([+-]\d+)m)?", s)
         if m:
@@ -284,9 +293,15 @@ def main():
         finally:
             shutil.rmtree(py_home, ignore_errors=True)
             shutil.rmtree(sw_home, ignore_errors=True)
-        (out_dir / f"{name}.python.json").write_text(json.dumps(pj, indent=1, ensure_ascii=False))
-        (out_dir / f"{name}.swift.json").write_text(json.dumps(sj, indent=1, ensure_ascii=False))
+        private = json.loads(path.read_text(encoding="utf-8")).get("private", False)
         problems = compare(name, pj, sj)
+        if private:
+            # This script opens season content before its time: keep it in memory only, and
+            # report where a difference is, never what the content says.
+            problems = [p.split("\n")[0].split(": ")[0] + ": differs" for p in problems]
+        else:
+            (out_dir / f"{name}.python.json").write_text(json.dumps(pj, indent=1, ensure_ascii=False))
+            (out_dir / f"{name}.swift.json").write_text(json.dumps(sj, indent=1, ensure_ascii=False))
         writes = sum(len([x for x in t.split("\n") if x]) for t in pj["log"].values())
         print(f"[{name}] {'OK' if not problems else f'{len(problems)} differences'}  "
               f"({len(pj['steps'])} steps, {writes} event lines)")

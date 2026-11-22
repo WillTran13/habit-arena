@@ -48,6 +48,7 @@ public struct ScriptRunner {
         IDSource.shared.startCounting(at: 0)
         defer { IDSource.shared.useRandom() }
         let arena = try Arena(folders: folders, resources: resources, clock: clock(start))
+        if let d = script["campaign_date"].string { arena.campaignDateOverride = LocalDay(iso: d) }
         var now = start
         var saved: [String: JSON] = [:]
         var results: [JSON] = []
@@ -64,7 +65,9 @@ public struct ScriptRunner {
             if s.hasPrefix("$ref:") {
                 let parts = s.dropFirst(5).split(separator: ".").map(String.init)
                 guard let first = parts.first, var cur = saved[first] else { throw ScriptError(description: "no saved \(s)") }
-                for p in parts.dropFirst() { cur = Int(p).map { cur[$0] } ?? cur[p] }
+                for p in parts.dropFirst() {
+                    if cur.array != nil, let n = Int(p), n >= 0 { cur = cur[n] } else { cur = cur[p] }
+                }
                 return cur
             }
             func offset(_ prefix: String) -> Int? {
@@ -123,8 +126,11 @@ public struct ScriptRunner {
         if fm.fileExists(atPath: banked.path) {
             files["Banked.md"] = .string(String(decoding: try Data(contentsOf: banked), as: UTF8.self))
         }
+        // The same order as the Python runner: the state first (it rebuilds), then the tables.
+        let state = try arena.currentAppState()
+        let tables = try arena.dumpTables()
         return ["steps": .array(results), "log": .object(log), "files": .object(files),
-                "tables": try arena.dumpTables(), "state": try arena.currentAppState(), "reads": try arena.parityReads()]
+                "tables": tables, "state": state, "reads": try arena.parityReads()]
     }
 
     /// The GET endpoints a screen reads (server.py do_GET), by a short name.

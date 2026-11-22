@@ -1,0 +1,25 @@
+{
+  "name": "world-projects",
+  "private": true,
+  "about": "E2 world projects, with the campaign on a stand-in day in 2027 (dev mode). Private: the output stays in memory and a difference is reported by its path only, so no season content is ever shown early.",
+  "tz": "America/Los_Angeles",
+  "start": "2026-11-18T18:00:00Z",
+  "campaign_date": "2027-01-10",
+  "steps": [
+    {"post": "/api/care", "body": {"action_type": "workout_or_run"}},
+    {"post": "/api/care", "body": {"action_type": "meal_outside_people"}},
+    {"read": "shop", "save": "shop"},
+    {"post": "/api/shop/fund", "body": {"id": "$ref:shop.projects.regions.0.projects.0.id", "amount": 10}, "save": "f1"},
+    {"post": "/api/shop/fund", "body": {"id": "$ref:shop.projects.regions.0.projects.0.id", "amount": 1000000}},
+    {"post": "/api/shop/fund", "body": {"id": "$ref:shop.projects.regions.0.projects.0.id", "amount": "abc"}},
+    {"post": "/api/shop/fund", "body": {"id": "$ref:shop.projects.regions.0.projects.0.id", "amount": -5}},
+    {"post": "/api/shop/fund", "body": {"id": "$ref:shop.projects.regions.0.projects.1.id"}},
+    {"post": "/api/shop/fund", "body": {"id": "no-such-project", "amount": 5}},
+    {"post": "/api/actions/undo", "body": {"action_id": "$ref:f1.action.id"}},
+    {"read": "shop"},
+    {"post": "/api/care/log", "body": {"action_type": "sleep_in_window"}},
+    {"post": "/api/shop/fund", "body": {"id": "$ref:shop.projects.regions.0.projects.0.id", "amount": 40}},
+    {"read": "state"},
+    {"read": "campaign"}
+  ]
+}

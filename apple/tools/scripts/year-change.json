@@ -1,0 +1,27 @@
+{
+  "name": "year-change",
+  "about": "New Year: 2025-S3 to 2026-S1 freezes the Season Recap and the Year Wrapped; the goal card shows the latest goal.",
+  "tz": "America/Los_Angeles",
+  "start": "2025-12-30T20:00:00Z",
+  "steps": [
+    {"post": "/api/season/transition", "body": {}},
+    {"post": "/api/champions", "body": {"name": "Running", "weekly_goal": 3, "icon": "run"}, "save": "rn"},
+    {"post": "/api/settings", "body": {"year_goal": "Half marathon"}},
+    {"event": "match_started", "data": {"id": "m_y1", "champion_id": "$ref:rn.champion.id", "start_time": "$now-45m", "planned_duration_minutes": 40}},
+    {"post": "/api/matches/finish", "body": {"outcome": "shipped", "note": "10K"}},
+    {"post": "/api/care/log", "body": {"action_type": "workout_or_run"}},
+    {"at": "2025-12-31T22:00:00Z"},
+    {"event": "match_started", "data": {"id": "m_y2", "champion_id": "$ref:rn.champion.id", "start_time": "$now-30m", "planned_duration_minutes": 25}},
+    {"post": "/api/matches/finish", "body": {"outcome": "progress"}},
+    {"at": "2026-01-01T18:00:00Z"},
+    {"post": "/api/season/transition", "body": {}},
+    {"read": "state"},
+    {"read": "year_wrapped", "args": [2025]},
+    {"read": "season_recap", "args": ["2025-S3"]},
+    {"post": "/api/settings", "body": {"year_goal": "Full marathon"}},
+    {"read": "year_wrapped", "args": [2025]},
+    {"read": "season_history"},
+    {"post": "/api/season/recap-seen", "body": {}},
+    {"read": "state"}
+  ]
+}

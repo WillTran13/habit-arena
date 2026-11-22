@@ -502,6 +502,37 @@ public struct PyValueError: Error, CustomStringConvertible {
     public init(_ d: String) { description = d }
 }
 
+/// Python compares text by code point. Swift's String compares by "canonical equivalence"
+/// (a precomposed letter equals the letter plus a combining mark), so text from the user
+/// is compared with these helpers wherever Python does it (trap 14).
+public func pyEqual(_ a: String, _ b: String) -> Bool { a.unicodeScalars.elementsEqual(b.unicodeScalars) }
+public func pyStartsWith(_ s: String, _ prefix: String) -> Bool { s.unicodeScalars.starts(with: prefix.unicodeScalars) }
+/// `sub in s`
+public func pyContains(_ s: String, _ sub: String) -> Bool {
+    let a = Array(s.unicodeScalars), b = Array(sub.unicodeScalars)
+    if b.isEmpty { return true }
+    if b.count > a.count { return false }
+    for i in 0...(a.count - b.count) where a[i] == b[0] && Array(a[i..<(i + b.count)]) == b { return true }
+    return false
+}
+/// s.replace(old, new), by code point.
+public func pyReplace(_ s: String, _ old: String, _ new: String) -> String {
+    let a = Array(s.unicodeScalars), b = Array(old.unicodeScalars)
+    guard !b.isEmpty else { return s }
+    var out = String.UnicodeScalarView()
+    var i = 0
+    while i < a.count {
+        if i + b.count <= a.count && Array(a[i..<(i + b.count)]) == b {
+            out.append(contentsOf: new.unicodeScalars)
+            i += b.count
+        } else {
+            out.append(a[i])
+            i += 1
+        }
+    }
+    return String(out)
+}
+
 /// s[:n] in Python: the first n code points (Swift's prefix counts grapheme clusters, so a
 /// title with an emoji or a combining mark would be cut in a different place).
 public func pyPrefix(_ s: String, _ n: Int) -> String {

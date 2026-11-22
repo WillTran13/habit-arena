@@ -371,7 +371,9 @@ extension Arena {
         let sCfg = rules.seasons.first { $0["season"].int == sNum }
         let limitMinutes = Int((limitH.double ?? 4) * 60)
         var stateSettings = JSONObject([
-            ("capacity", .int(Int(pyStr(settings["capacity"] ?? rules.get("capacity", [:]).get("default_weekly_matches", 10))) ?? 10)),
+            // int(...) like Python. Python crashes on a capacity that is not a whole number
+            // (a known Python bug, apple/STATUS.md); Swift shows the default instead.
+            ("capacity", .int((try? pyInt(settings["capacity"] ?? rules.get("capacity", [:]).get("default_weekly_matches", 10))) ?? 10)),
             ("obsidian_vault", settings["obsidian_vault"] ?? ""), ("icloud_folder", settings["icloud_folder"] ?? ""),
             ("trello_configured", .bool((settings["trello_list_id"] ?? .null).truthy)),
             ("focus_mode", .bool(boolSetting(settings["focus_mode"] ?? "false"))), ("sound", .bool(boolSetting(settings["sound"] ?? "false"))),

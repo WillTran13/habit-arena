@@ -19,7 +19,7 @@ extension Arena {
         let content = String(decoding: try Data(contentsOf: target), as: UTF8.self)
         let header = "## \(sec)"
         let updated: String
-        if let r = content.range(of: header) {
+        if let r = content.range(of: header, options: .literal) {
             // Python: content.split(header, 1), then drop the rest of the header line.
             let before = String(content[..<r.lowerBound])
             let after = String(content[r.upperBound...])

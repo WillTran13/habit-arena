@@ -1,7 +1,9 @@
 // Ported from core/tree.py (quick capture and due-date words) at commit a39408a.
 // "read ch 4 #DL tomorrow": #tag picks a Champion, a date word sets the due date,
 // !main makes it the Main Quest, ~s ~m ~l set the size. Regex patterns are the same
-// as Python's; \w and \b are Unicode-aware in both (trap 14).
+// as Python's. ICU (NSRegularExpression) and Python disagree on what \w, \s and \b mean
+// (ICU counts combining marks as word characters), so PyRegex rewrites them into Python's
+// definitions first (trap 14).
 
 import Foundation
 
@@ -21,7 +23,40 @@ struct PyRegex {
     let re: NSRegularExpression?
     init(_ pattern: String, ignoreCase: Bool = false) {
         // Patterns are fixed strings in this file; a bad one would only stop matching (tests catch it).
-        re = try? NSRegularExpression(pattern: pattern, options: ignoreCase ? [.caseInsensitive] : [])
+        re = try? NSRegularExpression(pattern: PyRegex.pythonClasses(pattern), options: ignoreCase ? [.caseInsensitive] : [])
+    }
+
+    /// Python's word characters: letters, numbers and "_" (str.isalnum() or "_"). ICU adds marks.
+    static let word = #"\p{L}\p{N}_"#
+    /// Python's \s: str.isspace().
+    static let space = #"\t\n\x{0B}\f\r\x{1C}-\x{1F}\x{85}\p{Z}"#
+
+    /// Rewrite \w \W \s \S \b \B into Python's meanings, inside and outside [...].
+    static func pythonClasses(_ p: String) -> String {
+        let c = Array(p)
+        var out = ""
+        var inClass = false
+        var i = 0
+        let edge = "(?:(?<=[\(word)])(?![\(word)])|(?<![\(word)])(?=[\(word)]))"
+        while i < c.count {
+            if c[i] == "\\", i + 1 < c.count {
+                switch c[i + 1] {
+                case "w": out += inClass ? word : "[\(word)]"
+                case "W": out += "[^\(word)]"
+                case "s": out += inClass ? space : "[\(space)]"
+                case "S": out += "[^\(space)]"
+                case "b" where !inClass: out += edge
+                case "B" where !inClass: out += "(?!\(edge))"
+                default: out += String(c[i...(i + 1)])
+                }
+                i += 2
+                continue
+            }
+            if c[i] == "[" && !inClass { inClass = true } else if c[i] == "]" && inClass { inClass = false }
+            out.append(c[i])
+            i += 1
+        }
+        return out
     }
     func search(_ s: String) -> (range: Range<String.Index>, groups: [String?])? {
         let ns = s as NSString
@@ -134,15 +169,15 @@ extension Arena {
             let tag = tagRaw.lowercased()
             for c in champions {
                 let name = c["name"].stringValue.lowercased()
-                let words = name.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-                let initials = words.compactMap { $0.first.map(String.init) }.joined()
-                if tag == c["id"].stringValue.lowercased() || tag == initials
-                    || name.replacingOccurrences(of: " ", with: "").hasPrefix(tag) || words.contains(tag) {
+                let words = pySplit(name)
+                let initials = words.compactMap { $0.unicodeScalars.first.map { String($0) } }.joined()
+                if pyEqual(tag, c["id"].stringValue.lowercased()) || pyEqual(tag, initials)
+                    || pyStartsWith(pyReplace(name, " ", ""), tag) || words.contains(where: { pyEqual($0, tag) }) {
                     target = c["id"]; break
                 }
             }
             if target == nil {
-                for c in champions where c["name"].stringValue.lowercased().contains(tag) { target = c["id"]; break }
+                for c in champions where pyContains(c["name"].stringValue.lowercased(), tag) { target = c["id"]; break }
             }
             raw = pyStrip(PyRegex(#"#[\w-]+"#).sub(raw, ""))
         }
