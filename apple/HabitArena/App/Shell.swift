@@ -1,0 +1,415 @@
+// The window: a glass sidebar with the 9 pages, the season card, Embers and level; the page
+// fills the rest; a slim toolbar holds Capture, Start match and Undo. A running match floats
+// as a glass pill at the bottom and grows into the full-window Arena (plan section 2).
+
+import ArenaCore
+import SwiftUI
+
+struct ShellView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    @State var logOpen = false
+    @FocusState private var rootFocus: Bool
+    @State var gPressed = Date.distantPast
+
+    var body: some View {
+        @Bindable var model = model
+        ZStack {
+            NavigationSplitView {
+                Sidebar()
+                    .navigationSplitViewColumnWidth(min: 220, ideal: 236, max: 280)
+            } detail: {
+                detail
+            }
+            .navigationSplitViewStyle(.balanced)
+            .toolbar { toolbar }
+
+            if model.arenaOpen, model.state["active_match"].on {
+                ArenaView()
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97)), removal: .opacity))
+                    .zIndex(5)
+            }
+            if let v = model.victory {
+                VictoryView(victory: v)
+                    .transition(.opacity)
+                    .zIndex(6)
+            }
+            if model.recallOpen, model.recall != nil {
+                RecallView()
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                    .zIndex(4)
+            }
+            if let l = model.layer {
+                LayerView(layer: l)
+                    .transition(.opacity)
+                    .zIndex(6.5)
+            }
+            ToastStack().zIndex(7)
+        }
+        .background(Backdrop())
+        .sheet(item: $model.sheet) { s in
+            SheetHost(sheet: s)
+                .environment(model)
+                .environment(\.palette, model.palette)
+                .preferredColorScheme(model.palette.scheme)
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .focused($rootFocus)
+        .onKeyPress(phases: .down) { press in keyboard(press) }
+        .onAppear { rootFocus = true }
+        .overlay(alignment: .center) {
+            if let err = model.loadError { LoadErrorView(text: err) }
+        }
+    }
+
+    @ViewBuilder private var detail: some View {
+        ZStack(alignment: .bottom) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !model.canWrite { ShadowBanner().padding(.bottom, 18) }
+                    page
+                }
+                .padding(.horizontal, 40)
+                .padding(.top, 30)
+                .padding(.bottom, 90)
+                .frame(maxWidth: 1240, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .id(model.page.rawValue + (model.profileID ?? ""))
+                .transition(.opacity.combined(with: .offset(y: 8)))
+            }
+            .scrollContentBackground(.hidden)
+            if model.state["active_match"].on && !model.arenaOpen {
+                TimerPill().padding(.bottom, 22)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if let r = model.recall, r.started != nil, !model.recallOpen {
+                RecallPill().padding(.bottom, 22)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        if model.state["champions"].array == nil {
+            ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 400)
+        } else {
+            switch model.page {
+            case .today: TodayView()
+            case .champions:
+                if let id = model.profileID { ChampionProfileView(id: id) } else { ChampionsView() }
+            case .deadlines: DeadlinesView()
+            case .schedule: ScheduleView()
+            case .stats: StatsView()
+            case .season: SeasonView()
+            case .rewards: RewardsView()
+            case .codex: CodexView()
+            case .settings: SettingsPage()
+            }
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Text(model.t("nav.\(model.page.rawValue)")).font(.display(15)).foregroundStyle(p.ivory.color)
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button { CapturePanel.shared.show(model) } label: { Label(model.t("nav.capture"), systemImage: "plus") }
+                .help("\(model.t("nav.capture")) (⌘K)")
+            Button { logOpen.toggle() } label: { Label(model.t("common.undo"), systemImage: "arrow.uturn.backward") }
+                .help("\(model.t("log.title")) (⌘Z)")
+                .popover(isPresented: $logOpen, arrowEdge: .bottom) {
+                    ActionLog(limit: 50).frame(width: 380).padding(16)
+                        .environment(model).environment(\.palette, model.palette)
+                }
+            Button { model.startMatch() } label: {
+                Label(model.state["active_match"].on ? model.t("match.resume") : model.t("home.start_match"), systemImage: "play.fill")
+                    .labelStyle(.titleAndIcon)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(p.gold.color)
+            .help("\(model.t("home.start_match")) (Space)")
+        }
+    }
+
+    /// Today's keys (main.js onKey): Space starts, 1 to 5 start a Champion, N adds a quest,
+    /// ? opens the Codex, G then T, C, D or S goes to a page.
+    private func keyboard(_ press: KeyPress) -> KeyPress.Result {
+        guard model.sheet == nil, model.victory == nil, press.modifiers.isEmpty || press.modifiers == .shift else { return .ignored }
+        // A story steps with the arrows (keys.arrows); Esc closes any full-window moment.
+        if let l = model.layer {
+            if press.key == .escape { withAnimation(.easeOut(duration: 0.2)) { model.layer = nil }; return .handled }
+            if case let .story(kind, title, cards, index) = l, press.key == .leftArrow || press.key == .rightArrow {
+                let i = max(0, min(cards.count - 1, index + (press.key == .rightArrow ? 1 : -1)))
+                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.3)) { model.layer = .story(kind: kind, title: title, cards: cards, index: i) }
+                return .handled
+            }
+            return .ignored
+        }
+        if model.arenaOpen {
+            if press.key == .escape { withAnimation { model.arenaOpen = false }; return .handled }
+            return .ignored
+        }
+        let k = press.characters
+        switch k {
+        case " ": model.startMatch(); return .handled
+        case "n", "N": model.sheet = .quest(id: nil, champion: nil); return .handled
+        case "?": model.show(.codex); return .handled
+        case "g": gPressed = Date(); return .handled
+        case "1", "2", "3", "4", "5":
+            let i = Int(k)! - 1
+            if i < model.activeChampions.count { model.startMatch(champion: model.activeChampions[i]["id"].str); return .handled }
+            return .ignored
+        default:
+            if Date().timeIntervalSince(gPressed) < 0.9 {
+                gPressed = .distantPast
+                let map: [String: Page] = ["t": .today, "c": .champions, "d": .deadlines, "s": .stats]
+                if let pg = map[k] { model.show(pg); return .handled }
+            }
+            return .ignored
+        }
+    }
+}
+
+/// The page background: lacquer with a soft glow at the top right (body background in app.css).
+struct Backdrop: View {
+    @Environment(\.palette) private var p
+    var body: some View {
+        ZStack {
+            p.abyss.color
+            RadialGradient(colors: [p.pageGlow.color(p.pageGlowAlpha), .clear], center: UnitPoint(x: 0.72, y: -0.15), startRadius: 0, endRadius: 900)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Shadow mode (plan section 9): the Swift app reads your real data and never writes it.
+struct ShadowBanner: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    var body: some View {
+        Notice(tone: .hex, symbol: "eye", title: model.t("mac.shadow_title"), bodyText: model.t("mac.shadow_body")) {
+            Button(model.t("mac.open_data")) { model.show(.settings) }.arenaButton(.plain, .sm)
+        }
+    }
+}
+
+struct LoadErrorView: View {
+    var text: String
+    @Environment(\.palette) private var p
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Habit Arena could not open its data.").font(.display(20)).foregroundStyle(p.ivory.color)
+            Text(text).font(.body(13)).foregroundStyle(p.slate.color).textSelection(.enabled)
+        }
+        .padding(28).frame(maxWidth: 560)
+        .background(p.lacquer.color, in: DecoShape())
+        .overlay(DecoShape().strokeBorder(p.lineStrong, lineWidth: 1))
+    }
+}
+
+// MARK: - Sidebar
+
+struct Sidebar: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+
+    var body: some View {
+        let s = model.state
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                SVGShape(d: "M15 1 L28 6 V17 C28 25 22 30.5 15 33 C8 30.5 2 25 2 17 V6 Z", viewBox: CGSize(width: 30, height: 34))
+                    .stroke(p.gold.color, lineWidth: 1.4)
+                    .overlay(SVGShape(d: "M15 9 L20 17 L15 25 L10 17 Z", viewBox: CGSize(width: 30, height: 34)).fill(p.gold.color))
+                    .frame(width: 26, height: 30)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("HABIT ARENA").font(.display(14, bold: true)).tracking(2.2).foregroundStyle(p.goldHi.color)
+                    Text(model.t("tagline")).font(.body(11.5, .medium)).foregroundStyle(p.faint.color)
+                }
+            }
+            .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 18)
+
+            VStack(spacing: 2) {
+                ForEach(Page.allCases) { page in
+                    NavRow(page: page, badge: badge(page))
+                }
+            }
+            .padding(.horizontal, 8)
+
+            Spacer(minLength: 16)
+
+            VStack(alignment: .leading, spacing: 12) {
+                if s["season"].on { SeasonChip() }
+                if s["embers"].on {
+                    Button { model.show(.rewards) } label: {
+                        HStack {
+                            HStack(spacing: 6) { EmberGem(size: 15); Text(model.t("rewards.embers")) }
+                            Spacer()
+                            Text(grouped(s.at("embers.balance").i)).font(.body(12.5, .semibold)).monospacedDigit().foregroundStyle(p.ivory.color)
+                                .contentTransition(.numericText())
+                        }
+                        .font(.body(12.5)).foregroundStyle(p.slate.color).contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressStyle(depth: 0.975))
+                    .help(model.t("rewards.embers_help"))
+                }
+                HStack {
+                    Text(model.t("board.level", ["n": ""]).trimmingCharacters(in: .whitespaces))
+                    Spacer()
+                    Text("\(s["account_level"].i)").font(.body(12.5, .semibold)).monospacedDigit().foregroundStyle(p.ivory.color)
+                }
+                .font(.body(12.5)).foregroundStyle(p.slate.color)
+                .help(model.t("board.level_help", ["points": s["account_points"].i]))
+            }
+            .padding(.horizontal, 14).padding(.bottom, 14)
+        }
+        .padding(.top, 6)
+    }
+
+    private func badge(_ page: Page) -> String? {
+        let s = model.state
+        switch page {
+        case .today: return s["is_checkup_ready"].on ? "1" : nil
+        case .deadlines:
+            let n = s["deadlines"].list.filter { !$0["is_done"].on && $0.at("pace.status").str == "Behind" }.count
+            return n > 0 ? "\(n)" : nil
+        case .schedule:
+            let n = s.at("schedule.health").objectValue.values.filter { $0["days_set"].i > 0 }.reduce(0) { $0 + $1["to_fix"].i }
+            return n > 0 ? "\(n)" : nil
+        default: return nil
+        }
+    }
+}
+
+struct NavRow: View {
+    var page: Page
+    var badge: String?
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    @State var hover = false
+    var body: some View {
+        let current = model.page == page
+        Button { model.show(page) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: page.symbol).font(.system(size: 14, weight: .medium)).frame(width: 20)
+                Text(model.t("nav.\(page.rawValue)")).font(.body(14, .medium))
+                Spacer()
+                if let badge {
+                    Text(badge).font(.body(11, .bold)).foregroundStyle(p.goldInk.color)
+                        .padding(.horizontal, 6).frame(height: 18).background(p.gold.color, in: RoundedRectangle(cornerRadius: 3))
+                }
+            }
+            .padding(.horizontal, 10).frame(height: 36)
+            .foregroundStyle(current ? p.goldHi.color : hover ? p.ivory.color : p.slate.color)
+            .background(current ? p.gold.color(0.08) : hover ? p.ivory.color(0.04) : .clear, in: RoundedRectangle(cornerRadius: 3))
+            .overlay(alignment: .leading) {
+                if current { Rectangle().fill(p.gold.color).frame(width: 2).padding(.vertical, 9).offset(x: -8) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(depth: 0.975))
+        .onHover { hover = $0 }
+    }
+}
+
+struct SeasonChip: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    var body: some View {
+        let s = model.state
+        let cur = s.at("campaign.current")
+        let week = cur.on ? cur["week"].i : s.at("season.week_number").i
+        let total = max(1, s.at("season.total_weeks").i)
+        let name = cur.on ? cur["name"].str : model.t("season.current", ["n": s.at("season.number").i, "theme": s.at("season.theme").str])
+        Button { model.show(.season) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.display(14)).foregroundStyle(p.accent2.color).lineLimit(1)
+                Text(model.t("season.week", ["week": week, "total": total])).font(.body(12)).foregroundStyle(p.slate.color)
+                    .padding(.bottom, 6)
+                Meter(value: Double(week) / Double(total), color: p.accent2.color, height: 4)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(p.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(depth: 0.985))
+    }
+}
+
+// MARK: - The match pill and the Recall pill
+
+struct TimerPill: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            if let n = model.matchNumbers(at: ctx.date) {
+                Button { withAnimation(.spring(duration: 0.5, bounce: 0.2)) { model.arenaOpen = true } } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "timer").foregroundStyle(p.hex.color)
+                        Text(Fmt.clock(n.left)).font(.body(15, .semibold)).monospacedDigit().foregroundStyle(p.hex.color)
+                            .contentTransition(.numericText(countsDown: true))
+                        Text(n.m["champion_name"].str).font(.body(13)).foregroundStyle(p.slate.color).lineLimit(1)
+                        ProgressView(value: n.progress).progressViewStyle(.linear).tint(p.gold.color).frame(width: 90)
+                    }
+                    .padding(.horizontal, 18).frame(height: 44)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(PressStyle(depth: 0.97))
+                .glassEffect(.regular.tint(p.hex.color(0.12)).interactive(), in: .capsule)
+                .help(model.t("match.resume"))
+            }
+        }
+    }
+}
+
+struct RecallPill: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            if let r = model.recall, let started = r.started {
+                let left = Double(r.minutes * 60) - ctx.date.timeIntervalSince(started)
+                Button { model.recallOpen = true } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "cup.and.saucer").foregroundStyle(left > 0 ? p.sage.color : p.gold.color)
+                        Text(left > 0 ? Fmt.clock(left) : model.t("recall.ready")).font(.body(15, .semibold)).monospacedDigit()
+                            .foregroundStyle(left > 0 ? p.sage.color : p.goldHi.color)
+                        Text(r.kind == "long" ? model.t("recall.long_title") : model.t("recall.title")).font(.body(13)).foregroundStyle(p.slate.color)
+                    }
+                    .padding(.horizontal, 18).frame(height: 44).contentShape(Capsule())
+                }
+                .buttonStyle(PressStyle(depth: 0.97))
+                .glassEffect(.regular.tint(p.sage.color(0.12)).interactive(), in: .capsule)
+            }
+        }
+    }
+}
+
+// MARK: - Toasts
+
+struct ToastStack: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    var body: some View {
+        VStack(spacing: 8) {
+            Spacer()
+            ForEach(model.toasts) { t in
+                HStack(spacing: 10) {
+                    Image(systemName: t.error ? "exclamationmark.triangle" : "checkmark")
+                        .foregroundStyle(t.error ? p.amber.color : p.gold.color)
+                    Text(t.text).font(.body(13.5)).foregroundStyle(p.ivory.color).lineLimit(3)
+                    if let label = t.actionLabel {
+                        Button(label) { Task { await model.runToastAction(t) } }.arenaButton(.ghost, .sm)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 11)
+                .glassEffect(.regular.tint(t.error ? p.amber.color(0.12) : p.toastBg.color(0.4)), in: .capsule)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .padding(.bottom, 80)
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(!model.toasts.isEmpty)
+    }
+}

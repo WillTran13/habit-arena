@@ -1,0 +1,136 @@
+// One app, two faces (plan section 2): a window in the Dock for planning and review, and a
+// menu bar item for the minute-to-minute work. Both read the same engine, so they never
+// disagree. Closing the window keeps the app alive in the menu bar; Cmd+Q quits both.
+
+import AppKit
+import ArenaCore
+import SwiftUI
+
+@main
+struct HabitArenaApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State var model = AppModel.shared
+
+    var body: some Scene {
+        Window("Habit Arena", id: "main") {
+            ShellView()
+                .environment(model)
+                .environment(\.palette, model.palette)
+                .preferredColorScheme(model.palette.scheme)
+                .frame(minWidth: 980, minHeight: 680)
+        }
+        .defaultSize(width: 1320, height: 880)
+        .commands { ArenaCommands(model: model) }
+
+        MenuBarExtra {
+            MenuBarPanel()
+                .environment(model)
+                .environment(\.palette, model.palette)
+                .preferredColorScheme(model.palette.scheme)
+        } label: {
+            MenuBarLabel(model: model)
+        }
+        .menuBarExtraStyle(.window)
+
+        Settings {
+            SettingsView()
+                .environment(model)
+                .environment(\.palette, model.palette)
+                .preferredColorScheme(model.palette.scheme)
+        }
+    }
+}
+
+extension AppModel {
+    static let shared = AppModel()
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var dockTimer: Timer?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Fonts.register()
+        let model = AppModel.shared
+        Task { @MainActor in
+            await model.boot()
+            if let out = model.options.snapshots {
+                await Snapshots.render(model, to: out)
+                NSApp.terminate(nil)
+                return
+            }
+            HotKey.shared.register { CapturePanel.shared.toggle(model) }
+            DockRing.start(model)
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// Right-click the Dock icon: Start match (one line per Champion), Capture, Log care, Recall.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        DockMenu.make(AppModel.shared)
+    }
+
+    /// habitarena://start?champion=ID, capture?text=..., open?page=today (NFC tags, Shortcuts).
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for u in urls { AppModel.shared.handle(url: u) }
+    }
+}
+
+extension AppModel {
+    func handle(url: URL) {
+        guard url.scheme == "habitarena" else { return }
+        let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func item(_ k: String) -> String? { q.first { $0.name == k }?.value }
+        NSApp.activate()
+        switch url.host ?? url.path {
+        case "start": startMatch(champion: item("champion"))
+        case "capture":
+            if let text = item("text"), !text.isEmpty { Task { _ = await capture(text) } } else { CapturePanel.shared.show(self) }
+        case "open": if let p = item("page").flatMap(Page.init(rawValue:)) { show(p) }
+        default: break
+        }
+    }
+}
+
+// MARK: - Menus and keys
+
+struct ArenaCommands: Commands {
+    let model: AppModel
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button(model.t("nav.capture")) { CapturePanel.shared.show(model) }.keyboardShortcut("k", modifiers: .command)
+            Button(model.t("home.add_quest")) { model.sheet = .quest(id: nil, champion: nil) }.keyboardShortcut("n", modifiers: .command)
+        }
+        CommandGroup(replacing: .undoRedo) {
+            // Inside a text field, the field's own undo keeps working.
+            Button(model.t("common.undo")) {
+                if NSApp.keyWindow?.firstResponder is NSText { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) }
+                else { Task { await model.undo() } }
+            }.keyboardShortcut("z", modifiers: .command)
+            Button(model.t("common.redo")) {
+                if NSApp.keyWindow?.firstResponder is NSText { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
+                else { Task { await model.redo() } }
+            }.keyboardShortcut("z", modifiers: [.command, .shift])
+        }
+        CommandMenu(model.t("mac.match_menu")) {
+            Button(model.state["active_match"].on ? model.t("match.resume") : model.t("home.start_match")) { model.startMatch() }
+                .keyboardShortcut(.return, modifiers: [.command, .shift])
+            Button(model.t("match.finish")) { if model.state["active_match"].on { model.sheet = .outcome(fromTimer: false) } }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(!model.state["active_match"].on)
+            Divider()
+            ForEach(Array(model.activeChampions.prefix(5).enumerated()), id: \.offset) { i, c in
+                Button(c["name"].str) { model.startMatch(champion: c["id"].str) }
+                    .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: [.command, .option])
+            }
+        }
+        CommandGroup(after: .sidebar) {
+            ForEach(Array(Page.allCases.enumerated()), id: \.offset) { i, p in
+                Button(model.t("nav.\(p.rawValue)")) { model.show(p) }
+                    .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: .command)
+            }
+        }
+    }
+}

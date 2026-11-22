@@ -1,0 +1,650 @@
+// The interface's store (plan section 5, "How one click flows"): a button calls an intent here,
+// the intent sends the command to the Engine actor, and the new state comes back and redraws
+// only what changed. The engine is the same ArenaCore that passed parity with Python.
+
+import AppKit
+import ArenaCore
+import Observation
+import SwiftUI
+
+// MARK: - Where the data lives
+
+/// How the app was started. Default: your real data, read-only until the switch (shadow mode).
+struct LaunchOptions {
+    var sandbox: URL?          // --sandbox DIR: a private data folder where writes are allowed
+    var demo = false           // --demo: the dev data folder, seeded with the demo contract case
+    var repo: URL?             // --repo ROOT: rules, words and seasons from a checkout
+    var now: Instant?          // --now ISO: a fixed clock (dev, snapshots)
+    var tz: TimeZone?          // --tz NAME
+    var snapshots: URL?        // --snapshots DIR: draw every page to PNG, then quit
+
+    static func parse(_ args: [String] = CommandLine.arguments) -> LaunchOptions {
+        var o = LaunchOptions()
+        var i = 1
+        func next() -> String? { i += 1; return i < args.count ? args[i] : nil }
+        while i < args.count {
+            switch args[i] {
+            case "--sandbox": o.sandbox = next().map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
+            case "--demo": o.demo = true
+            case "--repo": o.repo = next().map { URL(fileURLWithPath: $0, isDirectory: true) }
+            case "--now": if let n = next(), case let .aware(t)? = Timestamps.parse(n) { o.now = t }
+            case "--tz": o.tz = next().flatMap(TimeZone.init(identifier:))
+            case "--snapshots": o.snapshots = next().map { URL(fileURLWithPath: $0, isDirectory: true) }
+            default: break
+            }
+            i += 1
+        }
+        return o
+    }
+
+    var resources: ArenaResources {
+        if let repo { return .repo(repo) }
+        let r = Bundle.main.resourceURL ?? URL(fileURLWithPath: ".")
+        return ArenaResources(rules: r.appendingPathComponent("rules.json"), words: r.appendingPathComponent("en.json"),
+                              content: r.appendingPathComponent("content", isDirectory: true))
+    }
+
+    /// The dev data folder: writes are tested here, never in your real data (plan P8).
+    static var devFolder: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/HabitArena-Dev", isDirectory: true)
+    }
+}
+
+enum DataMode: Equatable {
+    case real            // your data; read-only until events/.writer says swift
+    case dev(URL)        // a private folder where the Swift app is the writer
+}
+
+// MARK: - The engine actor
+
+/// The one place that touches the engine, so writes and rebuilds happen one at a time.
+actor Engine {
+    private let arena: Arena
+
+    init(folders: Folders, resources: ArenaResources, clock: EngineClock?, readOnly: Bool) throws {
+        arena = try Arena(folders: folders, resources: resources, clock: clock, device: "mac", readOnly: readOnly)
+    }
+
+    var canWrite: Bool { arena.canWrite }
+    var words: Words { arena.words }
+    var rules: JSON { arena.rules.json }
+    var eventsFolder: URL { arena.folders.events }
+    var folders: Folders { arena.folders }
+
+    func setHooks(_ h: ArenaHooks) { arena.hooks = h }
+    func setDetectedBackup(_ j: JSON) { arena.detectedBackup = j }
+
+    func state() throws -> JSON { try arena.currentAppState() }
+    func perform(_ path: String, _ body: JSON) -> (status: Int, body: JSON) { arena.performResponse(path, body) }
+    func seasonChange() throws -> JSON { try arena.checkAndApplySeasonTransition() }
+
+    func shop() throws -> JSON { try arena.shop() }
+    func stats(_ period: String, _ champion: String?) throws -> JSON { try arena.statsSummary(period: period, championID: champion) }
+    func recap() throws -> JSON { try arena.weeklyRecap() }
+    func schedule(_ week: String?) throws -> JSON { try arena.schedule(week) }
+    func profile(_ id: String) throws -> JSON { try arena.championProfile(id) ?? .null }
+    func seasonHistory() throws -> JSON { try arena.seasonHistory() }
+    func unlocks() throws -> JSON { try arena.unlocksStatus() }
+    func codex() throws -> JSON { ["chapters": .array(arena.codexChapters()), "changelog": .array(try arena.changelog())] }
+    func campaign() throws -> JSON { try arena.campaign(arena.campaignToday) }
+    func seasonRecap(_ season: Int, _ year: Int) throws -> JSON { try arena.seasonRecapView(season, year) }
+    func yearWrapped(_ year: Int) throws -> JSON { try arena.yearWrappedView(year) }
+    func summary() throws -> JSON { try arena.summaryJSON() }
+    func capturePreview(_ text: String, _ champions: [JSON]) -> JSON { arena.parseQuickCapture(text, champions) }
+
+    /// A cheap fingerprint of the event files: sizes and times. A change means new events
+    /// (the iPhone, or Python while the Swift app is in shadow mode).
+    func logSignature() -> String {
+        let fm = FileManager.default
+        let dir = arena.folders.events
+        let names = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".jsonl") || $0 == ".writer" }.sorted()
+        return names.map { n -> String in
+            let a = try? fm.attributesOfItem(atPath: dir.appendingPathComponent(n).path)
+            let size = (a?[.size] as? NSNumber)?.intValue ?? 0
+            let t = (a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+            return "\(n):\(size):\(Int(t * 1000))"
+        }.joined(separator: "|")
+    }
+}
+
+// MARK: - Pages and layers
+
+enum Page: String, CaseIterable, Identifiable {
+    case today, champions, deadlines, schedule, stats, season, rewards, codex, settings
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .today: "checkmark.rectangle.stack"
+        case .champions: "shield.lefthalf.filled"
+        case .deadlines: "hourglass"
+        case .schedule: "calendar"
+        case .stats: "chart.bar.xaxis"
+        case .season: "crown"
+        case .rewards: "flame"
+        case .codex: "book.closed"
+        case .settings: "gearshape"
+        }
+    }
+}
+
+enum Sheet: Identifiable, Equatable {
+    case start(champion: String?, task: String?, deadline: String?)
+    case outcome(fromTimer: Bool)
+    case quest(id: String?, champion: String?)
+    case champion(id: String?)
+    case deadline(id: String?)
+    case node(champion: String, branch: String)
+    case busy(date: String)
+    case wish(id: String?)
+    case checkup
+    case log
+    case confirm(title: String, body: String, confirm: String, token: Int)
+    case propose(chapter: String)
+    case claim(wish: JSON)
+    case chapter(key: String, n: Int)
+    case legend(id: String)
+
+    var id: String {
+        switch self {
+        case .start: "start"
+        case .outcome: "outcome"
+        case let .quest(id, _): "quest-\(id ?? "new")"
+        case let .champion(id): "champion-\(id ?? "new")"
+        case let .deadline(id): "deadline-\(id ?? "new")"
+        case let .node(c, b): "node-\(c)-\(b)"
+        case let .busy(d): "busy-\(d)"
+        case let .wish(id): "wish-\(id ?? "new")"
+        case .checkup: "checkup"
+        case .log: "log"
+        case let .confirm(_, _, _, token): "confirm-\(token)"
+        case let .propose(c): "propose-\(c)"
+        case let .claim(w): "claim-\(w["id"].str)"
+        case let .chapter(k, n): "chapter-\(k)-\(n)"
+        case let .legend(id): "legend-\(id)"
+        }
+    }
+}
+
+/// Full-window moments above the page (overlays.js): season stories, a claimed reward, a built
+/// project, the season opening.
+enum Layer: Equatable {
+    case story(kind: String, title: String, cards: [JSON], index: Int)
+    case claimWon(wish: JSON, before: Int, after: Int, actionID: String?)
+    case built(project: JSON, region: JSON, actionID: String?)
+    case reveal(pages: [JSON], index: Int)
+}
+
+struct Toast: Identifiable, Equatable {
+    let id = UUID()
+    var text: String
+    var error = false
+    var actionLabel: String? = nil
+    var actionToken: String? = nil   // what the action does: "undo:<id>", "redo:<id>"
+}
+
+/// A running Recall break lives in the app, not in a sheet: it keeps going when hidden.
+struct Recall: Equatable, Codable {
+    var kind: String          // "recall" or "long"
+    var minutes: Int
+    var started: Date?
+}
+
+// MARK: - The store
+
+@MainActor
+@Observable
+final class AppModel {
+    // Engine and data
+    private(set) var engine: Engine?
+    private(set) var mode: DataMode = .real
+    private(set) var canWrite = false
+    private(set) var loadError: String?
+    private(set) var folders: Folders?
+    var options = LaunchOptions.parse()
+
+    // What the screens show
+    private(set) var state: JSON = .null
+    private(set) var stateAt = Date()
+    private(set) var words = Words(json: [:])
+    private(set) var rules: JSON = .null
+    var palette: Palette = .base
+
+    // Navigation and layers
+    var page: Page = .today
+    var profileID: String? = nil
+    var sheet: Sheet? = nil
+    var arenaOpen = false
+    var victory: JSON? = nil
+    var victoryActionID: String? = nil
+    var layer: Layer? = nil
+    var recall: Recall? = nil { didSet { saveRecall() } }
+    var recallOpen = false
+    var captureOpen = false
+    var toasts: [Toast] = []
+    var showAllQuests = false
+    var unlocks: JSON = .null
+
+    // Page data loaded on demand (the web app's route loaders)
+    var pageData: [String: JSON] = [:]
+
+    private var confirmActions: [Int: () async -> Void] = [:]
+    private var confirmCounter = 0
+    private var lastSignature = ""
+    private var timers: [Timer] = []
+
+    init() {
+        if let d = UserDefaults.standard.data(forKey: "ha.recall"), let r = try? JSONDecoder().decode(Recall.self, from: d) { recall = r }
+    }
+
+    // MARK: Start
+
+    func boot() async {
+        let o = options
+        // Snapshots always draw the demo case in a throwaway folder, never your data.
+        if o.snapshots != nil {
+            var so = o
+            let dir = Snapshots.prepare(&so)
+            options = so
+            await open(.dev(dir))
+            return
+        }
+        if let s = o.sandbox { await open(.dev(s)) }
+        else if o.demo { await open(.dev(LaunchOptions.devFolder)) }
+        else { await open(.real) }
+        startTimers()
+    }
+
+    /// Open the engine on a data folder. The real folder is read-only unless the writer lock
+    /// names the Swift app (decision 14); a dev folder is always writable.
+    func open(_ m: DataMode) async {
+        let o = options
+        let folders: Folders
+        switch m {
+        case .real: folders = Folders.real(projectRoot: nil)
+        case let .dev(url):
+            folders = Folders.sandbox(home: url)
+            seedDevFolder(folders)
+        }
+        let rulesFile = (try? Rules.load(from: o.resources.rules))
+        let clock = EngineClock(timeZone: o.tz ?? .current, fixedNow: o.now, dayStartHour: rulesFile?.dayStartHour ?? 4)
+        do {
+            let e = try Engine(folders: folders, resources: o.resources, clock: clock, readOnly: false)
+            engine = e
+            mode = m
+            words = await e.words
+            rules = await e.rules
+            canWrite = await e.canWrite
+            self.folders = await e.folders
+            // Focus and the Time Machine check touch the Mac, so a dev folder never runs them.
+            await e.setHooks(SystemHooks.engineHooks(dev: m != .real))
+            await e.setDetectedBackup(SystemHooks.detectedBackup())
+            loadError = nil
+            if canWrite { _ = try? await e.seasonChange() }   // once per season, like Python at launch
+            await refresh(force: true)
+            await loadUnlocks()
+            if m == .real {
+                Task { [weak self] in
+                    let b = await SystemHooks.latestBackup()
+                    await e.setDetectedBackup(b)
+                    await self?.refresh(force: true)
+                }
+            }
+        } catch {
+            loadError = "\(error)"
+        }
+    }
+
+    /// The dev folder starts as a copy of the demo contract case (when the repo is known).
+    private func seedDevFolder(_ f: Folders) {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: f.events, withIntermediateDirectories: true)
+        let existing = ((try? fm.contentsOfDirectory(atPath: f.events.path)) ?? []).filter { $0.hasSuffix(".jsonl") }
+        guard existing.isEmpty, let repo = options.repo else { return }
+        let src = repo.appendingPathComponent("contract/cases/demo-three-months/events")
+        for n in (try? fm.contentsOfDirectory(atPath: src.path)) ?? [] where n.hasSuffix(".jsonl") {
+            try? fm.copyItem(at: src.appendingPathComponent(n), to: f.events.appendingPathComponent(n))
+        }
+    }
+
+    func refresh(force: Bool = false) async {
+        guard let e = engine else { return }
+        let sig = await e.logSignature()
+        if !force && sig == lastSignature { return }
+        lastSignature = sig
+        canWrite = await e.canWrite
+        do {
+            let s = try await e.state()
+            apply(s)
+            await maybeReveal()
+        } catch {
+            toast("\(error)", error: true)
+        }
+    }
+
+    /// maybeReveal() in main.js: the season opening plays once, on its own, when a new
+    /// campaign season has begun (never while drawing snapshots).
+    func maybeReveal() async {
+        guard options.snapshots == nil, layer == nil, sheet == nil, victory == nil, revealDue(state["campaign"]), let e = engine else { return }
+        guard let c = try? await e.campaign() else { return }
+        pageData["campaign"] = c
+        let pages = revealPages(c)
+        if !pages.isEmpty, layer == nil { layer = .reveal(pages: pages, index: 0) }
+    }
+
+    private func apply(_ s: JSON) {
+        guard s["champions"].array != nil else { return }
+        state = s
+        stateAt = Date()
+        palette = Self.palette(for: s)
+        if !s["active_match"].on && arenaOpen { arenaOpen = false }
+    }
+
+    static func palette(for s: JSON) -> Palette {
+        let cur = s.at("campaign.current")
+        if cur.on, let colors = cur.at("theme.colors").object {
+            var map: [String: String] = [:]
+            for (k, v) in colors.pairs { if let str = v.string { map[k] = str } }
+            return Palette.campaign(map, mode: cur.at("theme.mode").stringValue)
+        }
+        return Palette.season(s.at("season.theme").stringValue)
+    }
+
+    private func startTimers() {
+        // New events (the iPhone, or Python in shadow mode) show up within seconds.
+        timers.append(Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.refresh() }
+        })
+        // The day can change with no new event (04:00): a full refresh now and then.
+        timers.append(Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.refresh(force: true) }
+        })
+    }
+
+    private func loadUnlocks() async {
+        unlocks = (try? await engine?.unlocks()) ?? .null
+    }
+
+    // MARK: Words
+
+    func t(_ key: String, _ vars: [String: Any] = [:]) -> String {
+        var v: [String: String] = [:]
+        for (k, x) in vars {
+            switch x {
+            case let s as String: v[k] = s
+            case let i as Int: v[k] = String(i)
+            case let d as Double: v[k] = jsNumber(d)
+            case let j as JSON: v[k] = j.str
+            default: v[k] = "\(x)"
+            }
+        }
+        return words.t(key, v)
+    }
+    /// A word that may be missing: nil instead of the key.
+    func tOpt(_ key: String, _ vars: [String: Any] = [:]) -> String? {
+        let s = t(key, vars)
+        return s == key ? nil : s
+    }
+
+    // MARK: Commands
+
+    /// POST a command. Errors become a toast; the new state redraws everything.
+    @discardableResult
+    func post(_ path: String, _ body: JSON = [:], quiet: Bool = false) async -> JSON? {
+        guard let e = engine else { return nil }
+        guard canWrite || path == "/api/schedule/preview" else {
+            toast(t("mac.shadow_tip"), error: true)
+            return nil
+        }
+        let res = await e.perform(path, body)
+        if res.status != 200 || res.body["success"] == .bool(false) {
+            if !quiet { toast(errorText(res.body), error: true) }
+            return nil
+        }
+        if res.body["state"].on { apply(res.body["state"]) }
+        lastSignature = await e.logSignature()
+        return res.body
+    }
+
+    func errorText(_ body: JSON) -> String {
+        let code = body["code"].stringValue
+        if !code.isEmpty, let local = tOpt("errors.\(code)") { return local }
+        return body["error"].string ?? t("common.error")
+    }
+
+    /// The web app's toast; a logging click offers Undo for a few seconds.
+    func toast(_ text: String, error: Bool = false, undo actionID: String? = nil, redo redoID: String? = nil) {
+        var tst = Toast(text: text, error: error)
+        if let a = actionID { tst.actionLabel = t("common.undo"); tst.actionToken = "undo:\(a)" }
+        if let r = redoID { tst.actionLabel = t("common.redo"); tst.actionToken = "redo:\(r)" }
+        withAnimation(.spring(duration: 0.38, bounce: 0.3)) { toasts.append(tst) }
+        let life: Double = (actionID != nil || redoID != nil) ? 7 : (error ? 5 : 3.8)
+        let id = tst.id
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(life))
+            withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.25)) { self.toasts.removeAll { $0.id == id } }
+        }
+    }
+
+    func runToastAction(_ tst: Toast) async {
+        toasts.removeAll { $0.id == tst.id }
+        guard let token = tst.actionToken else { return }
+        if token.hasPrefix("undo:") { await undo(String(token.dropFirst(5))) }
+        if token.hasPrefix("redo:") { await redo(String(token.dropFirst(5))) }
+    }
+
+    func confirm(title: String, body: String, confirm: String, onYes: @escaping () async -> Void) {
+        confirmCounter += 1
+        confirmActions[confirmCounter] = onYes
+        sheet = .confirm(title: title, body: body, confirm: confirm, token: confirmCounter)
+    }
+    func runConfirm(_ token: Int) async {
+        let f = confirmActions.removeValue(forKey: token)
+        sheet = nil
+        await f?()
+    }
+
+    // MARK: Helpers the screens share
+
+    var activeChampions: [JSON] { state["champions"].list.filter { !$0["is_vitality"].on && !$0["is_benched"].on } }
+    func champion(_ id: String?) -> JSON? { id.flatMap { cid in state["champions"].list.first { $0["id"].str == cid } } }
+    var today: String { state.at("now.logical_day").stringValue }
+
+    /// The match clock: the state's elapsed time plus the time since the state was built.
+    func matchNumbers(at date: Date = Date()) -> (m: JSON, total: Double, elapsed: Double, left: Double, progress: Double)? {
+        let m = state["active_match"]
+        guard m.on else { return nil }
+        let total = max(60, m["planned_minutes"].n * 60)
+        let elapsed = max(0, m["elapsed_seconds"].n + date.timeIntervalSince(stateAt))
+        return (m, total, elapsed, max(0, total - elapsed), min(1, elapsed / total))
+    }
+    var minWinSeconds: Double { (rules.at("match.min_win_minutes").int ?? 10).asDouble * 60 }
+
+    // MARK: Intents: the match loop
+
+    /// The hero's quest and Champion, or the first active Champion.
+    func heroTarget() -> (champion: String?, task: String?) {
+        let q = state["main_quest"].on ? state["main_quest"] : state["today_quests"].list.first { !$0["is_main_quest"].on }
+        if let q, q.on { return (q["champion_id"].str, q["id"].str) }
+        return (activeChampions.first?["id"].str, nil)
+    }
+
+    func startMatch(champion: String? = nil, task: String? = nil, deadline: String? = nil) {
+        if state["active_match"].on { arenaOpen = true; return }
+        if activeChampions.isEmpty { sheet = .champion(id: nil); return }
+        var c = champion, tk = task
+        if c == nil { (c, tk) = heroTarget() }
+        if let cc = self.champion(c), cc["is_vitality"].on { c = activeChampions.first?["id"].str }
+        if self.champion(c) == nil { c = activeChampions.first?["id"].str }
+        sheet = .start(champion: c, task: tk, deadline: deadline)
+    }
+
+    func beginMatch(champion: String, task: String?, deadline: String?, warmup: Bool, energy: String) async {
+        recall = nil   // a new match ends any break
+        let body: JSON = ["champion_id": .string(champion), "task_id": JSON(task), "deadline_id": JSON(deadline),
+                          "is_warmup": .bool(warmup), "energy": .string(energy)]
+        if await post("/api/matches/start", body) != nil {
+            sheet = nil
+            withAnimation(.spring(duration: 0.5, bounce: 0.2)) { arenaOpen = true }
+            Notifier.matchStarted(state, body: t("mac.notify_match_body"))
+        }
+    }
+
+    func endMatch() {
+        guard let n = matchNumbers() else { return }
+        if n.elapsed >= minWinSeconds { sheet = .outcome(fromTimer: false); return }
+        confirm(title: t("match.end"), body: t("match.end_confirm"), confirm: t("match.end")) { [weak self] in
+            guard let self else { return }
+            if await self.post("/api/matches/cancel") != nil {
+                self.arenaOpen = false
+                Notifier.matchEnded()
+                self.toast(self.t("match.ended"))
+            }
+        }
+    }
+
+    func finishMatch(outcome: String, note: String, blocker: String, complete: Bool) async {
+        var body: JSON = ["outcome": .string(outcome), "note": .string(note), "complete_task": .bool(complete)]
+        if outcome == "stuck" { body["blocker_note"] = .string(blocker) }
+        guard let res = await post("/api/matches/finish", body) else { return }
+        sheet = nil
+        arenaOpen = false
+        Notifier.matchEnded()
+        victoryActionID = res["action"]["id"].string
+        withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.3)) { victory = res["victory"] }
+        Sound.chime(res["victory"]["is_promoted"].on ? .promo : .win, state)
+    }
+
+    func finishVictory() {
+        guard let v = victory else { return }
+        victory = nil
+        if v["is_win"].on {
+            recall = Recall(kind: v["suggest_long_break"].on ? "long" : "recall", minutes: breakMinutes(v["suggest_long_break"].on ? "long" : "recall"), started: nil)
+            recallOpen = true
+        }
+    }
+
+    func breakMinutes(_ kind: String) -> Int {
+        kind == "long" ? (rules.at("match.long_break_minutes").int ?? 20) : (rules.at("match.recall_break_minutes").int ?? 5)
+    }
+
+    func startRecall() {
+        guard var r = recall else { return }
+        r.started = Date()
+        recall = r
+        Notifier.recallStarted(r, title: t("recall.title"), body: t("mac.notify_recall_body"))
+    }
+
+    func finishRecall() async {
+        guard let res = await post("/api/care/log", ["action_type": "recall_break_finished"]) else { return }
+        recall = nil
+        recallOpen = false
+        Notifier.recallEnded()
+        let cp = res["care_action"]["cp_awarded"].i
+        Sound.chime(.care, state)
+        toast(cp > 0 ? t("recall.finished", ["cp": cp]) : t("vitality.logged_zero"), undo: res["action"]["id"].string)
+    }
+
+    func skipRecall() { recall = nil; recallOpen = false; Notifier.recallEnded() }
+
+    private func saveRecall() {
+        if let r = recall, let d = try? JSONEncoder().encode(r) { UserDefaults.standard.set(d, forKey: "ha.recall") }
+        else { UserDefaults.standard.removeObject(forKey: "ha.recall") }
+    }
+
+    // MARK: Intents: quests, care, undo
+
+    func completeQuest(_ id: String) async {
+        if let r = await post("/api/tasks/complete", ["id": .string(id)]) {
+            Sound.chime(.mark, state)
+            toast(t("quests.done"), undo: r["action"]["id"].string)
+        }
+    }
+    func makeMain(_ id: String) async {
+        if let r = await post("/api/tasks/main", ["id": .string(id)]) { toast(t("quests.main_set"), undo: r["action"]["id"].string) }
+    }
+    func logCare(_ type: String) async {
+        guard let r = await post("/api/care/log", ["action_type": .string(type)]) else { return }
+        let cp = r["care_action"]["cp_awarded"].i
+        Sound.chime(.care, state)
+        toast(cp > 0 ? t("vitality.logged", ["cp": cp, "action": t("care_actions.\(type)")]) : t("vitality.logged_zero"), undo: r["action"]["id"].string)
+    }
+    func capture(_ text: String, champion: String? = nil) async -> Bool {
+        var body: JSON = ["text": .string(text)]
+        if let champion { body["champion_id"] = .string(champion) }
+        guard let r = await post("/api/quick-capture", body) else { return false }
+        let c = self.champion(r["task"]["champion_id"].str)
+        toast(t("capture.added", ["name": c?["name"].str ?? ""]), undo: r["action"]["id"].string)
+        return true
+    }
+    func undo(_ id: String? = nil) async {
+        guard let r = await post("/api/actions/undo", id.map { ["action_id": .string($0)] } ?? [:]) else { return }
+        let a = r["action"]
+        toast(t("undo.undone", ["label": actionLabel(a)]), redo: a["id"].string)
+        await reloadPageData()
+    }
+    func redo(_ id: String? = nil) async {
+        guard let r = await post("/api/actions/redo", id.map { ["action_id": .string($0)] } ?? [:]) else { return }
+        toast(t("undo.redone", ["label": actionLabel(r["action"])]))
+        await reloadPageData()
+    }
+
+    /// "Workout or run logged", "Reading match: Shipped": actionLabel() in components.js.
+    func actionLabel(_ a: JSON) -> String {
+        guard a.on else { return "" }
+        var v: [String: String] = [:]
+        for (k, x) in a["vars"].objectValue.pairs { v[k] = x.str }
+        let kind = a["kind"].stringValue
+        if kind == "care" { v["what"] = t("care_actions.\(v["type"] ?? "recall_break_finished")") }
+        if let o = v["outcome"], !o.isEmpty { v["outcome"] = t("outcomes.\(o)") }
+        if let s = v["state"], !s.isEmpty { v["state"] = t("tree.\(s)") }
+        if let d = v["date"], !d.isEmpty { v["date"] = Fmt.shortDate(d) }
+        if kind.hasPrefix("schedule_"), let ty = v["type"], !ty.isEmpty { v["shift"] = ty == "unset" ? t("schedule.not_set") : t("schedule.types.\(ty)") }
+        if let r = v["reason"], !r.isEmpty { v["reason"] = busyReason(r) }
+        for k in ["title", "name", "champion"] where v[k] == nil { v[k] = "" }
+        let key = kind == "schedule_week" && v["n"] == "1" ? "undo.labels.schedule_week_one" : "undo.labels.\(kind)"
+        let label = words.t(key, v)
+        return label == key ? t("undo.labels.other") : label
+    }
+
+    func busyReason(_ reason: String) -> String {
+        if reason.isEmpty { return t("deadlines.busy_title") }
+        return tOpt("deadlines.busy_reasons.\(reason)") ?? reason
+    }
+
+    // MARK: Page data
+
+    func show(_ p: Page) {
+        withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.25)) { page = p; profileID = nil }
+        Task { await reloadPageData() }
+    }
+    func showProfile(_ id: String) {
+        withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.25)) { page = .champions; profileID = id }
+        Task { await reloadPageData() }
+    }
+
+    /// The web app's route loaders: data a page needs besides the state.
+    func reloadPageData() async {
+        guard let e = engine else { return }
+        switch page {
+        case .champions:
+            if let id = profileID { pageData["profile"] = (try? await e.profile(id)) ?? .null }
+        case .stats:
+            let period = pageData["stats_period"]?.string ?? "season"
+            pageData["stats"] = (try? await e.stats(period, pageData["stats_champion"]?.string)) ?? .null
+        case .schedule:
+            await loadSchedule()
+        case .season:
+            pageData["season_history"] = (try? await e.seasonHistory()) ?? .null
+            pageData["campaign"] = (try? await e.campaign()) ?? .null
+            pageData["shop"] = (try? await e.shop()) ?? .null
+            await loadUnlocks()
+        case .rewards:
+            pageData["shop"] = (try? await e.shop()) ?? .null
+        case .codex:
+            pageData["codex"] = (try? await e.codex()) ?? .null
+        default: break
+        }
+    }
+}
+
+extension Int { var asDouble: Double { Double(self) } }
