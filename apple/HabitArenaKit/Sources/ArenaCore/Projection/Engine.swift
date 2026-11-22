@@ -35,6 +35,10 @@ public final class Arena {
     public let db: SQLiteDB
     /// Shadow mode (decision 14): read the log, never write it.
     public var readOnly: Bool
+    /// A stand-in day for checking season content (Python's HABIT_ARENA_CAMPAIGN_DATE in dev mode).
+    public var campaignDateOverride: LocalDay?
+    /// The last Time Machine backup macOS reported (the app fills this; tests leave it empty).
+    public var detectedBackup: JSON = ["date": .null, "source": .null, "checked": false]
 
     public var dsh: Int { rules.dayStartHour }
 

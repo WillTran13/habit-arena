@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 # Fields that differ by design: the moment each engine read the clock, file paths.
 IGNORE = {
-    "state.now.local", "state.active_match.elapsed_seconds",
+    "state.now.local", "state.active_match.elapsed_seconds", "reads.summary.generated_at",
 }
 IGNORE_SUFFIX = ("rebuild_seconds",)
 
