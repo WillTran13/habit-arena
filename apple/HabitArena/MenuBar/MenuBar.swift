@@ -483,12 +483,22 @@ struct PanelSettingsButton: View {
 
 // MARK: - Capture panel (floating, like Spotlight)
 
+/// It opens like Spotlight (Option+Cmd+K, centered in the upper third, the text field ready)
+/// and closes like Spotlight: Escape, the shortcut again, Enter, a click anywhere outside it
+/// (another app, the desktop, or this app's own window), or switching apps with Cmd+Tab.
+/// Escape and Enter give the focus back to the app you were in; a click outside leaves the
+/// focus where you clicked.
 @MainActor
 final class CapturePanel {
     static let shared = CapturePanel()
     private var panel: NSPanel?
+    private var previous: NSRunningApplication?
+    private var watchers: [Any] = []          // event monitors
+    private var observers: [NSObjectProtocol] = []
 
-    func toggle(_ model: AppModel) { if panel?.isVisible == true { close() } else { show(model) } }
+    var isOpen: Bool { panel?.isVisible == true }
+
+    func toggle(_ model: AppModel) { if isOpen { close() } else { show(model) } }
 
     func show(_ model: AppModel) {
         if panel == nil {
@@ -505,6 +515,8 @@ final class CapturePanel {
             panel = p
         }
         guard let panel else { return }
+        let front = NSWorkspace.shared.frontmostApplication
+        previous = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
         panel.contentView = NSHostingView(rootView: CaptureView(close: { [weak self] in self?.close() })
             .environment(model).environment(\.palette, model.palette).preferredColorScheme(model.palette.scheme))
         if let screen = NSScreen.main {
@@ -513,14 +525,52 @@ final class CapturePanel {
         }
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        watchOutside(panel)
     }
 
-    func close() { panel?.orderOut(nil) }
+    /// Closes the panel. `returnFocus`: give the focus back to the app that was in front
+    /// before (Escape, Enter, the shortcut); not after a click elsewhere.
+    func close(returnFocus: Bool = true) {
+        stopWatching()
+        guard let panel, panel.isVisible else { return }
+        panel.orderOut(nil)
+        if returnFocus, let previous, !previous.isTerminated { previous.activate() }
+        previous = nil
+    }
+
+    private func watchOutside(_ panel: NSPanel) {
+        stopWatching()
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        // A click in another app or on the desktop.
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: clicks, handler: { _ in
+            Task { @MainActor in CapturePanel.shared.close(returnFocus: false) }
+        }) { watchers.append(m) }
+        // A click in one of this app's own windows (the main window, the menu bar panel).
+        if let m = NSEvent.addLocalMonitorForEvents(matching: clicks, handler: { [weak panel] event in
+            if event.window !== panel {
+                Task { @MainActor in CapturePanel.shared.close(returnFocus: false) }
+            }
+            return event
+        }) { watchers.append(m) }
+        // Cmd+Tab or any other switch away from this app.
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in CapturePanel.shared.close(returnFocus: false) }
+        })
+    }
+
+    private func stopWatching() {
+        watchers.forEach { NSEvent.removeMonitor($0) }
+        watchers.removeAll()
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers.removeAll()
+    }
 }
 
 final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
-    override func cancelOperation(_ sender: Any?) { orderOut(nil) }
+    override func cancelOperation(_ sender: Any?) {
+        MainActor.assumeIsolated { CapturePanel.shared.close() }
+    }
 }
 
 struct CaptureView: View {
