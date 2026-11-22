@@ -138,7 +138,6 @@ enum Page: String, CaseIterable, Identifiable {
 }
 
 enum Sheet: Identifiable, Equatable {
-    case start(champion: String?, task: String?, deadline: String?)
     case outcome(fromTimer: Bool)
     case quest(id: String?, champion: String?)
     case champion(id: String?)
@@ -156,7 +155,6 @@ enum Sheet: Identifiable, Equatable {
 
     var id: String {
         switch self {
-        case .start: "start"
         case .outcome: "outcome"
         case let .quest(id, _): "quest-\(id ?? "new")"
         case let .champion(id): "champion-\(id ?? "new")"
@@ -224,6 +222,7 @@ final class AppModel {
     var profileID: String? = nil
     var sheet: Sheet? = nil
     var arenaOpen = false
+    var matchFound: MatchFound? = nil   // the Match found moment before a match starts
     var victory: JSON? = nil
     var victoryActionID: String? = nil
     var layer: Layer? = nil
@@ -537,7 +536,8 @@ final class AppModel {
         if c == nil { (c, tk) = heroTarget() }
         if let cc = self.champion(c), cc["is_vitality"].on { c = activeChampions.first?["id"].str }
         if self.champion(c) == nil { c = activeChampions.first?["id"].str }
-        sheet = .start(champion: c, task: tk, deadline: deadline)
+        sheet = nil
+        withAnimation(.spring(duration: 0.5, bounce: 0.2)) { matchFound = MatchFound(champion: c, task: tk, deadline: deadline) }
     }
 
     func beginMatch(champion: String, task: String?, deadline: String?, warmup: Bool, energy: String) async {
@@ -546,6 +546,7 @@ final class AppModel {
                           "is_warmup": .bool(warmup), "energy": .string(energy)]
         if await post("/api/matches/start", body) != nil {
             sheet = nil
+            matchFound = nil
             withAnimation(.spring(duration: 0.5, bounce: 0.2)) { arenaOpen = true }
             Notifier.matchStarted(state, body: t("mac.notify_match_body"))
         }

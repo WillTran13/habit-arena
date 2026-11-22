@@ -87,7 +87,9 @@ enum Snapshots {
 
         // 2. Sheets and panels.
         let first = model.activeChampions.first?["id"].str
-        shot("sheet-start", StartSheet(champion: first, task: nil, deadline: nil), width: 560)
+        let firstQuest = model.state["open_tasks"].list.first { $0["champion_id"].str == first }?["id"].string
+        shot("match-found", MatchFoundView(found: MatchFound(champion: first, task: firstQuest, deadline: nil)), width: 1440, height: 900)
+        shot("match-found-low", MatchFoundView(found: MatchFound(champion: first, task: nil, deadline: nil), energy: "low"), width: 1440, height: 900)
         if let preset = await CheckupSheet.preset(model) {
             for i in 0..<4 { shot("sheet-checkup-\(i + 1)", CheckupSheet(step: i, preset: preset), width: 760) }
         }

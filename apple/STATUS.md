@@ -91,6 +91,9 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       the history status, snapshot import; command scripts 11 of 11 equal (sync-and-backups, trello-and-shortcuts)
 - [x] Menu bar redesign: the label is the app's crest and the streak or time, as one template image in the menu bar's own ink; the panel on its own opaque surface
       (status on top, Now, Up next, Vitality tiles, Capture, footer); shots of idle, match, break, and on a white desk
+- [x] Match found replaces the start sheet (November 22, 2026): a League-style moment with a calm ring
+      (12 seconds, then it refills and says there is no rush), Accept!, Decline, the energy check with
+      Medium picked, Left and Right to change the Champion. Shots match-found and match-found-low.
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)

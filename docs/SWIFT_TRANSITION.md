@@ -370,7 +370,7 @@ Each system feature maps to one standard macOS API, so none of them needs a work
 | ⌥⌘K | Capture from any app | Global |
 | ⌘Z and ⇧⌘Z | Undo or redo today's last action | Edit menu (text fields keep their own undo) |
 | ⌘Return | Finish match | Arena |
-| 1 to 3 | Low, Medium, High energy | Start sheet |
+| 1 to 3 | Low, Medium, High energy | Match found (Enter accepts, Esc declines, Left and Right change the Champion) |
 | Left and right arrows, Space | Story pages | Story layer |
 | Escape | Close or hide the top layer | Everywhere |
 

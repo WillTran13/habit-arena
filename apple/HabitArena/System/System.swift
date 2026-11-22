@@ -97,7 +97,7 @@ enum Notifier {
 // MARK: - Sound: quiet synthesized chimes, off by default (core.js chime())
 
 enum Sound {
-    enum Kind { case win, mark, promo, end, care }
+    enum Kind { case win, mark, promo, end, care, found }
     private static let engine = AVAudioEngine()
     private static let player = AVAudioPlayerNode()
     private static var ready = false
@@ -111,6 +111,7 @@ enum Sound {
             case .promo: [523.25, 659.25, 783.99, 1046.5]
             case .end: [783.99, 659.25]
             case .care: [587.33, 880]
+            case .found: [523.25, 783.99, 1046.5]
             }
         }()
         let rate = 44_100.0

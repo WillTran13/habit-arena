@@ -469,7 +469,13 @@
     "stage_3": "Last quarter · the big one is charging",
     "ult_banner": "Full match",
     "ult_banner_sub": "All {min} minutes done",
-    "stages_label": "{done} of 4 match quarters done"
+    "stages_label": "{done} of 4 match quarters done",
+    "found": "Match found",
+    "accept": "Accept!",
+    "decline": "Decline",
+    "prev_champion": "Previous Champion",
+    "next_champion": "Next Champion",
+    "no_rush": "No rush. The match waits for you."
   },
   "outcome": {
     "title": "Match done. How did it go?",

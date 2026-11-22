@@ -1,5 +1,5 @@
-// The overlays as native sheets (plan section 7): the start sheet with the energy check,
-// the outcome, every form, confirm, the full log, and the codex proposal. Same fields, same
+// The overlays as native sheets (plan section 7): the outcome (Start match is the Match
+// found moment, MatchFound.swift), every form, confirm, the full log, and the codex proposal. Same fields, same
 // words, same commands as the web app's overlays.js and actions.js.
 
 import ArenaCore
@@ -26,7 +26,6 @@ struct SheetHost: View {
     var sheet: Sheet
     var body: some View {
         switch sheet {
-        case let .start(c, tk, d): StartSheet(champion: c, task: tk, deadline: d)
         case let .outcome(fromTimer): OutcomeSheet(fromTimer: fromTimer)
         case let .quest(id, c): QuestForm(id: id, champion: c)
         case let .champion(id): ChampionForm(id: id)
@@ -78,77 +77,6 @@ struct SheetFrame<Content: View, Foot: View>: View {
 }
 
 // MARK: - Start (energy check)
-
-struct StartSheet: View {
-    @State var champion: String?
-    var task: String?
-    var deadline: String?
-    @State var energy: String? = nil
-    @Environment(AppModel.self) private var model
-    @Environment(\.palette) private var p
-
-    var body: some View {
-        let champs = model.activeChampions
-        let c = model.champion(champion) ?? champs.first
-        let taskRow = task.flatMap { id in model.state["open_tasks"].list.first { $0["id"].str == id } }
-        let dl = deadline.flatMap { id in model.state["deadlines"].list.first { $0["id"].str == id } }
-        let len = c?["default_duration"].i ?? 25
-        let warm = model.rules.at("match.warmup_minutes").int ?? 10
-        SheetFrame(title: model.t("match.pick_title")) {
-            VStack(alignment: .leading, spacing: 18) {
-                FieldBox(label: model.t("match.pick_champion")) {
-                    FlowRow(spacing: 8) {
-                        ForEach(champs, id: \.self["id"].str) { x in
-                            let on = x["id"].str == c?["id"].str
-                            Button { champion = x["id"].str } label: {
-                                HStack(spacing: 7) { Dot(color: Color(hex: x["color"].str)); Text(x["name"].str) }
-                                    .font(.body(13.5, .medium)).padding(.horizontal, 12).frame(height: 32)
-                                    .foregroundStyle(on ? p.goldHi.color : p.ivory.color)
-                                    .background(on ? p.gold.color(0.1) : .clear, in: RoundedRectangle(cornerRadius: 3))
-                                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(on ? p.gold.color : p.line, lineWidth: 1))
-                                    .contentShape(Rectangle())
-                            }.buttonStyle(PressStyle())
-                        }
-                    }
-                }
-                FieldBox(label: model.t("match.quest")) {
-                    Text(taskRow?["title"].str ?? dl?["title"].str ?? model.t("match.no_quest")).font(.body(14)).foregroundStyle(p.slate.color)
-                }
-                FieldBox(label: model.t("match.energy")) {
-                    HStack(spacing: 10) {
-                        ForEach([("low", "1"), ("medium", "2"), ("high", "3")], id: \.0) { lvl, key in
-                            let min = lvl == "low" ? warm : model.energyMinutes(len, lvl)
-                            let note = lvl == "low" ? model.t("match.energy_note_low") : lvl == "high" && min > len ? model.t("match.energy_long") : model.t("match.energy_note_medium")
-                            ChoiceCard(title: model.t("match.energy_\(lvl)"), key: key, len: model.t("match.energy_minutes", ["min": min]), desc: note, on: energy == lvl) { energy = lvl }
-                                .keyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])
-                        }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                if energy == "low" {
-                    Notice(tone: .sage, symbol: "leaf", title: model.t("match.warmup_offer"))
-                }
-            }
-        } foot: {
-            if let c {
-                if energy == "low" {
-                    Button(model.t("match.start_full", ["min": len])) { go(c, warmup: false, energy: "low") }.arenaButton()
-                    Button { go(c, warmup: true, energy: "low") } label: { HStack { Image(systemName: "play.fill"); Text("\(model.t("match.start_warmup")) · \(warm) \(model.t("common.min"))") } }
-                        .arenaButton(.gold).keyboardShortcut(.defaultAction)
-                } else if let e = energy {
-                    Button { go(c, warmup: false, energy: e) } label: { HStack { Image(systemName: "play.fill"); Text(model.t("match.start_full", ["min": model.energyMinutes(len, e)])) } }
-                        .arenaButton(.gold).keyboardShortcut(.defaultAction)
-                } else {
-                    Button { } label: { HStack { Image(systemName: "play.fill"); Text(model.t("match.pick_energy_first")) } }.arenaButton(.gold).disabled(true)
-                }
-            }
-        }
-    }
-
-    private func go(_ c: JSON, warmup: Bool, energy: String) {
-        Task { await model.beginMatch(champion: c["id"].str, task: task, deadline: deadline, warmup: warmup, energy: energy) }
-    }
-}
 
 extension AppModel {
     /// energyMinutes() in overlays.js: the same rule as match_minutes in core/scoring.py.

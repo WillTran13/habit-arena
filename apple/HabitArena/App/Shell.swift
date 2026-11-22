@@ -29,6 +29,12 @@ struct ShellView: View {
             .toolbar(removing: .title)
             .toolbar { toolbar }
 
+            if let f = model.matchFound {
+                MatchFoundView(found: f)
+                    .id("\(f.champion ?? "")-\(f.task ?? "")")
+                    .transition(.opacity)
+                    .zIndex(5.5)
+            }
             if model.arenaOpen, model.state["active_match"].on {
                 ArenaView()
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97)), removal: .opacity))
@@ -136,7 +142,8 @@ struct ShellView: View {
     /// Today's keys (main.js onKey): Space starts, 1 to 5 start a Champion, N adds a quest,
     /// ? opens the Codex, G then T, C, D or S goes to a page.
     private func keyboard(_ press: KeyPress) -> KeyPress.Result {
-        guard model.sheet == nil, model.victory == nil, press.modifiers.isEmpty || press.modifiers == .shift else { return .ignored }
+        // Match found has its own keys (buttons with shortcuts): Enter, Esc, 1 2 3, the arrows.
+        guard model.sheet == nil, model.victory == nil, model.matchFound == nil, press.modifiers.isEmpty || press.modifiers == .shift else { return .ignored }
         // A story steps with the arrows (keys.arrows); Esc closes any full-window moment.
         if let l = model.layer {
             if press.key == .escape { withAnimation(.easeOut(duration: 0.2)) { model.layer = nil }; return .handled }
