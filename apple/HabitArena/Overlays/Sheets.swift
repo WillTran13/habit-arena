@@ -58,8 +58,8 @@ struct SheetFrame<Content: View, Foot: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.display(21)).foregroundStyle(p.ivory.color)
-                    if let sub, !sub.isEmpty { Text(sub).font(.body(13.5)).foregroundStyle(p.slate.color) }
+                    Text(title).font(.display(21)).foregroundStyle(p.ivory.color).fixedSize(horizontal: false, vertical: true)
+                    if let sub, !sub.isEmpty { Text(sub).font(.body(13.5)).foregroundStyle(p.slate.color).fixedSize(horizontal: false, vertical: true) }
                 }
                 Spacer()
                 IconButton(symbol: "xmark", label: model.t("common.close")) { model.sheet = nil }
@@ -123,6 +123,7 @@ struct StartSheet: View {
                                 .keyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 if energy == "low" {
                     Notice(tone: .sage, symbol: "leaf", title: model.t("match.warmup_offer"))
@@ -175,10 +176,10 @@ struct ChoiceCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack { Text(title).font(.body(14.5, .semibold)).foregroundStyle(on ? p.goldHi.color : p.ivory.color); Spacer(); Kbd(key: key) }
                 if let len { Text(len).font(.body(20, .semibold)).monospacedDigit().foregroundStyle(p.ivory.color) }
-                Text(desc).font(.body(12.5)).foregroundStyle(p.slate.color).lineLimit(2)
+                Text(desc).font(.body(12.5)).foregroundStyle(p.slate.color).fixedSize(horizontal: false, vertical: true)
             }
             .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)   // a row of cards keeps one height
             .background(on ? p.gold.color(0.1) : hover ? p.ivory.color(0.03) : p.well.color, in: RoundedRectangle(cornerRadius: 3))
             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(on ? p.gold.color : hover ? p.lineStrong : p.line, lineWidth: on ? 1.5 : 1))
             .shadow(color: on ? p.gold.color(0.25) : .clear, radius: 8)
@@ -206,7 +207,7 @@ struct OutcomeSheet: View {
         let lp = model.rules.at("scoring.outcome_lp")
         VStack(alignment: .leading, spacing: 0) {
             Text(fromTimer ? model.t("match.time_up") : model.t("outcome.title")).font(.display(21)).foregroundStyle(p.ivory.color).padding(.bottom, 18)
-            HStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
                 ForEach([("shipped", "1"), ("progress", "2"), ("stuck", "3")], id: \.0) { k, key in
                     ChoiceCard(title: model.t("outcomes.\(k)"), key: key, len: "\(lp[k].i) LP", desc: model.t("outcomes.\(k)_desc"), on: outcome == k) {
                         outcome = k
@@ -215,6 +216,7 @@ struct OutcomeSheet: View {
                     .keyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 16) {
                 if outcome == "stuck" {
                     FieldBox(label: model.t("outcome.stuck_prompt")) { ArenaField(placeholder: model.t("outcome.stuck_hint"), text: $blocker) }
@@ -377,10 +379,10 @@ struct ChampionForm: View {
                     }
                     HStack(spacing: 16) {
                         FieldBox(label: model.t("champion_form.goal"), hint: model.t("champion_form.goal_hint")) {
-                            Stepper(value: $goal, in: 1...21) { Text("\(goal)").font(.body(15, .semibold)).monospacedDigit().frame(minWidth: 30) }
+                            NumberStepper(value: $goal, range: 1...21) { Text("\(goal)").font(.body(15, .semibold)).monospacedDigit().frame(minWidth: 30, alignment: .leading) }
                         }
                         FieldBox(label: model.t("champion_form.duration"), hint: model.t("champion_form.duration_hint")) {
-                            Stepper(value: $duration, in: 10...120, step: 5) { Text("\(duration) \(model.t("common.min"))").font(.body(15, .semibold)).monospacedDigit().frame(minWidth: 60) }
+                            NumberStepper(value: $duration, range: 10...120, step: 5) { Text("\(duration) \(model.t("common.min"))").font(.body(15, .semibold)).monospacedDigit().frame(minWidth: 60, alignment: .leading) }
                         }
                     }
                 }
@@ -396,11 +398,13 @@ struct ChampionForm: View {
                     }
                 }
                 FieldBox(label: model.t("champion_form.icon")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(38), spacing: 6), count: 8), spacing: 6) {
+                    // Eight across the full width (.icon-grid).
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8), spacing: 6) {
                         ForEach(CHAMPION_ICONS, id: \.self) { n in
                             Button { icon = n } label: {
                                 Image(systemName: championSymbol(n)).font(.system(size: 15))
-                                    .frame(width: 38, height: 34)
+                                    .frame(maxWidth: .infinity).frame(height: 38)
+                                    .contentShape(Rectangle())
                                     .foregroundStyle(icon == n ? Color(hex: color) : p.slate.color)
                                     .background(icon == n ? Color(hex: color, 0.12) : p.well.color, in: RoundedRectangle(cornerRadius: 3))
                                     .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(icon == n ? Color(hex: color) : p.line, lineWidth: 1))
@@ -500,7 +504,7 @@ struct DeadlineForm: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Segmented(options: ["small", "medium", "large", "custom"].map { ($0, $0 == "custom" ? model.t("deadlines.size_custom") : model.t("deadlines.size_\($0)")) }, selection: $size)
                         if size == "custom" {
-                            Stepper(value: $estimate, in: 1...200) { Text(model.t("deadlines.estimate") + ": \(estimate)").font(.body(13.5)) }
+                            NumberStepper(value: $estimate, range: 1...200) { Text(model.t("deadlines.estimate") + ": \(estimate)").font(.body(13.5)).monospacedDigit() }
                         }
                     }
                 }
@@ -532,6 +536,8 @@ struct NodeForm: View {
     @State var branchName = ""
     @State var title = ""
     @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     var body: some View {
         let c = model.champion(champion)
         let branches = c?["branches"].objectValue.keys ?? []
@@ -541,8 +547,11 @@ struct NodeForm: View {
                     HStack {
                         ArenaField(placeholder: model.t("tree.branch_hint"), text: $branchName)
                         if !branches.isEmpty {
-                            Menu { ForEach(branches, id: \.self) { b in Button(b) { branchName = b } } } label: { Image(systemName: "chevron.down") }
-                                .menuStyle(.borderlessButton).frame(width: 30)
+                            if snap { Image(systemName: "chevron.down").foregroundStyle(p.slate.color).frame(width: 30) }
+                            else {
+                                Menu { ForEach(branches, id: \.self) { b in Button(b) { branchName = b } } } label: { Image(systemName: "chevron.down") }
+                                    .menuStyle(.borderlessButton).frame(width: 30)
+                            }
                         }
                     }
                 }
@@ -645,7 +654,7 @@ struct LogSheet: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         SheetFrame(title: model.t("log.title"), sub: model.t("log.hint")) {
-            ScrollView { ActionLog(limit: 50) }.frame(maxHeight: 460)
+            MaybeScroll { ActionLog(limit: 50) }.frame(maxHeight: 460)
         } foot: { Button(model.t("common.close")) { model.sheet = nil }.arenaButton() }
     }
 }
@@ -656,11 +665,22 @@ struct ProposeSheet: View {
     @State var why = ""
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
+
+    /// A few lines of text (a still look-alike in snapshots: the editor is AppKit's).
+    @ViewBuilder private func editor(_ text: Binding<String>, height: CGFloat) -> some View {
+        if snap { SnapField(text: text.wrappedValue, height: height) }
+        else {
+            TextEditor(text: text).font(.body(14)).frame(height: height).scrollContentBackground(.hidden).padding(6)
+                .background(p.well.color, in: RoundedRectangle(cornerRadius: 3))
+        }
+    }
+
     var body: some View {
         SheetFrame(title: model.t("codex.propose_title"), sub: chapter) {
             VStack(alignment: .leading, spacing: 16) {
-                FieldBox(label: model.t("codex.what")) { TextEditor(text: $what).font(.body(14)).frame(height: 70).scrollContentBackground(.hidden).padding(6).background(p.well.color, in: RoundedRectangle(cornerRadius: 3)) }
-                FieldBox(label: model.t("codex.why")) { TextEditor(text: $why).font(.body(14)).frame(height: 90).scrollContentBackground(.hidden).padding(6).background(p.well.color, in: RoundedRectangle(cornerRadius: 3)) }
+                FieldBox(label: model.t("codex.what")) { editor($what, height: 70) }
+                FieldBox(label: model.t("codex.why")) { editor($why, height: 90) }
             }
         } foot: {
             Button(model.t("common.cancel")) { model.sheet = nil }.arenaButton()

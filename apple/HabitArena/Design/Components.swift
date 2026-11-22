@@ -160,6 +160,9 @@ struct ArenaButtonStyle: ButtonStyle {
 }
 
 extension View {
+    /// A row of a ledger list (.hist-row): roomy, with a soft line under it.
+    func ledgerRow() -> some View { modifier(LedgerRowStyle()) }
+
     func arenaButton(_ kind: ButtonKind = .plain, _ size: ButtonSize = .md, prime: Bool = false) -> some View {
         buttonStyle(ArenaButtonStyle(kind: kind, size: size, prime: prime))
     }
@@ -415,14 +418,67 @@ struct Segmented: View {
     }
 }
 
+// MARK: - Snapshots
+
+private struct SnapshottingKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// True while ./build.sh shots draws a view with ImageRenderer, which cannot draw AppKit
+    /// controls (fields, menus, scroll views): those views draw a still look-alike instead.
+    var snapshotting: Bool {
+        get { self[SnapshottingKey.self] }
+        set { self[SnapshottingKey.self] = newValue }
+    }
+}
+
+/// A scroll view, or just its content while drawing a snapshot.
+struct MaybeScroll<Content: View>: View {
+    var axes: Axis.Set = .vertical
+    var anchor: UnitPoint? = nil
+    @ViewBuilder var content: Content
+    @Environment(\.snapshotting) private var snap
+    var body: some View {
+        // A snapshot draws it all; the top-left stays put, as in a scroll view at its start.
+        if snap { content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }
+        else { ScrollView(axes, showsIndicators: false) { content }.defaultScrollAnchor(anchor) }
+    }
+}
+
+/// What a field or a menu shows, drawn without AppKit (snapshots only).
+struct SnapField: View {
+    var text: String
+    var dim = false
+    var width: CGFloat? = nil
+    var height: CGFloat = 32
+    var align: Alignment = .leading
+    var chevron = false
+    @Environment(\.palette) private var p
+    var body: some View {
+        let label = HStack(spacing: 6) {
+            Text(text).font(.body(13.5)).foregroundStyle(dim ? p.placeholder.color : p.ivory.color).lineLimit(1)
+            if chevron { Spacer(minLength: 4); Image(systemName: "chevron.up.chevron.down").font(.system(size: 10)).foregroundStyle(p.faint.color) }
+        }
+        .padding(.horizontal, 10)
+        Group {
+            if let width { label.frame(width: width, height: height, alignment: align) }
+            else { label.frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: align) }
+        }
+        .background(p.well.color, in: RoundedRectangle(cornerRadius: 3))
+        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(p.ivory.color(0.1), lineWidth: 1))
+    }
+}
+
 /// A text field in the app's look (.input).
 struct ArenaField: View {
     var placeholder: String
     @Binding var text: String
     var onSubmit: () -> Void = {}
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     @FocusState private var focused: Bool
     var body: some View {
+        if snap { SnapField(text: text.isEmpty ? placeholder : text, dim: text.isEmpty, height: 40) } else { field }
+    }
+    private var field: some View {
         TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(p.placeholder.color))
             .textFieldStyle(.plain)
             .font(.body(14))
@@ -448,5 +504,53 @@ struct FieldBox<Content: View>: View {
             content
             if let hint, !hint.isEmpty { Text(hint).font(.body(12.5)).foregroundStyle(p.faint.color) }
         }
+    }
+}
+
+struct LedgerRowStyle: ViewModifier {
+    @Environment(\.palette) private var p
+    func body(content: Content) -> some View {
+        content
+            .padding(.vertical, 10).padding(.horizontal, 2)
+            .overlay(alignment: .bottom) { Rectangle().fill(p.lineSoft).frame(height: 1) }
+    }
+}
+
+/// A number with − and + beside it: the app's own stepper. It shows in snapshots, and VoiceOver
+/// can step it like a native one.
+struct NumberStepper<Label: View>: View {
+    @Binding var value: Int
+    var range: ClosedRange<Int>
+    var step = 1
+    @ViewBuilder var label: Label
+    @Environment(\.palette) private var p
+    var body: some View {
+        HStack(spacing: 10) {
+            label
+            HStack(spacing: 0) {
+                button("minus", value - step >= range.lowerBound) { value = max(range.lowerBound, value - step) }
+                Rectangle().fill(p.lineSoft).frame(width: 1, height: 16)
+                button("plus", value + step <= range.upperBound) { value = min(range.upperBound, value + step) }
+            }
+            .background(p.well.color, in: RoundedRectangle(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(p.lineSoft, lineWidth: 1))
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: value = min(range.upperBound, value + step)
+            case .decrement: value = max(range.lowerBound, value - step)
+            @unknown default: break
+            }
+        }
+    }
+    private func button(_ symbol: String, _ enabled: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                .frame(width: 28, height: 26).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(depth: 0.92))
+        .foregroundStyle(enabled ? p.ivory.color : p.faint.color)
+        .disabled(!enabled)
     }
 }

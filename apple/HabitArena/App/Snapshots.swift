@@ -1,6 +1,10 @@
 // ./build.sh shots: draw every page and moment to PNG, then quit. Always in a throwaway folder
 // seeded with the demo contract case (three months of made-up use, default 2026 season), with
 // a fixed clock. Your real data is never opened here.
+//
+// Drawing uses ImageRenderer (SwiftUI only, no window), so it cannot hang on window drawing;
+// fields and menus draw a still look-alike (\.snapshotting). Each step is written to
+// shots.txt as it happens, and a watchdog ends the run after a few minutes no matter what.
 
 import AppKit
 import ArenaCore
@@ -25,153 +29,149 @@ enum Snapshots {
     }
 
     static func render(_ model: AppModel, to out: URL) async {
-        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        var log: [String] = []
-        func note(_ s: String) { log.append(s); print("shot: \(s)") }
-        guard model.mode != .real else { note("refused: real data"); return }
-        await pause(0.8)
-
-        // 1. The window, page by page.
-        for page in Page.allCases {
-            model.show(page)
-            await model.reloadPageData()
-            await pause(0.9)
-            if let w = mainWindow() { save(capture(w), out, "main-\(page.rawValue)", &log) }
+        let fm = FileManager.default
+        try? fm.createDirectory(at: out, withIntermediateDirectories: true)
+        let logURL = out.appendingPathComponent("shots.txt")
+        if !fm.fileExists(atPath: logURL.path) { try? "".write(to: logURL, atomically: true, encoding: .utf8) }
+        let started = Date()
+        var saved = 0
+        func note(_ s: String) {
+            let line = String(format: "%6.1f  ", Date().timeIntervalSince(started)) + s + "\n"
+            print(line, terminator: "")
+            if let h = try? FileHandle(forWritingTo: logURL) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
         }
-        // 2. Each page at full length.
+        func shot<V: View>(_ name: String, _ v: V, width: CGFloat = 1240, height: CGFloat? = nil) {
+            note("draw \(name)")
+            if let size = save(v, model, width: width, height: height, to: out.appendingPathComponent("\(name).png")) {
+                saved += 1
+                note("  saved \(name).png \(size)")
+            } else {
+                note("  FAILED \(name)")
+            }
+        }
+
+        note("mode \(model.mode == .real ? "real" : "sandbox"), today \(model.today), season \(model.state.at("season.key").str)")
+        guard model.mode != .real, model.state["champions"].array != nil else { note("refused: not the demo sandbox"); return }
+
+        // 1. The window as it opens, and every page at full length.
+        model.show(.today)
+        await model.reloadPageData()
+        shot("window-today", SnapshotWindow(page: .today), width: 1440, height: 900)
         for page in Page.allCases {
             model.show(page)
             await model.reloadPageData()
-            save(await hosted(PageBody(page: page), model, width: 1240), out, "page-\(page.rawValue)", &log)
+            shot("page-\(page.rawValue)", PageBody(page: page))
         }
         if let c = model.activeChampions.first {
             model.showProfile(c["id"].str)
             await model.reloadPageData()
-            save(await hosted(PageBody(page: .champions, profile: c["id"].str), model, width: 1240), out, "page-profile", &log)
+            shot("page-profile", PageBody(page: .champions, profile: c["id"].str))
+            shot("window-profile", SnapshotWindow(page: .champions, profile: c["id"].str), width: 1440, height: 900)
+        }
+        if let v = model.state["champions"].list.first(where: { $0["is_vitality"].on }) {
+            model.showProfile(v["id"].str)
+            await model.reloadPageData()
+            shot("page-profile-vitality", PageBody(page: .champions, profile: v["id"].str))
         }
         model.pageData["rewards_tab"] = "world"
-        model.show(.rewards); await model.reloadPageData()
-        save(await hosted(PageBody(page: .rewards), model, width: 1240), out, "page-rewards-world", &log)
+        model.show(.rewards)
+        await model.reloadPageData()
+        shot("page-rewards-world", PageBody(page: .rewards))
         model.pageData["rewards_tab"] = "wishlist"
         model.pageData["season_tab"] = "story"
-        model.show(.season); await model.reloadPageData()
-        save(await hosted(PageBody(page: .season), model, width: 1240), out, "page-season-story", &log)
+        model.show(.season)
+        await model.reloadPageData()
+        shot("page-season-story", PageBody(page: .season))
         model.pageData["season_tab"] = "overview"
+        model.show(.today)
 
-        // 3. Sheets and panels.
+        // 2. Sheets and panels.
         let first = model.activeChampions.first?["id"].str
-        save(await hosted(StartSheet(champion: first, task: nil, deadline: nil), model, width: 560), out, "sheet-start", &log)
-        for i in 0..<4 { save(await hosted(CheckupSheet(step: i), model, width: 760, wait: 1.2), out, "sheet-checkup-\(i + 1)", &log) }
-        save(await hosted(CaptureView(close: {}), model, width: 620), out, "panel-capture", &log)
-        save(await hosted(MenuBarPanel(), model, width: 340), out, "panel-menubar", &log)
-        save(await hosted(SettingsView(), model, width: 560, height: 420), out, "window-settings", &log)
+        shot("sheet-start", StartSheet(champion: first, task: nil, deadline: nil), width: 560)
+        if let preset = await CheckupSheet.preset(model) {
+            for i in 0..<4 { shot("sheet-checkup-\(i + 1)", CheckupSheet(step: i, preset: preset), width: 760) }
+        }
+        let sample = "Read chapter 4 !tomorrow"
+        let preview = await model.engine?.capturePreview(sample, model.state["champions"].list) ?? .null
+        shot("panel-capture", CaptureView(close: {}, text: sample, preview: preview), width: 620)
+        shot("panel-menubar", MenuBarPanel(), width: 340)
+        // The forms as they open for something new (an edit form fills itself when it appears,
+        // which a drawing never does).
+        shot("sheet-quest", QuestForm(id: nil, champion: first), width: 520)
+        shot("sheet-champion", ChampionForm(id: nil), width: 600)
+        shot("sheet-deadline", DeadlineForm(id: nil), width: 520)
+        if let c = first, let branch = model.champion(c)?["branches"].objectValue.keys.first {
+            shot("sheet-node", NodeForm(champion: c, branch: branch), width: 520)
+        }
+        shot("sheet-busy", BusyForm(date: model.today), width: 520)
+        shot("sheet-wish", WishForm(id: nil), width: 520)
+        shot("sheet-propose", ProposeSheet(chapter: model.t("codex.title")), width: 520)
+        shot("sheet-confirm", ConfirmSheet(title: model.t("champions.retire"), message: model.t("champions.retire_confirm", ["name": model.activeChampions.first?["name"].str ?? ""]), confirm: model.t("champions.retire"), token: 0), width: 440)
 
-        // 4. The match loop, in the sandbox: start, the arena, then 30 minutes later.
+        // 3. The match loop, in the sandbox: start, the arena, then 30 minutes later, the win.
         if let c = first {
             await model.beginMatch(champion: c, task: nil, deadline: nil, warmup: false, energy: "medium")
             model.arenaOpen = false
-            save(await hosted(ArenaView(), model, width: 1440, height: 900, wait: 2.2), out, "arena-start", &log)
+            note("match started: \(model.state["active_match"].on)")
+            shot("arena-start", ArenaView(), width: 1440, height: 900)
             if case let .aware(t)? = Timestamps.parse("2026-11-20T23:30:00Z") { model.options.now = t }
             await model.open(model.mode)
             model.arenaOpen = false
-            save(await hosted(ArenaView(), model, width: 1440, height: 900, wait: 2.2), out, "arena-late", &log)
+            shot("arena-late", ArenaView(), width: 1440, height: 900)
+            shot("window-timer", SnapshotWindow(page: .today), width: 1440, height: 900)
+            shot("sheet-outcome", OutcomeSheet(fromTimer: true), width: 600)
             await model.finishMatch(outcome: "shipped", note: "", blocker: "", complete: false)
             if let v = model.victory {
-                save(await hosted(VictoryView(victory: v), model, width: 1440, height: 900, wait: 3.6), out, "victory", &log)
-                model.finishVictory()
-                if model.recall != nil {
-                    save(await hosted(RecallView(), model, width: 900, height: 640, wait: 0.8), out, "recall", &log)
-                    model.recall = nil
-                    model.recallOpen = false
-                }
+                note("victory: win \(v["is_win"].on), lp \(v["lp_earned"].i)")
+                shot("victory", VictoryView(victory: v, shown: v["lp_earned"].i, final: true), width: 1440, height: 900)
+                model.victory = nil
+                shot("sheet-log", LogSheet(), width: 520)   // now it lists the match
             } else {
                 note("no victory")
             }
+            model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-95))
+            shot("recall", RecallView(), width: 900, height: 640)
+            model.recall = nil
         }
 
-        // 5. The season story (the demo season's recap).
+        // 4. The season story (the demo season's recap).
         if let e = model.engine {
             let sn = model.state["season"]
-            if let data = try? await e.seasonRecap(sn["number"].i, sn["year"].i), !data["cards"].list.isEmpty {
+            if let data = try? await e.seasonRecap(sn["number"].i, sn["year"].i) {
                 let cards = data["cards"].list
-                save(await hosted(StoryView(kind: "season", title: model.t("season.recap"), cards: cards, index: 0), model, width: 1200, height: 800, wait: 1),
-                     out, "story-1", &log)
-                if cards.count > 3 {
-                    save(await hosted(StoryView(kind: "season", title: model.t("season.recap"), cards: cards, index: 3), model, width: 1200, height: 800, wait: 1),
-                         out, "story-4", &log)
+                note("recap cards: \(cards.count)")
+                for i in [0, 3, cards.count - 1] where i >= 0 && i < cards.count {
+                    shot("story-\(i + 1)", StoryView(kind: "season", title: model.t("season.recap"), cards: cards, index: i), width: 1200, height: 800)
                 }
             }
         }
-        note("done: \(log.count) files")
-        try? log.joined(separator: "\n").write(to: out.appendingPathComponent("shots.txt"), atomically: true, encoding: .utf8)
+        note("done: \(saved) images")
     }
 
     // MARK: Drawing
 
-    private static func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
-
-    private static func mainWindow() -> NSWindow? {
-        NSApp.windows.first { $0.isVisible && $0.identifier?.rawValue.contains("main") == true }
-            ?? NSApp.windows.first { $0.isVisible && $0.contentView != nil && $0.frame.width > 800 }
-    }
-
-    /// The whole window, titlebar and toolbar included.
-    private static func capture(_ w: NSWindow) -> NSBitmapImageRep? {
-        guard let view = w.contentView?.superview ?? w.contentView else { return nil }
-        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
-        view.cacheDisplay(in: view.bounds, to: rep)
-        return rep
-    }
-
-    /// A view in its own borderless window far off screen, sized to fit, then drawn.
-    private static func hosted<V: View>(_ v: V, _ model: AppModel, width: CGFloat, height: CGFloat? = nil, wait: Double = 0.7) async -> NSBitmapImageRep? {
+    /// Draws the view and writes a PNG; returns its size, or nil.
+    private static func save<V: View>(_ v: V, _ model: AppModel, width: CGFloat, height: CGFloat?, to u: URL) -> String? {
         let root = v
             .environment(model)
             .environment(\.palette, model.palette)
             .environment(\.colorScheme, model.palette.scheme)
-            .frame(width: width)
-            .frame(height: height)
+            .environment(\.snapshotting, true)
+            .frame(width: width, alignment: .topLeading)
+            .frame(minHeight: height, maxHeight: height ?? .infinity, alignment: .top)   // the backdrop fills it all
             .background(Backdrop())
-        let host = NSHostingView(rootView: root)
-        host.sizingOptions = [.intrinsicContentSize]
-        let fit = host.fittingSize
-        let size = NSSize(width: width, height: height ?? max(200, min(9000, fit.height)))
-        let win = OffscreenWindow(contentRect: NSRect(origin: NSPoint(x: -30000, y: -30000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
-        win.appearance = NSAppearance(named: model.palette.isLight ? .aqua : .darkAqua)
-        win.isReleasedWhenClosed = false
-        win.contentView = host
-        host.frame = NSRect(origin: .zero, size: size)
-        win.orderFrontRegardless()
-        await pause(wait)
-        // Content that loaded while waiting can change the height: fit again.
-        if height == nil {
-            let fit2 = host.fittingSize
-            if abs(fit2.height - size.height) > 1 {
-                let size2 = NSSize(width: width, height: max(200, min(9000, fit2.height)))
-                win.setContentSize(size2)
-                host.frame = NSRect(origin: .zero, size: size2)
-                await pause(0.3)
+        let r = ImageRenderer(content: root)
+        r.proposedSize = ProposedViewSize(width: width, height: height)
+        for scale in [2.0, 1.0] {
+            r.scale = scale
+            if let img = r.cgImage {
+                let rep = NSBitmapImageRep(cgImage: img)
+                guard let data = rep.representation(using: .png, properties: [:]), (try? data.write(to: u)) != nil else { return nil }
+                return "\(img.width)x\(img.height)"
             }
         }
-        host.layoutSubtreeIfNeeded()
-        let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)
-        if let rep { host.cacheDisplay(in: host.bounds, to: rep) }
-        win.orderOut(nil)
-        win.contentView = nil
-        return rep
+        return nil
     }
-
-    private static func save(_ rep: NSBitmapImageRep?, _ out: URL, _ name: String, _ log: inout [String]) {
-        guard let rep, let data = rep.representation(using: .png, properties: [:]) else { log.append("\(name): failed"); print("shot: \(name) failed"); return }
-        let u = out.appendingPathComponent("\(name).png")
-        do { try data.write(to: u); log.append("\(name).png \(rep.pixelsWide)x\(rep.pixelsHigh)"); print("shot: \(name).png") }
-        catch { log.append("\(name): \(error)") }
-    }
-}
-
-/// A window that may sit off screen.
-private final class OffscreenWindow: NSWindow {
-    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
 /// The page as the shell shows it, without the scroll view (so it can be drawn at full length).
@@ -196,5 +196,50 @@ private struct PageBody: View {
         }
         .padding(.horizontal, 40).padding(.vertical, 30)
         .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+/// The window the way it opens: the sidebar, the title row, the top of the page, and the
+/// match pill when a match runs. Drawn without AppKit, so the glass is left out.
+private struct SnapshotWindow: View {
+    var page: Page
+    var profile: String? = nil
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    var body: some View {
+        HStack(spacing: 0) {
+            Sidebar()
+                .frame(width: 236)
+                .padding(.top, 40)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(p.rail.color)
+            Rectangle().fill(p.lineSoft).frame(width: 1)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 14) {
+                    Text(model.t("nav.\(page.rawValue)")).font(.display(15)).foregroundStyle(p.ivory.color)
+                    Spacer()
+                    Image(systemName: "plus").foregroundStyle(p.slate.color)
+                    Image(systemName: "arrow.uturn.backward").foregroundStyle(p.slate.color)
+                    HStack(spacing: 6) { Image(systemName: "play.fill"); Text(model.state["active_match"].on ? model.t("match.resume") : model.t("home.start_match")) }
+                        .font(.body(13, .semibold)).foregroundStyle(p.goldInk.color)
+                        .padding(.horizontal, 14).frame(height: 30)
+                        .background(p.gold.color, in: Capsule())
+                }
+                .padding(.horizontal, 20).frame(height: 52)
+                // A fixed height, so a long page runs off the bottom like the scrolled window,
+                // instead of pushing the title row off the top.
+                ZStack(alignment: .bottom) {
+                    PageBody(page: page, profile: profile)
+                        .frame(maxWidth: 1240, alignment: .topLeading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 848, alignment: .top)
+                        .clipped()
+                    if model.state["active_match"].on { TimerPill().padding(.bottom, 22) }
+                }
+                .frame(height: 848)
+            }
+        }
+        .frame(width: 1440, height: 900)
     }
 }

@@ -372,12 +372,15 @@ struct StageSlot: View {
                     .blur(radius: 2)
                     .mask(Rectangle().frame(width: size + 16, height: size + 16))
             }
-            Rectangle().fill(Color(hex: "#0A1428"))
+            // The slot's own size: the aura above is larger, and a ZStack would stretch a plain
+            // Rectangle to it (a dark square around the 4th).
+            Rectangle().fill(Color(hex: "#0A1428")).frame(width: size, height: size)
             // 2nd and 3rd while charging: a band of light crosses the crystal.
             if charge && (index == 1 || index == 2) && !reduce {
                 let x = ((t / beat).truncatingRemainder(dividingBy: 1))
                 LinearGradient(stops: [.init(color: .clear, location: 0.38), .init(color: magic.pale.color(0.38), location: 0.5), .init(color: .clear, location: 0.62)],
                                startPoint: UnitPoint(x: 1.4 - 1.8 * min(1, x / 0.55), y: 0), endPoint: UnitPoint(x: 2.4 - 1.8 * min(1, x / 0.55), y: 1))
+                    .frame(width: size, height: size)
                     .allowsHitTesting(false)
             }
             StageIcon(index: index, locked: lock, magic: magic, twinkle: (index == 2 && charge) || (ult && !lock) ? t / 1.6 : 0.5,

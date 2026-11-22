@@ -163,9 +163,11 @@ struct ChampionProfileView: View {
                 if isVit { vitality(c, prof) } else {
                     tree(c)
                     quests(c, prof)
+                    if !prof["deadlines"].list.isEmpty { deadlines(prof) }
                     charts(prof)
                     history(prof)
-                    HStack(alignment: .top, spacing: 28) { blockers(prof); seasons(prof) }.padding(.top, 36)
+                    HStack(alignment: .top, spacing: 36) { blockers(prof); seasons(prof) }.padding(.top, 36)
+                    mastery(prof)
                 }
             } else {
                 ProgressView().padding(.top, 30)
@@ -294,7 +296,7 @@ struct ChampionProfileView: View {
                         let nodes = (branches[name]?.list ?? []).sorted { $0["order_index"].i < $1["order_index"].i }
                         HStack(spacing: 0) {
                             Text(name).font(.body(13, .semibold)).foregroundStyle(p.slate.color).frame(width: 120, alignment: .leading)
-                            ScrollView(.horizontal, showsIndicators: false) {
+                            MaybeScroll(axes: .horizontal) {
                                 HStack(spacing: 0) {
                                     ForEach(Array(nodes.enumerated()), id: \.offset) { i, n in
                                         if i > 0 { Rectangle().fill(nodes[i - 1]["state"].str == "done" ? p.gold.color : p.line).frame(width: 18, height: 2) }
@@ -359,17 +361,23 @@ struct ChampionProfileView: View {
         return VStack(alignment: .leading, spacing: 0) {
             SectionHead(model.t("profile.history"))
             if rows.isEmpty { Text(model.t("profile.no_history")).font(.body(14)).foregroundStyle(p.slate.color) }
+            if !rows.isEmpty { Rectangle().fill(p.line).frame(height: 1) }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, m in
+                let title = m["task_title"].on ? m["task_title"].str : m["note"].on ? m["note"].str : ""
+                let length = "\(m["duration_minutes"].i) \(model.t("common.min"))"
                 HStack(spacing: 14) {
                     Text("\(Fmt.shortDate(m["date"].str)) · \(String(m["start"].str.dropFirst(11).prefix(5)))").font(.body(12.5)).monospacedDigit().foregroundStyle(p.faint.color).frame(width: 110, alignment: .leading)
-                    Text(m["task_title"].on ? m["task_title"].str : m["note"].on ? m["note"].str : "\(m["duration_minutes"].i) \(model.t("common.min"))")
-                        .font(.body(13.5)).foregroundStyle(p.ivory.color).lineLimit(1)
+                    Group {
+                        if title.isEmpty { Text(length).foregroundStyle(p.faint.color) }
+                        else { Text.join(Text(title).foregroundStyle(p.ivory.color), Text(" · \(length)").foregroundStyle(p.faint.color)) }
+                    }
+                    .font(.body(13.5)).lineLimit(1)
                     Spacer()
                     outcomeChip(m)
-                    Text(m["lp"].i > 0 ? "+\(m["lp"].i) LP" : "0 LP").font(.body(13, .semibold)).monospacedDigit().foregroundStyle(m["lp"].i > 0 ? p.ivory.color : p.faint.color).frame(width: 64, alignment: .trailing)
+                    if m["guard"].on { Text(model.t("guards.\(m["guard"].str)")).font(.body(12)).foregroundStyle(p.faint.color) }
+                    Text(m["lp"].i > 0 ? "+\(m["lp"].i) LP" : "0 LP").font(.body(13.5, .semibold)).monospacedDigit().foregroundStyle(m["lp"].i > 0 ? p.ivory.color : p.faint.color).frame(minWidth: 56, alignment: .trailing)
                 }
-                .padding(.vertical, 9)
-                .overlay(alignment: .bottom) { Rectangle().fill(p.lineSoft).frame(height: 1) }
+                .ledgerRow()
             }
             if all.count > 8 {
                 Button(historyAll ? model.t("common.hide") : model.t("common.show_all")) { withAnimation { historyAll.toggle() } }.arenaButton(.ghost, .sm).padding(.top, 8)
@@ -394,38 +402,138 @@ struct ChampionProfileView: View {
             Text(model.t("profile.blockers")).font(.display(18)).foregroundStyle(p.ivory.color).padding(.bottom, 4)
             let list = Array(prof["blockers"].list.prefix(6))
             if list.isEmpty { Text(model.t("profile.blockers_empty")).font(.body(14)).foregroundStyle(p.slate.color) }
+            if !list.isEmpty { Rectangle().fill(p.line).frame(height: 1) }
             ForEach(Array(list.enumerated()), id: \.offset) { _, b in
-                HStack(alignment: .top, spacing: 12) {
-                    Text(Fmt.shortDate(b["date"].str)).font(.body(12.5)).foregroundStyle(p.faint.color).frame(width: 60, alignment: .leading)
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    Text(Fmt.shortDate(b["date"].str)).font(.body(12.5)).monospacedDigit().foregroundStyle(p.faint.color).frame(width: 58, alignment: .leading)
                     Text(b["note"].str).font(.body(13.5)).foregroundStyle(p.ivory.color)
+                    Spacer(minLength: 0)
                 }
+                .ledgerRow()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func seasons(_ prof: JSON) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(model.t("profile.seasons")).font(.display(18)).foregroundStyle(p.ivory.color).padding(.bottom, 4)
-            ForEach(Array(prof["seasons"].list.enumerated()), id: \.offset) { _, sn in
-                HStack(spacing: 12) {
+        let list = prof["seasons"].list
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(model.t("profile.seasons")).font(.display(18)).foregroundStyle(p.ivory.color).padding(.bottom, 12)
+            if !list.isEmpty { Rectangle().fill(p.line).frame(height: 1) }
+            ForEach(Array(list.enumerated()), id: \.offset) { _, sn in
+                // "2026-S3" is Season 3, 2026 (champions.js seasonSection).
+                let key = sn["season_key"].str
+                let n = key.components(separatedBy: "-S").dropFirst().first ?? key
+                HStack(spacing: 14) {
                     Crest(tier: sn["tier"].str, size: 26)
-                    Text(sn["key"].on ? sn["key"].str : sn["label"].str).font(.body(13.5)).foregroundStyle(p.ivory.color)
+                    Text(model.t("profile.season_label", ["n": n, "year": String(key.prefix(4))])).font(.body(13.5)).foregroundStyle(p.ivory.color)
+                    if sn["is_current"].on { Chip(model.t("profile.current_season"), tone: .gold) }
                     Spacer()
-                    Text(sn["display_name"].on ? sn["display_name"].str : sn["rank"].str).font(.body(13)).foregroundStyle(p.slate.color)
+                    Text(sn["rank"].str).font(.body(13.5, .semibold)).foregroundStyle(p.ivory.color)
                 }
+                .ledgerRow()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func vitality(_ c: JSON, _ prof: JSON) -> some View {
+    /// Deadlines of this Champion that are not done (champions.js deadlineSection).
+    private func deadlines(_ prof: JSON) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHead(model.t("vitality.title")).padding(.top, 36)
-            VStack(spacing: 4) { ForEach(CARE_ACTIONS, id: \.0) { key, symbol in CareButton(key: key, symbol: symbol) } }.frame(maxWidth: 420)
-            charts(prof)
-            history(prof)
+            SectionHead(title: model.t("nav.deadlines")) {
+                Button(model.t("common.show_all")) { model.show(.deadlines) }.arenaButton(.ghost, .sm)
+            }
+            ForEach(Array(prof["deadlines"].list.filter { !$0["is_done"].on }.enumerated()), id: \.offset) { _, d in
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        Text(d["title"].str).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
+                        Spacer()
+                        PaceChip(pace: d["pace"])
+                    }
+                    PaceBar(d: d).padding(.top, 10).padding(.bottom, 6)
+                    HStack {
+                        Text(model.t("deadlines.progress", ["done": d["matches_done"].i, "total": d["estimate_matches"].i]))
+                        Spacer()
+                        Text(daysLeftText(model, d.at("pace.days_remaining").i))
+                    }
+                    .font(.body(12.5)).foregroundStyle(p.slate.color)
+                }
+                .padding(.vertical, 14)
+                .overlay(alignment: .bottom) { Rectangle().fill(p.lineSoft).frame(height: 1) }
+            }
         }
+        .padding(.top, 36)
+    }
+
+    /// The seven Mastery steps on one line, gems lit up to the hours reached (champions.js masterySection).
+    private func mastery(_ prof: JSON) -> some View {
+        let path = prof["mastery_path"].list
+        return VStack(alignment: .leading, spacing: 0) {
+            SectionHead(title: model.t("profile.mastery_path")) {
+                Text(model.t("profile.lifetime", ["h": prof["lifetime_hours"]])).font(.body(13)).foregroundStyle(p.slate.color)
+            }
+            ZStack(alignment: .top) {
+                GeometryReader { g in
+                    Rectangle().fill(p.line).frame(width: g.size.width * 0.86, height: 1).offset(x: g.size.width * 0.07, y: 9)
+                }
+                .frame(height: 20)
+                HStack(spacing: 0) {
+                    ForEach(Array(path.enumerated()), id: \.offset) { _, m in
+                        let on = m["reached"].on
+                        VStack(spacing: 6) {
+                            Rectangle()
+                                .fill(on ? AnyShapeStyle(LinearGradient(colors: [p.goldHi.color, p.gold.color, p.goldLo.color], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(p.abyss.color))
+                                .overlay(Rectangle().strokeBorder(on ? p.goldHi.color : p.lineStrong, lineWidth: 1))
+                                .frame(width: 18, height: 18)
+                                .rotationEffect(.degrees(45))
+                                .frame(width: 26, height: 20)
+                            Text("M\(m["level"].i)").font(.body(13, .semibold)).foregroundStyle(on ? p.ivory.color : p.faint.color)
+                            Text("\(m["hours"].str) h").font(.body(12)).monospacedDigit().foregroundStyle(p.faint.color)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .help("M\(m["level"].i): \(m["hours"].str) h")
+                    }
+                }
+            }
+        }
+        .padding(.top, 36)
+    }
+
+    /// CP per week and the care log (champions.js vitalityBody).
+    private func vitality(_ c: JSON, _ prof: JSON) -> some View {
+        var byWeek: [String: Int] = [:]
+        for row in prof["ledger"].list {
+            guard let d = Fmt.day(row["local_day"].str) else { continue }
+            byWeek[d.weekStart.iso, default: 0] += row["points"].i
+        }
+        let weeks = Array(byWeek.sorted { $0.key < $1.key }.suffix(12))
+        let recent = Array(prof["ledger"].list.prefix(12))
+        let bal = model.state["balance"]
+        return HStack(alignment: .top, spacing: 36) {
+            VStack(alignment: .leading, spacing: 12) {
+                ChartHead(title: model.t("stats.cp"), sub: model.t("board.balance_target", ["target": bal["target_cp_percent"], "min": bal["balanced_min_percent"]]), tables: .constant([]))
+                BarsChart(data: weeks.enumerated().map { i, w in
+                    BarDatum(id: i, label: Fmt.shortDate(w.key), value: Double(w.value), highlight: i == weeks.count - 1,
+                             tip: "\(model.t("stats.week_of", ["date": Fmt.shortDate(w.key)])): \(w.value) CP")
+                }, height: 180, color: p.sage.color)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(model.t("vitality.log")).font(.display(18)).foregroundStyle(p.ivory.color).padding(.bottom, 12)
+                if !recent.isEmpty { Rectangle().fill(p.line).frame(height: 1) }
+                ForEach(Array(recent.enumerated()), id: \.offset) { _, r in
+                    HStack(spacing: 14) {
+                        Text(Fmt.shortDate(r["local_day"].str)).font(.body(12.5)).monospacedDigit().foregroundStyle(p.faint.color).frame(width: 58, alignment: .leading)
+                        Text(model.t("care_actions.\(r["note"].str)")).font(.body(13.5)).foregroundStyle(p.ivory.color).lineLimit(1)
+                        Spacer()
+                        Text(r["points"].i > 0 ? "+\(r["points"].i) CP" : "0 CP").font(.body(13.5, .semibold)).monospacedDigit().foregroundStyle(p.ivory.color)
+                    }
+                    .ledgerRow()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.top, 36)
     }
 }
 
@@ -434,20 +542,29 @@ struct NodeChip: View {
     var n: JSON
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     var body: some View {
+        if snap { chip } else { menu }
+    }
+    private var chip: some View {
         let st = n["state"].str
         let symbol = st == "done" ? "checkmark" : st == "in_progress" ? "timer" : st == "locked" ? "lock" : "diamond"
-        Menu {
+        return HStack(spacing: 6) { Image(systemName: symbol); Text(n["title"].str).lineLimit(1) }
+            .font(.body(12.5, .medium))
+            .padding(.horizontal, 10).frame(height: 30)
+            .foregroundStyle(st == "done" ? p.goldInk.color : st == "in_progress" ? p.hex.color : st == "locked" ? p.faint.color : p.ivory.color)
+            .background(st == "done" ? AnyShapeStyle(p.gold.color) : AnyShapeStyle(p.lacquer.color), in: Capsule())
+            .overlay(Capsule().strokeBorder(st == "in_progress" ? p.hex.color(0.6) : st == "locked" ? p.lineSoft : p.lineStrong, lineWidth: 1))
+            .fixedSize()
+    }
+    private var menu: some View {
+        let st = n["state"].str
+        return Menu {
             if st == "ready" { Button(model.t("tree.start")) { set("in_progress") }; Button(model.t("tree.finish")) { set("done") } }
             if st == "in_progress" { Button(model.t("tree.finish")) { set("done") }; Button(model.t("tree.reopen")) { set("ready") } }
             if st == "done" { Button(model.t("tree.reopen")) { set("ready") } }
         } label: {
-            HStack(spacing: 6) { Image(systemName: symbol); Text(n["title"].str).lineLimit(1) }
-                .font(.body(12.5, .medium))
-                .padding(.horizontal, 10).frame(height: 30)
-                .foregroundStyle(st == "done" ? p.goldInk.color : st == "in_progress" ? p.hex.color : st == "locked" ? p.faint.color : p.ivory.color)
-                .background(st == "done" ? AnyShapeStyle(p.gold.color) : AnyShapeStyle(p.lacquer.color), in: Capsule())
-                .overlay(Capsule().strokeBorder(st == "in_progress" ? p.hex.color(0.6) : st == "locked" ? p.lineSoft : p.lineStrong, lineWidth: 1))
+            chip
         }
         .menuStyle(.button).buttonStyle(.plain)
         .menuIndicator(.hidden)

@@ -14,6 +14,7 @@ struct ShellView: View {
 
     var body: some View {
         @Bindable var model = model
+        let _ = BootTrace.once("shell body")
         ZStack {
             NavigationSplitView {
                 Sidebar()
@@ -195,10 +196,11 @@ struct ShadowBanner: View {
 
 struct LoadErrorView: View {
     var text: String
+    @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Habit Arena could not open its data.").font(.display(20)).foregroundStyle(p.ivory.color)
+            Text(model.t("mac.load_error")).font(.display(20)).foregroundStyle(p.ivory.color)
             Text(text).font(.body(13)).foregroundStyle(p.slate.color).textSelection(.enabled)
         }
         .padding(28).frame(maxWidth: 560)
@@ -215,6 +217,7 @@ struct Sidebar: View {
 
     var body: some View {
         let s = model.state
+        let _ = BootTrace.once("sidebar body")
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 SVGShape(d: "M15 1 L28 6 V17 C28 25 22 30.5 15 33 C8 30.5 2 25 2 17 V6 Z", viewBox: CGSize(width: 30, height: 34))
@@ -350,7 +353,7 @@ struct TimerPill: View {
                         Text(Fmt.clock(n.left)).font(.body(15, .semibold)).monospacedDigit().foregroundStyle(p.hex.color)
                             .contentTransition(.numericText(countsDown: true))
                         Text(n.m["champion_name"].str).font(.body(13)).foregroundStyle(p.slate.color).lineLimit(1)
-                        ProgressView(value: n.progress).progressViewStyle(.linear).tint(p.gold.color).frame(width: 90)
+                        Meter(value: n.progress, height: 4).frame(width: 90)
                     }
                     .padding(.horizontal, 18).frame(height: 44)
                     .contentShape(Capsule())

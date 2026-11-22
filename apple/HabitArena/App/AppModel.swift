@@ -257,6 +257,7 @@ final class AppModel {
     /// Open the engine on a data folder. The real folder is read-only unless the writer lock
     /// names the Swift app (decision 14); a dev folder is always writable.
     func open(_ m: DataMode) async {
+        BootTrace.note("open \(m == .real ? "real" : "dev")")
         let o = options
         let folders: Folders
         switch m {
@@ -269,6 +270,7 @@ final class AppModel {
         let clock = EngineClock(timeZone: o.tz ?? .current, fixedNow: o.now, dayStartHour: rulesFile?.dayStartHour ?? 4)
         do {
             let e = try Engine(folders: folders, resources: o.resources, clock: clock, readOnly: false)
+            BootTrace.note("engine ready")
             engine = e
             mode = m
             words = await e.words
@@ -281,6 +283,7 @@ final class AppModel {
             loadError = nil
             if canWrite { _ = try? await e.seasonChange() }   // once per season, like Python at launch
             await refresh(force: true)
+            BootTrace.note("state: \(state["champions"].list.count) champions")
             await loadUnlocks()
             if m == .real {
                 Task { [weak self] in

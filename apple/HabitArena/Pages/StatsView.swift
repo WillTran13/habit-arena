@@ -9,6 +9,7 @@ let STAT_PERIODS = ["week", "month", "season", "year", "all_time"]
 struct StatsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     @State var tables: Set<String> = []
 
     var body: some View {
@@ -43,11 +44,15 @@ struct StatsView: View {
                                     set: { v in model.pageData["stats_champion"] = v.isEmpty ? .null : .string(v); Task { await model.reloadPageData() } })
         return HStack(spacing: 14) {
             Segmented(options: STAT_PERIODS.map { ($0, periods[$0].string ?? $0) }, selection: pick)
-            Picker("", selection: champ) {
-                Text(model.t("stats.all_champions")).tag("")
-                ForEach(champs, id: \.self["id"].str) { c in Text(c["name"].str).tag(c["id"].str) }
+            if snap {
+                SnapField(text: champs.first { $0["id"].str == champ.wrappedValue }?["name"].str ?? model.t("stats.all_champions"), width: 220, chevron: true)
+            } else {
+                Picker("", selection: champ) {
+                    Text(model.t("stats.all_champions")).tag("")
+                    ForEach(champs, id: \.self["id"].str) { c in Text(c["name"].str).tag(c["id"].str) }
+                }
+                .labelsHidden().frame(width: 220)
             }
-            .labelsHidden().frame(width: 220)
             Spacer()
         }
     }
@@ -107,7 +112,7 @@ struct StatsView: View {
         }
         card {
             ChartHead(title: model.t("stats.heatmap"), sub: model.t("stats.heatmap_note"), tables: $tables)
-            Heatmap(cells: st["calendar_heatmap"])
+            Heatmap(cells: st["calendar_heatmap"], cell: 15, labels: true)
         }
         lpLines(st)
         HStack(alignment: .top, spacing: 18) {

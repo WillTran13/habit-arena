@@ -92,6 +92,8 @@ struct BarDatum: Identifiable {
 struct BarsChart: View {
     var data: [BarDatum]
     var height: CGFloat = 170
+    /// The bars' color (gold when nil); the highlighted bar is always bright gold (charts.js).
+    var color: Color? = nil
     @Environment(\.palette) private var p
     @State var selected: String? = nil
 
@@ -100,7 +102,7 @@ struct BarsChart: View {
         Chart {
             ForEach(data) { d in
                 BarMark(x: .value("x", String(d.id)), y: .value("y", d.value), width: .ratio(0.55))
-                    .foregroundStyle(d.highlight ? p.goldHi.color : p.gold.color(sel == d.id ? 0.9 : 0.55))
+                    .foregroundStyle(d.highlight ? p.goldHi.color : (color ?? p.gold.color).opacity(sel == d.id ? 0.9 : 0.55))
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
             }
             if let sel, let d = data.first(where: { $0.id == sel }) {
@@ -178,7 +180,7 @@ struct LinesChart: View {
                 RuleMark(y: .value("ref", r.value))
                     .foregroundStyle(p.faint.color(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                    .annotation(position: .top, alignment: .trailing) { Text(r.label).font(.body(11)).foregroundStyle(p.faint.color) }
+                    .annotation(position: .bottom, alignment: .trailing, spacing: 3) { Text(r.label).font(.body(11)).foregroundStyle(p.faint.color) }   // under the line: a week is rarely below it
             }
             if let i = selected, i >= 0, i < labels.count {
                 RuleMark(x: .value("x", i))
@@ -289,6 +291,8 @@ struct SplitBar: View {
 struct Heatmap: View {
     var cells: JSON
     var cell: CGFloat = 11
+    /// Month names over the columns and Mon, Wed, Fri down the side (the Stats page).
+    var labels = false
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
 
@@ -300,33 +304,63 @@ struct Heatmap: View {
             let slots: [JSON?] = Array(repeating: nil, count: pad) + list.map { Optional($0) }
             let weeks = stride(from: 0, to: slots.count, by: 7).map { Array(slots[$0..<min(slots.count, $0 + 7)]) }
             VStack(alignment: .leading, spacing: 8) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 3) {
-                        ForEach(weeks.indices, id: \.self) { w in
-                            VStack(spacing: 3) {
-                                ForEach(weeks[w].indices, id: \.self) { d in
-                                    if let c = weeks[w][d] {
-                                        let m = c["minutes"].n
-                                        RoundedRectangle(cornerRadius: 2).fill(ramp(level(m, maxV)))
-                                            .frame(width: cell, height: cell)
-                                            .help("\(c["date"].str): \(Int(m)) \(model.t("common.min"))")
-                                    } else {
-                                        Color.clear.frame(width: cell, height: cell)
+                HStack(alignment: .top, spacing: 6) {
+                    if labels {
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Color.clear.frame(width: 1, height: 14)   // a width, or the column would take half the row
+                            ForEach(0..<7, id: \.self) { d in
+                                Text(d % 2 == 0 && d < 6 ? String(Fmt.weekdays[d].prefix(3)) : "")
+                                    .font(.body(10.5)).foregroundStyle(p.faint.color).frame(height: cell)
+                            }
+                        }
+                    }
+                    MaybeScroll(axes: .horizontal, anchor: .trailing) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            if labels {
+                                HStack(spacing: 3) {
+                                    ForEach(weeks.indices, id: \.self) { w in
+                                        Text(monthStart(weeks, w) ?? "").font(.body(10.5)).foregroundStyle(p.faint.color)
+                                            .fixedSize().frame(width: cell, height: 14, alignment: .leading)
+                                    }
+                                }
+                            }
+                            HStack(alignment: .top, spacing: 3) {
+                                ForEach(weeks.indices, id: \.self) { w in
+                                    VStack(spacing: 3) {
+                                        ForEach(weeks[w].indices, id: \.self) { d in
+                                            if let c = weeks[w][d] {
+                                                let m = c["minutes"].n
+                                                RoundedRectangle(cornerRadius: cell > 12 ? 3 : 2).fill(ramp(level(m, maxV)))
+                                                    .frame(width: cell, height: cell)
+                                                    .help("\(Fmt.shortDate(c["date"].str)): \(Int(m)) \(model.t("common.min"))")
+                                            } else {
+                                                Color.clear.frame(width: cell, height: cell)
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-                .defaultScrollAnchor(.trailing)
                 HStack(spacing: 4) {
                     Text(model.t("stats.less"))
                     ForEach(0..<5, id: \.self) { i in RoundedRectangle(cornerRadius: 2).fill(ramp(i)).frame(width: 10, height: 10) }
                     Text(model.t("stats.more"))
                 }
                 .font(.body(11.5)).foregroundStyle(p.faint.color)
+                .padding(.leading, labels ? 30 : 0)
             }
         }
+    }
+
+    /// The month's short name over the column that holds its 1st day. The first column names
+    /// its own month when that month runs on for two more weeks or so.
+    private func monthStart(_ weeks: [[JSON?]], _ w: Int) -> String? {
+        let days = weeks[w].compactMap { $0.flatMap { Fmt.day($0["date"].str) } }
+        if let one = days.first(where: { $0.day == 1 }) { return Fmt.months[one.month - 1] }
+        if w == 0, let d = days.first, d.day <= 14 { return Fmt.months[d.month - 1] }
+        return nil
     }
 
     private func level(_ m: Double, _ maxV: Double) -> Int {

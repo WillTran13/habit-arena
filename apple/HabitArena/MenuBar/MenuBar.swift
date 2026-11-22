@@ -8,19 +8,39 @@ import ArenaCore
 import Carbon.HIToolbox
 import SwiftUI
 
+/// The status item. It reads MenuTicker, not a TimelineView: a TimelineView in a menu bar
+/// label redraws in a tight loop at launch (the app hung and grew to 38 GB).
 struct MenuBarLabel: View {
     var model: AppModel
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            if let n = model.matchNumbers(at: ctx.date) {
-                Text(n.left > 0 ? Fmt.clock(n.left) : "00:00").monospacedDigit()
-            } else if let r = model.recall, let s = r.started {
-                let left = Double(r.minutes * 60) - ctx.date.timeIntervalSince(s)
-                HStack(spacing: 3) { Image(systemName: "cup.and.saucer"); Text(left > 0 ? Fmt.clock(left) : "✓").monospacedDigit() }
-            } else {
-                HStack(spacing: 3) { Image(systemName: "flame"); Text("\(model.state.at("daily_streak.current").i)").monospacedDigit() }
-            }
+        let _ = BootTrace.once("menu bar label")
+        if model.state["active_match"].on, let n = model.matchNumbers(at: MenuTicker.shared.now) {
+            Text(n.left > 0 ? Fmt.clock(n.left) : "00:00").monospacedDigit()
+        } else if let r = model.recall, let s = r.started {
+            let left = Double(r.minutes * 60) - MenuTicker.shared.now.timeIntervalSince(s)
+            HStack(spacing: 3) { Image(systemName: "cup.and.saucer"); Text(left > 0 ? Fmt.clock(left) : "✓").monospacedDigit() }
+        } else {
+            HStack(spacing: 3) { Image(systemName: "flame"); Text("\(model.state.at("daily_streak.current").i)").monospacedDigit() }
         }
+    }
+}
+
+/// Once a second, for the menu bar label only. Only a label that shows a clock reads `now`,
+/// so the idle label (flame and streak) redraws only when the state changes.
+@MainActor @Observable
+final class MenuTicker {
+    static let shared = MenuTicker()
+    var now = Date()
+    private var timer: Timer?
+
+    func start() {
+        guard timer == nil else { return }
+        let t = Timer(timeInterval: 1, repeats: true) { _ in
+            Task { @MainActor in MenuTicker.shared.now = Date() }
+        }
+        t.tolerance = 0.2
+        RunLoop.main.add(t, forMode: .common)   // keeps ticking while a menu is open
+        timer = t
     }
 }
 
@@ -190,16 +210,22 @@ struct CaptureView: View {
     @State var text = ""
     @State var preview: JSON = .null
     @FocusState private var focused: Bool
+    @Environment(\.snapshotting) private var snap
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "plus").font(.system(size: 18, weight: .medium)).foregroundStyle(p.gold.color)
-                TextField("", text: $text, prompt: Text(model.t("capture.placeholder")).foregroundStyle(p.placeholder.color))
-                    .textFieldStyle(.plain).font(.body(19)).foregroundStyle(p.ivory.color)
-                    .focused($focused)
-                    .onSubmit { submit() }
-                    .onChange(of: text) { _, new in Task { await updatePreview(new) } }
+                if snap {
+                    Text(text.isEmpty ? model.t("capture.placeholder") : text).font(.body(19)).foregroundStyle(text.isEmpty ? p.placeholder.color : p.ivory.color)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    TextField("", text: $text, prompt: Text(model.t("capture.placeholder")).foregroundStyle(p.placeholder.color))
+                        .textFieldStyle(.plain).font(.body(19)).foregroundStyle(p.ivory.color)
+                        .focused($focused)
+                        .onSubmit { submit() }
+                        .onChange(of: text) { _, new in Task { await updatePreview(new) } }
+                }
                 Kbd(key: "Enter")
             }
             .padding(.horizontal, 20).frame(height: 62)

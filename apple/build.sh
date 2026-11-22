@@ -86,17 +86,26 @@ case "$mode" in
     if [ "$mode" = all ]; then
       (cd HabitArenaKit && swift test 2>&1 | grep -E "error:|failed|Executed" | tail -40)
     fi
+    $PY "$APPLE/tools/keycheck.py" || exit 1
     command -v xcodegen >/dev/null && xcodegen generate --spec project.yml --project . 2>&1 | tail -3
-    rm -rf "$OUT/HabitArena.app"
+    # A failed build must never leave an older app behind to run.
+    rm -rf "$OUT/HabitArena.app" "$OUT/DerivedData/Build/Products/Debug/HabitArena.app"
     xcodebuild -project HabitArena.xcodeproj -scheme HabitArena -configuration Debug \
-      -derivedDataPath "$OUT/DerivedData" -destination 'platform=macOS' build 2>&1 \
-      | grep -E "error:|warning: |BUILD (SUCCEEDED|FAILED)|\*\* " | grep -v "appintents" | head -200
+      -derivedDataPath "$OUT/DerivedData" -destination 'platform=macOS' build > "$OUT/xcodebuild.log" 2>&1
+    grep -E "error:|warning: |BUILD (SUCCEEDED|FAILED)|\*\* " "$OUT/xcodebuild.log" | grep -v "appintents" | head -200
+    if ! grep -q "BUILD SUCCEEDED" "$OUT/xcodebuild.log"; then echo "== build failed: nothing to run"; exit 1; fi
     APP="$(find "$OUT/DerivedData/Build/Products/Debug" -maxdepth 1 -name 'HabitArena.app' | head -1)"
     [ -n "$APP" ] && cp -R "$APP" "$OUT/HabitArena.app" && echo "== app: $OUT/HabitArena.app"
     if [ "$mode" = shots ] || [ "$mode" = all ]; then
       rm -rf "$OUT/shots"; mkdir -p "$OUT/shots"
-      "$OUT/HabitArena.app/Contents/MacOS/HabitArena" --snapshots "$OUT/shots" --repo "$ROOT" 2>&1 | tail -40
-      ls "$OUT/shots" | head -60
+      # The app stops itself (a watchdog); this is the second guard, so the helper never waits forever.
+      "$OUT/HabitArena.app/Contents/MacOS/HabitArena" --snapshots "$OUT/shots" --repo "$ROOT" > "$OUT/shots-run.txt" 2>&1 &
+      pid=$!
+      for _ in $(seq 1 400); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+      if kill -0 "$pid" 2>/dev/null; then echo "== shots: still running after 400 s, stopped"; kill -9 "$pid"; fi
+      wait "$pid" 2>/dev/null; echo "== shots exit $?"
+      tail -60 "$OUT/shots-run.txt"
+      ls "$OUT/shots" | head -80
     fi
     if [ "$mode" = run ]; then open "$OUT/HabitArena.app"; fi
     ;;

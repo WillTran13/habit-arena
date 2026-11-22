@@ -7,6 +7,7 @@ import SwiftUI
 struct CodexView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     @State var query = ""
     @FocusState private var searching: Bool
 
@@ -47,9 +48,14 @@ struct CodexView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(p.faint.color)
-                TextField("", text: $query, prompt: Text(model.t("codex.search")).foregroundStyle(p.placeholder.color))
-                    .textFieldStyle(.plain).font(.body(13.5)).foregroundStyle(p.ivory.color)
-                    .focused($searching)
+                if snap {
+                    Text(model.t("codex.search")).font(.body(13.5)).foregroundStyle(p.placeholder.color)
+                    Spacer()
+                } else {
+                    TextField("", text: $query, prompt: Text(model.t("codex.search")).foregroundStyle(p.placeholder.color))
+                        .textFieldStyle(.plain).font(.body(13.5)).foregroundStyle(p.ivory.color)
+                        .focused($searching)
+                }
                 if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(p.faint.color) }
             }
             .padding(.horizontal, 10).frame(height: 36)
@@ -232,7 +238,7 @@ struct CodexView: View {
                 }
                 .padding(.top, 16)
             }
-            Button { model.sheet = .propose(chapter: "Codex") } label: { HStack { Image(systemName: "square.and.pencil"); Text(model.t("codex.propose")) } }
+            Button { model.sheet = .propose(chapter: model.t("codex.title")) } label: { HStack { Image(systemName: "square.and.pencil"); Text(model.t("codex.propose")) } }
                 .arenaButton(.plain, .sm).padding(.top, 30).writes(model)
         }
     }

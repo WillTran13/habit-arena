@@ -166,7 +166,15 @@ struct SettingToggle: View {
     var change: (Bool) -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     var body: some View {
+        if snap {
+            Capsule().fill(on ? p.gold.color : p.well.color).frame(width: 38, height: 22)
+                .overlay(alignment: on ? .trailing : .leading) { Circle().fill(Color.white).frame(width: 18, height: 18).padding(2) }
+                .overlay(Capsule().strokeBorder(p.ivory.color(0.12), lineWidth: 1))
+        } else { toggle }
+    }
+    private var toggle: some View {
         Toggle("", isOn: Binding(get: { on }, set: { change($0) }))
             .toggleStyle(.switch).labelsHidden().tint(p.gold.color)
             .writes(model)
@@ -183,7 +191,11 @@ struct CommitField: View {
     @State var text = ""
     @FocusState private var focused: Bool
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     var body: some View {
+        if snap { SnapField(text: value.isEmpty ? placeholder : (secure ? "••••••••" : value), dim: value.isEmpty, width: width) } else { field }
+    }
+    private var field: some View {
         Group {
             if secure { SecureField("", text: $text, prompt: Text(placeholder).foregroundStyle(p.placeholder.color)) }
             else { TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(p.placeholder.color)) }
@@ -207,7 +219,11 @@ struct OptionalTimeText: View {
     @State var text = ""
     @FocusState private var focused: Bool
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     var body: some View {
+        if snap { SnapField(text: value.isEmpty ? "––:––" : value, dim: value.isEmpty, width: 64, height: 28, align: .center) } else { field }
+    }
+    private var field: some View {
         TextField("", text: $text, prompt: Text("––:––").foregroundStyle(p.placeholder.color))
             .textFieldStyle(.plain).font(.body(13)).monospacedDigit().multilineTextAlignment(.center)
             .foregroundStyle(p.ivory.color)
@@ -233,6 +249,7 @@ private struct TrelloRow: View {
     var st: JSON
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     @State var key = ""
     @State var token = ""
     @State var list = ""
@@ -243,16 +260,24 @@ private struct TrelloRow: View {
         SettingRow(label: model.t("settings.trello"), hint: model.t("settings.trello_hint")) {
             VStack(alignment: .trailing, spacing: 8) {
                 ArenaField(placeholder: configured ? model.t("settings.trello_saved") : model.t("settings.trello_key"), text: $key).frame(width: 280)
-                SecureField("", text: $token, prompt: Text(configured ? model.t("settings.trello_saved") : model.t("settings.trello_token")).foregroundStyle(p.placeholder.color))
-                    .textFieldStyle(.plain).font(.body(14)).foregroundStyle(p.ivory.color)
-                    .padding(.horizontal, 12).frame(width: 280, height: 40)
-                    .background(p.well.color, in: RoundedRectangle(cornerRadius: 3))
-                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(p.ivory.color(0.1), lineWidth: 1))
-                ArenaField(placeholder: model.t("settings.trello_list"), text: $list).frame(width: 280)
-                Picker("", selection: $champion) {
-                    ForEach(champs, id: \.self["id"].str) { c in Text(c["name"].str).tag(c["id"].str) }
+                if snap {
+                    SnapField(text: configured ? model.t("settings.trello_saved") : model.t("settings.trello_token"), dim: true, width: 280, height: 40)
+                } else {
+                    SecureField("", text: $token, prompt: Text(configured ? model.t("settings.trello_saved") : model.t("settings.trello_token")).foregroundStyle(p.placeholder.color))
+                        .textFieldStyle(.plain).font(.body(14)).foregroundStyle(p.ivory.color)
+                        .padding(.horizontal, 12).frame(width: 280, height: 40)
+                        .background(p.well.color, in: RoundedRectangle(cornerRadius: 3))
+                        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(p.ivory.color(0.1), lineWidth: 1))
                 }
-                .labelsHidden().frame(width: 280)
+                ArenaField(placeholder: model.t("settings.trello_list"), text: $list).frame(width: 280)
+                if snap {
+                    SnapField(text: champs.first { $0["id"].str == champion }?["name"].str ?? "", width: 280, chevron: true)
+                } else {
+                    Picker("", selection: $champion) {
+                        ForEach(champs, id: \.self["id"].str) { c in Text(c["name"].str).tag(c["id"].str) }
+                    }
+                    .labelsHidden().frame(width: 280)
+                }
                 HStack(spacing: 8) {
                     Button(model.t("common.save")) { Task { await saveTrello() } }.arenaButton(.plain, .sm).writes(model)
                     Button { } label: { HStack { Image(systemName: "arrow.down"); Text(model.t("settings.trello_import")) } }

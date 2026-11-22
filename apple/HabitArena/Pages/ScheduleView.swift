@@ -294,7 +294,11 @@ struct TimeText: View {
     @State var text = ""
     @FocusState private var focused: Bool
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     var body: some View {
+        if snap { SnapField(text: value.isEmpty ? "00:00" : value, dim: value.isEmpty, width: width, height: 28, align: .center) } else { field }
+    }
+    private var field: some View {
         TextField("", text: $text, prompt: Text("00:00").foregroundStyle(p.placeholder.color))
             .textFieldStyle(.plain).font(.body(13)).monospacedDigit().multilineTextAlignment(.center)
             .foregroundStyle(p.ivory.color)
@@ -329,7 +333,11 @@ struct NumberText: View {
     @State var text = ""
     @FocusState private var focused: Bool
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     var body: some View {
+        if snap { SnapField(text: String(value), width: width, height: 32, align: .trailing) } else { field }
+    }
+    private var field: some View {
         TextField("", text: $text)
             .textFieldStyle(.plain).font(.body(13.5)).monospacedDigit().multilineTextAlignment(.trailing)
             .foregroundStyle(p.ivory.color)

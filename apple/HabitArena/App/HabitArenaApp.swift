@@ -11,6 +11,11 @@ struct HabitArenaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State var model = AppModel.shared
 
+    init() {
+        BootTrace.note("app init")
+        BootTrace.startWatchdog(after: 300)
+    }
+
     var body: some Scene {
         Window("Habit Arena", id: "main") {
             ShellView()
@@ -49,11 +54,16 @@ extension AppModel {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var dockTimer: Timer?
 
+    func applicationWillFinishLaunching(_ notification: Notification) { BootTrace.note("will finish launching") }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        BootTrace.note("did finish launching")
         Fonts.register()
+        BootTrace.note("fonts registered")
         let model = AppModel.shared
         Task { @MainActor in
             await model.boot()
+            BootTrace.note("booted: \(model.loadError ?? "ok")")
             if let out = model.options.snapshots {
                 await Snapshots.render(model, to: out)
                 NSApp.terminate(nil)
@@ -61,6 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             HotKey.shared.register { CapturePanel.shared.toggle(model) }
             DockRing.start(model)
+            MenuTicker.shared.start()
         }
     }
 

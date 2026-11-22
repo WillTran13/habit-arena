@@ -40,6 +40,35 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
   database (they are not events). On the switch, the Swift app should import Python's snapshot rows
   once, or recaps of old seasons will be rebuilt live from today's rules.
 
+## Mac app (plan P7 and P8)
+- `apple/HabitArena`: SwiftUI, macOS 26, XcodeGen (`project.yml`), on ArenaCore. `./build.sh app` builds
+  it; `./build.sh shots` draws every page and moment to `build-output/shots/`.
+- Layout: `App/` (store, shell, menus, Settings window, snapshots), `Design/` (palette, type, frames,
+  buttons, fields), `Art/` (crests, flame, Ember, stage crystals, dial, campaign emblems, project
+  drawings, an SVG path reader), `Pages/` (the 9 pages and their charts), `Overlays/` (sheets, the
+  arena, Victory, Recall, Checkup, stories, rewards moments, chapter reader, season opening),
+  `MenuBar/` (menu bar panel, Capture panel, hot key, Dock ring and menu), `System/` (Focus, Time
+  Machine, notifications, chimes).
+- The views read the engine's JSON with the same field names the web views read, and every word
+  comes from `locales/en.json` (`mac` holds the Mac-only words). A key check runs before each build.
+- Real data opens read-only (shadow mode). Writes need a dev folder (Settings window, or `--demo`,
+  `--sandbox DIR`) until the switch (decision 14).
+- Snapshots run in a throwaway folder seeded with the demo case, on its clock, with ImageRenderer
+  (no window capture: drawing the window frame with cacheDisplay hung on macOS 26, run b19). Fields,
+  menus and scroll views draw a still look-alike while `\.snapshotting` is on. A watchdog in the app
+  and a 400-second limit in `build.sh` stop a run that hangs, and a failed build never runs an
+  older app. A shots run also writes `boot.txt` (each launch step, with seconds) and, if it hangs,
+  `sample.txt` (the main thread's stack, from `/usr/bin/sample`).
+- Fixed in the screenshot review (runs b21 to b25): the app hung at launch and grew to 38 GB because
+  a TimelineView in the menu bar label redrew in a loop (the label now reads `MenuTicker`, once a
+  second); a dark square around the 4th stage crystal (a ZStack stretched its fill to the aura);
+  the Champion profile now has the web's Deadlines, Mastery path, season names, match titles and
+  guards, and the web's Vitality body (CP per week, care log); the unlock timeline and milestones
+  fill the row; the Stats heatmap is larger, with month and weekday labels; the app's own −/+
+  stepper replaces AppKit's.
+- Not in the Mac app yet (the web app keeps doing these until the switch): backups and restore,
+  the history copy, iPhone sync and summary export, Trello import, Shortcuts recipes.
+
 ## Progress
 - [x] Foundation: JSON, SQLite, time, rules, words, folders (tests: FoundationTests)
 - [x] Replay: schema, apply (all event types), voiding, rebuild
@@ -47,4 +76,5 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] Parity: all 28 tables equal on 6 contract cases and the real log (commit 754ebc2)
 - [x] Read models: state, stats, recap, checkup, shop, deadlines, health, profile, seasons, unlocks, summary, campaign, codex (commit 57a17fd)
 - [x] Commands: every POST endpoint the app needs, undo/redo, writer lock check (commits c91b320, f0dcdc5, cd2357a)
-- [ ] Mac app: shell, design system, Today, Arena, overlays, pages, menu bar, system features
+- [x] Mac app builds: shell, design system, every page, Arena, overlays, menu bar, system features (commit 5948f6f)
+- [x] Mac app screenshots reviewed: 40 shots of every page, sheet and moment (`./build.sh shots`, run b25)

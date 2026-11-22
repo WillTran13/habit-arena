@@ -279,25 +279,42 @@ private struct UnlockTimeline: View {
                 Text(u["event_badges"].i == 1 ? model.t("season.event_badges_one") : model.t("season.event_badges", ["n": u["event_badges"].i]))
                     .font(.body(13)).foregroundStyle(p.slate.color)
             }
-            ScrollView(.horizontal, showsIndicators: false) {
+            // Six equal columns on one line, like the web's .timeline grid. A rail joins the
+            // nodes; it is gold up to the last unlock.
+            let items = u["calendar"].list
+            let lastOn = items.lastIndex { $0["unlocked"].on }
+            ZStack(alignment: .top) {
+                GeometryReader { g in
+                    let n = CGFloat(max(1, items.count)), step = g.size.width / n
+                    Rectangle().fill(p.line).frame(width: step * (n - 1), height: 1).offset(x: step / 2, y: 20)
+                    if let lastOn, lastOn > 0 {
+                        Rectangle().fill(p.gold.color(0.8)).frame(width: step * CGFloat(lastOn), height: 1).offset(x: step / 2, y: 20)
+                    }
+                }
+                .frame(height: 41)
                 HStack(alignment: .top, spacing: 0) {
-                    ForEach(Array(u["calendar"].list.enumerated()), id: \.offset) { i, it in
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, it in
                         let on = it["unlocked"].on, wait = !on && it["reached"].on
-                        VStack(spacing: 8) {
+                        VStack(spacing: 7) {
                             ZStack {
-                                if i > 0 { Rectangle().fill(on ? p.gold.color : p.line).frame(height: 1).offset(x: -60).frame(width: 120) }
                                 Circle().fill(on ? p.gold.color(0.18) : p.well.color).frame(width: 40, height: 40)
-                                Circle().strokeBorder(on ? p.gold.color : wait ? p.amber.color : p.line, lineWidth: 1).frame(width: 40, height: 40)
+                                Circle().strokeBorder(on ? p.gold.color : wait ? p.amber.color : p.line, style: StrokeStyle(lineWidth: 1, dash: wait ? [3, 3] : []))
+                                    .frame(width: 40, height: 40)
                                 Image(systemName: on ? (KIND_SYMBOL[it["kind"].str] ?? "diamond") : "lock")
                                     .font(.system(size: 15)).foregroundStyle(on ? p.goldHi.color : p.faint.color)
                             }
-                            Text(model.t("season.week_short", ["n": it["week"].i])).font(.body(11.5, .semibold)).foregroundStyle(p.faint.color)
+                            .background(p.abyss.color, in: Circle())
+                            Text(model.t("season.week_short", ["n": it["week"].i])).font(.body(12, .semibold)).foregroundStyle(on ? p.gold.color : p.faint.color)
+                                .padding(.top, 2)
                             Text(model.t("season.items.\(it["id"].str)")).font(.body(12.5, .medium)).foregroundStyle(on ? p.ivory.color : p.slate.color)
-                                .multilineTextAlignment(.center).lineLimit(2)
+                                .multilineTextAlignment(.center).lineSpacing(1.5)
+                                .fixedSize(horizontal: false, vertical: true)
                             Text(on ? model.t("season.unlocked") : wait ? model.t("season.needs_win") : model.t("season.locked", ["date": Fmt.shortDate(it["date"].str)]))
                                 .font(.body(11.5)).foregroundStyle(on ? p.sageInk : wait ? p.amberInk : p.faint.color)
+                                .multilineTextAlignment(.center)
                         }
-                        .frame(width: 120)
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity)
                     }
                 }
             }
@@ -316,8 +333,10 @@ private struct Milestones: View {
             SectionHead(title: model.t("season.milestones")) {
                 Text(model.t("profile.lifetime", ["h": u["lifetime_hours"]])).font(.body(13)).foregroundStyle(p.slate.color)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                ForEach(Array(u["milestones"].list.enumerated()), id: \.offset) { _, m in
+            // Six to a row that fill the width (.gems).
+            let list = u["milestones"].list
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: max(1, min(6, list.count))), spacing: 14) {
+                ForEach(Array(list.enumerated()), id: \.offset) { _, m in
                     let on = m["unlocked"].on
                     VStack(spacing: 8) {
                         Image(systemName: on ? (KIND_SYMBOL[m["kind"].str] ?? "diamond") : "lock")

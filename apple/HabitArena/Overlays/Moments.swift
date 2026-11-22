@@ -202,9 +202,21 @@ struct RecallView: View {
 
 // MARK: - Weekly Checkup (4 steps: look, reflect, plan, commit)
 
+struct CheckupPreset {
+    var recap: JSON
+    var schedWeek: String
+    var schedData: JSON
+    var goals: [String: Int]
+    var modes: [String: String]
+    var capacity: Int
+    var mainQuest: String
+    var blocked: String
+}
+
 struct CheckupSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
     @State var step = 0
     @State var recap: JSON = .null
     @State var worked = ""
@@ -223,8 +235,35 @@ struct CheckupSheet: View {
     @State var schedSaved: [String: JSON] = [:]
     private let steps = ["look", "reflect", "plan", "commit"]
 
-    /// The sheet opens on Look; snapshots can open another step.
-    init(step: Int = 0) { _step = State(initialValue: step) }
+    /// The sheet opens on Look. Snapshots open any step, with the data already loaded.
+    init(step: Int = 0, preset: CheckupPreset? = nil) {
+        _step = State(initialValue: step)
+        if let p = preset {
+            _recap = State(initialValue: p.recap)
+            _schedWeek = State(initialValue: p.schedWeek)
+            _schedData = State(initialValue: p.schedData)
+            _goals = State(initialValue: p.goals)
+            _modes = State(initialValue: p.modes)
+            _capacity = State(initialValue: p.capacity)
+            _mainQuest = State(initialValue: p.mainQuest)
+            _blocked = State(initialValue: p.blocked)
+        }
+    }
+
+    /// What the sheet loads when it opens (used directly by snapshots).
+    static func preset(_ model: AppModel) async -> CheckupPreset? {
+        guard let e = model.engine, let recap = try? await e.recap() else { return nil }
+        var goals: [String: Int] = [:], modes: [String: String] = [:]
+        for c in model.state["champions"].list where !c["is_vitality"].on {
+            goals[c["id"].str] = c["weekly_goal"].i
+            modes[c["id"].str] = c["is_benched"].on ? "bench" : c["mode"].str
+        }
+        let week = Fmt.addDays(recap["week_start"].str, 7)
+        let cap = Int(model.state.at("settings.capacity").n)
+        return CheckupPreset(recap: recap, schedWeek: week, schedData: (try? await e.schedule(week)) ?? .null, goals: goals, modes: modes,
+                             capacity: cap > 0 ? cap : 10, mainQuest: model.state["main_quest"]["id"].str,
+                             blocked: recap["has_blocker"].on ? recap["top_blocker"].str : "")
+    }
 
     var body: some View {
         let champs = model.state["champions"].list.filter { !$0["is_vitality"].on }
@@ -251,7 +290,7 @@ struct CheckupSheet: View {
                 }
                 if !recap.on { ProgressView() }
                 else {
-                    ScrollView {
+                    MaybeScroll {
                         Group {
                             switch step {
                             case 0: look
@@ -262,7 +301,8 @@ struct CheckupSheet: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxHeight: 560)
+                    // A snapshot has no scroll view, so it shows the whole step.
+                    .frame(maxHeight: snap ? nil : 560, alignment: .top)
                 }
             }
             .frame(minHeight: 380, alignment: .top)
@@ -278,6 +318,7 @@ struct CheckupSheet: View {
             }
         }
         .task {
+            if recap.on { return }   // opened with a preset
             recap = (try? await model.engine?.recap()) ?? .null
             capacity = Int(model.state.at("settings.capacity").n)
             if capacity <= 0 { capacity = 10 }
@@ -345,6 +386,10 @@ struct CheckupSheet: View {
         }
     }
 
+    private func modeName(_ m: String) -> String {
+        m == "bench" ? model.t("checkup.mode_bench") : m == "normal" ? model.t("champion_form.normal") : model.t("champion_form.ranked")
+    }
+
     /// maxlength="200" in the web form.
     private func limited(_ b: Binding<String>) -> Binding<String> {
         Binding(get: { b.wrappedValue }, set: { b.wrappedValue = String($0.prefix(200)) })
@@ -363,13 +408,19 @@ struct CheckupSheet: View {
                 let id = c["id"].str
                 HStack(spacing: 14) {
                     HStack(spacing: 8) { Dot(color: Color(hex: c["color"].str)); Text(c["name"].str).font(.body(14)) }.frame(width: 220, alignment: .leading)
-                    Stepper(value: Binding(get: { goals[id] ?? 1 }, set: { goals[id] = $0 }), in: 1...21) { Text("\(goals[id] ?? 1)").monospacedDigit().frame(width: 26) }
-                        .accessibilityLabel("\(model.t("champion_form.goal")) \(c["name"].str)")
-                    Picker("", selection: Binding(get: { modes[id] ?? "ranked" }, set: { modes[id] = $0 })) {
-                        Text(model.t("champion_form.ranked")).tag("ranked"); Text(model.t("champion_form.normal")).tag("normal"); Text(model.t("checkup.mode_bench")).tag("bench")
+                    NumberStepper(value: Binding(get: { goals[id] ?? 1 }, set: { goals[id] = $0 }), range: 1...21) {
+                        Text("\(goals[id] ?? 1)").font(.body(14, .semibold)).monospacedDigit().frame(width: 26)
                     }
-                    .labelsHidden().frame(width: 150)
-                    .accessibilityLabel("\(model.t("champion_form.mode")) \(c["name"].str)")
+                    .accessibilityLabel("\(model.t("champion_form.goal")) \(c["name"].str)")
+                    if snap {
+                        SnapField(text: modeName(modes[id] ?? "ranked"), width: 150, chevron: true)
+                    } else {
+                        Picker("", selection: Binding(get: { modes[id] ?? "ranked" }, set: { modes[id] = $0 })) {
+                            Text(model.t("champion_form.ranked")).tag("ranked"); Text(model.t("champion_form.normal")).tag("normal"); Text(model.t("checkup.mode_bench")).tag("bench")
+                        }
+                        .labelsHidden().frame(width: 150)
+                        .accessibilityLabel("\(model.t("champion_form.mode")) \(c["name"].str)")
+                    }
                 }
             }
             Notice(tone: over ? .amber : .plain, symbol: over ? "info.circle" : "checkmark",
@@ -397,11 +448,15 @@ struct CheckupSheet: View {
                 }
             }
             FieldBox(label: model.t("checkup.plan_main")) {
-                Picker("", selection: $mainQuest) {
-                    Text(model.t("checkup.no_main")).tag("")
-                    ForEach(model.state["open_tasks"].list, id: \.self["id"].str) { q in Text(q["title"].str).tag(q["id"].str) }
+                if snap {
+                    SnapField(text: model.state["open_tasks"].list.first { $0["id"].str == mainQuest }?["title"].str ?? model.t("checkup.no_main"), chevron: true)
+                } else {
+                    Picker("", selection: $mainQuest) {
+                        Text(model.t("checkup.no_main")).tag("")
+                        ForEach(model.state["open_tasks"].list, id: \.self["id"].str) { q in Text(q["title"].str).tag(q["id"].str) }
+                    }
+                    .labelsHidden()
                 }
-                .labelsHidden()
             }
             .padding(.top, 6)
         }
@@ -434,18 +489,10 @@ struct CheckupSheet: View {
                                 Spacer()
                                 Text(Fmt.shortDate(date)).font(.body(11)).foregroundStyle(p.faint.color)
                             }
-                            HStack(spacing: 2) {
-                                ForEach(SHIFT_TYPES, id: \.self) { ty in
-                                    let on = d["is_set"].on && d["type"].str == ty
-                                    Button { Task { await setShift(date, ty) } } label: {
-                                        Text(model.t("schedule.types_short.\(ty)")).font(.body(10.5, .medium)).lineLimit(1)
-                                            .frame(maxWidth: .infinity).frame(height: 22)
-                                            .foregroundStyle(on ? p.goldInk.color : p.slate.color)
-                                            .background(on ? AnyShapeStyle(p.gold.color) : AnyShapeStyle(p.well.color), in: RoundedRectangle(cornerRadius: 2))
-                                            .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(PressStyle(depth: 0.95)).writes(model)
-                                }
+                            // 2 x 2, like the Schedule page (.sd-types).
+                            Grid(horizontalSpacing: 3, verticalSpacing: 3) {
+                                GridRow { shiftButton(d, "am"); shiftButton(d, "pm") }
+                                GridRow { shiftButton(d, "full"); shiftButton(d, "off") }
                             }
                             Text(model.t("schedule.bed", ["time": d["bedtime"].str])).font(.body(10.5)).foregroundStyle(p.slate.color)
                             Text(model.t("schedule.sleep", ["h": fmtHours(d["sleep_after"].n)])).font(.body(10.5)).foregroundStyle(d["short_after"].on ? p.amberInk : p.slate.color)
@@ -483,6 +530,20 @@ struct CheckupSheet: View {
         if days.isEmpty { schedData = (try? await e.schedule(schedWeek)) ?? schedData; return }
         let res = await e.perform("/api/schedule/preview", ["week_start": .string(schedWeek), "days": .array(days)])
         if res.status == 200 { schedData = res.body }
+    }
+
+    private func shiftButton(_ d: JSON, _ ty: String) -> some View {
+        let on = d["is_set"].on && d["type"].str == ty
+        return Button { Task { await setShift(d["date"].str, ty) } } label: {
+            Text(model.t("schedule.types_short.\(ty)")).font(.body(11.5, .medium)).lineLimit(1)
+                .frame(maxWidth: .infinity).frame(height: 24)
+                .foregroundStyle(on ? p.goldInk.color : p.slate.color)
+                .background(on ? AnyShapeStyle(p.gold.color) : AnyShapeStyle(p.well.color), in: RoundedRectangle(cornerRadius: 3))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(depth: 0.95))
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .writes(model)
     }
 
     private func saveShifts() async {
