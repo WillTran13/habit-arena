@@ -138,6 +138,10 @@ enum Snapshots {
             model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-95))
             shot("recall", RecallView(), width: 900, height: 640)
             shot("panel-menubar-recall", MenuBarPanel(), width: 340)
+            model.recall = Recall(kind: "long", minutes: 15, started: nil)
+            shot("recall-ready", RecallView(), width: 900, height: 640)
+            model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-3600))
+            shot("recall-over", RecallView(), width: 900, height: 640)
             model.recall = nil
         }
 

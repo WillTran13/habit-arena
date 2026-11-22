@@ -145,58 +145,71 @@ struct VictoryView: View {
 
 // MARK: - Recall break
 
+/// The break moment: the hourglass (Hourglass.swift) with its breathing glow, the time left,
+/// and the buttons. Three states: ready (Start recall), running (Hide; Finish break waits),
+/// and over (the sand glows; Finish break is gold). A click on the dim background hides it.
 struct RecallView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
+    @Environment(\.snapshotting) private var snap
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var opened = Date()
+
     var body: some View {
         ZStack {
-            Color.black.opacity(0.55).ignoresSafeArea().onTapGesture { model.recallOpen = false }
+            Color.black.opacity(0.62).ignoresSafeArea().onTapGesture { model.recallOpen = false }
             if let r = model.recall {
-                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                let still = snap || reduce
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: still || r.started == nil)) { ctx in
                     let running = r.started != nil
-                    let total = Double(r.minutes * 60)
+                    let total = Double(max(1, r.minutes) * 60)
                     let left = running ? max(0, total - ctx.date.timeIntervalSince(r.started!)) : total
-                    let pct = running ? 1 - left / total : 0
+                    let over = running && left <= 0
+                    let t = ctx.date.timeIntervalSince(opened)
+                    let breath = still ? 0.6 : breathPhase(t)
                     let cp = model.rules.at("care_points.recall_break_finished").int ?? 2
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(r.kind == "long" ? model.t("recall.long_title") : model.t("recall.title")).font(.display(21)).foregroundStyle(p.ivory.color)
-                        Text(r.kind == "long" ? model.t("recall.long_body", ["n": model.state["matches_in_row"].i, "min": r.minutes]) : model.t("recall.body", ["min": r.minutes, "cp": cp]))
-                            .font(.body(14)).foregroundStyle(p.slate.color).padding(.top, 8)
-                        ZStack {
-                            Circle().stroke(p.track.color, lineWidth: 7)
-                            Circle().trim(from: 0, to: left <= 0 && running ? 1 : pct)
-                                .stroke(left <= 0 && running ? p.gold.color : p.sage.color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                                .shadow(color: left <= 0 && running ? p.gold.color(0.7) : .clear, radius: 14)
-                                .animation(.linear(duration: 1), value: pct)
-                            Text(Fmt.clock(left)).font(.body(46, .semibold)).monospacedDigit()
-                                .foregroundStyle(left <= 0 && running ? p.goldHi.color : running ? p.sage.color : p.ivory.color)
-                                .contentTransition(.numericText(countsDown: true))
-                        }
-                        .frame(width: 190, height: 190)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 22)
-                        HStack(spacing: 10) {
-                            Button(model.t("recall.skip")) { model.skipRecall() }.arenaButton(.ghost)
-                            Spacer()
-                            if running {
-                                if left > 0 { Button(model.t("common.hide")) { model.recallOpen = false }.arenaButton(.ghost) }
-                                Button { Task { await model.finishRecall() } } label: { HStack { Image(systemName: "checkmark"); Text(model.t("recall.done")) } }
-                                    .arenaButton(left <= 0 ? .gold : .plain).disabled(left > 0).keyboardShortcut(.defaultAction).writes(model)
-                            } else {
-                                Button { model.startRecall() } label: {
-                                    HStack { Image(systemName: "cup.and.saucer"); Text(r.kind == "long" ? model.t("recall.start_long", ["min": r.minutes]) : model.t("recall.start")) }
-                                }.arenaButton(.gold).keyboardShortcut(.defaultAction)
+                    ZStack {
+                        RadialGradient(colors: [(over ? p.gold : p.sage).color(0.16 + 0.1 * breath), .clear], center: .center, startRadius: 0, endRadius: 460)
+                            .ignoresSafeArea().allowsHitTesting(false)
+                        VStack(spacing: 0) {
+                            Text(r.kind == "long" ? model.t("recall.long_title") : model.t("recall.title"))
+                                .font(.display(26)).foregroundStyle(p.ivory.color)
+                            Text(r.kind == "long" ? model.t("recall.long_body", ["n": model.state["matches_in_row"].i, "min": r.minutes]) : model.t("recall.body", ["min": r.minutes, "cp": cp]))
+                                .font(.body(14)).foregroundStyle(p.slate.color).multilineTextAlignment(.center)
+                                .frame(maxWidth: 420).padding(.top, 8)
+                            ZStack {
+                                Circle()
+                                    .fill(RadialGradient(colors: [(over ? p.gold : p.sage).color(0.3), .clear], center: .center, startRadius: 0, endRadius: 150))
+                                    .frame(width: 300, height: 300)
+                                    .scaleEffect(0.82 + 0.2 * breath)
+                                Hourglass(done: running ? 1 - left / total : 0, flowing: running && !over && !still, finished: over, t: t)
+                                    .frame(height: 250)
                             }
+                            .frame(height: 300)
+                            .padding(.vertical, 10)
+                            .accessibilityHidden(true)
+                            Text(Fmt.clock(left)).font(.body(46, .semibold)).monospacedDigit()
+                                .foregroundStyle(over ? p.goldHi.color : running ? p.sage.color : p.ivory.color)
+                                .shadow(color: over ? p.gold.color(0.6) : .clear, radius: 12)
+                            HStack(spacing: 10) {
+                                if !over { Button(model.t("recall.skip")) { model.skipRecall() }.arenaButton(.ghost) }
+                                if running {
+                                    if !over { Button(model.t("common.hide")) { model.recallOpen = false }.arenaButton(.ghost) }
+                                    Button { Task { await model.finishRecall() } } label: { HStack { Image(systemName: "checkmark"); Text(model.t("recall.done")) } }
+                                        .arenaButton(over ? .gold : .plain).disabled(!over).keyboardShortcut(.defaultAction).writes(model)
+                                } else {
+                                    Button { model.startRecall() } label: {
+                                        HStack { Image(systemName: "hourglass"); Text(r.kind == "long" ? model.t("recall.start_long", ["min": r.minutes]) : model.t("recall.start")) }
+                                    }.arenaButton(.gold).keyboardShortcut(.defaultAction)
+                                }
+                            }
+                            .padding(.top, 22)
                         }
                     }
-                    .padding(26).frame(width: 460)
-                    .background(p.modalBg.color, in: DecoShape())
-                    .overlay(DecoShape().strokeBorder(p.lineStrong, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.5), radius: 30)
                 }
             }
         }
+        .onAppear { opened = Date() }
     }
 }
 
