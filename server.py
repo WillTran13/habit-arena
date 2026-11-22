@@ -31,7 +31,7 @@ from core.clock import now_utc, parse_ts  # noqa: E402
 from core.codex import get_codex_chapters, get_changelog, write_codex_markdown  # noqa: E402
 from core.database import init_db  # noqa: E402
 from core.deadlines import (finish_clash, get_deadlines_summary, start_clash, toggle_busy_day)  # noqa: E402
-from core.events import append_event, create_event, new_id, rebuild_database, user_action  # noqa: E402
+from core.events import WriteRefused, append_event, can_write, create_event, new_id, rebuild_database, user_action  # noqa: E402
 from core.undo import UndoError, redo_action, undo_action  # noqa: E402
 from core.health import REST, SHORT_NIGHT, busy_map, check_weeks  # noqa: E402
 from core.schedule import clean_day, load_entries, plan_days, prefs_from  # noqa: E402
@@ -340,6 +340,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 raise ApiError("Endpoint not found", 404, "not_found")
         except ApiError as err:
             return self.send_json({"success": False, "error": str(err), "code": err.code}, err.status)
+        except WriteRefused as err:  # the writer lock names the other app
+            return self.send_json({"success": False, "error": str(err), "code": "read_only"}, 409)
         except Exception as err:  # keep the app usable; report the error to the screen
             return self.send_json({"success": False, "error": str(err), "code": "server_error"}, 500)
 
@@ -427,6 +429,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(result)
         except ApiError as err:
             return self.send_json({"success": False, "error": str(err), "code": err.code}, err.status)
+        except WriteRefused as err:  # the writer lock names the other app
+            return self.send_json({"success": False, "error": str(err), "code": "read_only"}, 409)
         except Exception as err:
             return self.send_json({"success": False, "error": str(err), "code": "server_error"}, 500)
 
@@ -1114,6 +1118,8 @@ def _housekeeping():
 
 
 def run_server(port: int = 8080, host: str = "127.0.0.1"):
+    if not can_write():
+        print("Read-only: the writer lock (events/.writer) names the other app. This server only reads.")
     try:
         check_and_apply_season_transition()
     except Exception as err:

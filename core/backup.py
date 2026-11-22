@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 from core import paths
 from core.clock import now_utc
 from core.database import get_db_path, init_db
-from core.events import get_events_dir, rebuild_database
+from core.events import can_write, get_events_dir, rebuild_database, require_writer
 
 KEEP = 12  # default; config/rules.json backup.weekly_keep wins
 
@@ -49,7 +49,8 @@ def _read_all_events(e_dir: Path) -> List[Dict[str, Any]]:
 
 def create_backup(backup_dir: Optional[str] = None, events_dir: Optional[str] = None,
                   db_path: Optional[str] = None, reason: str = "manual") -> Dict[str, Any]:
-    """Write one backup file and keep only the newest 12."""
+    """Write one backup file and keep only the newest 12. Only the writer makes backups."""
+    require_writer(events_dir)
     b_dir = get_backups_dir(backup_dir)
     e_dir = get_events_dir(events_dir)
     events = _read_all_events(e_dir)
@@ -91,7 +92,10 @@ def list_backups(backup_dir: Optional[str] = None) -> List[Dict[str, Any]]:
 
 def ensure_weekly_backup(backup_dir: Optional[str] = None, events_dir: Optional[str] = None,
                          db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
-    """Make a backup when the newest one is weekly_every_days old or older (at launch and every hour)."""
+    """Make a backup when the newest one is weekly_every_days old or older (at launch and every hour).
+    Nothing when the other app is the writer: it makes the backups then."""
+    if not can_write(events_dir):
+        return None
     existing = list_backups(backup_dir)
     if existing:
         newest = datetime.fromisoformat(existing[0]["modified"])
@@ -106,6 +110,7 @@ def restore_backup(backup_file_path: str, events_dir: Optional[str] = None,
     Replace the event log with the events in a backup.
     A backup of the current log is made first, so a restore can be undone.
     """
+    require_writer(events_dir)
     p = Path(backup_file_path)
     b_dir = get_backups_dir(backup_dir)
     try:

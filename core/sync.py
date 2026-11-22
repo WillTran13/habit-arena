@@ -18,7 +18,7 @@ import sqlite3
 
 from core import paths
 from core.database import init_db, get_db_path
-from core.events import rebuild_database, get_events_dir
+from core.events import rebuild_database, get_events_dir, require_writer, can_write
 from core.queries import get_current_app_state
 from core.scoring import load_rules
 from core.clock import now_utc
@@ -185,6 +185,8 @@ def export_summary_json(
     """
     Writes summary.json to target iCloud Drive directory and local events directory.
     """
+    # summary.json is the writer's file: only the app that writes the log keeps it.
+    require_writer(local_fallback_dir)
     summary = generate_summary_json(db_path=db_path)
     summary_text = json.dumps(summary, indent=2, ensure_ascii=False)
 
@@ -234,6 +236,7 @@ def sync_device_events(
     """
     loc_dir = Path(local_events_dir) if local_events_dir else get_events_dir()
     loc_dir.mkdir(parents=True, exist_ok=True)
+    require_writer(str(loc_dir))  # pulling and pushing write files the writer owns
 
     if icloud_events_dir:
         cloud_dir = Path(icloud_events_dir).expanduser().resolve()
@@ -301,6 +304,8 @@ def pull_if_changed(db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
     Cheap enough to call on every state request: one folder listing.
     """
     global _last_remote_signature
+    if not can_write():
+        return None  # the other app pulls
     try:
         cloud_dir = resolve_icloud_path(None, db_path=db_path) / "events"
         if not cloud_dir.is_dir():

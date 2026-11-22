@@ -1413,7 +1413,8 @@
     "redo_nothing": "Nothing to redo.",
     "schedule_empty": "Pick a shift for at least one day.",
     "apply_empty": "Nothing to apply.",
-    "tm_not_recent": "Time Machine still shows an older backup. Back up first, then tap Done."
+    "tm_not_recent": "Time Machine still shows an older backup. Back up first, then tap Done.",
+    "read_only": "Read-only: the other app writes your data now. Nothing was changed."
   },
   "recaps": {
     "season_1_title": "Season Summary",

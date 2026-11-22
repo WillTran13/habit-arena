@@ -36,6 +36,41 @@ def get_events_dir(custom_path: Optional[str] = None) -> Path:
     return paths.events_dir()
 
 
+# ── The writer lock (docs/SWIFT_TRANSITION.md, section 9) ─────────────────
+WRITER_FILE = ".writer"
+READ_ONLY_MESSAGE = "Read-only: the other app is active."
+
+
+class WriteRefused(Exception):
+    """events/.writer names another app, so this one only reads."""
+
+    def __init__(self, message: str = READ_ONLY_MESSAGE):
+        super().__init__(message)
+
+
+def writer_lock_owner(events_dir: Optional[str] = None) -> Optional[str]:
+    """The app the lock names ("python" or "swift"), or None when there is no readable name."""
+    try:
+        data = json.loads((get_events_dir(events_dir) / WRITER_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    app = data.get("app") if isinstance(data, dict) else None
+    return app if isinstance(app, str) else None
+
+
+def can_write(events_dir: Optional[str] = None) -> bool:
+    """Python writes with no lock file (as before the switch) or a lock that names python.
+    A lock file that exists but can't be read is never a yes."""
+    if not (get_events_dir(events_dir) / WRITER_FILE).exists():
+        return True
+    return writer_lock_owner(events_dir) == "python"
+
+
+def require_writer(events_dir: Optional[str] = None) -> None:
+    if not can_write(events_dir):
+        raise WriteRefused()
+
+
 def new_id(prefix: str) -> str:
     """Short unique id, readable in the event log, for example "m_1a2b3c4d5e"."""
     return f"{prefix}_{uuid.uuid4().hex[:10]}"
@@ -118,7 +153,9 @@ def append_event(
     device: str = "mac",
     events_dir: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Append one event to this device's own file. Devices never share a file."""
+    """Append one event to this device's own file. Devices never share a file.
+    Refused (WriteRefused) when the writer lock names another app."""
+    require_writer(events_dir)
     file_path = get_events_dir(events_dir) / f"{device}.jsonl"
     with open(file_path, "a", encoding="utf-8") as f:
         f.write(json.dumps(event, ensure_ascii=False) + "\n")
