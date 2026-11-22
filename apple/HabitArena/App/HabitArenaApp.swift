@@ -66,7 +66,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             BootTrace.note("booted: \(model.loadError ?? "ok")")
             if let out = model.options.snapshots {
                 await Snapshots.render(model, to: out)
+                BootTrace.note("render done, quitting")
                 NSApp.terminate(nil)
+                // A shots run always ends: this soon after launch, AppKit sometimes ignores the
+                // quit (runs b27 and b30 never asked the delegate).
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { BootTrace.note("quit held up: exit"); exit(0) }
                 return
             }
             HotKey.shared.register { CapturePanel.shared.toggle(model) }
@@ -76,6 +80,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        BootTrace.note("should terminate: yes")
+        return .terminateNow
+    }
+    func applicationWillTerminate(_ notification: Notification) { BootTrace.note("will terminate") }
 
     /// Right-click the Dock icon: Start match (one line per Champion), Capture, Log care, Recall.
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
