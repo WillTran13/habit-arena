@@ -14,7 +14,7 @@
 import { keepChart } from "./charts.js";
 import { reduceMotion } from "./core.js";
 
-const KEEP_CLASSES = ["tap", "lit", "m-in"];
+const KEEP_CLASSES = ["tap", "lit", "m-in", "flare", "burst", "ripple", "fullmatch", "announcing"];
 const FIELDS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
 function keyOf(n) {

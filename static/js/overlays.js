@@ -2,7 +2,7 @@
 // forms, Weekly Checkup, and the story recaps.
 import { html, raw, t, tObj, store, esc, $, $$, get, post, attempt, toast, chime, clock, hooks, matchElapsed, shortDate, weekdayName, reduceMotion, dayDiff, addDays, captureFields, restoreFields } from "./core.js";
 import { icon, CHAMPION_ICONS } from "./icons.js";
-import { crest, crestMask, marks, flame, dial, dialCircumference, rays } from "./art.js";
+import { crest, crestMask, marks, flame, dial, rays, DIAL, magicPalette, stageStates, stageIcon } from "./art.js";
 import { ic, champById, activeChampions, champDot, actionRow } from "./components.js";
 import { bars, mountCharts } from "./charts.js";
 import { healthPanel, fmtHours } from "./views/schedule.js";
@@ -166,6 +166,9 @@ export function energyMinutes(base, energy) {
 }
 
 // ── Arena: the running match ────────────────────────────────────────────
+// UI pass U3 (November 22, 2026): League style. Gold frames, the Champion's own magic
+// color flows. Quiet while you work; big moments only at the win, each quarter, and the
+// full match.
 function arenaNumbers() {
   const m = store.state.active_match;
   if (!m) return null;
@@ -177,12 +180,24 @@ function arenaNumbers() {
 function clockDigits(sec) {
   return [...clock(sec)].map((ch, i) => ch === ":" ? `<span class="sep">:</span>` : `<span class="dg" data-i="${i}">${ch}</span>`).join("");
 }
+const minWinSec = () => (store.rules?.match?.min_win_minutes || 10) * 60;
 function arenaSub(n) {
-  const minWin = store.rules?.match?.min_win_minutes || 10;
-  const toWin = minWin * 60 - n.elapsed;
-  return toWin <= 0 || n.m.is_warmup
-    ? t("match.focused", { min: Math.floor(n.elapsed / 60) })
-    : t("match.counts_in", { time: clock(toWin) });
+  const toWin = minWinSec() - n.elapsed;
+  if (n.m.is_warmup) return t("match.focused", { min: Math.floor(n.elapsed / 60) });
+  return toWin <= 0 ? t("match.secured", { min: Math.floor(n.elapsed / 60) }) : t("match.counts_in", { time: clock(toWin) });
+}
+// The Champion's magic as CSS variables on the arena (see magicPalette in art.js).
+function magicVars(color) {
+  const p = magicPalette(color);
+  return `--m-deep:${p.deep};--m-mid:${p.mid};--m-bright:${p.bright};--m-pale:${p.pale};--m-rgb:${p.rgb};--m-deep-rgb:${p.deepRgb};--m-mid-rgb:${p.midRgb};--m-pale-rgb:${p.paleRgb}`;
+}
+function stageRow(progress) {
+  const st = stageStates(progress);
+  const done = st.filter((s) => s.state === "done").length;
+  return html`<div class="stages" id="arena-stages" role="img" aria-label="${t("match.stages_label", { done })}">
+    <div class="st-track"><i id="st-fill" style="transform:scaleX(${Math.min(1, progress).toFixed(4)})"></i></div>
+    ${st.map((s, i) => html`<div class="st ${s.state}${i === 3 ? " ult" : ""}" data-key="st${i}" style="--f:${s.fill.toFixed(4)}">${raw(stageIcon(i))}<span class="st-cd"></span></div>`)}
+  </div>`;
 }
 function renderArena() {
   const n = arenaNumbers();
@@ -190,37 +205,42 @@ function renderArena() {
   const { m } = n;
   const c = champById(m.champion_id);
   const ringStyle = (store.ui.unlocks?.timerRing) ? "sunburst" : "deco";
-  const minWin = store.rules?.match?.min_win_minutes || 10;
-  const counts = n.elapsed >= minWin * 60;
-  const winAt = m.is_warmup ? null : (minWin * 60) / n.total;
+  const counts = n.elapsed >= minWinSec();
+  const winAt = m.is_warmup ? null : minWinSec() / n.total;
   queueMicrotask(startDialLoop);
-  return html`<section class="arena${n.left <= 60 ? " final" : ""}" role="dialog" aria-modal="true" aria-label="${t("match.running")}">
+  const rank = c?.rank ? `${c.rank.display_name} · ${c.rank.lp} ${t("common.lp")}` : "";
+  return html`<section class="arena${n.left <= 60 ? " final" : ""}${counts ? " won" : ""}" role="dialog" aria-modal="true" aria-label="${t("match.running")}" style="${magicVars(m.champion_color || c?.color)}">
     ${raw(rays())}
+    <div class="arena-mesh" aria-hidden="true"></div>
     <div class="arena-glow" aria-hidden="true"></div>
     <button class="btn btn-ghost arena-hide" data-action="close-overlay">${t("common.hide")}<kbd>Esc</kbd></button>
-    <div class="arena-top">${c ? raw(crest(c.rank.crest_tier, 30)) : ""}<span class="name">${m.champion_name}</span>${m.is_warmup ? html`<span class="chip">${t("match.warmup")}</span>` : ""}</div>
+    <div class="arena-top">${c ? raw(crest(c.rank.crest_tier, 34)) : ""}
+      <div><div class="name">${m.champion_name}</div>${rank ? html`<div class="rank">${rank}</div>` : ""}</div>
+      ${m.is_warmup ? html`<span class="chip">${t("match.warmup")}</span>` : ""}</div>
     <div class="dial" id="arena-dial">${raw(dial(n.progress, { ring: ringStyle, winAt }))}
       <div class="dial-center">
         <div class="dial-time" id="arena-time" aria-hidden="true">${raw(clockDigits(n.left))}</div>
         <div class="dial-label" id="arena-label">${t("match.left_of", { min: m.planned_minutes })}</div>
-        <div class="dial-sub${counts ? " won" : ""}" id="arena-sub">${arenaSub(n)}</div>
+        <div class="dial-sub${counts || m.is_warmup ? " won" : ""}" id="arena-sub"><i></i><span>${arenaSub(n)}</span></div>
       </div>
     </div>
+    ${stageRow(n.progress)}
     <div class="arena-quest">
       <div class="q">${m.task_title || m.deadline_title || t("match.no_quest")}</div>
       ${m.next_action ? html`<div class="s"><span class="gold">${t("match.next_step")}:</span> ${m.next_action}</div>` : ""}
     </div>
     <div class="arena-actions" id="arena-actions">
       ${counts
-        ? html`<button class="btn btn-gold lg" data-action="finish-now">${ic("check", "sm")}${t("match.finish")}</button>`
+        ? html`<button class="btn btn-magic lg" data-action="finish-now">${ic("check", "sm")}${t("match.finish")}</button>`
         : html`<button class="btn lg" data-action="end-match">${t("match.end")}</button>`}
     </div>
-    <p class="hint" style="position:relative">${t("match.pause_note")}</p>
+    <p class="hint arena-note">${t("match.pause_note")}</p>
   </section>`;
 }
 
-// The ring and its head move every frame (cheap: two attributes). Progress is read from
-// the clock each frame, so the ring is right again the moment the Mac wakes.
+// The arc, the head, the trail, and the charging stage move every frame (a few
+// attributes). Progress is read from the clock each frame, so all of it is right again
+// the moment the Mac wakes.
 let dialRaf = 0;
 function startDialLoop() {
   if (dialRaf) return;
@@ -229,24 +249,60 @@ function startDialLoop() {
     const arc = document.getElementById("dialArc");
     if (!n || !arc || !arc.isConnected) { dialRaf = 0; return; }
     const off = (1 - n.progress).toFixed(5);
-    arc.setAttribute("stroke-dashoffset", off);
-    document.getElementById("dialGlow")?.setAttribute("stroke-dashoffset", off);
+    for (const id of ["dialArc", "dialGlow", "dialCoreLine"]) document.getElementById(id)?.setAttribute("stroke-dashoffset", off);
     const head = document.getElementById("dialHead");
     if (head) {
-      head.setAttribute("transform", `rotate(${(n.progress * 360).toFixed(3)} 200 200)`);
-      head.removeAttribute("opacity");
+      head.setAttribute("transform", `rotate(${(n.progress * 360).toFixed(3)} ${DIAL.c} ${DIAL.c})`);
+      if (n.progress > 0) head.removeAttribute("opacity");
+      const tf = `${Math.min(1, (n.progress * 360) / DIAL.trail).toFixed(4)} 2`;
+      head.querySelectorAll(".trail").forEach((tr) => tr.setAttribute("stroke-dasharray", tf));
     }
+    const st = stageStates(n.progress);
+    document.querySelectorAll("#arena-stages .st.charge").forEach((el) => {
+      const s = st[Number(el.dataset.key.slice(2))];
+      if (s) el.style.setProperty("--f", s.fill.toFixed(4));
+    });
+    document.getElementById("st-fill")?.style.setProperty("transform", `scaleX(${n.progress.toFixed(4)})`);
     dialRaf = reduceMotion() ? (setTimeout(() => { dialRaf = 0; startDialLoop(); }, 1000), 1) : requestAnimationFrame(frame);
   };
   dialRaf = requestAnimationFrame(frame);
 }
 
-let arenaCounts = null;
-let arenaQuarter = null;
+// Announcements live in their own layer on <body>, so a re-render of the arena never
+// cuts one short. They hide by CSS when the arena is not on screen.
+function arenaFx(cls, inner, ms, anchor) {
+  const el = document.createElement("div");
+  el.className = `arena-fx ${cls}`;
+  el.setAttribute("role", "status");
+  el.innerHTML = inner;
+  const a = anchor && $(anchor);
+  if (a) { const r = a.getBoundingClientRect(); el.style.top = `${Math.round(r.top + r.height / 2)}px`; }
+  const arena = $(".arena");
+  if (arena) el.setAttribute("style", `${el.getAttribute("style") || ""};${arena.getAttribute("style") || ""}`);
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), ms);
+}
+function flareStage(i) {
+  const el = $(`#arena-stages [data-key="st${i}"]`);
+  if (!el) return;
+  el.classList.remove("flare"); void el.offsetWidth; el.classList.add("flare");
+  setTimeout(() => el.classList.remove("flare"), 1600);
+}
+function pulseDial(cls, ms) {
+  const d = $("#arena-dial");
+  if (!d) return;
+  d.classList.remove(cls); void d.offsetWidth; d.classList.add(cls);
+  setTimeout(() => d.classList.remove(cls), ms);
+}
+
+// Moments fire only on a live change: reopening the arena later, or the Mac waking up
+// past a moment, just shows the new state without replaying it.
+let arenaLast = null;   // { at, counts, stage, id }
 function tickArena() {
   const n = arenaNumbers();
   if (!n) { closeOverlay(); return; }
   startDialLoop();
+  const prev = arenaLast && arenaLast.id === n.m.id && Date.now() - arenaLast.at < 2600 ? arenaLast : null;
   // Digits: only the ones that changed roll in.
   const timeEl = $("#arena-time");
   if (timeEl) {
@@ -262,37 +318,55 @@ function tickArena() {
     });
     if (timeEl.textContent !== text) timeEl.innerHTML = clockDigits(n.left);  // the shape changed (1:00:00 to 59:59)
   }
-  // Ticks light up as the match runs; the newest one flares.
+  // Ticks take the magic color as the match runs; the newest one flares.
   const lit = Math.floor(n.progress * 60);
-  document.querySelectorAll("#arena-dial .tk").forEach((tk, i) => {
-    const on = i < lit;
+  document.querySelectorAll("#arena-dial .tk").forEach((tk) => {
+    const on = Number(tk.dataset.i) < lit;
     if (on && !tk.classList.contains("on")) { tk.classList.add("on", "fresh"); setTimeout(() => tk.classList.remove("fresh"), 900); }
     else if (!on) tk.classList.remove("on");
   });
-  const sub = $("#arena-sub");
+  document.querySelectorAll("#arena-dial .gem").forEach((g) => g.classList.toggle("on", Number(g.dataset.at) === 0 || Number(g.dataset.at) < n.progress));
+  const sub = $("#arena-sub span");
   if (sub) sub.textContent = arenaSub(n);
-  const minWin = (store.rules?.match?.min_win_minutes || 10) * 60;
-  const counts = n.elapsed >= minWin;
+  const counts = n.elapsed >= minWinSec();
   $(".win-mark")?.classList.toggle("won", counts);
   $("#arena-sub")?.classList.toggle("won", counts || n.m.is_warmup);
   $(".arena")?.classList.toggle("final", n.left <= 60);
-  // A quarter of the match done: one soft ripple from the ring.
-  const quarter = Math.floor(n.progress * 4);
-  if (arenaQuarter !== null && quarter > arenaQuarter && quarter < 4) {
-    const d = $("#arena-dial");
-    if (d) { d.classList.remove("ripple"); void d.offsetWidth; d.classList.add("ripple"); }
+
+  // Stages: the class change re-colors the row; a finished stage flares and says so.
+  const states = stageStates(n.progress);
+  $$("#arena-stages .st").forEach((el, i) => {
+    for (const s of ["done", "charge", "lock"]) el.classList.toggle(s, states[i].state === s);
+  });
+  const stage = states.filter((s) => s.state === "done").length;
+  if (prev && stage > prev.stage && stage < 4) {
+    flareStage(stage - 1);
+    pulseDial("ripple", 1500);
+    const ar = $(".arena");
+    if (ar) { ar.classList.add("announcing"); setTimeout(() => $(".arena")?.classList.remove("announcing"), 2300); }
+    arenaFx("fx-toast", `<div class="fx-box"><span class="fx-rune">${stageIcon(stage - 1)}</span><span>${esc(t(`match.stage_${stage}`))}</span></div>`, 2600, ".arena-quest");
+    chime("mark");
   }
-  arenaQuarter = quarter;
-  if (arenaCounts !== null && counts !== arenaCounts) {
+  // The match starts to count: the banner, the diamond bursts, the ring flares once.
+  if (prev && counts && !prev.counts && !n.m.is_warmup) {
     renderOverlay(true);
-    const d = $("#arena-dial");
-    if (d && counts) { d.classList.remove("ripple"); void d.offsetWidth; d.classList.add("ripple"); }
-  }
-  arenaCounts = counts;
+    pulseDial("burst", 2600);
+    arenaFx("fx-banner", `<div class="band"><div class="big">${esc(t("match.win_banner"))}</div><div class="sm">${esc(t("match.win_banner_sub", { min: Math.round(minWinSec() / 60) }))}</div></div>`, 2700, "#arena-time");
+    chime("win");
+  } else if (arenaLast && counts !== arenaLast.counts) renderOverlay(true);
+  arenaLast = { at: Date.now(), counts, stage, id: n.m.id };
+
+  // The full match: the 4th stage fires, then the outcome opens.
   if (n.left <= 0 && !STATE.current.timeUp) {
     STATE.current.timeUp = true;
-    chime("end");
-    openOverlay({ type: "outcome", outcome: "progress", fromTimer: true });
+    const live = !!prev;
+    if (live) {
+      $(".arena")?.classList.add("fullmatch");
+      flareStage(3);
+      arenaFx("fx-banner fx-ult", `<div class="band"><div class="big">${esc(t("match.ult_banner"))}</div><div class="sm">${esc(t("match.ult_banner_sub", { min: n.m.planned_minutes }))}</div></div>`, 2700, "#arena-time");
+      chime("promo");
+    } else chime("end");
+    setTimeout(() => openOverlay({ type: "outcome", outcome: "progress", fromTimer: true }), live && !reduceMotion() ? 2400 : live ? 900 : 0);
   }
 }
 

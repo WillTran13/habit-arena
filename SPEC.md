@@ -153,6 +153,7 @@ The design takes the best parts of gamified apps and avoids their known problems
 6. **Calm by default:** one gold accent per screen, motion only for rewards, and notifications are off unless the user turns them on.
 7. **Keyboard first:** every main action has a shortcut. Space starts a match, N adds a task, 1 to 5 picks a Champion.
 8. **Empty states teach:** a new Champion shows one sentence and one button: "Add the first node of your skill tree."
+9. **The match screen is a focus room (added November 22, 2026, UI pass U3):** always dark; gold frames, and the Champion's own color is the magic that shows progress. Four steps (one per quarter) climb to a big 4th. Big motion plays only at the win, at each quarter, and when the full match is done.
 
 Sources: [Habitica penalty study summary](https://muragej.substack.com/p/i-love-gamified-apps), [level design guidance](https://sa-liberty.medium.com/the-31-core-gamification-techniques-part-1-progress-achievement-mechanics-d81229732f07).
 

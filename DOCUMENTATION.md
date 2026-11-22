@@ -8,6 +8,7 @@
 ---
 
 ## Table of Contents
+- [UI pass U3: the League match screen](#ui-pass-u3-the-league-match-screen-november-22-2026)
 - [UI pass U2: the match timer](#ui-pass-u2-the-match-timer-november-21-2026)
 - [UI pass U1: motion, Recall, Codex, match length](#ui-pass-u1-motion-recall-codex-match-length)
 - [Revision 6: A permanent home (data, backup, engine contract)](#revision-6-a-permanent-home-data-backup-engine-contract)
@@ -25,6 +26,24 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## UI pass U3: the League match screen (November 22, 2026)
+
+Will picked a mix of prototype A (the round dial) and C (the ability row), kept as simple as U2, with League type and big moments only at a win and at each step.
+
+- **One rule from Riot's Hextech style:** gold metal frames the information; magic is the information. The frame, ticks, and text stay gold and cream for every Champion. The magic takes the Champion's own color.
+- **Champion color:** `magicPalette(color)` in `art.js` turns the Champion color into 4 steps (deep, mid, bright, pale) at fixed OKLab lightness, so every color glows equally. The arena gets them as `--m-*` CSS variables: the ring, its glow, the head, the trail, the room light, the win pill, the stage row, the banner, and the Finish button. A Champion with no color, or the old default gold, gets Hextech blue. Tested in `tests/arena_check.mjs` (brightness on the dark room, hue stays within 25 degrees).
+- **The dial:** a gold frame with a dark channel; the magic flows clockwise with a crystal head and a smoky trail (3 trails that grow to 72 degrees). The win diamond sits on the frame at `match.min_win_minutes`; 4 gems at the quarters light up as the magic passes. The arena is always dark (a focus room), whatever the app theme.
+- **Stages (no letters):** 4 slots, one per quarter. One rune grows a part at each step; the 4th is bigger and double framed. `stageStates(progress)` gives done, charge (with fill), or lock. The slot you are in breathes and glows, and a dark part shrinks clockwise like a League cooldown. The 4th turns a ring of light while it charges, faster in the last minute.
+- **Moments** (only on a live change; reopening the arena or waking the Mac shows the new state without a replay):
+  - Each quarter: the slot flares, the ring ripples, a short line replaces the quest for 2.3 s ("A quarter done", "Halfway there", "Last quarter · the big one is charging"), and a soft chime plays.
+  - The win (10 min): a full-width "Win secured" banner for 2.7 s, the win diamond bursts, the ring flares, the chime plays, and End match becomes the magic Finish now button.
+  - The last minute: the clock turns bright gold, the magic runs hotter.
+  - The full match: the 4th stage fires, the room fills with the Champion's light, a burst at the top, a "Full match" banner, the promotion chime; the outcome opens 2.4 s later.
+- **Type:** Cinzel for the clock, Champion name, quest, banner, and buttons. Buttons have League's angled ends and gold border.
+- **Announcements** live in a layer on `<body>` (`arenaFx`), so a redraw of the arena never cuts one short; CSS hides them when the arena is not on screen. `morph.js` keeps the moment classes (`flare`, `burst`, `ripple`, `fullmatch`, `announcing`).
+- **Reduce Motion:** banners and lines still appear (they fade), but breathing, turning, bursts, flares, and the room wash are off.
+- Fix found while testing: Chrome draws gradient text too big on a moving layer, so the arena clock's digits now drop in by position instead of by transform.
 
 ## UI pass U2: the match timer (November 21, 2026)
 

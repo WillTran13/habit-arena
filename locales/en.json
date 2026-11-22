@@ -460,7 +460,16 @@
     "pick_energy_first": "Pick your energy to start",
     "focused": "{min} min of focus",
     "counts_in": "Counts as a win in {time}",
-    "left_of": "left of {min} min"
+    "left_of": "left of {min} min",
+    "secured": "Win secured · {min} min of focus",
+    "win_banner": "Win secured",
+    "win_banner_sub": "{min} min of focus · this match now counts",
+    "stage_1": "A quarter done",
+    "stage_2": "Halfway there",
+    "stage_3": "Last quarter · the big one is charging",
+    "ult_banner": "Full match",
+    "ult_banner_sub": "All {min} minutes done",
+    "stages_label": "{done} of 4 match quarters done"
   },
   "outcome": {
     "title": "Match done. How did it go?",

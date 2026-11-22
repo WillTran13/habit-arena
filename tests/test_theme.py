@@ -34,6 +34,19 @@ class TestSeasonThemes(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
+class TestArenaMagic(unittest.TestCase):
+    """Each Champion's magic color stays bright and true to its hue; the 4 stages fill in order (static/js/art.js)."""
+    def test_magic_and_stages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "art.mjs").write_text((ROOT / "static" / "js" / "art.js").read_text())
+            (tmp / "check.mjs").write_text((ROOT / "tests" / "arena_check.mjs").read_text())
+            out = subprocess.run(["node", str(tmp / "check.mjs")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout), [])
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js not installed")
 class TestCampaignScreens(unittest.TestCase):
     """The season opening plays once per season, the ending once, and replay works (static/js/campaign.js)."""
     def test_reveal_rules(self):

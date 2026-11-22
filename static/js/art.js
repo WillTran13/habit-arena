@@ -155,51 +155,158 @@ export function rays(count = 48) {
 <g fill="none" stroke="rgba(200,170,110,.08)"><circle cx="500" cy="500" r="250"/><circle cx="500" cy="500" r="330"/><circle cx="500" cy="500" r="420"/></g></svg>`;
 }
 
-// The match dial (polished November 21, 2026): 60 ticks that light up as time passes,
-// a gold arc that sweeps smoothly (drawn every frame in overlays.js, so it is right
-// even after the Mac sleeps), a glowing head with a short trail, the win mark where
-// the match starts to count, and a hextech core that breathes.
+
+// ── The match screen (UI pass U3, November 22, 2026) ─────────────────────
+// League's rule: gold metal frames the information, magic IS the information.
+// The frame stays gold for every Champion; the magic takes the Champion's color.
+
+const HEXTECH = { deep: "#005A82", mid: "#0397AB", bright: "#0AC8B9", pale: "#CDFAFA" };
+const OLD_DEFAULT = "#C8AA6E";   // the gold every Champion had before colors could be picked
+
+// sRGB hex <-> OKLab (perceptual), so every Champion's magic is equally bright.
+const toLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const toSrgb = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+function hexToOklch(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => toLin(parseInt(hex.slice(i, i + 2), 16) / 255));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return { L, C: Math.hypot(A, B), h: Math.atan2(B, A) };
+}
+function oklchToRgb(L, C, h) {
+  const A = C * Math.cos(h), B = C * Math.sin(h);
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+}
+const inGamut = (rgb) => rgb.every((v) => v >= -0.0005 && v <= 1.0005);
+// Lower the chroma until the color fits on screen; keeps lightness and hue.
+function fit(L, C, h) {
+  let lo = 0, hi = C;
+  if (inGamut(oklchToRgb(L, C, h))) lo = C;
+  else for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (inGamut(oklchToRgb(L, mid, h))) lo = mid; else hi = mid; }
+  return "#" + oklchToRgb(L, lo, h).map((v) => Math.round(Math.max(0, Math.min(1, toSrgb(Math.max(0, v)))) * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+const triplet = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ");
+
+// Four steps of one Champion's magic: deep (the channel and the room), mid (the flow),
+// bright (glows, the head), pale (the hottest light). A missing color, or the old
+// default gold, gets Hextech blue.
+export function magicPalette(hex) {
+  let p = HEXTECH;
+  if (typeof hex === "string" && /^#[0-9a-f]{6}$/i.test(hex) && hex.toUpperCase() !== OLD_DEFAULT) {
+    const { C, h } = hexToOklch(hex);
+    const c = Math.max(C, 0.1);
+    p = { deep: fit(0.36, Math.min(c, 0.11), h), mid: fit(0.58, c, h), bright: fit(0.74, Math.max(c, 0.13), h), pale: fit(0.94, 0.05, h) };
+  }
+  return { ...p, rgb: triplet(p.bright), deepRgb: triplet(p.deep), midRgb: triplet(p.mid), paleRgb: triplet(p.pale) };
+}
+
+// The 4 stages of a match, one per quarter. done: filled. charge: filling now (fill 0..1).
+// lock: not reached yet. The 4th stage is the big one and is done only when the full match is.
+export function stageStates(progress) {
+  const p = Math.max(0, Math.min(1, Number(progress) || 0));
+  return [0, 1, 2, 3].map((i) => {
+    const f = p * 4 - i;
+    if (p >= 1 || f >= 1) return { state: "done", fill: 1 };
+    if (f >= 0) return { state: "charge", fill: f };
+    return { state: "lock", fill: 0 };
+  });
+}
+
+// One rune that grows a part at each stage, so the row reads as a climb to the 4th.
+export function stageIcon(i) {
+  const core = (r) => `<path class="rn-core" d="M20 ${20 - r} L${20 + r * 0.75} 20 L20 ${20 + r} L${20 - r * 0.75} 20 Z"/>`;
+  const ring = (r) => `<path class="rn-line" d="M20 ${20 - r} L${20 + r} 20 L20 ${20 + r} L${20 - r} 20 Z"/>`;
+  const rays = '<path class="rn-line" d="M27 13 L32 8 M33 27 L28 32 M13 27 L8 32 M7 13 L12 8"/>';
+  const star = '<path class="rn-line rn-star" d="M20 1 L24 12 L35 8 L28 18 L39 20 L28 22 L35 32 L24 28 L20 39 L16 28 L5 32 L12 22 L1 20 L12 18 L5 8 L16 12 Z"/>';
+  const art = [core(7), core(6) + ring(14), core(6) + ring(12) + rays, star + core(7)][i] || "";
+  return `<svg class="rune" viewBox="0 0 40 40" aria-hidden="true">${art}</svg>`;
+}
+
+// The match dial: a gold frame with a dark channel; the Champion's magic flows clockwise
+// through it with a bright head and a smoky trail. The win diamond sits on the frame
+// where the match starts to count; 4 gems light up as the magic passes them.
+// overlays.js moves the arc, the head and the trail every frame from the clock.
+export const DIAL = { c: 270, channel: 208, frame: 246, trail: 72 };
 export function dial(progress, { ring = "deco", winAt = null } = {}) {
-  const r = 168;
+  const { c: C, channel: R, frame: F, trail: T } = DIAL;
   const p = Math.max(0, Math.min(1, progress));
+  const end = p * 360;
+  const pt = (a, r) => [C + Math.sin((a * Math.PI) / 180) * r, C - Math.cos((a * Math.PI) / 180) * r];
+  const f1 = (n) => n.toFixed(1);
   const lit = Math.floor(p * 60);
   let ticks = "";
   for (let i = 0; i < 60; i++) {
-    const a = (i / 60) * Math.PI * 2;
+    if (i % 15 === 0) continue;   // the 4 gems sit there
     const big = i % 5 === 0;
-    const r1 = big ? 182 : 187, r2 = 194;
-    const x1 = 200 + Math.sin(a) * r1, y1 = 200 - Math.cos(a) * r1, x2 = 200 + Math.sin(a) * r2, y2 = 200 - Math.cos(a) * r2;
-    ticks += `<line class="tk${big ? " big" : ""}${i < lit ? " on" : ""}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+    const [x1, y1] = pt(i * 6, 238), [x2, y2] = pt(i * 6, big ? 227 : 232);
+    ticks += `<line class="tk${big ? " big" : ""}${i < lit ? " on" : ""}" data-i="${i}" x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}"/>`;
+  }
+  let gems = "";
+  for (const a of [0, 90, 180, 270]) {
+    const [x, y] = pt(a, F);
+    gems += `<g class="gem${a === 0 || a / 360 < p ? " on" : ""}" data-at="${a / 360}" transform="translate(${f1(x)} ${f1(y)}) rotate(${a})"><path class="gem-set" d="M0 -11 L8 0 L0 11 L-8 0 Z"/><path class="gem-stone" d="M0 -4.5 L3.2 0 L0 4.5 L-3.2 0 Z"/></g>`;
   }
   let win = "";
   if (winAt != null && winAt > 0 && winAt < 1) {
-    const a = winAt * 360;
-    win = `<g class="win-mark${p >= winAt ? " won" : ""}" transform="rotate(${a.toFixed(2)} 200 200)"><path d="M200 22 L206 32 L200 42 L194 32 Z"/></g>`;
+    const [x, y] = pt(winAt * 360, F);
+    let spokes = "";
+    for (let i = 0; i < 12; i++) {
+      const a = (i * 30 * Math.PI) / 180, r2 = i % 2 ? 46 : 68;
+      spokes += `<line x1="${f1(Math.cos(a) * 20)}" y1="${f1(Math.sin(a) * 20)}" x2="${f1(Math.cos(a) * r2)}" y2="${f1(Math.sin(a) * r2)}"/>`;
+    }
+    win = `<g transform="translate(${f1(x)} ${f1(y)})"><g class="win-burst"><circle r="84" fill="url(#mgBurst)"/><g class="spokes">${spokes}</g></g></g>
+<g class="win-mark${p >= winAt ? " won" : ""}" transform="translate(${f1(x)} ${f1(y)}) rotate(${(winAt * 360).toFixed(2)})"><circle class="wm-bloom" r="16" fill="url(#mgBloom)"/><path d="M0 -12 L8 0 L0 12 L-8 0 Z"/></g>`;
   }
+  let fullSpokes = "";
+  for (let i = 0; i < 16; i++) {
+    const a = (i * 22.5 * Math.PI) / 180, r2 = i % 2 ? 60 : 96;
+    fullSpokes += `<line x1="${f1(Math.cos(a) * 24)}" y1="${f1(Math.sin(a) * 24)}" x2="${f1(Math.cos(a) * r2)}" y2="${f1(Math.sin(a) * r2)}"/>`;
+  }
+  const [hx, hy] = pt(0, R), [tx, ty] = pt(-T, R);
+  const back = (r) => { const [a, b] = pt(0, r), [x, y] = pt(-T, r); return `M${f1(a)} ${f1(b)} A${r} ${r} 0 0 0 ${f1(x)} ${f1(y)}`; };
+  const tf = Math.min(1, end / T).toFixed(4);
   const sun = ring === "sunburst" ? rays(24).replace('class="arena-rays"', 'class="dial-sun"') : "";
-  return `<svg viewBox="0 0 400 400" aria-hidden="true">
+  return `<svg viewBox="0 0 540 540" aria-hidden="true">
 <defs>
-  <linearGradient id="dialGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3E1B0"/><stop offset=".5" stop-color="#C8AA6E"/><stop offset="1" stop-color="#9C7A42"/></linearGradient>
-  <linearGradient id="dialTrail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F3E1B0" stop-opacity="0"/><stop offset="1" stop-color="#FFF4D6" stop-opacity=".95"/></linearGradient>
-  <radialGradient id="dialCore"><stop offset="0" stop-color="rgba(116,215,234,.18)"/><stop offset=".6" stop-color="rgba(116,215,234,.05)"/><stop offset="1" stop-color="rgba(116,215,234,0)"/></radialGradient>
-  <radialGradient id="dialHeadGlow"><stop offset="0" stop-color="#FFF4D6" stop-opacity=".9"/><stop offset=".35" stop-color="#F0D9A0" stop-opacity=".45"/><stop offset="1" stop-color="#C8AA6E" stop-opacity="0"/></radialGradient>
+  <linearGradient id="mgMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F0E6D2"/><stop offset=".35" stop-color="#C8AA6E"/><stop offset=".7" stop-color="#785A28"/><stop offset="1" stop-color="#C8AA6E"/></linearGradient>
+  <radialGradient id="mgCore"><stop offset="0" class="s-bright" stop-opacity=".16"/><stop offset=".55" class="s-deep" stop-opacity=".12"/><stop offset="1" class="s-deep" stop-opacity="0"/></radialGradient>
+  <radialGradient id="mgBloom"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".25" class="s-pale" stop-opacity=".9"/><stop offset=".6" class="s-bright" stop-opacity=".35"/><stop offset="1" class="s-bright" stop-opacity="0"/></radialGradient>
+  <radialGradient id="mgBurst"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".95"/><stop offset=".2" class="s-pale" stop-opacity=".8"/><stop offset=".5" class="s-bright" stop-opacity=".35"/><stop offset="1" class="s-bright" stop-opacity="0"/></radialGradient>
+  <linearGradient id="mgTrail" gradientUnits="userSpaceOnUse" x1="${f1(hx)}" y1="${f1(hy)}" x2="${f1(tx)}" y2="${f1(ty)}"><stop offset="0" class="s-pale"/><stop offset=".3" class="s-bright" stop-opacity=".85"/><stop offset="1" class="s-mid" stop-opacity="0"/></linearGradient>
 </defs>
 ${sun}
-<circle class="dial-core" cx="200" cy="200" r="150" fill="url(#dialCore)"/>
+<circle class="dial-core" cx="${C}" cy="${C}" r="196" fill="url(#mgCore)"/>
+<circle cx="${C}" cy="${C}" r="${F}" fill="none" stroke="url(#mgMetal)" stroke-width="2"/>
+<circle cx="${C}" cy="${C}" r="238" fill="none" stroke="#785A28" stroke-width="1"/>
 <g class="dial-ticks">${ticks}</g>
-<circle cx="200" cy="200" r="${r}" fill="none" stroke="rgba(236,230,216,.07)" stroke-width="6"/>
-<circle class="dial-arc-glow" id="dialGlow" cx="200" cy="200" r="${r}" fill="none" stroke="#C8AA6E" stroke-width="10" pathLength="1"
-  stroke-dasharray="1" stroke-dashoffset="${(1 - p).toFixed(4)}" transform="rotate(-90 200 200)"/>
-<circle id="dialArc" cx="200" cy="200" r="${r}" fill="none" stroke="url(#dialGold)" stroke-width="6" stroke-linecap="round" pathLength="1"
-  stroke-dasharray="1" stroke-dashoffset="${(1 - p).toFixed(4)}" transform="rotate(-90 200 200)"/>
+<circle class="ring-flare" cx="${C}" cy="${C}" r="252" fill="none" stroke-width="5"/>
+<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="#020D18" stroke-width="26"/>
+<circle cx="${C}" cy="${C}" r="221" fill="none" stroke="rgba(200,170,110,.45)" stroke-width="1"/>
+<circle cx="${C}" cy="${C}" r="195" fill="none" stroke="rgba(200,170,110,.3)" stroke-width="1"/>
+<circle class="dial-arc-glow" id="dialGlow" cx="${C}" cy="${C}" r="${R}" fill="none" stroke-width="18" pathLength="1"
+  stroke-dasharray="1 1" stroke-dashoffset="${(1 - p).toFixed(4)}" transform="rotate(-90 ${C} ${C})"/>
+<circle class="dial-arc" id="dialArc" cx="${C}" cy="${C}" r="${R}" fill="none" stroke-width="9" pathLength="1"
+  stroke-dasharray="1 1" stroke-dashoffset="${(1 - p).toFixed(4)}" transform="rotate(-90 ${C} ${C})"/>
+<circle class="dial-arc-core" id="dialCoreLine" cx="${C}" cy="${C}" r="${R}" fill="none" stroke-width="1.5" pathLength="1"
+  stroke-dasharray="1 1" stroke-dashoffset="${(1 - p).toFixed(4)}" transform="rotate(-90 ${C} ${C})"/>
+${gems}
 ${win}
-<g class="dial-head" id="dialHead" transform="rotate(${(p * 360).toFixed(2)} 200 200)"${p <= 0 ? ' opacity="0"' : ""}>
-  <path d="M152 39 A168 168 0 0 1 200 32" fill="none" stroke="url(#dialTrail)" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="200" cy="32" r="16" fill="url(#dialHeadGlow)"/>
-  <circle cx="200" cy="32" r="4.2" fill="#FFF8E6"/>
+<g transform="translate(${C} ${C - F})"><g class="full-burst"><circle r="120" fill="url(#mgBurst)"/><g class="spokes">${fullSpokes}</g></g></g>
+<g class="dial-head" id="dialHead" transform="rotate(${end.toFixed(2)} ${C} ${C})"${p <= 0 ? ' opacity="0"' : ""}>
+  <path class="trail wisp" d="${back(199)}" pathLength="1" stroke-dasharray="${tf} 2" stroke-width="3"/>
+  <path class="trail wisp" d="${back(217)}" pathLength="1" stroke-dasharray="${tf} 2" stroke-width="2.5"/>
+  <path class="trail main" d="${back(R)}" pathLength="1" stroke-dasharray="${tf} 2" stroke-width="9"/>
+  <circle class="head-bloom" cx="${C}" cy="${C - R}" r="32" fill="url(#mgBloom)"/>
+  <path class="head-gem" d="M${C} ${C - R - 13} L${C + 7} ${C - R} L${C} ${C - R + 13} L${C - 7} ${C - R} Z"/>
 </g>
-<circle cx="200" cy="200" r="148" fill="none" stroke="rgba(200,170,110,.18)" stroke-width="1"/>
-<path d="M200 44 L206 54 L200 64 L194 54 Z" fill="#C8AA6E"/>
+<circle cx="${C}" cy="${C}" r="178" fill="none" stroke="rgba(200,170,110,.16)" stroke-width="1"/>
 </svg>`;
 }
-export function dialCircumference() { return 2 * Math.PI * 168; }
