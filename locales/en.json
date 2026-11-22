@@ -456,7 +456,8 @@
     "energy_minutes": "{min} min",
     "energy_long": "Long match",
     "energy_note_low": "Warm-up offer",
-    "energy_note_medium": "Champion's length"
+    "energy_note_medium": "Champion's length",
+    "pick_energy_first": "Pick your energy to start"
   },
   "outcome": {
     "title": "Match done. How did it go?",

@@ -76,12 +76,12 @@ export const actions = {
   },
   "start-match": startMatch,
   "start-pick": (el) => updateOverlay({ champion: el.dataset.champion, task: null, deadline: null }),
-  "start-energy": async (el) => {
-    const energy = el.dataset.energy;
-    if (energy === "low") updateOverlay({ energy });
-    else await beginMatch({ warmup: false, energy });
+  // Picking an energy only selects it; the match starts from the Start button (or Enter).
+  "start-energy": (el) => {
+    updateOverlay({ energy: el.dataset.energy });
+    requestAnimationFrame(() => document.querySelector("#overlay-root .btn-gold[data-action='start-go']")?.focus());
   },
-  "start-go": (el) => beginMatch({ warmup: el.dataset.warmup === "1", energy: "low" }),
+  "start-go": (el) => beginMatch({ warmup: el.dataset.warmup === "1", energy: el.dataset.energy || "low" }),
   "open-arena": () => openOverlay({ type: "arena" }),
   "finish-now": () => openOverlay({ type: "outcome", outcome: "progress" }),
   "end-match": () => {

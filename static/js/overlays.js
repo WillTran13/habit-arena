@@ -102,7 +102,7 @@ export const overlays = {
     if (o.type === "victory" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); finishVictory(); return true; }
     if (o.type === "reveal" && !typing && e.key === "ArrowRight" && o.index < o.pages.length - 1) { e.preventDefault(); updateOverlay({ index: o.index + 1 }); return true; }
     if (o.type === "start" && !typing && /^[123]$/.test(e.key)) {
-      e.preventDefault(); $(`#overlay-root [data-energy="${["low", "medium", "high"][Number(e.key) - 1]}"]`)?.click(); return true;
+      e.preventDefault(); $(`#overlay-root .choice[data-energy="${["low", "medium", "high"][Number(e.key) - 1]}"]`)?.click(); return true;
     }
     if (o.type === "outcome" && !typing && /^[123]$/.test(e.key)) {
       e.preventDefault(); $(`#overlay-root [data-outcome="${["shipped", "progress", "stuck"][Number(e.key) - 1]}"]`)?.click(); return true;
@@ -149,8 +149,10 @@ function renderStart(o) {
     </div>
     ${o.energy === "low" ? html`<div class="notice sage" style="margin-top:16px">${ic("leaf", "lg")}<div class="grow"><div class="n-body" style="color:var(--ivory)">${t("match.warmup_offer")}</div></div></div>` : ""}`;
   const foot = o.energy === "low"
-    ? html`<button class="btn" data-action="start-go" data-warmup="0">${t("match.start_full", { min: len })}</button><button class="btn btn-gold" data-action="start-go" data-warmup="1" autofocus>${ic("play", "sm")}${t("match.start_warmup")} · ${warm} ${t("common.min")}</button>`
-    : "";
+    ? html`<button class="btn" data-action="start-go" data-warmup="0" data-energy="low">${t("match.start_full", { min: len })}</button><button class="btn btn-gold" data-action="start-go" data-warmup="1" data-energy="low" autofocus>${ic("play", "sm")}${t("match.start_warmup")} · ${warm} ${t("common.min")}</button>`
+    : o.energy
+      ? html`<button class="btn btn-gold" data-action="start-go" data-warmup="0" data-energy="${o.energy}" autofocus>${ic("play", "sm")}${t("match.start_full", { min: energyMinutes(len, o.energy) })}</button>`
+      : html`<button class="btn btn-gold" disabled>${ic("play", "sm")}${t("match.pick_energy_first")}</button>`;
   return modal(t("match.pick_title"), body, { foot });
 }
 
