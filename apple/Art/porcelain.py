@@ -20,10 +20,43 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from kit import hex_rgb
-from metal import resample
+from metal import darken, lighten, resample
 
 LIGHT3 = np.array([-0.48, -0.55, 0.68])
 LIGHT3 = LIGHT3 / np.linalg.norm(LIGHT3)
+
+
+def light_at(t):
+    """The key light at time t (0..1 round a loop): it drifts across the upper left."""
+    az = math.radians(-135 + 34 * math.sin(2 * math.pi * t))
+    el = math.radians(47)
+    v = np.array([math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)])
+    return v / np.linalg.norm(v)
+
+
+def sweep_at(t, start=0.1, length=0.5):
+    """Where the travelling sheen is (in reflection space) at time t, or None between passes."""
+    u = (t - start) / length
+    if u < 0 or u > 1:
+        return None
+    u = u * u * (3 - 2 * u)
+    return -1.5 + 3.0 * u
+
+
+def studio(rx, ry, rz, L, sweep=None, width=0.085):
+    """A studio round the object, seen in reflections: a bright sky above fading to a dark floor,
+    a bright strip near the horizon, a soft light from the front, the key light, and a sheen that
+    can travel across."""
+    sky = np.clip(0.5 - 0.5 * ry, 0, 1)
+    env = 0.04 + 1.1 * sky ** 2.2
+    env = env + 0.55 * np.exp(-((ry + 0.12) / 0.06) ** 2) * np.clip(1 - np.abs(rx) * 0.35, 0, 1)
+    env = env + 0.35 * np.clip(rz, 0, 1) ** 6
+    rl = np.clip(rx * L[0] + ry * L[1] + rz * L[2], 0, 1)
+    env = env + 0.45 * rl ** 8 + 1.6 * rl ** 80
+    if sweep is not None:
+        s_ = 0.62 * rx - 0.78 * ry
+        env = env + 1.15 * np.exp(-((s_ - sweep) / width) ** 2)
+    return env
 
 
 def smoothstep(e0, e1, x):
@@ -52,9 +85,16 @@ class Material:
     def __init__(self, shadow, mid, lit, spec=0.55, spec_p=90, sheen=0.16, sheen_p=12, wrap=0.3,
                  ambient=0.16, rim="#FFFFFF", rim_k=0.35, rim_p=2.6, bounce="#000000", bounce_k=0.0,
                  ao_r=9.0, ao_k=0.06, pool=None, pool_k=0.0, pool_lo=0.6, pool_hi=4.0, highlight="#FFFFFF",
-                 sss="#000000", sss_k=0.0):
+                 sss="#000000", sss_k=0.0, kind="glaze", refl=0.0, spark=None):
         self.__dict__.update(locals())
         del self.__dict__["self"]
+        if self.spark is None:
+            self.spark = lighten(lit, 0.6)
+
+
+def metal(dark, mid, lit, spark=None, rim="#FFFFFF", rim_k=0.25, ao_k=0.08):
+    """A polished metal: it shows the studio round it, tinted from dark to lit."""
+    return Material(dark, mid, lit, kind="metal", rim=rim, rim_k=rim_k, ao_k=ao_k, ao_r=7.0, spark=spark)
 
 
 class Sculpt:
@@ -62,11 +102,11 @@ class Sculpt:
 
     def __init__(self, outline, S=2.5, pad=16):
         xs, ys = [p[0] for p in outline], [p[1] for p in outline]
-        self.x0, self.y0 = math.floor(min(xs) - pad), math.floor(min(ys) - pad)
-        self.x1, self.y1 = math.ceil(max(xs) + pad), math.ceil(max(ys) + pad)
+        self.x0, self.y0 = math.floor((min(xs) - pad) * S) / S, math.floor((min(ys) - pad) * S) / S
+        self.x1, self.y1 = math.ceil((max(xs) + pad) * S) / S, math.ceil((max(ys) + pad) * S) / S
         self.S = S
-        self.W = int((self.x1 - self.x0) * S)
-        self.H = int((self.y1 - self.y0) * S)
+        self.W = int(round((self.x1 - self.x0) * S))
+        self.H = int(round((self.y1 - self.y0) * S))
         gx = self.x0 + (np.arange(self.W) + 0.5) / S
         gy = self.y0 + (np.arange(self.H) + 0.5) / S
         self.X, self.Y = np.meshgrid(gx, gy)
@@ -74,10 +114,16 @@ class Sculpt:
         self.outline = outline
         self.alpha = self.fill(outline)
         self.solid = self.alpha > 0.5
-        self.edge = ndimage.distance_transform_edt(self.solid) / S
+        self.edge = self._edge()
         self.holes = np.zeros_like(self.z)
         self.tint = []        # (coverage, hex, strength): paint on the glaze
         self.mult = np.ones_like(self.z)   # darkening of the albedo (crackle, speckle)
+        self.layers = []      # (coverage, Material): other materials laid into the surface
+        self.prep = None
+
+    def material(self, coverage, mat):
+        """Lay another material into part of the surface (gold in a crack, patina on bronze)."""
+        self.layers.append((np.clip(coverage, 0, 1), mat))
 
     # --- Rasterising ---------------------------------------------------------------------
 
@@ -150,7 +196,12 @@ class Sculpt:
         m = self.fill(pts)
         self.alpha = self.alpha * (1 - m)
         self.solid = self.alpha > 0.5
-        self.edge = ndimage.distance_transform_edt(self.solid) / self.S
+        self.edge = self._edge()
+
+    def _edge(self):
+        """Distance in from the edge, smoothed so a steep rim does not show steps."""
+        d = ndimage.distance_transform_edt(self.solid)
+        return ndimage.gaussian_filter(d, 1.2) / self.S
 
     def pillow(self, w, h, power=0.5):
         """Rounded across its width, like a horn, a flame or a tube."""
@@ -227,18 +278,33 @@ class Sculpt:
 
     # --- Light -----------------------------------------------------------------------------
 
-    def shade(self, mat, relief=1.0):
+    def prepare(self, relief=1.0, ao_r=9.0):
+        """Work out the surface's facing and its hollows once (they do not change between frames)."""
         z = self.z * relief
         gy, gx = np.gradient(z, 1.0 / self.S)
         nz = 1 / np.sqrt(gx * gx + gy * gy + 1)
-        nx, ny = -gx * nz, -gy * nz
-        ndl = nx * LIGHT3[0] + ny * LIGHT3[1] + nz * LIGHT3[2]
+        cav = ndimage.gaussian_filter(z, ao_r * self.S) - z
+        self.prep = (-gx * nz, -gy * nz, nz, cav, relief)
+
+    def _shade(self, mat, L, sweep):
+        nx, ny, nz, cav, _ = self.prep
+        ao = np.exp(-mat.ao_k * np.clip(cav, 0, None))
+        rx, ry, rz = 2 * nz * nx, 2 * nz * ny, 2 * nz * nz - 1
+        if mat.kind == "metal":
+            env = studio(rx, ry, rz, L, sweep) * ao
+            col = ramp([(0, darken(mat.shadow, 0.4)), (0.18, mat.shadow), (0.5, mat.mid), (0.86, mat.lit), (1.25, mat.spark), (2.2, "#FFFFFF")], env)
+            for cov, hx, k in self.tint:
+                t = (cov * k)[..., None]
+                col = col * (1 - t) + (lin(hx) * (0.3 + 0.7 * np.clip(env, 0, 1))[..., None]) * t
+            col = col * self.mult[..., None]
+            fres = (1 - nz) ** mat.rim_p
+            col = col + (fres * mat.rim_k)[..., None] * lin(mat.rim)
+            return col
+        ndl = nx * L[0] + ny * L[1] + nz * L[2]
         diff = np.clip((ndl + mat.wrap) / (1 + mat.wrap), 0, 1)
-        Hv = LIGHT3 + np.array([0, 0, 1.0])
+        Hv = L + np.array([0, 0, 1.0])
         Hv = Hv / np.linalg.norm(Hv)
         ndh = np.clip(nx * Hv[0] + ny * Hv[1] + nz * Hv[2], 0, 1)
-        cav = ndimage.gaussian_filter(z, mat.ao_r * self.S) - z
-        ao = np.exp(-mat.ao_k * np.clip(cav, 0, None))
         v = np.clip(mat.ambient + (1 - mat.ambient) * diff, 0, 1) * ao
         col = ramp([(0, mat.shadow), (0.55, mat.mid), (1.0, mat.lit)], v)
         for cov, hx, k in self.tint:
@@ -252,15 +318,34 @@ class Sculpt:
             col = col + (np.clip(1 - diff, 0, 1) ** 1.3 * mat.sss_k)[..., None] * lin(mat.sss)
         glaze = (mat.spec * ndh ** mat.spec_p + mat.sheen * ndh ** mat.sheen_p) * np.clip(ao * 1.1, 0, 1)
         col = col + glaze[..., None] * lin(mat.highlight)
+        if mat.refl:
+            env = studio(rx, ry, rz, L, sweep)
+            col = col + (np.clip(env - 0.35, 0, None) * mat.refl * ao)[..., None] * lin(mat.highlight)
         fres = (1 - nz) ** mat.rim_p
         col = col + (fres * mat.rim_k)[..., None] * lin(mat.rim)
         if mat.bounce_k:
-            nb = np.array([0.35, 0.75, 0.55]); nb = nb / np.linalg.norm(nb)
+            nb = np.array([0.35, 0.75, 0.55])
+            nb = nb / np.linalg.norm(nb)
             b = np.clip(nx * nb[0] + ny * nb[1] + nz * nb[2], 0, 1) ** 2
             col = col + (b * mat.bounce_k)[..., None] * lin(mat.bounce)
+        return col
+
+    def render(self, mat, light=None, sweep=None, relief=None):
+        """The lit surface as straight-alpha RGBA (0..1), for a given light and sheen."""
+        if self.prep is None or (relief is not None and self.prep[4] != relief):
+            self.prepare(relief or 1.0)
+        L = LIGHT3 if light is None else light
+        col = self._shade(mat, L, sweep)
+        for cov, m in self.layers:
+            c = cov[..., None]
+            col = col * (1 - c) + self._shade(m, L, sweep) * c
         rgb = np.clip(col, 0, 1) ** (1 / 2.2)
         a = np.clip(self.alpha * (1 - self.holes), 0, 1)
         return np.dstack([rgb, a])
+
+    def shade(self, mat, relief=1.0):
+        self.prepare(relief)
+        return self.render(mat)
 
     def image(self, mat, relief=1.0, **attrs):
         """The lit face as an SVG <image> placed on the canvas."""

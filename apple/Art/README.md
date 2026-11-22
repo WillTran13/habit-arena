@@ -10,9 +10,10 @@ the layers).
 | `kit.py` | Geometry, SVG helpers, and the app's colour math (`Magic.of`), so the art matches the UI |
 | `metal.py` | Light, metal ramps, bevelled frames, faceted shapes along a spine (feathers, horns, crown points, leaves), gems, beads |
 | `sigil.py` | Champion sigils (the Deep Learning one is the first; motifs by icon family) |
-| `porcelain.py` | Sculpted porcelain: a face as a height map, lit like glazed ceramic (glaze glints, hollows, rim light, glaze pooling, crackle, marble veins, jade glow, chiselled facets, column flutes) |
-| `maskkit.py` | Shared pieces for the masks: curves, metal work, gems, the Ember, half-face seams and expressions (laugh, cry, serene, fierce) |
-| `masks.py` | The ten rank masks, each a different shape. Iron to Diamond are half faces (laugh keeps the left, cry the right; the missing half is the tier's abstraction); Master, Grandmaster and Challenger are full faces |
+| `porcelain.py` | Sculpted surfaces: a height map lit like glazed ceramic or polished metal (a studio seen in reflections, glaze glints, hollows, rim light, glaze pooling, crackle, marble veins, jade glow, facets, flutes), with materials laid into each other (gold in cracks) |
+| `motion.py` | Stills and motion: vector layers drawn once, sculpted layers relit every frame (the key light drifts, a sheen sweeps across), pulsing glows, turning rays, twinkling glints; MP4 loops through ffmpeg |
+| `maskkit.py` | Shared pieces for the masks: curves, metal work, gems, the Ember, face features |
+| `masks.py` | The ten rank masks, each a different abstract idea, simpler at Iron and far more intricate by Challenger: Monolith, Pillars, Stillwater, Kintsugi, Owl, Oracle, Facet, Cathedral, Grim, Sovereign |
 | `ranks.py` | The earlier shield crests (replaced by `masks.py`) |
 
 Render (needs `rsvg-convert` and the Python packages `shapely`, `numpy`, `scipy` and `Pillow`):
@@ -21,7 +22,8 @@ Render (needs `rsvg-convert` and the Python packages `shapely`, `numpy`, `scipy`
 python3 apple/Art/ranks.py /tmp/ranks                 # writes one SVG per tier
 rsvg-convert -w 1024 -h 1024 /tmp/ranks/gold.svg -o gold.png
 python3 apple/Art/sigil.py /tmp/sigil.svg base,rotor,front
-python3 apple/Art/masks.py /tmp/masks Iron Gold     # one SVG per tier named
+python3 apple/Art/masks.py /tmp/masks Iron Gold     # a PNG still per tier named
+python3 apple/Art/masks.py /tmp/masks --movie       # stills and MP4 loops for all ten (needs ffmpeg)
 ```
 
 `sigil.py` can write one layer at a time (`base`, `rotor`, `front`, `mask`): the app stacks them,
