@@ -1,22 +1,25 @@
 """Rank masks: a sculpted porcelain face per tier, rimmed and inlaid in metal, with the Ember
 (the reward currency's cut flame-crystal) burning inside every one.
 
-Ranks one to seven are half faces, split down the middle. Laughing halves keep the viewer's
-left, crying halves the right (comedy sits on the left in the classic pair). They alternate the
-way building a habit does, struggle then reward:
-  Iron      cries   starting hurts         raw stoneware; the missing half is a bare iron frame
-  Bronze    laughs  the first wins         matte bisque; the missing half is a bronze hex lattice
-  Silver    cries   the plateau            qingbai porcelain; the missing half is the moon's dark side
-  Gold      laughs  the breakthrough       ivory glaze, gold-thread crackle; the missing half is a sunrise
-  Platinum  cries   what mastery costs     celadon; the missing half has broken into shards held by gold
-  Emerald   laughs  growth
-  Diamond   cries   pressure makes diamonds
-Master, Grandmaster and Challenger are full faces: hard earned, the finale.
-
-The missing half's eye is always the tier's element (a coal, a hex ember, the moon, the sun, a gem).
+Every rank has its own mask shape. Ranks one to seven are half faces, split down the middle:
+laughing halves keep the viewer's left, crying halves the right (comedy sits on the left in the
+classic pair). They alternate the way building a habit does, struggle then reward:
+  Iron       cries   no eyes: a chiseled iron block, its eye sealed; an ember tear leaks out.
+                     The missing half is the iron wire frame of a face, its coal the only eye.
+  Bronze     laughs  elongated, Greek. The missing half is bronze column flutes, ember light
+                     glowing between them; a bronze mandorla behind.
+  Silver     cries   elongated marble, a sharp chin, tears carved as flowing grooves, no mouth.
+                     The missing half is the night sky; the moon is its eye.
+  Gold       laughs  a round sun face with baroque swirls, a halo of flames and carved eyes.
+                     The missing half is the sunrise; the sun is its eye.
+  Platinum   cries   angular (a notched brow), celadon, kintsugi. The missing half is black
+                     stone breaking into shards and dust.
+  Emerald    laughs  a leaf of jade; the seam is the leaf's vein; the missing half grows leaves.
+  Diamond    cries   one eye: the porcelain eye is shut, the only open eye is a diamond.
+Master, Grandmaster and Challenger are full faces: gothic, horned, and three faces in one.
 
 Each emblem is planned in layers, back to front: aura and dust, the back ornament (the tier's
-silhouette), the missing half, the ember behind the holes, the sculpted face, the metal work,
+silhouette), the missing half, the ember behind the openings, the sculpted face, the metal work,
 gems and glints.
 
 Run: python3 apple/Art/masks.py OUT_DIR [Tier ...]   (writes one SVG per tier)
@@ -26,653 +29,80 @@ import math
 import os
 import sys
 
+import numpy as np
+
+from shapely import MultiPoint, voronoi_polygons
 from shapely.geometry import Point, Polygon
 
 from kit import circle, group, linear, path, poly, radial, rng, svg
-from metal import (GOLDM, Metal, bez, darken, edge_normal_out, area, feather, frame, gem_colors, mix,
-                   offset, resample, sparkle, spine_shape, tone, densify, reflect, rivet, bevel_band, meander_along)
+from maskkit import (CX, EMBER, SIZE, Art, pointed_outline, arc_frame, aura, base_form, beads, broken_seam, carve_details, centroid,
+                     circle_pts, clip, crystal, drop, dust, ember_hole, ember_mark, face_outline, features, gem,
+                     gild, glints, half_arc, half_plane, hex_pts, hex_stud, inlay, kept_run, laugh_rays, mir,
+                     moon_phase, mood_geo, nose, push, ramp_of, ring, sculpt_half, setting, shift, spline, leaf_cut,
+                     split_face, walk, x_at, brow_inlay)
+from metal import GOLDM, Metal, bez, darken, densify, feather, resample, rivet, spine_shape, tone, meander_along, frame
 from porcelain import Material, Sculpt
 
-SIZE = 1024
-CX = 512.0
-EMBER = ["#5E1606", "#8F2108", "#C2380C", "#E2541A", "#F28A12", "#FFB627", "#FFD166", "#FFE9A8", "#FFF8E1"]
+
+def block_outline(right, step=4):
+    """A face with straight, chiselled edges (no smoothing)."""
+    return densify(right + [(2 * CX - x, y) for x, y in reversed(right[1:-1])], step)
 
 
-# --- Curves -------------------------------------------------------------------------------------
-
-def mir(pts):
-    return [(2 * CX - x, y) for x, y in pts]
-
-
-def spline(P, closed=True, n=10):
-    """Catmull-Rom through the points."""
+def spiral(c, r0, r1, turns, a0=0.0, side=1, n=60):
     out = []
-    m = len(P)
-    for i in (range(m) if closed else range(m - 1)):
-        p0 = P[(i - 1) % m] if closed else P[max(i - 1, 0)]
-        p1, p2 = P[i], P[(i + 1) % m]
-        p3 = P[(i + 2) % m] if closed else P[min(i + 2, m - 1)]
-        for k in range(n):
-            t = k / n
-            t2, t3 = t * t, t * t * t
-            out.append(tuple(0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2
-                                    + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3) for j in (0, 1)))
-    if not closed:
-        out.append(P[-1])
-    return out
-
-
-def face_outline(right, n=12):
-    """right: points from the top centre, down the right side, to the chin centre."""
-    full = right + [(2 * CX - x, y) for x, y in reversed(right[1:-1])]
-    return spline(full, True, n)
-
-
-def shift(pts, d):
-    """An open curve moved sideways by d (positive: to its left as it runs)."""
-    out = []
-    for i, p in enumerate(pts):
-        a, b = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        L = math.hypot(dx, dy) or 1
-        out.append((p[0] + dy / L * d, p[1] - dx / L * d))
-    return out
-
-
-def eye_shape(ex, ey, w, up, lo, inner_dy=0.0, outer_dy=0.0, side=1, n=22):
-    """An eye opening: inner corner at ex - w, outer at ex + w (side -1 mirrors it). up: how
-    far the upper lid rises; lo: how far the lower lid drops (negative arches it up, a smile).
-    Returns (outline, upper lid, lower lid)."""
-    I = (CX + side * (ex - w), ey + inner_dy)
-    O = (CX + side * (ex + w), ey + outer_dy)
-    upper = bez(I, (I[0] + side * w * 0.45, I[1] - up), (O[0] - side * w * 0.55, O[1] - up), O, n)
-    lower = bez(O, (O[0] - side * w * 0.5, O[1] + lo), (I[0] + side * w * 0.45, I[1] + lo), I, n)
-    return upper + lower[1:-1], upper, lower
-
-
-def mouth_shape(my, w, up, lo, corner_dy=0.0, bow=0.0, n=26):
-    """A mouth opening between corners at CX -/+ w. up lifts the upper lip's middle, lo drops the
-    lower lip's middle; bow dips the centre of the upper lip (a Cupid's bow)."""
-    L, R = (CX - w, my + corner_dy), (CX + w, my + corner_dy)
-    upper = bez(L, (CX - w * 0.55, my - up), (CX + w * 0.55, my - up), R, n)
-    if bow:
-        upper = [(x, y + bow * math.exp(-((x - CX) / (w * 0.16)) ** 2)) for x, y in upper]
-    lower = bez(R, (CX + w * 0.55, my + lo), (CX - w * 0.55, my + lo), L, n)
-    return upper + lower[1:-1], upper, lower
-
-
-def centroid(pts):
-    return (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
-
-
-# --- The drawing context ----------------------------------------------------------------------
-
-class Art:
-    """Collects the SVG defs: shared filters and one banded gradient per metal."""
-
-    def __init__(self):
-        self.defs = [
-            '<filter id="drop" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="9"/>'
-            '<feOffset dy="11" result="o"/><feComponentTransfer><feFuncA type="linear" slope="0.7"/></feComponentTransfer>'
-            '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>',
-            '<filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2"/>'
-            '<feOffset dx="1.2" dy="2.6" result="o"/><feComponentTransfer><feFuncA type="linear" slope="0.65"/></feComponentTransfer>'
-            '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>',
-            '<filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="6" result="b"/>'
-            '<feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>',
-            '<filter id="bloom" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="14"/></filter>',
-            '<filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>',
-        ]
-        self.n = 0
-        self.metals = {}
-
-    def uid(self, p="u"):
-        self.n += 1
-        return f"{p}{self.n}"
-
-    def bar(self, m):
-        """A raised bar's gradient: bright along its top edge, dark along its bottom."""
-        key = ("bar", m.hi, m.mid, m.lo)
-        if key not in self.metals:
-            gid = self.uid("b")
-            self.defs.append(linear(gid, [(0, m.spark, 1), (0.22, m.hi, 1), (0.55, m.mid, 1), (0.85, m.lo, 1), (1, m.dark, 1)],
-                                    x1=0, y1=0, x2=0.25, y2=1))
-            self.metals[key] = gid
-        return self.metals[key]
-
-    def band(self, m):
-        """A diagonal banded gradient: polished metal along a stroke."""
-        key = (m.hi, m.mid, m.lo)
-        if key not in self.metals:
-            gid = self.uid("m")
-            seq = [m.spark, m.hi, m.mid, m.lo, m.mid, m.light, m.hi, m.mid, m.dark, m.lo, m.mid, m.hi, m.light, m.lo]
-            stops = [(i / (len(seq) - 1), c, 1) for i, c in enumerate(seq)]
-            self.defs.append(linear(gid, stops, x1=0, y1=0, x2=SIZE, y2=SIZE, units="userSpaceOnUse"))
-            self.metals[key] = gid
-        return self.metals[key]
-
-
-# --- Metal work ----------------------------------------------------------------------------------
-
-def gild(A, pts, w, m=GOLDM, closed=False):
-    """A raised metal bead along a curve: a dark bed, the banded metal, a glint on its upper left."""
-    d = poly(pts, close=closed)
-    g = A.band(m)
-    return [path(d, fill="none", stroke=m.ink, stroke_width=f"{w + 2.6:.1f}", stroke_linejoin="round", stroke_linecap="round"),
-            path(d, fill="none", stroke=f"url(#{g})", stroke_width=f"{w:.1f}", stroke_linejoin="round", stroke_linecap="round"),
-            path(d, fill="none", stroke=m.spark, stroke_width=f"{max(0.7, w * 0.2):.1f}", opacity="0.8",
-                 stroke_linecap="round", transform="translate(-0.7,-1.0)")]
-
-
-def inlay(pts, w, m=GOLDM, prof=None, engrave=0):
-    """A tapered metal inlay (brows, tears): faceted along its spine, optionally hatched."""
-    prof = prof or (lambda t: w * math.sin(math.pi * min(1.0, 0.03 + t * 0.97)) ** 0.7 + 0.6)
-    p, (left, right, sp) = spine_shape(pts, prof, m, n=max(18, len(pts)))
-    if engrave:
-        for i in range(2, len(sp) - 2, max(1, len(sp) // engrave)):
-            a, b = left[i], right[i]
-            p.append(path(poly([(a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25),
-                                (a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75)], close=False),
-                          stroke=m.ink, stroke_width="0.8", opacity="0.55"))
-    return p
-
-
-def beads(curve, count, m, r, start=0.0, end=1.0):
-    pts = resample(curve, 200)
-    out = []
-    for k in range(count):
-        t = start + (end - start) * (k + 0.5) / count
-        p = pts[min(int(t * 199), 199)]
-        out += [circle((p[0] + 0.9, p[1] + 1.3), r + 0.7, fill=m.ink, opacity="0.75"),
-                circle(p, r, fill=m.lo),
-                circle((p[0] - r * 0.14, p[1] - r * 0.16), r * 0.76, fill=m.mid),
-                circle((p[0] - r * 0.34, p[1] - r * 0.36), r * 0.34, fill=m.spark, opacity="0.9")]
-    return out
-
-
-def gem(p, r, light, deep, rot=0.0, facets=8):
-    """A small brilliant: a dark girdle, kite facets lit by their facing, a table and a glint."""
-    g = gem_colors(light, deep)
-    out = [circle((p[0] + 1, p[1] + 1.6), r + 2.2, fill=g["ink"], opacity="0.8"), circle(p, r + 1.2, fill=g["ink"])]
-    O = [(p[0] + r * math.cos(math.radians(rot + 360 / facets * k - 90)), p[1] + r * math.sin(math.radians(rot + 360 / facets * k - 90))) for k in range(facets)]
-    T = [(p[0] + r * 0.52 * math.cos(math.radians(rot + 360 / facets * (k + 0.5) - 90)), p[1] + r * 0.52 * math.sin(math.radians(rot + 360 / facets * (k + 0.5) - 90))) for k in range(facets)]
-    for k in range(facets):
-        a, b = O[k], O[(k + 1) % facets]
-        ang = math.degrees(math.atan2((a[1] + b[1]) / 2 - p[1], (a[0] + b[0]) / 2 - p[0]))
-        t = tone(ang + 180, 0.05, 1.0)
-        out.append(path(poly([a, b, T[k]]), fill=mix(g["abyss"], g["spark"], t)))
-        out.append(path(poly([a, T[k], T[(k - 1) % facets]]), fill=mix(g["deep"], g["light"], tone(ang, 0.1, 0.9))))
-    out.append(path(poly(T), fill=mix(g["mid"], g["light"], 0.55)))
-    out.append(path(poly(T), fill="none", stroke=g["spark"], stroke_width="0.7", opacity="0.6"))
-    out.append(sparkle((p[0] - r * 0.3, p[1] - r * 0.32), r * 0.5, "#FFFFFF", 0.9))
-    return out
-
-
-def setting(A, p, r, m, light, deep, prongs=4, rot=45):
-    """A gem in a metal bezel with prongs."""
-    ring = [(p[0] + (r + 4.5) * math.cos(math.radians(a)), p[1] + (r + 4.5) * math.sin(math.radians(a))) for a in range(0, 360, 6)]
-    out = gild(A, ring, 4.2, m, closed=True)
-    out += gem(p, r, light, deep)
-    for k in range(prongs):
-        a = math.radians(rot + k * 360 / prongs)
-        q = (p[0] + (r + 2) * math.cos(a), p[1] + (r + 2) * math.sin(a))
-        out += [circle((q[0] + 0.6, q[1] + 0.9), 2.6, fill=m.ink), circle(q, 2.2, fill=m.light), circle((q[0] - 0.6, q[1] - 0.7), 0.9, fill=m.spark)]
-    return out
-
-
-# --- The Ember ----------------------------------------------------------------------------------
-
-def crystal(outline, apex=None, pal=EMBER, core=0.6, A=None, line="#FFF3CF", glow=True, lift=0.0):
-    """A cut crystal in the Ember's language: facets from each edge to an apex, lit by the way
-    they face; a glowing core low in the stone; a bright sliver on its upper left; thin light
-    facet lines; a dark outline."""
-    c = centroid(outline)
-    apex = apex or (c[0] - 0.08 * (max(p[0] for p in outline) - min(p[0] for p in outline)),
-                    c[1] - 0.12 * (max(p[1] for p in outline) - min(p[1] for p in outline)))
-    ccw = area(outline) > 0
-    out = []
-    n = len(outline)
     for i in range(n):
-        a, b = outline[i], outline[(i + 1) % n]
-        ang = edge_normal_out(a, b, ccw)
-        t = max(0.0, min(0.999, tone(ang, 0.0, 1.0) * 0.86 + 0.08 + lift))
-        k = t * (len(pal) - 1)
-        col = mix(pal[int(k)], pal[min(int(k) + 1, len(pal) - 1)], k - int(k))
-        out.append(path(poly([a, b, apex]), fill=col, stroke=col, stroke_width="0.5"))
-    if core and A is not None:
-        gid = A.uid("core")
-        xs, ys = [p[0] for p in outline], [p[1] for p in outline]
-        rr = max(max(xs) - min(xs), max(ys) - min(ys)) * 0.42 * core
-        A.defs.append(radial(gid, [(0, pal[-1], 0.95), (0.35, pal[-2], 0.75), (0.7, pal[-4], 0.25), (1, pal[-4], 0)],
-                             cx=c[0], cy=c[1] + rr * 0.25, r=rr, units="userSpaceOnUse"))
-        out.append(path(poly(outline), fill=f"url(#{gid})"))
-    for i in range(n):
-        out.append(path(poly([outline[i], apex], close=False), stroke=line, stroke_width="0.7", opacity="0.45"))
-    out.append(path(poly(outline), fill="none", stroke=darken(pal[0], 0.3), stroke_width="1.6", stroke_linejoin="round"))
+        t = i / (n - 1)
+        a = math.radians(a0) + side * t * turns * 2 * math.pi
+        r = r0 + (r1 - r0) * t
+        out.append((c[0] + r * math.cos(a), c[1] + r * math.sin(a)))
     return out
 
 
-def ember_hole(A, pts, glow="#FFB627", depth=1.0):
-    """What shows through an eye or mouth: the dark inside of the mask and an ember burning low."""
-    c = centroid(pts)
-    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    w, h = max(xs) - min(xs), max(ys) - min(ys)
-    gid = A.uid("eh")
-    r = h * 0.75 + w * 0.12
-    A.defs.append(radial(gid, [(0, "#FFF4D0", 0.9 * depth), (0.16, glow, 0.85 * depth), (0.42, darken(glow, 0.55), 0.45 * depth),
-                               (1, "#07070C", 0)], cx=c[0], cy=c[1] + h * 0.42, r=r, units="userSpaceOnUse"))
-    big = offset(densify(pts, 4), -7)
-    return [path(poly(big), fill="#07070C"), path(poly(big), fill=f"url(#{gid})")]
-
-
-# --- Atmosphere -----------------------------------------------------------------------------------
-
-def aura(A, c, r, color, k=0.4):
-    gid = A.uid("aura")
-    A.defs.append(radial(gid, [(0, color, k), (0.45, color, k * 0.45), (1, color, 0)], cx=c[0], cy=c[1], r=r, units="userSpaceOnUse"))
-    return [circle(c, r, fill=f"url(#{gid})")]
-
-
-def dust(c, r_in, r_out, count, color, seed, size=(0.6, 1.8), op=(0.15, 0.7)):
-    g = rng(seed)
-    out = []
-    for _ in range(count):
-        a = g.uniform(0, 2 * math.pi)
-        rr = math.sqrt(g.uniform(r_in * r_in, r_out * r_out))
-        out.append(circle((c[0] + rr * math.cos(a), c[1] + rr * math.sin(a)), g.uniform(*size), fill=color,
-                          opacity=f"{g.uniform(*op):.2f}"))
-    return out
-
-
-# --- Sculpting helpers ------------------------------------------------------------------------------
-
-def base_form(s, cx, top, chin, half_w, depth=120.0, edge=24.0):
-    """The shell: curved across like a face, a little front to back, rounded at its rim."""
-    s.cylinder(cx, half_w * 1.09, depth, power=0.5)
-    s.dome((cx, (top + chin) / 2), half_w * 1.6, (chin - top) * 0.75, depth * 0.35, power=0.5)
-    s.round_edge(edge, edge * 0.95)
-
-
-def nose(s, top_y, tip_y, width=1.0, bridge=1.0):
-    s.ridge([(CX, top_y), (CX, tip_y - 14)], r=lambda t: (11 + 7 * t) * width, a=lambda t: (7 + 16 * t) * bridge)
-    s.blob((CX, tip_y), 20 * width, 16, 13 * bridge)
-    for sd in (1, -1):
-        s.blob((CX + sd * 27 * width, tip_y + 12), 13 * width, 11, 9 * bridge)
-        s.blob((CX + sd * 14 * width, tip_y + 20), 7, 4, -6)
-    s.blob((CX, tip_y + 28), 10, 7, -2.5)
-
-
-# --- Ornaments -------------------------------------------------------------------------------------
-
-def ramp_of(m):
-    return [m.ink, m.dark, m.lo, m.mid, m.light, m.hi, m.spark]
-
-
-def circle_pts(c, r, n=240, a0=0.0, a1=360.0):
-    return [(c[0] + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)), c[1] + r * math.sin(math.radians(a0 + (a1 - a0) * k / n)))
-            for k in range(n + (0 if a1 - a0 >= 360 else 1))]
-
-
-def ring(c, r, m, widths=(7, 15, 6), beads_n=None):
-    parts, _ = frame(circle_pts(c, r), m, widths=widths, beads=beads_n, step=3)
-    return parts
-
-
-def leaf_cut(base, ang, L, w, pal, bend=0.0):
-    """A laurel leaf cut like the Ember: six facets round an off-centre apex."""
-    a = math.radians(ang)
-    ux, uy = math.cos(a), math.sin(a)
-    nx, ny = -uy, ux
-
-    def P(s_, o):
-        b = bend * s_ * s_
-        return (base[0] + ux * L * s_ + nx * w * (o + b), base[1] + uy * L * s_ + ny * w * (o + b))
-    out = [P(0, 0), P(0.26, 0.44), P(0.66, 0.38), P(1, 0), P(0.66, -0.36), P(0.26, -0.42)]
-    return crystal(out, P(0.44, 0.08), pal, core=0, line=pal[-1])
-
-
-FLAME = "M33.5 3 C35.5 11 42.5 15.5 46.5 23.5 C50.5 31.5 50 41.5 45 49 C41 55.5 36.5 58.5 32 58.5 C27 58.5 21.5 55.5 18.5 50 C14.5 43 14.5 34 18.5 27 C20.5 31 23 33 26 34 C24 26 26.5 16 33.5 3 Z"
-FLAME_CORE = "M32 30 C35 36 39.5 40 39.5 46 C39.5 51.5 36 54.5 32 54.5 C28 54.5 24.5 51.5 24.5 46 C24.5 41 28.5 37 32 30 Z"
-
-
-def ember_mark(A, c, size):
-    """The Ember itself (the currency's mark, as the app draws it), centred on c, size tall."""
-    k = size / 64.0
-    clip, g1, g2, g3, g4, gc = (A.uid(p) for p in ("fc", "f1", "f2", "f3", "f4", "fk"))
-    A.defs += [f'<clipPath id="{clip}"><path d="{FLAME}"/></clipPath>',
-               linear(g1, [(0, "#FFD166", 1), (1, "#F28A12", 1)]),
-               linear(g2, [(0, "#FFE9A8", 1), (1, "#FFB627", 1)], x1=1, y1=0, x2=0, y2=1),
-               linear(g3, [(0, "#E2541A", 1), (1, "#8F2108", 1)], x1=0, y1=0, x2=0, y2=1),
-               linear(g4, [(0, "#FFB02E", 1), (1, "#F0620F", 1)]),
-               radial(gc, [(0, "#FFFBEA", 1), (0.45, "#FFE17A", 1), (1, "#FFB02E", 0)], cx=0.5, cy=0.62, r=0.55)]
-    inner = [path("M33.5 0 L13 22 L32 37 Z", fill=f"url(#{g1})"), path("M33.5 0 L53 22 L32 37 Z", fill=f"url(#{g2})"),
-             path("M13 22 L13 62 L32 62 L32 37 Z", fill=f"url(#{g3})"), path("M53 22 L53 62 L32 62 L32 37 Z", fill=f"url(#{g4})"),
-             path(FLAME_CORE, fill=f"url(#{gc})"),
-             path("M32 37 L33.5 0 M32 37 L13 22 M32 37 L53 22 M32 37 V62", fill="none", stroke="#FFF3CF", stroke_width="0.7", opacity="0.45")]
-    body = [group(inner, clip_path=f"url(#{clip})"),
-            path(FLAME, fill="none", stroke="#6E1C08", stroke_width="1.8", stroke_linejoin="round"),
-            path("M29 12.5 C25.2 18.5 23.6 25 24.6 31.5 C25.6 25.5 26.9 19.5 29 12.5 Z", fill="#FFFDF3", opacity="0.95")]
-    return group(body, transform=f"translate({c[0] - 32 * k:.2f},{c[1] - 31 * k:.2f}) scale({k:.4f})")
-
-
-def glints(points, color="#FFFFFF"):
-    out = []
-    for (x, y, s_, op) in points:
-        out.append(sparkle((x, y), s_, color, op))
-        out.append(sparkle((x, y), s_ * 0.45, color, min(1, op + 0.1)))
-    return out
-
-
-# --- Half faces ---------------------------------------------------------------------------------------
-#
-# Ranks one to seven are half faces, split down the middle. A laughing half keeps the viewer's
-# left (comedy sits on the left, as in the classic pair); a crying half keeps the right. The
-# missing half is the tier's abstraction, and its eye is the tier's element.
-
-def half_plane(seam, side):
-    """The whole canvas on one side of a seam (a curve from above the face to below it)."""
-    far = 4000.0
-    return list(seam) + [(seam[-1][0] + side * far, seam[-1][1]), (seam[0][0] + side * far, seam[0][1])]
-
-
-def split_face(outline, seam):
-    """The face's two halves either side of the seam: (left, right)."""
-    O = Polygon(outline).buffer(0)
-    L = Polygon(half_plane(seam, -1)).buffer(0)
-
-    def biggest(g):
-        if g.geom_type == "MultiPolygon":
-            g = max(g.geoms, key=lambda q: q.area)
-        return [tuple(p) for p in g.exterior.coords[:-1]]
-    return biggest(O.intersection(L)), biggest(O.difference(L))
-
-
-def clip(A, pts):
-    cid = A.uid("clip")
-    A.defs.append(f'<clipPath id="{cid}"><path d="{poly(pts)}"/></clipPath>')
-    return f"url(#{cid})"
-
-
-def half_arc(outline, side):
-    """The outline's edge on one side, from the top centre down to the chin."""
-    ichin = max(range(len(outline)), key=lambda i: outline[i][1])
-    if side > 0:
-        return outline[: ichin + 1]
-    return list(reversed(outline[ichin:] + [outline[0]]))
-
-
-def x_at(curve, y):
-    for i in range(len(curve) - 1):
-        (x0, y0), (x1, y1) = curve[i], curve[i + 1]
-        if (y0 - y) * (y1 - y) <= 0 and y0 != y1:
-            return x0 + (x1 - x0) * (y - y0) / (y1 - y0)
-    return curve[-1][0]
-
-
-def push(pts, c, d):
-    """Points moved away from c by d (a lid pushed off its eye, a lip off its mouth)."""
-    out = []
-    for p in pts:
-        vx, vy = p[0] - c[0], p[1] - c[1]
-        L = math.hypot(vx, vy) or 1
-        out.append((p[0] + vx / L * d, p[1] + vy / L * d))
-    return out
-
-
-def kept_run(loop, keep):
-    """The part of a closed loop inside the kept half, as one open run."""
-    K = Polygon(keep)
-    flags = [K.contains(Point(p)) for p in loop]
-    n = len(loop)
-    if all(flags):
-        return loop + [loop[0]]
-    if not any(flags):
-        return []
-    start = next(i for i in range(n) if flags[i] and not flags[i - 1])
-    run, i = [], start
-    while flags[i % n] and len(run) <= n:
-        run.append(loop[i % n])
-        i += 1
-    return run
-
-
-def drop(c, r, h, n=7):
-    """A teardrop: a point at the top, round below, centred on the round part."""
-    k = r / h
-    py, px = c[1] - r * k, r * math.sqrt(max(0.0, 1 - k * k))
-    a0 = math.atan2(py - c[1], px)
-    pts = [(c[0], c[1] - h)]
-    for i in range(n + 1):
-        a = a0 + (math.pi - 2 * a0) * i / n
-        pts.append((c[0] + r * math.cos(a), c[1] + r * math.sin(a)))
-    return pts
-
-
-def arc_frame(arc, m, widths=(4, 8, 3), inward=-1):
-    """A bevelled metal rim along an open curve (the edge of a half face)."""
-    w0, w1, w2 = widths
-    o = [arc, shift(arc, inward * w0), shift(arc, inward * (w0 + w1)), shift(arc, inward * (w0 + w1 + w2))]
-    out = []
-    for k, kind in enumerate(("out", "face", "in")):
-        a_, b_ = o[k], o[k + 1]
-        for i in range(len(arc) - 1):
-            dx, dy = arc[i + 1][0] - arc[i][0], arc[i + 1][1] - arc[i][1]
-            ang = math.degrees(math.atan2(inward * dx, -inward * dy))
-            if kind == "out":
-                t = tone(ang, 0.12, 1.0)
-            elif kind == "face":
-                t = 0.5 + (reflect(ang) - 0.5) * 0.9
-            else:
-                t = tone(ang + 180, 0.05, 0.9)
-            col = m.at(t)
-            out.append(path(poly([a_[i], a_[i + 1], b_[i + 1], b_[i]]), fill=col, stroke=col, stroke_width="0.6"))
-    out.append(path(poly(o[0], close=False), fill="none", stroke=m.ink, stroke_width="1.5"))
-    out.append(path(poly(o[3], close=False), fill="none", stroke=m.ink, stroke_width="1.6"))
-    out.append(path(poly(shift(arc, inward * (w0 + 2.5)), close=False), fill="none", stroke=m.ink, stroke_width="0.9", opacity="0.5"))
-    out.append(path(poly(shift(arc, inward * (w0 + 3.6)), close=False), fill="none", stroke=m.spark, stroke_width="0.6", opacity="0.5"))
-    return out
-
-
-def brow_inlay(A, pts, w, m):
-    """A thin metal crescent laid along a brow: bright on its upper edge, shadowed below."""
-    prof = lambda t: w * math.sin(math.pi * min(1.0, 0.02 + 0.96 * t)) ** 0.85 + 0.5
-    _, (left, right, sp) = spine_shape(pts, prof, m, n=40)
-    shape = left + list(reversed(right))
-    upper = left if sum(p[1] for p in left) < sum(p[1] for p in right) else right
-    return [path(poly(shape), fill=m.ink, opacity="0.55", transform="translate(0.9,1.8)"),
-            path(poly(shape), fill=f"url(#{A.bar(m)})"),
-            path(poly(upper[3:-3], close=False), fill="none", stroke=m.spark, stroke_width="1.0", opacity="0.85"),
-            path(poly(shape), fill="none", stroke=m.ink, stroke_width="1.0", stroke_linejoin="round")]
-
-
-def mood_geo(mood, **kw):
-    """Where a laughing or a crying half puts its features (the right side's numbers)."""
-    if mood == "laugh":
-        g = dict(ex=86, ey=446, ew=56, up=50, lo=-12, idy=8, ody=2, tip=532, my=600, mw=94, mup=-4, mlo=80, mcd=-28)
-    else:
-        g = dict(ex=86, ey=458, ew=54, up=24, lo=22, idy=-14, ody=17, tip=540, my=636, mw=82, mup=42, mlo=-10, mcd=24)
-    g.update(open=True, top=282, chin=724, dy=0.0)
-    g.update(kw)
-    for k in ("ey", "tip", "my"):
-        g[k] += g["dy"]
-    return g
-
-
-def features(mood, sd, g):
-    """The eye, brow and mouth curves for one side."""
-    eye, up, lo = eye_shape(g["ex"], g["ey"], g["ew"], g["up"], g["lo"], g["idy"], g["ody"], side=sd)
-    ey = g["ey"]
-    if mood == "laugh":
-        brow = [(CX + sd * 24, ey - 44), (CX + sd * 60, ey - 76), (CX + sd * 104, ey - 90), (CX + sd * 150, ey - 76), (CX + sd * 172, ey - 54)]
-    else:
-        brow = [(CX + sd * 18, ey - 92), (CX + sd * 56, ey - 82), (CX + sd * 102, ey - 62), (CX + sd * 146, ey - 42), (CX + sd * 168, ey - 30)]
-    brow = spline(brow, False, 6)
-    f = dict(eye=eye, up=up, lo=lo, eye_c=centroid(eye), brow=brow,
-             outer=(CX + sd * (g["ex"] + g["ew"]), ey + g["ody"]), inner=(CX + sd * (g["ex"] - g["ew"]), ey + g["idy"]))
-    if g["open"]:
-        mouth, mu, ml = mouth_shape(g["my"], g["mw"], g["mup"], g["mlo"], g["mcd"])
-        f.update(mouth=mouth, mu=mu, ml=ml, mouth_c=centroid(mouth))
-    else:
-        if mood == "laugh":
-            mid = bez((CX - g["mw"], g["my"] - 16), (CX - g["mw"] * 0.4, g["my"] + 8), (CX + g["mw"] * 0.4, g["my"] + 8), (CX + g["mw"], g["my"] - 16), 30)
-        else:
-            mid = bez((CX - g["mw"], g["my"] + 18), (CX - g["mw"] * 0.4, g["my"] - 6), (CX + g["mw"] * 0.4, g["my"] - 6), (CX + g["mw"], g["my"] + 18), 30)
-        f.update(mid=mid, mouth_c=(CX, g["my"]))
-    return f
-
-
-def sculpt_half(s, mood, sd, g, f, holes=True, fold=1.0):
-    """Model one side's expression into the height map."""
-    ey, tip, top, chin = g["ey"], g["tip"], g["top"], g["chin"]
-    s.blob((CX + sd * 70, top + 62), 74, 46, 8)
-    s.ridge(f["brow"], r=15 if mood == "laugh" else 14, a=lambda t: 11 * math.sin(math.pi * t) ** 0.6 + 3)
-    if mood == "laugh":
-        s.blob((CX + sd * g["ex"], ey), 70, 46, -16)                          # eye socket
-        s.ridge(push(f["lo"], f["eye_c"], 9), r=11, a=9)                     # lower lid, pushed up
-        s.blob((CX + sd * (g["ex"] + 8), ey + 82), 60, 46, 28)               # apple of the cheek
-        s.blob((CX + sd * 150, ey + 24), 38, 70, 10)                         # cheekbone
-        s.blob((CX + sd * 176, ey - 46), 26, 60, -9)                         # temple
-        fl = bez((CX + sd * 36, tip + 16), (CX + sd * 62, tip + 28), (CX + sd * 96, tip + 48), (CX + sd * 118, tip + 86), 20)
-        s.ridge(fl, r=8, a=-10 * fold)                                       # smile fold
-    else:
-        s.blob((CX + sd * 26, ey - 104), 18, 26, 9)                          # the knot of grief
-        s.ridge([(CX + sd * 4, top + 74), (CX + sd * 50, top + 64), (CX + sd * 98, top + 78)], r=6, a=-3.5)
-        s.blob((CX + sd * g["ex"], ey + 4), 70, 50, -18)                     # eye socket
-        s.ridge(push(f["up"], f["eye_c"], 9), r=10, a=8)                     # heavy upper lid
-        s.ridge(push(f["lo"], f["eye_c"], 10), r=10, a=5)                    # swelling under the eye
-        s.blob((CX + sd * 100, ey + 112), 56, 50, 15)                        # cheek, fallen
-        s.blob((CX + sd * 140, ey + 152), 30, 50, -8)
-        fl = bez((CX + sd * 34, tip + 14), (CX + sd * 52, tip + 40), (CX + sd * 72, tip + 70), (CX + sd * 92, tip + 102), 20)
-        s.ridge(fl, r=8, a=-7 * fold)
-        s.blob((CX + sd * 10, chin - 46), 26, 18, 6)                         # the trembling chin
-    s.blob((CX, ey - 52), 24, 18, 5)
-    nose(s, ey - 40, tip)
-    if g["open"]:
-        s.ridge(push(f["mu"], f["mouth_c"], 8), r=9, a=7)
-        s.ridge(push(f["ml"], f["mouth_c"], 9), r=11, a=9)
-    else:
-        s.ridge(shift(f["mid"], 9), r=9, a=6)
-        s.ridge(shift(f["mid"], -10), r=11, a=8)
-        s.groove_line(f["mid"], 2.4, 5, soft=0.8)
-    s.blob((CX, chin - 24), 42, 22, 9)
-    if holes:
-        s.hole(f["eye"], 9, 11)
-        if g["open"]:
-            s.hole(f["mouth"], 10, 12)
-
-
-def walk(start, heading, steps, step, wobble, seed, bounds=None):
-    """A crack: a jittered walk, as a list of points."""
-    g = rng(seed)
-    pts = [start]
-    h = heading
-    for _ in range(steps):
-        h += g.uniform(-wobble, wobble)
-        p = (pts[-1][0] + step * math.cos(math.radians(h)), pts[-1][1] + step * math.sin(math.radians(h)))
-        if bounds is not None and not bounds.contains(Point(p)):
-            break
-        pts.append(p)
-    return pts
-
-
-def broken_seam(seed, top, bottom, reach=14.0):
-    """A broken edge down the middle: uneven steps, a few big bites, fine chipping between."""
-    g = rng(seed)
-    pts, y, x = [(CX, top - 40)], top - 6.0, CX
-    while y < bottom + 6:
-        step = g.uniform(10, 34)
-        x = CX + (x - CX) * 0.35 + g.uniform(-reach, reach)
-        if g.random() < 0.18:
-            x += g.choice((-1, 1)) * g.uniform(10, 18)
-        pts.append((x, y))
-        y += step
-    pts.append((CX, bottom + 44))
-    fine = [pts[0]]
-    for i in range(1, len(pts)):
-        a, b = pts[i - 1], pts[i]
-        for k in (1, 2):
-            t = k / 3
-            fine.append((a[0] + (b[0] - a[0]) * t + g.uniform(-2.5, 2.5), a[1] + (b[1] - a[1]) * t + g.uniform(-1.5, 1.5)))
-        fine.append(b)
-    return fine
-
-
-def moon_phase(c, r, phase, lit, dark):
-    """A moon disc: phase 0 new, 0.5 full (waxing lights the right side)."""
-    out = [circle(c, r + 1.2, fill=darken(dark, 0.4)), circle(c, r, fill=dark)]
-    if 0.02 < phase < 0.98 and abs(phase - 0.5) > 0.02:
-        k = math.cos(phase * 2 * math.pi)
-        side = 1 if phase < 0.5 else -1
-        pts = []
-        for i in range(25):
-            a = -math.pi / 2 + math.pi * i / 24
-            pts.append((c[0] + side * r * math.cos(a), c[1] + r * math.sin(a)))
-        for i in range(25):
-            a = math.pi / 2 - math.pi * i / 24
-            pts.append((c[0] + side * r * k * math.cos(a), c[1] + r * math.sin(a)))
-        out.append(path(poly(pts), fill=lit))
-    elif abs(phase - 0.5) <= 0.02:
-        out.append(circle(c, r, fill=lit))
-    return out
-
-
-def hex_pts(c, r, rot=0.0):
-    return [(c[0] + r * math.cos(math.radians(rot + 60 * k)), c[1] + r * math.sin(math.radians(rot + 60 * k))) for k in range(6)]
-
-
-def hex_stud(c, r, m):
-    out = [path(poly(hex_pts((c[0] + 1, c[1] + 1.6), r + 2, 30)), fill=m.ink, opacity="0.8")]
-    out += crystal(hex_pts(c, r, 30), (c[0] - r * 0.12, c[1] - r * 0.16), ramp_of(m), core=0, line=m.spark)
-    out.append(circle((c[0] - r * 0.2, c[1] - r * 0.25), r * 0.18, fill=m.spark, opacity="0.9"))
-    return out
-
-
-def laugh_rays(origin, side, m, size=1.0):
-    """Three short gold rays at the outer corner of a laughing eye (its crow's feet)."""
-    out = []
-    for k, (a, L) in enumerate(((-42, 17), (-4, 23), (34, 16))):
-        ang = math.radians((180 if side < 0 else 0) + side * a)
-        p0 = (origin[0] + math.cos(ang) * 14 * size, origin[1] + math.sin(ang) * 14 * size)
-        p1 = (origin[0] + math.cos(ang) * (14 + L) * size, origin[1] + math.sin(ang) * (14 + L) * size)
-        out += inlay([p0, p1], 4 * size, m, prof=lambda t: 4 * size * (1 - t) ** 0.9 + 0.5)
-    return out
-
-
-# --- Iron: tears at the start ---------------------------------------------------------------------
+# --- Iron: tears at the start (no eyes) ----------------------------------------------------------
 
 IRON = Metal("#AEB5BF", "#565C65", "#1E2227")
 
 
 def iron_tier(A):
     sd = 1
-    right = [(CX, 286), (CX + 92, 282), (CX + 160, 298), (CX + 190, 356), (CX + 194, 456), (CX + 180, 560),
-             (CX + 144, 642), (CX + 88, 702), (CX, 724)]
-    out = face_outline(right)
-    g = mood_geo("cry", open=False, top=282, chin=724, mw=70)
+    right = [(CX, 270), (CX + 118, 266), (CX + 178, 294), (CX + 192, 372), (CX + 188, 482), (CX + 172, 590),
+             (CX + 134, 672), (CX + 72, 722), (CX, 736)]
+    out = block_outline(right)
+    g = mood_geo("cry", eye="sealed", mouth="closed", top=266, chin=736, mw=62, my=642)
     f = features("cry", sd, g)
-    seam = broken_seam(19, 282, 724)
+    seam = broken_seam(19, 266, 736)
     left, kept = split_face(out, seam)
+
+    ey = g["ey"]
+
+    def stone(sc):
+        """Sand-cast iron: fine pitting that catches the light, and iron-spot freckles."""
+        sc.z += sc.noise(0.7, 3) * 0.16 + sc.noise(1.6, 4) * 0.12 + sc.noise(16, 5) * 0.6
+        sc.mult = 1 - 0.35 * sc.speckle(420, 0.3, 1.0, 5)
+        sc.paint(sc.speckle(70, 0.7, 2.0, 6), "#6E3A1E", 0.35)
+
     s = Sculpt(out, S=2.5)
     s.cut(half_plane(seam, -1))
-    base_form(s, CX, 282, 724, 194, depth=118, edge=18)
-    sculpt_half(s, "cry", sd, g, f)
-    ec = f["eye_c"]
-    trail = bez((ec[0] + 22, ec[1] + 20), (ec[0] + 34, ec[1] + 60), (ec[0] + 22, ec[1] + 100), (ec[0] + 32, ec[1] + 138), 26)
-    s.groove_line(trail, 3.0, 4.5, soft=0.6)
-    for k, (st, hd) in enumerate((((CX + 120, 296), 104), ((CX + 184, 524), 166))):
-        crack = walk(st, hd, 9, 12, 26, 40 + k)
-        s.groove_line(crack, 1.5, 3.0, soft=0.4)
-    def stone(sc):
-        sc.z += sc.noise(0.9, 3) * 0.14 + sc.noise(16, 4) * 1.8 + sc.noise(5, 5) * 0.16
-        sc.mult = 1 - 0.55 * sc.speckle(620, 0.3, 1.15, 5)
-        sc.paint(sc.speckle(120, 0.7, 2.4, 6), "#7E4020", 0.55)
+    base_form(s, CX, 266, 736, 192, depth=112, edge=16)
+    sculpt_half(s, "cry", sd, g, f, nose_k=1.6)
+    s.blob((CX + 84, ey - 36), 78, 22, 12)          # a heavy, brooding brow
+    s.blob((CX + 92, ey + 4), 64, 40, -10)         # the hollow under it
+    s.blob((CX + 150, ey + 40), 34, 70, 9)         # a hard cheekbone
+    s.blob((CX + 120, ey + 150), 36, 46, -9)       # the cheek falls in below it
     stone(s)
-    mat = Material("#101215", "#50555D", "#A3A9B2", spec=0.22, spec_p=36, sheen=0.06, sheen_p=6, wrap=0.32, ambient=0.12,
-                   rim="#93A7BE", rim_k=0.32, rim_p=2.6, bounce="#FF6A1E", bounce_k=0.22, ao_r=8, ao_k=0.11)
-    face = s.image(mat)
+    carve_details(s, g, f)
+    o = f["lash"][-1]
+    trail = bez((o[0] - 6, o[1] + 6), (o[0] + 6, o[1] + 48), (o[0] - 8, o[1] + 90), (o[0] + 2, o[1] + 130), 26)
+    s.groove_line(trail, 3.0, 4.5, soft=0.6)
+    for k, (st, hd) in enumerate((((CX + 120, 290), 104), ((CX + 184, 524), 166))):
+        s.groove_line(walk(st, hd, 9, 12, 26, 40 + k), 1.5, 3.0, soft=0.4)
+    mat = Material("#040506", "#262A31", "#78808B", spec=0.8, spec_p=80, sheen=0.2, sheen_p=9, wrap=0.22, ambient=0.08,
+                   rim="#8FA3BA", rim_k=0.5, rim_p=2.4, bounce="#FF6A1E", bounce_k=0.06, ao_r=7, ao_k=0.12)
+    face = s.image(mat, relief=1.2)
     s2 = Sculpt(out, S=2.5)
     s2.cut(half_plane(seam, 1))
-    base_form(s2, CX, 282, 724, 194, depth=118, edge=18)
+    base_form(s2, CX, 266, 736, 192, depth=112, edge=16)
     stone(s2)
     A.defs.append(s2.image(mat, id="ironshell"))
 
@@ -680,7 +110,6 @@ def iron_tier(A):
     back = aura(A, C0, 470, "#56657A", 0.3) + aura(A, (CX, 790), 330, "#FF6A1E", 0.16)
     back += dust(C0, 300, 470, 60, "#9FB0C4", 8)
     g2 = rng(29)
-    # the broken ring: forged, cracked open, its ends still hot
     for a0, a1 in ((-150, -40), (-28, 62), (80, 194)):
         arc = circle_pts(C0, 300, 80, a0, a1)
         back += gild(A, arc, 21, IRON)
@@ -697,30 +126,25 @@ def iron_tier(A):
             p = (C0[0] + 300 * math.cos(math.radians(a)), C0[1] + 300 * math.sin(math.radians(a)))
             back += [circle(p, 24, fill="#FF5A14", opacity="0.5", filter="url(#bloom)"),
                      circle(p, 10, fill="#FF8A2A", opacity="0.9", filter="url(#haze)"), circle(p, 4.5, fill="#FFD28A"), circle(p, 2, fill="#FFF6DC")]
-    # the missing half: the face's wire frame, not yet built
+    # the missing half: the face's wire frame, not yet built; its coal is the mask's only eye
     larc = half_arc(out, -1)
-    wire = []
-    wire += gild(A, larc, 8, IRON)
-    xs330, xs = x_at(seam, 334), x_at(larc, 356)
-    forehead = bez((xs330 - 4, 334), (CX - 60, 312), (CX - 130, 314), (xs + 2, 356), 30)
+    wire = gild(A, larc, 8, IRON)
+    xs, xo = x_at(seam, 334), x_at(larc, 356)
+    forehead = bez((xs - 4, 334), (CX - 60, 312), (CX - 130, 314), (xo + 2, 356), 30)
     contour = [p for p in shift(larc, 58) if 350 < p[1] < 664]
-    cheek = bez((CX - 104, f["eye_c"][1] + 58), (CX - 78, 560), (CX - 52, 584), (CX - 64, 640), 24)
-    wire += gild(A, forehead, 4.6, IRON)
-    wire += gild(A, contour, 4.6, IRON)
-    wire += gild(A, mir(f["brow"]), 5.2, IRON)
     eye_m = mir(f["eye"])
     em = centroid(eye_m)
+    cheek = bez((CX - 104, em[1] + 58), (CX - 78, 560), (CX - 52, 584), (CX - 64, 640), 24)
+    jaw = bez((x_at(larc, 610) + 4, 610), (CX - 120, 664), (CX - 60, 704), (x_at(seam, 716) - 6, 716), 24)
+    for curve, w in ((forehead, 4.6), (contour, 4.6), (mir(f["brow"]), 5.2), (cheek, 4.2), (jaw, 4.2),
+                     (mir([p for p in f["mid"] if p[0] >= CX - 2]), 4.6)):
+        wire += gild(A, curve, w, IRON)
     wire += gild(A, eye_m, 5.2, IRON, closed=True)
-    wire += gild(A, cheek, 4.2, IRON)
-    wire += gild(A, mir([p for p in f["mid"] if p[0] >= CX - 2]), 4.6, IRON)
-    jaw = bez((x_at(larc, 610) + 4, 610), (CX - 120, 660), (CX - 60, 700), (x_at(seam, 712) - 6, 712), 24)
-    wire += gild(A, jaw, 4.2, IRON)
     for p in (forehead[0], forehead[-1], contour[0], contour[-1], mir(f["brow"])[0], mir(f["brow"])[-1], cheek[0], jaw[0], jaw[-1]):
         wire += rivet(p, 4.6, IRON)
     coal = [(em[0] + (x - em[0]) * 0.74, em[1] + (y - em[1]) * 0.62) for x, y in resample(eye_m + [eye_m[0]], 9)[:-1]]
-    wire += [circle(em, 44, fill="#FF5A14", opacity="0.55", filter="url(#bloom)")]
+    wire += [circle(em, 46, fill="#FF5A14", opacity="0.6", filter="url(#bloom)")]
     wire += crystal(coal, (em[0] - 6, em[1] - 3), EMBER, core=0.8, A=A)
-    # bits of stone falling away from the break
     chips = []
     gc = rng(77)
     for k, (y, sz, dx, dy, rot) in enumerate(((360, 17, -20, 10, -14), (452, 12, -34, 16, 22), (520, 21, -18, 12, -9),
@@ -728,156 +152,191 @@ def iron_tier(A):
         x = x_at(seam, y) - sz * 0.45
         pts = [(x + sz * gc.uniform(0.6, 1.0) * math.cos(math.radians(a + gc.uniform(-14, 14))),
                 y + sz * gc.uniform(0.6, 1.0) * math.sin(math.radians(a + gc.uniform(-14, 14)))) for a in range(0, 360, 60)]
-        tr = f"translate({dx},{dy}) rotate({rot} {x:.1f} {y:.1f})"
         chips.append(group([group(['<use href="#ironshell"/>'], clip_path=clip(A, pts)),
                             group([path(poly(pts), fill="none", stroke="#08090B", stroke_width="1.2", opacity="0.6")], clip_path=clip(A, half_plane(seam, -1)))],
-                           transform=tr))
-    # the tear: an ember running down the stone
-    tear = [group([path(poly(trail, close=False), fill="none", stroke="#FF6A14", stroke_width="5", stroke_linecap="round")], filter="url(#glow)"),
-            path(poly(trail, close=False), fill="none", stroke="#FFC46A", stroke_width="2.2", stroke_linecap="round"),
-            path(poly(trail, close=False), fill="none", stroke="#FFF4D6", stroke_width="0.9", stroke_linecap="round")]
+                           transform=f"translate({dx},{dy}) rotate({rot} {x:.1f} {y:.1f})"))
+    # the shut eye leaks light; the tear is an ember
+    leak = [group([path(poly(f["lash"], close=False), fill="none", stroke="#FF6A14", stroke_width="5", stroke_linecap="round", opacity="0.85")], filter="url(#glow)"),
+            path(poly(f["lash"], close=False), fill="none", stroke="#FFC46A", stroke_width="1.8", stroke_linecap="round")]
+    leak += [group([path(poly(trail, close=False), fill="none", stroke="#FF6A14", stroke_width="5", stroke_linecap="round")], filter="url(#glow)"),
+             path(poly(trail, close=False), fill="none", stroke="#FFC46A", stroke_width="2.2", stroke_linecap="round"),
+             path(poly(trail, close=False), fill="none", stroke="#FFF4D6", stroke_width="0.9", stroke_linecap="round")]
     dp = (trail[-1][0] + 1, trail[-1][1] + 23)
-    tear += [circle(dp, 32, fill="#FF5A14", opacity="0.55", filter="url(#bloom)")]
-    tear += crystal(drop(dp, 11.5, 27, 6), (dp[0] - 3, dp[1] - 4), EMBER, core=0.9, A=A)
-    holes = group(ember_hole(A, f["eye"], "#FF8A2A", 0.9), clip_path=clip(A, kept))
+    leak += [circle(dp, 32, fill="#FF5A14", opacity="0.55", filter="url(#bloom)")]
+    leak += crystal(drop(dp, 11.5, 27, 6), (dp[0] - 3, dp[1] - 4), EMBER, core=0.9, A=A)
     sparks = []
     for _ in range(30):
         x, y = g2.uniform(CX - 270, CX + 230), g2.uniform(160, 470)
         rr = g2.uniform(0.8, 2.4)
         sparks += [circle((x, y), rr * 2.8, fill="#FF6A1E", opacity="0.3", filter="url(#haze)"), circle((x, y), rr, fill="#FFD08A", opacity=f"{g2.uniform(0.5, 1):.2f}")]
-    body = [group(wire, filter="url(#lift)"), holes, face, group(chips, filter="url(#lift)"), group(tear)]
+    body = [group(wire, filter="url(#lift)"), face, group(chips, filter="url(#lift)"), group(leak)]
     return back, body + sparks
 
 
-# --- Bronze: the first wins --------------------------------------------------------------------------
+# --- Bronze: the first wins (elongated, Greek) ------------------------------------------------------
 
 BRONZE = Metal("#EDC59A", "#A9713F", "#56341B")
 
 
+def mandorla(c, w, h, n=90):
+    """A pointed oval (two circle arcs meeting at the top and the bottom)."""
+    d = ((h / 2) ** 2 - w * w) / (2 * w)
+    R = w + d
+    a = math.degrees(math.atan2(h / 2, d))
+    right = [(c[0] - d + R * math.cos(math.radians(t)), c[1] + R * math.sin(math.radians(t))) for t in [-a + 2 * a * i / n for i in range(n + 1)]]
+    left = [(2 * c[0] - x, y) for x, y in reversed(right[1:-1])]
+    return right + left
+
+
 def bronze_tier(A):
     sd = -1
-    right = [(CX, 282), (CX + 100, 280), (CX + 168, 306), (CX + 192, 392), (CX + 188, 496), (CX + 160, 596),
-             (CX + 108, 676), (CX + 44, 716), (CX, 724)]
+    right = [(CX, 240), (CX + 82, 238), (CX + 134, 262), (CX + 156, 330), (CX + 158, 430), (CX + 150, 540),
+             (CX + 128, 640), (CX + 90, 716), (CX + 42, 758), (CX, 772)]
     out = face_outline(right)
-    g = mood_geo("laugh", top=280, chin=724, ew=54, up=44, lo=-10, mw=86, mlo=62, mcd=-22)
+    g = mood_geo("laugh", top=238, chin=772, k=0.83, ex=72, ey=420, ew=46, up=42, lo=-10, idy=6, ody=0,
+                 tip=510, my=586, mw=74, mup=-2, mlo=60, mcd=-22)
     f = features("laugh", sd, g)
-    seam = [(CX, 236), (CX, 776)]
+    seam = [(CX, 200), (CX, 800)]
     kept, other = split_face(out, seam)
     s = Sculpt(out, S=2.5)
     s.cut(half_plane(seam, 1))
-    base_form(s, CX, 280, 724, 192, depth=124, edge=22)
+    base_form(s, CX, 238, 772, 158, depth=120, edge=20)
     sculpt_half(s, "laugh", sd, g, f)
+    carve_details(s, g, f)
+    s.flutes(CX - 160, CX, 12.5, 3.2, cover=np.clip((s.Y - 652) / 26, 0, 1))
     s.paint(s.speckle(900, 0.2, 0.5, 9), "#B8957A", 0.16)
-    mat = Material("#2E1F14", "#C4A080", "#FCEEDD", spec=0.18, spec_p=46, sheen=0.1, sheen_p=7, wrap=0.28, ambient=0.1,
+    mat = Material("#2E1F14", "#C4A080", "#FCEEDD", spec=0.2, spec_p=46, sheen=0.1, sheen_p=7, wrap=0.28, ambient=0.1,
                    rim="#FFB070", rim_k=0.42, rim_p=2.4, bounce="#FF8A3A", bounce_k=0.1, ao_r=9, ao_k=0.09)
     face = s.image(mat, relief=1.15)
 
-    C0 = (CX, 502)
-    back = aura(A, C0, 470, "#B5733A", 0.32)
-    back += dust(C0, 300, 470, 80, "#F2C89A", 12)
-    back += ring(C0, 300, BRONZE, widths=(6, 13, 5))
-    back.append(path(poly(circle_pts(C0, 287.5)), fill="none", stroke="#1A0F08", stroke_width="11"))
-    back += meander_along(circle_pts(C0, 293, 360), BRONZE, height=11, unit=20)
-    for k in range(6):
-        a = math.radians(-90 + k * 60)
-        p = (C0[0] + 287.5 * math.cos(a), C0[1] + 287.5 * math.sin(a))
-        if k == 3:
-            continue
-        back += hex_stud(p, 11, BRONZE)
-    for k in range(6):
-        a = math.radians(-60 + k * 60 + 30)
-        for da in (-9, 9):
-            p = (C0[0] + 287.5 * math.cos(a + math.radians(da)), C0[1] + 287.5 * math.sin(a + math.radians(da)))
-            back += rivet(p, 2.8, BRONZE)
-    bot = (CX, C0[1] + 287.5)
+    C0 = (CX, 500)
+    back = aura(A, C0, 480, "#B5733A", 0.32)
+    back += dust(C0, 300, 480, 80, "#F2C89A", 12)
+    mo = mandorla(C0, 246, 708)
+    parts, inner = frame(mo, BRONZE, widths=(6, 13, 5), step=3)
+    back += parts
+    band = densify(mo, 3)
+    back.append(path(poly(shift_closed(band, 12.5)), fill="none", stroke="#1A0F08", stroke_width="11"))
+    back += meander_along(shift_closed(band, 7), BRONZE, height=11, unit=20)
+    for t in (0.17, 0.33, 0.67, 0.83):
+        p = resample(mo + [mo[0]], 400)[int(t * 399)]
+        q = shift_closed_point(mo, p, 12.5)
+        back += hex_stud(q, 10, BRONZE)
+    bot = (CX, C0[1] + 354 - 22)
     back += [circle(bot, 40, fill="#FF6A1E", opacity="0.5", filter="url(#bloom)")]
-    back += gild(A, hex_pts(bot, 24, 30), 6, BRONZE, closed=True)
-    back += crystal(hex_pts(bot, 19, 30), (bot[0] - 3, bot[1] - 4), EMBER, core=0.8, A=A)
-    # the missing half: a bronze lattice of hexes, an ember at its eye
+    back += gild(A, hex_pts(bot, 23, 30), 6, BRONZE, closed=True)
+    back += crystal(hex_pts(bot, 18, 30), (bot[0] - 3, bot[1] - 4), EMBER, core=0.8, A=A)
+    top = (CX, C0[1] - 354)
+    p, _ = spine_shape([(CX, top[1] + 30), (CX, top[1] - 46)], feather(26, "spear"), BRONZE, n=24, band=0.2)
+    back += p
+    # the missing half: bronze column flutes, the ember glowing between them
     eye_m = mir(f["eye"])
-    eye_c = centroid(eye_m)
-    mouth_m = mir(f["mouth"])
-    region = Polygon(other).buffer(-10)
-    avoid = Polygon(hex_pts(eye_c, 42, 30)).union(Polygon(mouth_m).buffer(7))
-    reg = [tuple(p) for p in region.exterior.coords[:-1]]
-    plate = [path(poly(reg), fill=f"url(#{A.band(BRONZE)})"), path(poly(reg), fill=BRONZE.lo, opacity="0.4")]
-    cells = []
-    R = 16.5
-    gx = rng(31)
-    for col in range(-2, 18):
-        for row in range(-2, 34):
-            c = (CX + 6 + col * 1.5 * R, 268 + row * math.sqrt(3) * R + (col % 2) * math.sqrt(3) / 2 * R)
-            hp = Polygon(hex_pts(c, R - 2.6)).intersection(region)
-            if hp.is_empty or hp.geom_type != "Polygon" or hp.area < 0.42 * (2.6 * (R - 2.6) ** 2) or hp.intersects(avoid):
-                continue
-            pts = densify([tuple(p) for p in hp.exterior.coords[:-1]], 2.5)
-            cells += bevel_band(offset(pts, -2.4), pts, BRONZE, facing="in")
-            d = math.dist(c, eye_c)
-            if d < 100 and gx.random() < 0.9 - d / 140:
-                gid = A.uid("hx")
-                A.defs.append(radial(gid, [(0, "#FFE9A8", 1), (0.5, "#F28A12", 0.95), (1, "#8F2108", 0.95)], cx=0.45, cy=0.4, r=0.7))
-                cells += [path(poly(pts), fill=f"url(#{gid})", opacity=f"{max(0.3, 1 - d / 125):.2f}"),
-                          path(poly(pts), fill="none", stroke="#FFF3CF", stroke_width="0.6", opacity="0.4")]
-            else:
-                cells += [path(poly(pts), fill="#0B0807"), path(poly(offset(pts, 1.2)), fill="none", stroke="#000000", stroke_width="1.6", opacity="0.4")]
-    patina = []
-    for _ in range(80):
-        x, y = gx.uniform(CX, CX + 200), gx.uniform(280, 720)
-        if region.contains(Point(x, y)):
-            patina.append(circle((x, y), gx.uniform(0.7, 2.0), fill="#5FB39C", opacity=f"{gx.uniform(0.22, 0.5):.2f}"))
-    lattice = plate + cells + patina
-    lattice += ember_hole(A, mouth_m, "#FF9A2E", 0.85)
-    lattice += gild(A, kept_run(mouth_m, other) or mouth_m, 5.5, BRONZE)
-    lattice += [circle(eye_c, 48, fill="#FF6A1E", opacity="0.5", filter="url(#bloom)")]
-    lattice += gild(A, hex_pts(eye_c, 35, 30), 6, BRONZE, closed=True)
-    lattice += crystal(hex_pts(eye_c, 30, 30), (eye_c[0] - 4, eye_c[1] - 5), EMBER, core=0.8, A=A)
-    lattice += brow_inlay(A, mir(f["brow"]), 9, BRONZE)
+    emc = centroid(eye_m)
+    glow_id = A.uid("bg")
+    A.defs.append(radial(glow_id, [(0, "#FFD27A", 1), (0.25, "#F28A12", 0.95), (0.6, "#8F2108", 0.85), (1, "#1A0703", 1)],
+                         cx=emc[0], cy=emc[1] + 40, r=330, units="userSpaceOnUse"))
+    rarc = half_arc(out, 1)
+    g5 = rng(51)
+    bars, tops = [], []
+    xs_ = [CX + 9 + i * 15.2 for i in range(10)]
+    for i, x0 in enumerate(xs_):
+        ytop = min(p[1] for p in rarc if abs(p[0] - x0) < 8) - g5.uniform(8, 64) * (1 - abs(i - 4.5) / 9)
+        ybot = max(p[1] for p in rarc if abs(p[0] - x0) < 8)
+        pts = []
+        for k in range(60):
+            y = ytop + (ybot - ytop) * k / 59
+            dxe = x0 - emc[0]
+            w = math.exp(-(dxe / 44) ** 2)
+            bend = 30 * w * math.exp(-((y - emc[1]) / 38) ** 4) * (1 if dxe >= 0 else -1)
+            pts.append((x0 + bend, y))
+        tops.append(pts[0])
+        prof = lambda t: 11.5 if t > 0.06 else 11.5 * (0.35 + t / 0.06 * 0.65)
+        p, (lft, rgt, sp) = spine_shape(pts, prof, BRONZE, n=60, band=0.1)
+        bars.append(p)
+    lattice = [path(poly(other), fill=f"url(#{glow_id})")]
+    lattice += [group([x for b in bars for x in b], clip_path=clip(A, Polygon(other).union(Polygon(
+        [(CX, 100), (CX + 220, 100), (CX + 220, 330), (CX, 330)])).exterior.coords[:-1]))]
+    eyehole = [(emc[0] + 26 * math.cos(math.radians(a)), emc[1] + 18 * math.sin(math.radians(a))) for a in range(0, 360, 10)]
+    lattice += [circle(emc, 44, fill="#FF6A1E", opacity="0.55", filter="url(#bloom)")]
+    lattice += gild(A, eyehole, 5, BRONZE, closed=True)
+    lattice += crystal(resample(eyehole + [eyehole[0]], 9)[:-1], (emc[0] - 4, emc[1] - 4), EMBER, core=0.8, A=A)
+    # a fillet across the brow binds porcelain and flutes; a strap binds the flutes below
+    fillet = [(CX - 150, 300), (CX - 60, 292), (CX, 290), (CX + 60, 292), (CX + 152, 300)]
+    fillet = spline(fillet, False, 8)
+    straps = []
+    straps += [group(gild(A, fillet, 15, BRONZE), clip_path=clip(A, Polygon(out).buffer(6).exterior.coords[:-1]))]
+    for p in resample(fillet, 9)[1:-1]:
+        straps += rivet(p, 2.6, BRONZE)
+    strap = spline([(CX + 4, 690), (CX + 60, 694), (CX + 120, 676)], False, 8)
+    straps += [group(gild(A, strap, 11, BRONZE), clip_path=clip(A, other))]
     holes = []
     holes += ember_hole(A, f["eye"], "#FFB03A", 0.9)
     holes += ember_hole(A, f["mouth"], "#FF9A2E", 0.85)
     holes = group(holes, clip_path=clip(A, kept))
     front = []
-    rim, _ = frame(out, BRONZE, widths=(5, 10, 4), step=3)
-    front += rim
-    front += gild(A, [(CX, 288), (CX, 718)], 9, BRONZE)
-    for yy in range(312, 712, 50):
-        front += rivet((CX, yy), 3.4, BRONZE)
+    larc = half_arc(out, -1)
+    front += arc_frame(larc, BRONZE, widths=(4, 8, 3), inward=1)
+    front += gild(A, [(CX, 244), (CX, 768)], 8, BRONZE)
     front += gild(A, f["eye"], 5, BRONZE, closed=True)
     front += gild(A, kept_run(f["mouth"], kept), 5.5, BRONZE)
-    front += brow_inlay(A, f["brow"], 9, BRONZE)
-    sparks = glints([(CX - 214, 318, 10, 0.85), (CX + 4, 290, 7, 0.7), (CX - 296, 430, 8, 0.6), (eye_c[0] - 18, eye_c[1] - 22, 9, 0.9),
+    front += brow_inlay(A, f["brow"], 8, BRONZE)
+    sparks = glints([(CX - 150, 300, 10, 0.85), (CX - 4, 166, 8, 0.8), (CX - 240, 440, 8, 0.6), (emc[0] - 16, emc[1] - 20, 9, 0.9),
                      (bot[0] - 8, bot[1] - 10, 8, 0.85)])
-    body = [group(lattice, filter="url(#lift)"), holes, face, group(front)]
+    body = [group(lattice, filter="url(#lift)"), holes, face, group(straps), group(front)]
     return back, body + sparks
 
 
-# --- Silver: the plateau, the Moon -------------------------------------------------------------------
+def shift_closed(pts, d):
+    """A closed outline moved inward by d (it keeps its points)."""
+    from metal import offset
+    return offset(pts, d)
+
+
+def shift_closed_point(pts, p, d):
+    from metal import offset
+    q = offset(pts, d)
+    return min(q, key=lambda r: math.dist(r, p))
+
+
+# --- Silver: the plateau (elongated marble, no mouth) -----------------------------------------------
 
 SILVER = Metal("#F6F8FA", "#AAB5C2", "#56606E")
 
 
 def silver_tier(A):
     sd = 1
-    right = [(CX, 284), (CX + 104, 290), (CX + 168, 338), (CX + 194, 428), (CX + 188, 528), (CX + 154, 618),
-             (CX + 96, 684), (CX, 712)]
+    right = [(CX, 246), (CX + 58, 262), (CX + 126, 298), (CX + 166, 372), (CX + 172, 462), (CX + 152, 562),
+             (CX + 112, 652), (CX + 58, 724), (CX, 772)]
     out = face_outline(right)
-    g = mood_geo("cry", open=False, top=284, chin=712, up=12, lo=24, idy=-8, ody=12, mw=52, my=628, dy=-4)
+    g = mood_geo("cry", mouth="none", top=246, chin=772, k=0.9, ex=76, ey=440, ew=48, up=20, lo=22, idy=-12, ody=14, tip=536)
     f = features("cry", sd, g)
-    seam = bez((CX, 236), (CX - 46, 400), (CX - 46, 600), (CX, 760), 48)
+    seam = bez((CX, 200), (CX - 44, 380), (CX - 44, 620), (CX, 810), 48)
     night, kept = split_face(out, seam)
     s = Sculpt(out, S=2.5)
     s.cut(half_plane(seam, -1))
-    base_form(s, CX, 284, 712, 194, depth=126, edge=22)
-    sculpt_half(s, "cry", sd, g, f, fold=0.7)
-    ec = f["eye_c"]
-    trail = bez((ec[0] + 30, ec[1] + 14), (ec[0] + 36, ec[1] + 50), (ec[0] + 28, ec[1] + 84), (ec[0] + 34, ec[1] + 116), 24)
-    s.groove_line(trail, 3.0, 3.0, soft=0.7)
-    mat = Material("#1B2333", "#C9D3DF", "#FFFFFF", spec=1.0, spec_p=320, sheen=0.08, sheen_p=10, wrap=0.24, ambient=0.1,
+    base_form(s, CX, 246, 772, 172, depth=124, edge=22)
+    sculpt_half(s, "cry", sd, g, f, fold=0.5)
+    # tears carved as flowing grooves, from the lower lid to the point of the chin
+    lo = list(reversed(f["lo"]))
+    flows = []
+    for j, t in enumerate((0.22, 0.5, 0.8)):
+        st = lo[int(t * (len(lo) - 1))]
+        st = (st[0], st[1] + 9)
+        flows.append(bez(st, (st[0] + 20 + j * 14, st[1] + 64 + j * 6), (CX + 64 + j * 30, 642 + j * 12), (CX + 8 + j * 10, 756 - j * 8), 44))
+    for c in flows:
+        s.ridge(c, r=lambda t: 4.2 * (1 - 0.45 * t), a=lambda t: -5.5 * (1 - 0.3 * t))
+        s.ridge(shift(c, -6.5), r=lambda t: 3.2 * (1 - 0.45 * t), a=2.2)
+    for j in range(2):
+        c = bez((CX + 30 + j * 12, 384 - j * 16), (CX + 80, 350 - j * 22), (CX + 130, 336 - j * 20), (CX + 160, 352 - j * 18), 30)
+        s.ridge(c, r=4.5, a=-4)
+    s.paint(s.veins(0.045, 31, angle=62, width=0.06), "#8E9AAB", 0.4)
+    s.paint(s.veins(0.11, 33, angle=-30, width=0.05), "#A8B3C2", 0.25)
+    mat = Material("#1B2333", "#C6CED9", "#FFFFFF", spec=0.9, spec_p=260, sheen=0.07, sheen_p=10, wrap=0.3, ambient=0.12,
                    rim="#B9D3FF", rim_k=0.38, rim_p=2.4, bounce="#5E7FB8", bounce_k=0.08, ao_r=9, ao_k=0.08,
-                   pool="#7FAEE0", pool_k=0.42, pool_lo=0.8, pool_hi=4.2)
+                   pool="#6FA6E0", pool_k=0.6, pool_lo=0.6, pool_hi=3.6)
     face = s.image(mat)
 
-    C0 = (CX, 500)
+    C0 = (CX, 506)
     back = aura(A, C0, 480, "#6E86B8", 0.3)
     back += dust(C0, 290, 480, 130, "#DCE8FF", 14)
     back += gild(A, circle_pts(C0, 318), 4.5, SILVER, closed=True)
@@ -891,27 +350,26 @@ def silver_tier(A):
     for k in range(8):
         a = math.radians(-90 + k * 45)
         p = (C0[0] + 342 * math.cos(a), C0[1] + 342 * math.sin(a))
-        ph = (0.5 + k / 8) % 1.0
         back += [circle(p, 13.5, fill="none", stroke=SILVER.mid, stroke_width="1.4")]
-        back += moon_phase(p, 10, ph, "#EEF4FF", "#1A2646")
+        back += moon_phase(p, 10, (0.5 + k / 8) % 1.0, "#EEF4FF", "#1A2646")
     orbit = [(C0[0] + 382 * math.cos(math.radians(a)), C0[1] + 112 * math.sin(math.radians(a))) for a in range(0, 361, 3)]
     back.append(group([path(poly(orbit), fill="none", stroke=SILVER.light, stroke_width="1.4", opacity="0.55")], transform=f"rotate(-22 {C0[0]} {C0[1]})"))
     back.append(group(moon_phase((C0[0] + 382 * math.cos(math.radians(200)), C0[1] + 112 * math.sin(math.radians(200))), 7, 0.5, "#FFFFFF", "#1A2646"),
                       transform=f"rotate(-22 {C0[0]} {C0[1]})"))
+    # the missing half: the dark side of the moon; its tears are streams of stars
     gid = A.uid("night")
     eye_m = mir(f["eye"])
     em = centroid(eye_m)
-    A.defs.append(radial(gid, [(0, "#22386C", 1), (0.5, "#13204A", 1), (1, "#0A1230", 1)], cx=em[0], cy=em[1] + 30, r=260, units="userSpaceOnUse"))
+    A.defs.append(radial(gid, [(0, "#22386C", 1), (0.5, "#13204A", 1), (1, "#0A1230", 1)], cx=em[0], cy=em[1] + 30, r=280, units="userSpaceOnUse"))
     tgid = A.uid("term")
     A.defs.append(linear(tgid, [(0, "#4A6BB0", 0), (0.8, "#4A6BB0", 0.0), (1, "#7FA0E0", 0.5)], x1=CX - 200, y1=0, x2=CX - 30, y2=0, units="userSpaceOnUse"))
     sky = [path(poly(night), fill=f"url(#{gid})"), path(poly(night), fill=f"url(#{tgid})")]
     NP = Polygon(night).buffer(-8)
     g3 = rng(41)
     for _ in range(150):
-        x, y = g3.uniform(CX - 200, CX), g3.uniform(280, 716)
+        x, y = g3.uniform(CX - 200, CX), g3.uniform(240, 780)
         if NP.contains(Point(x, y)):
-            rr = g3.uniform(0.4, 1.5)
-            sky.append(circle((x, y), rr, fill="#EAF1FF", opacity=f"{g3.uniform(0.3, 0.95):.2f}"))
+            sky.append(circle((x, y), g3.uniform(0.4, 1.5), fill="#EAF1FF", opacity=f"{g3.uniform(0.3, 0.95):.2f}"))
 
     def constellation(pts, closed=False, r=1.9):
         o = [path(poly(pts, close=closed), fill="none", stroke="#CFE0FF", stroke_width="0.9", opacity="0.55")]
@@ -920,22 +378,19 @@ def silver_tier(A):
         return o
     sky += constellation(resample(eye_m + [eye_m[0]], 9)[:-1], closed=True)
     sky += constellation(resample(mir(f["brow"]), 5), r=2.1)
-    sky += constellation(resample(mir([p for p in f["mid"] if p[0] >= CX - 30]), 4))
-    sky += constellation([(CX - 160, 500), (CX - 140, 560), (CX - 104, 604)], r=1.6)
+    for c in flows:
+        stream = mir(c)
+        for i, p in enumerate(resample(stream, 16)):
+            sky += [circle(p, 1.2 + (i % 3) * 0.5, fill="#FFFFFF", opacity=f"{0.45 + 0.5 * (i % 2):.2f}")]
     sky += [circle(em, 34, fill="#BFD6FF", opacity="0.45", filter="url(#bloom)")]
     mg = A.uid("moon")
     A.defs.append(radial(mg, [(0, "#FFFFFF", 1), (0.6, "#DDE8FF", 1), (1, "#9FB6E2", 1)], cx=0.4, cy=0.38, r=0.7))
     sky += [circle(em, 15, fill=f"url(#{mg})"), circle((em[0] + 4, em[1] - 3), 3.2, fill="#AFC2E6", opacity="0.6"),
             circle((em[0] - 5, em[1] + 5), 2.2, fill="#AFC2E6", opacity="0.55"), circle((em[0] + 6, em[1] + 6), 1.6, fill="#AFC2E6", opacity="0.5")]
-    fall = bez((em[0] - 8, em[1] + 22), (em[0] - 14, em[1] + 60), (em[0] - 10, em[1] + 100), (em[0] - 18, em[1] + 140), 24)
-    fg = A.uid("fall")
-    A.defs.append(linear(fg, [(0, "#FFFFFF", 0), (1, "#FFFFFF", 0.95)], x1=fall[0][0], y1=fall[0][1], x2=fall[-1][0], y2=fall[-1][1], units="userSpaceOnUse"))
-    sky += [path(poly(fall, close=False), fill="none", stroke=f"url(#{fg})", stroke_width="2.2", stroke_linecap="round"),
-            circle(fall[-1], 7, fill="#BFD6FF", opacity="0.6", filter="url(#haze)"), sparkle(fall[-1], 7, "#FFFFFF", 1.0)]
     sky = [group(sky, clip_path=clip(A, night))]
     larc = half_arc(out, -1)
     sky += gild(A, larc, 3.2, SILVER)
-    for p in resample(larc, 22)[1:-1]:
+    for p in resample(larc, 24)[1:-1]:
         sky += [circle(p, 1.7, fill="#FFFFFF", opacity="0.85")]
     holes = group(ember_hole(A, f["eye"], "#FFB03A", 0.8), clip_path=clip(A, kept))
     front = []
@@ -944,78 +399,94 @@ def silver_tier(A):
     front += [group([path(poly(seam, close=False), fill="none", stroke="#BFD6FF", stroke_width="5", opacity="0.5")], filter="url(#haze)", clip_path=clip(A, out))]
     front += [group(gild(A, seam, 2.2, SILVER), clip_path=clip(A, out))]
     front += gild(A, f["eye"], 4.2, SILVER, closed=True)
-    front += brow_inlay(A, f["brow"], 5.5, SILVER)
-    front += inlay(trail, 6, SILVER, prof=lambda t: 1.5 + 4 * t)
-    tp = (trail[-1][0] + 1, trail[-1][1] + 18)
-    front += [circle(tp, 18, fill="#BFD6FF", opacity="0.55", filter="url(#bloom)")]
-    front += crystal(drop(tp, 9.5, 22, 6), (tp[0] - 2, tp[1] - 3), ["#1A2646", "#2E4478", "#4F6FB0", "#7E9CD6", "#A9C1EC", "#CFE0FF", "#EDF4FF", "#FFFFFF"], core=0.9, A=A,
-                     line="#FFFFFF")
-    sparks = glints([(CX + 150, 318, 11, 0.9), (CX - 330, 300, 7, 0.7), (CX + 338, 560, 6, 0.6), (CX - 120, 360, 6, 0.8)])
+    front += gild(A, f["brow"][2:-1], 2.6, SILVER)
+    stone = (CX - 6, 318)
+    mst = [(stone[0], stone[1] - 26), (stone[0] + 11, stone[1]), (stone[0], stone[1] + 26), (stone[0] - 11, stone[1])]
+    front += [circle(stone, 26, fill="#BFD6FF", opacity="0.6", filter="url(#bloom)")]
+    front += gild(A, [(stone[0], stone[1] - 31), (stone[0] + 15, stone[1]), (stone[0], stone[1] + 31), (stone[0] - 15, stone[1])], 3.6, SILVER, closed=True)
+    front += crystal(mst, (stone[0] - 2, stone[1] - 5), ["#1A2646", "#2E4478", "#4F6FB0", "#7E9CD6", "#A9C1EC", "#CFE0FF", "#EDF4FF", "#FFFFFF"], core=0.9, A=A, line="#FFFFFF")
+    sparks = glints([(CX + 150, 318, 11, 0.9), (CX - 330, 300, 7, 0.7), (CX + 338, 560, 6, 0.6), (stone[0] - 8, stone[1] - 18, 9, 0.95)])
     body = [group(sky, filter="url(#lift)"), holes, face, group(front)]
     return back, body + sparks
 
 
-# --- Gold: the breakthrough, the sunrise -------------------------------------------------------------
-
-def laurel(A, c, r, a_start, a_end, m, pairs=13, size=1.0, skip=0.1):
-    """A laurel branch along an arc: a gilt stem, close leaf pairs Ember-cut, gold berries."""
-    stem = circle_pts(c, r, 120, a_start, a_end)
-    out = gild(A, stem, 5 * size, m)
-    pal = ramp_of(m)
-    berries = []
-    for k in range(pairs):
-        f_ = skip + (1 - skip) * k / pairs
-        i = int(f_ * (len(stem) - 2))
-        p, q = stem[i], stem[i + 1]
-        h = math.degrees(math.atan2(q[1] - p[1], q[0] - p[0]))
-        L = (56 - k * 1.5) * size
-        W = (23 - k * 0.55) * size
-        out += leaf_cut(p, h - 27, L, W, pal, bend=0.1)
-        out += leaf_cut(p, h + 27, L * 0.94, W * 0.96, pal, bend=-0.1)
-        if k % 3 == 1:
-            for sgn in (1, -1):
-                bp = (p[0] + math.cos(math.radians(h + sgn * 90)) * 13 * size, p[1] + math.sin(math.radians(h + sgn * 90)) * 13 * size)
-                berries += [circle((bp[0] + 0.7, bp[1] + 1.1), 4.4 * size, fill=m.ink, opacity="0.8"),
-                            circle(bp, 3.9 * size, fill=m.mid), circle((bp[0] - 1, bp[1] - 1.1), 2 * size, fill=m.hi),
-                            circle((bp[0] - 1.4, bp[1] - 1.6), 0.9 * size, fill=m.spark)]
-    tip = stem[-1]
-    h = math.degrees(math.atan2(stem[-1][1] - stem[-2][1], stem[-1][0] - stem[-2][0]))
-    out += leaf_cut(tip, h, 50 * size, 19 * size, pal)
-    return out + berries
-
+# --- Gold: the breakthrough (a round sun face) -------------------------------------------------------
 
 def gold_tier(A):
     m = GOLDM
     sd = -1
-    right = [(CX, 304), (CX + 62, 274), (CX + 138, 278), (CX + 182, 318), (CX + 196, 404), (CX + 188, 496),
-             (CX + 160, 590), (CX + 110, 664), (CX + 50, 708), (CX, 718)]
+    right = [(CX, 304), (CX + 92, 308), (CX + 158, 352), (CX + 186, 432), (CX + 182, 522), (CX + 152, 610),
+             (CX + 98, 674), (CX, 700)]
     out = face_outline(right)
-    g = mood_geo("laugh", top=274, chin=718)
+    g = mood_geo("laugh", top=304, chin=700, k=0.97, ex=84, ey=454, ew=54, up=48, lo=-12, idy=8, ody=2, tip=534,
+                 my=592, mw=90, mup=-4, mlo=68, mcd=-26)
     f = features("laugh", sd, g)
-    seam = [(CX, 236), (CX, 776)]
+    seam = [(CX, 260), (CX, 740)]
     kept, other = split_face(out, seam)
     s = Sculpt(out, S=2.5)
     s.cut(half_plane(seam, 1))
-    base_form(s, CX, 274, 718, 196, depth=130, edge=24)
+    base_form(s, CX, 304, 700, 186, depth=132, edge=24)
     sculpt_half(s, "laugh", sd, g, f)
-    big = s.crackle(34, 0.7, 11)
-    small = s.crackle(13, 0.45, 12)
-    s.mult = 1 - 0.16 * big
-    s.paint(small, "#D2A24A", 0.22)
+    # baroque scrolls carved in relief, gilt in their hollows
+    for c_, r0, r1, turns, a0, sdd in (((CX - 70, 350), 26, 4, 1.15, 200, 1), ((CX - 150, 388), 22, 3, 1.1, 300, -1),
+                                       ((CX - 158, 590), 20, 3, 1.15, 90, 1)):
+        sp = spiral(c_, r0, r1, turns, a0, sdd, 70)
+        s.ridge(sp, r=4.2, a=5)
+        s.ridge(push(sp, c_, -5), r=2.6, a=-3)
+    s.mult = 1 - 0.14 * s.crackle(34, 0.7, 11)
+    s.paint(s.crackle(13, 0.45, 12), "#D2A24A", 0.2)
     mat = Material("#4E3E2C", "#D9C7AA", "#FFFBF0", spec=0.95, spec_p=260, sheen=0.07, sheen_p=9, wrap=0.22,
                    ambient=0.1, rim="#FFCF7A", rim_k=0.5, rim_p=2.2, bounce="#FF9F3A", bounce_k=0.12,
-                   ao_r=10, ao_k=0.08, pool="#B08850", pool_k=0.35, pool_lo=0.8, pool_hi=5)
-    face = s.image(mat, relief=1.25)
+                   ao_r=8, ao_k=0.09, pool="#C8962E", pool_k=0.6, pool_lo=0.6, pool_hi=3.6)
+    face = s.image(mat, relief=1.2)
 
-    C0 = (CX, 500)
-    back = aura(A, C0, 480, "#E8A33A", 0.34)
-    back += dust(C0, 330, 480, 100, "#FFE3A1", 5)
-    back += ring(C0, 318, m, widths=(7, 15, 6), beads_n=84)
-    wreath = []
-    wreath += laurel(A, C0, 336, 98, -36, m)
-    wreath += laurel(A, C0, 336, 82, 216, m)
-    knot = gild(A, [(CX - 26, 838), (CX + 26, 838)], 11, m)
-    knot += setting(A, (CX, 838), 12, m, "#FFE9A8", "#E2541A", prongs=4)
+    C0 = (CX, 502)
+    back = aura(A, C0, 490, "#E8A33A", 0.36)
+    back += dust(C0, 330, 490, 110, "#FFE3A1", 5)
+    # a halo of flame tongues rising from the face, and carved eyes watching from the ring
+    flames = []
+    fo = Polygon(out)
+    for k in range(20):
+        a = -90 + k * 18
+        if 52 <= (a % 360) <= 128:
+            continue
+        long_ = k % 2 == 0
+        ca = math.radians(a)
+        r0 = 120
+        while fo.contains(Point(C0[0] + r0 * math.cos(ca), C0[1] + r0 * math.sin(ca))):
+            r0 += 4
+        r0 -= 26
+        r1 = 302 if long_ else 262
+        pts = []
+        for i in range(34):
+            t = i / 33
+            rr = r0 + (r1 - r0) * t
+            aa = math.radians(a + (6.5 if long_ else 4.5) * math.sin(t * math.pi * 2.0 + k) * t)
+            pts.append((C0[0] + rr * math.cos(aa), C0[1] + rr * math.sin(aa)))
+        w0 = 38 if long_ else 26
+        p, _ = spine_shape(pts, lambda t, w0=w0: w0 * (1 - t) ** 1.25 * (0.75 + 0.25 * math.cos(t * 9)) + 0.8, m, n=34, band=0.25)
+        flames += p
+        if long_:
+            for sdd in (-1, 1):
+                aa = math.radians(a + sdd * 9)
+                q0 = (C0[0] + (r0 + 40) * math.cos(aa), C0[1] + (r0 + 40) * math.sin(aa))
+                q1 = (C0[0] + (r0 + 86) * math.cos(aa), C0[1] + (r0 + 86) * math.sin(aa))
+                pp, _ = spine_shape([q0, q1], feather(4.5, "spike"), m, n=8)
+                flames += pp
+    back += [group(flames, filter="url(#lift)")]
+    back += ring(C0, 322, m, widths=(5, 20, 5))
+    for k in range(12):
+        a = math.radians(-90 + 15 + k * 30)
+        p = (C0[0] + 309.5 * math.cos(a), C0[1] + 309.5 * math.sin(a))
+        rot = a + math.pi / 2
+        lid = []
+        for i in range(28):
+            t = i * 2 * math.pi / 28
+            u, v = 12.5 * math.cos(t), 5.6 * math.sin(t) * abs(math.sin(t)) ** 0.2
+            lid.append((p[0] + u * math.cos(rot) - v * math.sin(rot), p[1] + u * math.sin(rot) + v * math.cos(rot)))
+        back += [path(poly(lid), fill="#2A1606"), path(poly(lid), fill="none", stroke=m.hi, stroke_width="1.4"),
+                 circle(p, 3.6, fill="#FFB627"), circle(p, 1.6, fill="#2A1606"), circle((p[0] - 1.2, p[1] - 1.3), 0.9, fill="#FFF4D0")]
+    # the missing half: a sunrise; the sun is the other eye
     eye_m = mir(f["eye"])
     sun = centroid(eye_m)
     sg = A.uid("dawn")
@@ -1051,25 +522,25 @@ def gold_tier(A):
     front = []
     rim, _ = frame(out, m, widths=(5, 10, 4), step=3)
     front += rim
-    front += gild(A, [(CX, 300), (CX, 714)], 8, m)
-    front += beads([(CX, 316), (CX, 700)], 18, m, 2.6)
+    front += gild(A, [(CX, 306), (CX, 698)], 8, m)
+    front += beads([(CX, 320), (CX, 684)], 16, m, 2.6)
     front += gild(A, f["eye"], 5.2, m, closed=True)
     front += gild(A, kept_run(f["mouth"], kept), 6, m)
     front += brow_inlay(A, f["brow"], 10, m)
     front += laugh_rays(f["outer"], -1, m)
-    crest = [circle((CX, 262), 60, fill="#FF8A1F", opacity="0.5", filter="url(#bloom)")]
-    cup = bez((CX - 30, 286), (CX - 20, 310), (CX + 20, 310), (CX + 30, 286), 24)
+    crest = [circle((CX, 190), 60, fill="#FF8A1F", opacity="0.5", filter="url(#bloom)")]
+    cup = bez((CX - 30, 214), (CX - 20, 238), (CX + 20, 238), (CX + 30, 214), 24)
     crest += gild(A, cup, 6, m)
     for sdd in (1, -1):
-        crest += leaf_cut((CX + sdd * 26, 292), -90 + sdd * 62, 40, 15, ramp_of(m))
-    crest.append(ember_mark(A, (CX, 250), 96))
-    sparks = glints([(CX - 228, 300, 13, 0.9), (CX - 150, 286, 7, 0.8), (CX + 8, 196, 10, 0.95), (CX - 300, 470, 8, 0.7),
+        crest += leaf_cut((CX + sdd * 26, 220), -90 + sdd * 62, 40, 15, ramp_of(m))
+    crest.append(ember_mark(A, (CX, 178), 96))
+    sparks = glints([(CX - 228, 300, 13, 0.9), (CX - 150, 300, 7, 0.8), (CX + 8, 124, 10, 0.95), (CX - 300, 470, 8, 0.7),
                      (CX + 286, 360, 7, 0.6), (sun[0] - 20, sun[1] - 24, 10, 0.9)])
-    body = [group(rays, filter="url(#lift)"), holes, face, group(front), group(crest), group(knot)]
-    return back + [group(wreath, filter="url(#lift)")], body + sparks
+    body = [group(rays, filter="url(#lift)"), holes, face, group(front)]
+    return back + [group(crest)], body + sparks
 
 
-# --- Platinum: what mastery costs ----------------------------------------------------------------------
+# --- Platinum: what mastery costs (angular, celadon, black shards) -----------------------------------
 
 PLAT = Metal("#E6FBF6", "#8CCFC3", "#2C6862")
 CELADON = ["#0B2E29", "#12473F", "#1E7F70", "#2FA894", "#62CDB9", "#9DEBDB", "#D2FFF6", "#FFFFFF"]
@@ -1095,12 +566,29 @@ def fin(A, root, a_out, L, w, m, side, curl=0.6, enamel="#1E7F70", jewel=False):
     return p
 
 
+def ink_curl(pts, w, curl=10.0, side=1):
+    """A calligraphic stroke ending in a small spiral (the brush lines on the mask)."""
+    end = pts[-1]
+    h = math.atan2(pts[-1][1] - pts[-2][1], pts[-1][0] - pts[-2][0])
+    c = (end[0] + math.cos(h + side * math.pi / 2) * curl, end[1] + math.sin(h + side * math.pi / 2) * curl)
+    sp = []
+    for i in range(30):
+        t = i / 29
+        a = h - side * math.pi / 2 + side * t * 1.7 * math.pi
+        r = curl * (1 - 0.75 * t)
+        sp.append((c[0] + r * math.cos(a), c[1] + r * math.sin(a)))
+    full = pts + sp[1:]
+    p, _ = spine_shape(full, lambda t: w * math.sin(math.pi * min(1.0, 0.05 + 0.95 * t)) ** 0.5 * (1 - 0.6 * t) + 0.4,
+                       Metal("#3A5A55", "#1E3632", "#0C1715"), n=60, outline=False, ridge=False)
+    return p
+
+
 def platinum_tier(A):
     sd = 1
-    right = [(CX, 262), (CX + 96, 268), (CX + 150, 318), (CX + 172, 418), (CX + 166, 528), (CX + 140, 628),
-             (CX + 92, 702), (CX + 38, 736), (CX, 742)]
-    out = face_outline(right)
-    g = mood_geo("cry", top=262, chin=742, dy=4, ew=52, mw=70, mup=38, mlo=-8, mcd=22, my=652)
+    right = [(CX, 296), (CX + 56, 270), (CX + 128, 240), (CX + 164, 300), (CX + 178, 400), (CX + 170, 500),
+             (CX + 150, 600), (CX + 112, 680), (CX + 56, 728), (CX, 742)]
+    out = block_outline(right, 3)
+    g = mood_geo("cry", top=262, chin=742, k=0.94, dy=4, ew=52, mw=70, mup=38, mlo=-8, mcd=22, my=652)
     f = features("cry", sd, g)
     r = rng(5)
     seam, y = [(CX + 4, 224)], 262.0
@@ -1112,7 +600,7 @@ def platinum_tier(A):
     shards_poly, kept = split_face(out, seam)
     s = Sculpt(out, S=2.5)
     s.cut(half_plane(seam, -1))
-    base_form(s, CX, 262, 742, 172, depth=126, edge=22)
+    base_form(s, CX, 262, 742, 178, depth=126, edge=22)
     sculpt_half(s, "cry", sd, g, f)
     veins = []
     KP = Polygon(kept).buffer(-14)
@@ -1134,13 +622,16 @@ def platinum_tier(A):
     face = s.image(mat)
     s2 = Sculpt(out, S=2.0)
     s2.cut(half_plane(seam, 1))
-    base_form(s2, CX, 262, 742, 172, depth=126, edge=22)
+    base_form(s2, CX, 262, 742, 178, depth=126, edge=22)
     f2 = features("cry", -1, g)
     s2.blob((CX - 84, f2["eye_c"][1] + 4), 70, 50, -14)
     s2.ridge(f2["brow"], r=14, a=lambda t: 10 * math.sin(math.pi * t) ** 0.6 + 3)
     s2.blob((CX - 100, g["ey"] + 110), 56, 50, 14)
     nose(s2, g["ey"] - 40, g["tip"])
-    A.defs.append(s2.image(mat, id="plshell"))
+    s2.z += s2.noise(10, 81) * 1.2
+    obsidian = Material("#010102", "#0B0D10", "#262B33", spec=1.6, spec_p=500, sheen=0.2, sheen_p=22, wrap=0.08, ambient=0.05,
+                        rim="#7FE8D8", rim_k=0.55, rim_p=2.2, bounce="#2FA894", bounce_k=0.08, ao_r=8, ao_k=0.05)
+    A.defs.append(s2.image(obsidian, id="plshell"))
 
     C0 = (CX, 500)
     back = aura(A, C0, 500, "#2FA894", 0.3)
@@ -1151,23 +642,21 @@ def platinum_tier(A):
             ang = a_out if sdd > 0 else 180 - a_out
             root = (C0[0] + 286 * math.cos(math.radians(ang)), C0[1] + 286 * math.sin(math.radians(ang)))
             fins.append(fin(A, root, ang, L, w, PLAT, sdd, curl=0.42 - k * 0.06, jewel=(k == 0)))
-    fins = [x for fl in reversed(fins) for x in fl]
-    back += [group(fins, filter="url(#lift)")]
+    back += [group([x for fl in reversed(fins) for x in fl], filter="url(#lift)")]
     back += ring(C0, 304, PLAT, widths=(6, 12, 5), beads_n=72)
     crest = []
-    p, _ = spine_shape([(CX, 290), (CX, 136)], feather(40, "spear"), PLAT, n=30, band=0.2)
-    crest += [circle((CX, 226), 48, fill="#5FE0C8", opacity="0.4", filter="url(#bloom)")] + p
-    crest += gild(A, [(CX + 15 * math.cos(math.radians(a)), 262 + 5 * math.sin(math.radians(a))) for a in range(0, 361, 10)], 3.4, GOLDM, closed=True)
-    crest += setting(A, (CX, 226), 11, GOLDM, "#D2FFF6", "#3DA595", prongs=4)
-    # the missing half: broken away, drifting, held by gold
-    from shapely import voronoi_polygons, MultiPoint
+    p, _ = spine_shape([(CX, 252), (CX, 120)], feather(40, "spear"), PLAT, n=30, band=0.2)
+    crest += [circle((CX, 200), 48, fill="#5FE0C8", opacity="0.4", filter="url(#bloom)")] + p
+    crest += gild(A, [(CX + 15 * math.cos(math.radians(a)), 236 + 5 * math.sin(math.radians(a))) for a in range(0, 361, 10)], 3.4, GOLDM, closed=True)
+    crest += setting(A, (CX, 200), 11, GOLDM, "#D2FFF6", "#3DA595", prongs=4)
+    # the missing half: black stone breaking away into shards and dust, held by gold
     SP = Polygon(shards_poly)
     g4 = rng(9)
     seeds = []
     minx, miny, maxx, maxy = SP.bounds
-    while len(seeds) < 10:
+    while len(seeds) < 13:
         q = (g4.uniform(minx, maxx), g4.uniform(miny, maxy))
-        if SP.contains(Point(q)) and all(math.dist(q, s_) > 48 for s_ in seeds):
+        if SP.contains(Point(q)) and all(math.dist(q, s_) > 38 + 0.25 * abs(q[0] - CX) for s_ in seeds):
             seeds.append(q)
     cells = voronoi_polygons(MultiPoint(seeds), extend_to=SP.buffer(300))
     em = centroid(mir(f["eye"]))
@@ -1179,24 +668,32 @@ def platinum_tier(A):
         if pc.is_empty or pc.geom_type != "Polygon" or pc.area < 80:
             continue
         pts = densify([tuple(p) for p in pc.buffer(-1.6, join_style="mitre").exterior.coords[:-1]], 9)
-        pts = [(x + g4.uniform(-1.6, 1.6), y + g4.uniform(-1.6, 1.6)) for x, y in pts]
+        pts = [(x + g4.uniform(-1.8, 1.8), y + g4.uniform(-1.8, 1.8)) for x, y in pts]
         c = (pc.centroid.x, pc.centroid.y)
         vx, vy = c[0] - origin[0], c[1] - origin[1]
         Lv = math.hypot(vx, vy) or 1
         dist_seam = abs(c[0] - x_at(seam, c[1]))
-        k = 4 + dist_seam * 0.16
+        k = 4 + dist_seam * 0.2
         dx, dy = vx / Lv * k, vy / Lv * k - 3
-        rot = g4.uniform(-5, 5) * dist_seam / 120
+        rot = g4.uniform(-6, 6) * dist_seam / 110
         tr = f"translate({dx:.1f},{dy:.1f}) rotate({rot:.1f} {c[0]:.1f} {c[1]:.1f})"
-        shards.append(group([group(['<use href="#plshell"/>'], clip_path=clip(A, pts))] + gild(A, pts + [pts[0]], 2.3, GOLDM), transform=tr))
+        shards.append(group([group(['<use href="#plshell"/>'], clip_path=clip(A, pts))] + gild(A, pts + [pts[0]], 2.1, GOLDM), transform=tr))
         if pc.contains(Point(em)):
             gem_shift = (dx, dy)
-    for _ in range(26):
-        q = (g4.uniform(minx - 30, maxx), g4.uniform(miny, maxy))
-        if SP.buffer(18).contains(Point(q)):
-            flecks += [circle(q, g4.uniform(0.8, 2.0), fill=GOLDM.hi, opacity=f"{g4.uniform(0.5, 1):.2f}")]
+    # dust and flakes where the far edge has crumbled away
+    larc = half_arc(out, -1)
+    for _ in range(150):
+        p = larc[g4.randrange(len(larc))]
+        d = g4.uniform(4, 70) ** 1.1
+        q = (p[0] - d * g4.uniform(0.6, 1.1), p[1] - d * g4.uniform(-0.35, 0.5))
+        rr = max(0.5, g4.uniform(0.6, 3.6) * (1 - d / 120))
+        if g4.random() < 0.18:
+            flecks.append(circle(q, rr * 0.8, fill=GOLDM.hi, opacity=f"{g4.uniform(0.5, 1):.2f}"))
+        else:
+            tri = [(q[0] + rr * math.cos(math.radians(a + g4.uniform(-30, 30))), q[1] + rr * math.sin(math.radians(a + g4.uniform(-30, 30)))) for a in (0, 120, 240)]
+            flecks.append(path(poly(tri), fill="#2A3138" if g4.random() < 0.6 else "#5D6A74", opacity=f"{g4.uniform(0.5, 1):.2f}"))
     eg = (em[0] + gem_shift[0], em[1] + gem_shift[1])
-    eye_gem = [circle(eg, 42, fill="#4FE0C8", opacity="0.5", filter="url(#bloom)")] + setting(A, eg, 14, GOLDM, "#D2FFF6", "#3DA595", prongs=6, rot=30)
+    eye_gem = [circle(eg, 42, fill="#4FE0C8", opacity="0.55", filter="url(#bloom)")] + setting(A, eg, 14, GOLDM, "#D2FFF6", "#3DA595", prongs=6, rot=30)
     holes = []
     holes += ember_hole(A, f["eye"], "#FFB03A", 0.85)
     holes += ember_hole(A, f["mouth"], "#FF9A2E", 0.85)
@@ -1214,12 +711,657 @@ def platinum_tier(A):
     tp = (trail[-1][0] + 1, trail[-1][1] + 20)
     front += [circle(tp, 20, fill="#4FE0C8", opacity="0.55", filter="url(#bloom)")]
     front += crystal(drop(tp, 10, 24, 6), (tp[0] - 2, tp[1] - 3), CELADON, core=0.9, A=A, line="#FFFFFF")
-    sparks = glints([(CX + 140, 300, 11, 0.9), (CX, 132, 12, 0.95), (CX - 360, 300, 8, 0.7), (CX + 372, 330, 8, 0.7), (eg[0] - 26, eg[1] - 30, 9, 0.9)])
-    body = [group(shards + flecks, filter="url(#lift)"), group(eye_gem), holes, face, group(front), group(crest)]
+    # brush lines in the Jhin manner: a curl from the notch over the brow, a curl at the mouth's corner
+    brush = bez((CX + 10, 300), (CX + 40, 318), (CX + 70, 334), (CX + 104, 336), 20)
+    front += ink_curl(brush, 6, curl=12, side=1)
+    mc = kept_run(f["mouth"], kept)
+    corner = max(mc, key=lambda p: p[0])
+    brush2 = bez((corner[0] + 6, corner[1] - 4), (corner[0] + 18, corner[1] + 4), (corner[0] + 24, corner[1] + 18), (corner[0] + 22, corner[1] + 30), 16)
+    front += ink_curl(brush2, 4.6, curl=9, side=-1)
+    sparks = glints([(CX + 140, 300, 11, 0.9), (CX, 112, 12, 0.95), (CX - 360, 300, 8, 0.7), (CX + 372, 330, 8, 0.7), (eg[0] - 26, eg[1] - 30, 9, 0.9)])
+    body = [group(shards, filter="url(#lift)"), group(flecks), group(eye_gem), holes, face, group(front), group(crest)]
     return back, body + sparks
 
 
-TIERS = {"Iron": iron_tier, "Bronze": bronze_tier, "Silver": silver_tier, "Gold": gold_tier, "Platinum": platinum_tier}
+# --- Emerald: growth (a leaf of jade) -------------------------------------------------------------------
+
+LEAF = ["#04140C", "#0A2E1C", "#11502F", "#1F7A48", "#36A365", "#6CCB8E", "#B4EDC8", "#ECFFF3"]
+
+
+def vein_leaf(A, base, ang, L, w, pal, veins=True, bend=0.1):
+    """A big leaf cut like the Ember, with a gold midrib and fine gold veins."""
+    out = leaf_cut(base, ang, L, w, pal, bend=bend)
+    if veins:
+        a = math.radians(ang)
+        ux, uy = math.cos(a), math.sin(a)
+        nx, ny = -uy, ux
+        mid = [(base[0] + ux * L * t + nx * w * bend * t * t, base[1] + uy * L * t + ny * w * bend * t * t) for t in [i / 20 for i in range(21)]]
+        out += gild(A, mid[:-2], max(1.6, w * 0.05), GOLDM)
+        for t in (0.3, 0.48, 0.66):
+            p = mid[int(t * 20)]
+            for sgn in (1, -1):
+                q = (p[0] + ux * L * 0.12 + nx * sgn * w * 0.28, p[1] + uy * L * 0.12 + ny * sgn * w * 0.28)
+                out.append(path(poly([p, q], close=False), fill="none", stroke=GOLDM.mid, stroke_width="1.1", opacity="0.85"))
+    return out
+
+
+def emerald_tier(A):
+    sd = -1
+    right = [(CX, 222), (CX + 30, 248), (CX + 92, 300), (CX + 146, 376), (CX + 172, 464), (CX + 166, 556), (CX + 136, 640),
+             (CX + 88, 712), (CX + 38, 760), (CX, 790)]
+    out = pointed_outline(right)
+    g = mood_geo("laugh", top=222, chin=790, k=0.9, ex=78, ey=444, ew=50, up=46, lo=-12, idy=8, ody=0, tip=524,
+                 my=600, mw=80, mup=-4, mlo=64, mcd=-24)
+    f = features("laugh", sd, g)
+    seam = [(CX, 180), (CX, 830)]
+    kept, other = split_face(out, seam)
+    larc, rarc = half_arc(out, -1), half_arc(out, 1)
+    s = Sculpt(out, S=2.5)
+    s.cut(half_plane(seam, 1))
+    base_form(s, CX, 222, 790, 172, depth=126, edge=22)
+    sculpt_half(s, "laugh", sd, g, f)
+    carve_details(s, g, f)
+    for y0 in range(300, 770, 50):
+        v = bez((CX - 2, y0), (CX - 46, y0 - 16), (CX - 104, y0 - 42), (x_at(larc, y0 - 70) + 16, y0 - 72), 24)
+        s.ridge(v, r=3.0, a=-2.4)
+    s.paint(np.clip(s.noise(14, 61) * 0.5 + 0.5, 0, 1) ** 2.5, "#D6FFE6", 0.16)
+    s.paint(s.speckle(160, 0.4, 1.2, 62), "#0A3A22", 0.5)
+    mat = Material("#020A05", "#136A40", "#86DDA8", spec=0.9, spec_p=220, sheen=0.1, sheen_p=10, wrap=0.4, ambient=0.12,
+                   rim="#8CFFC0", rim_k=0.4, rim_p=2.4, bounce="#2FD08A", bounce_k=0.08, ao_r=9, ao_k=0.07,
+                   pool="#0B4A2E", pool_k=0.5, pool_lo=0.6, pool_hi=3.6, sss="#3FE09A", sss_k=0.24)
+    face = s.image(mat)
+
+    C0 = (CX, 506)
+    back = aura(A, C0, 500, "#1FA060", 0.32)
+    back += dust(C0, 300, 500, 120, "#B8FFD8", 33)
+    # a braided vine ring with small leaves
+    for ph in (0, math.pi):
+        strand = [(C0[0] + (304 + 6 * math.sin(14 * th + ph)) * math.cos(th), C0[1] + (304 + 6 * math.sin(14 * th + ph)) * math.sin(th))
+                  for th in [i * 2 * math.pi / 720 for i in range(721)]]
+        back += gild(A, strand, 4.2, GOLDM)
+    for k in range(28):
+        th = k * 2 * math.pi / 28 + 0.05
+        p = (C0[0] + 304 * math.cos(th), C0[1] + 304 * math.sin(th))
+        back += leaf_cut(p, math.degrees(th) + (60 if k % 2 else -60) + 90, 30, 12, LEAF)
+    wings = []
+    for sdd in (1, -1):
+        for k, (y0, ang, L, w) in enumerate(((420, -42, 300, 104), (470, -14, 262, 88), (520, 14, 206, 68), (600, 40, 150, 50))):
+            a_ = ang if sdd > 0 else 180 - ang
+            wings += vein_leaf(A, (CX + sdd * 104, y0), a_, L, w, LEAF, bend=0.12 * sdd)
+    back += [group(wings, filter="url(#lift)")]
+    # the missing half: leaves growing out of the midrib; a bud for an eye
+    em = centroid(mir(f["eye"]))
+    g6 = rng(66)
+    grow = []
+    LEAF2 = ["#03100A", "#082618", "#0E4228", "#18663E", "#2C8C58", "#5AB880", "#A6E2BE", "#E4FFF0"]
+    for k, y0 in enumerate(range(258, 790, 40)):
+        xo = x_at(rarc, max(232, y0 - 52))
+        L = max(30, (xo - CX) * g6.uniform(1.05, 1.25))
+        ang = -42 + k * 2.2 + g6.uniform(-6, 6)
+        grow += leaf_cut((CX + 3, y0), ang, L, max(14, L * g6.uniform(0.36, 0.46)), LEAF if k % 2 else LEAF2, bend=0.12)
+        if k % 3 == 1:
+            grow += leaf_cut((CX + L * 0.35, y0 - 10), ang - 24, L * 0.55, L * 0.22, LEAF2, bend=-0.1)
+    grow = [group(grow, clip_path=clip(A, Polygon(other).buffer(10).exterior.coords[:-1]))]
+    for (y, r0) in ((330, 13), (520, 15), (680, 11)):
+        xo = x_at(rarc, y)
+        sp = spiral((xo + r0 * 0.9, y - 4), r0, 2.5, 1.3, 200, 1, 50)
+        grow += gild(A, [(xo - 10, y + 6)] + sp, 2.2, GOLDM)
+    bud = [circle(em, 40, fill="#2FD08A", opacity="0.5", filter="url(#bloom)")]
+    for k in range(5):
+        a_ = -90 + k * 72
+        bud += leaf_cut((em[0] + 8 * math.cos(math.radians(a_)), em[1] + 8 * math.sin(math.radians(a_))), a_, 30, 15, ramp_of(GOLDM))
+    bud += gem(em, 14, "#A6F8CB", "#118657")
+    holes = []
+    holes += ember_hole(A, f["eye"], "#FFB03A", 0.9)
+    holes += ember_hole(A, f["mouth"], "#FF9A2E", 0.85)
+    holes = group(holes, clip_path=clip(A, kept))
+    front = []
+    front += arc_frame(larc, GOLDM, widths=(3.5, 7, 3), inward=1)
+    front += gild(A, [(CX, 226), (CX, 786)], 7, GOLDM)
+    front += beads([(CX, 250), (CX, 770)], 13, GOLDM, 2.8)
+    front += gild(A, f["eye"], 4.8, GOLDM, closed=True)
+    front += gild(A, kept_run(f["mouth"], kept), 5.5, GOLDM)
+    front += brow_inlay(A, f["brow"], 8, GOLDM)
+    front += laugh_rays(f["outer"], -1, GOLDM, 0.9)
+    tipgem = [circle((CX, 236), 20, fill="#2FD08A", opacity="0.5", filter="url(#haze)")] + gem((CX, 240), 8, "#A6F8CB", "#118657")
+    sparks = glints([(CX - 140, 330, 11, 0.9), (CX + 6, 216, 9, 0.9), (CX - 360, 330, 8, 0.7), (CX + 380, 380, 7, 0.6), (em[0] - 18, em[1] - 22, 9, 0.9)])
+    body = [group(grow, filter="url(#lift)"), group(bud), holes, face, group(front), group(tipgem)]
+    return back, body + sparks
+
+
+# --- Diamond: pressure (one eye) --------------------------------------------------------------------
+
+ICEM = Metal("#F3F8FF", "#A9BEDC", "#4A5F80")
+ICE = ["#081631", "#122A57", "#1F4486", "#3A66B4", "#6A95DC", "#A6C4F2", "#DDEBFF", "#FFFFFF"]
+FIRE = ["#FFD6F0", "#FFF2C2", "#C8FFF0", "#D8D2FF"]
+
+
+def kite(root, ang, L, w, mid=0.42):
+    a = math.radians(ang)
+    ux, uy, nx, ny = math.cos(a), math.sin(a), -math.sin(a), math.cos(a)
+    m = (root[0] + ux * L * mid, root[1] + uy * L * mid)
+    return [root, (m[0] + nx * w / 2, m[1] + ny * w / 2), (root[0] + ux * L, root[1] + uy * L), (m[0] - nx * w / 2, m[1] - ny * w / 2)]
+
+
+def diamond_tier(A):
+    sd = 1
+    right = [(CX, 222), (CX + 50, 250), (CX + 128, 302), (CX + 168, 384), (CX + 174, 474), (CX + 156, 574), (CX + 118, 664),
+             (CX + 62, 730), (CX, 776)]
+    out = pointed_outline(right)
+    g = mood_geo("cry", eye="sealed", mouth="closed", top=222, chin=776, k=0.92, ex=80, ey=470, ew=52, mw=46, my=660, tip=552)
+    f = features("cry", sd, g)
+    seam = [(CX, 180), (CX, 820)]
+    cpoly, kept = split_face(out, seam)
+    s = Sculpt(out, S=2.5)
+    s.cut(half_plane(seam, -1))
+    base_form(s, CX, 222, 776, 174, depth=126, edge=22)
+    sculpt_half(s, "cry", sd, g, f)
+    carve_details(s, g, f)
+    s.paint(s.speckle(300, 0.2, 0.6, 71), "#FFFFFF", 0.35)
+    mat = Material("#0E1A33", "#C2D2EA", "#FFFFFF", spec=1.1, spec_p=360, sheen=0.1, sheen_p=12, wrap=0.28, ambient=0.12,
+                   rim="#9CC2FF", rim_k=0.55, rim_p=2.3, bounce="#5B8DE6", bounce_k=0.12, ao_r=9, ao_k=0.08,
+                   pool="#4F7FD8", pool_k=0.55, pool_lo=0.5, pool_hi=3.2)
+    face = s.image(mat)
+
+    C0 = (CX, 500)
+    back = aura(A, C0, 500, "#3A66B4", 0.34)
+    back += dust(C0, 300, 500, 140, "#DDEBFF", 44)
+    shards = []
+    for sdd in (1, -1):
+        for k, (ang, L, w) in enumerate(((-70, 330, 58), (-46, 360, 64), (-22, 330, 58), (2, 280, 50), (26, 220, 40), (50, 160, 32))):
+            a_ = ang if sdd > 0 else 180 - ang
+            root = (CX + sdd * 90, 470 + k * 10)
+            shards += crystal(kite(root, a_, L, w), None, ICE, core=0.5, A=A, line="#E6F0FF", lift=0.12)
+    back += [group(shards, filter="url(#lift)")]
+    back += gild(A, circle_pts(C0, 290), 2.4, ICEM, closed=True)
+    # the missing half: cut crystal, its facets running out from the diamond eye
+    D = (CX, 344)
+    from scipy.spatial import Delaunay
+    CP = Polygon(cpoly)
+    pts = [D]
+    g7 = rng(7)
+    for ring_i, rr in enumerate((46, 96, 152, 214, 282, 360, 440)):
+        n = 6 + ring_i * 4
+        for k in range(n):
+            th = 2 * math.pi * (k + 0.5 * (ring_i % 2)) / n + g7.uniform(-0.08, 0.08)
+            pts.append((D[0] + rr * math.cos(th), D[1] + rr * math.sin(th) * 1.15))
+    pts += resample(cpoly + [cpoly[0]], 40)
+    tri = Delaunay(np.array(pts))
+    cut_ = []
+    for simp in tri.simplices:
+        T = Polygon([pts[i] for i in simp]).intersection(CP)
+        if T.is_empty or T.geom_type != "Polygon" or T.area < 3:
+            continue
+        c = (T.centroid.x, T.centroid.y)
+        ang = math.degrees(math.atan2(c[1] - D[1], c[0] - D[0]))
+        t = tone(ang + g7.uniform(-70, 70), 0.0, 1.0) * 0.9 + 0.05
+        col = mix_pal(ICE, t)
+        if g7.random() < 0.06 and T.area < 900:
+            col = mix_pal([col, FIRE[g7.randrange(len(FIRE))]], 0.55)
+        cut_.append(path(poly(list(T.exterior.coords)[:-1]), fill=col, stroke="#F3F8FF", stroke_width="0.8", stroke_opacity="0.55"))
+    cut_.append(path(poly(cpoly), fill="none", stroke="#0A1530", stroke_width="1.6"))
+    spires = []
+    larc = half_arc(out, -1)
+    for k, (y, ang, L, w) in enumerate(((262, -112, 150, 34), (300, -138, 120, 28), (352, -160, 86, 22))):
+        root = (x_at(larc, y) + 10, y)
+        spires += crystal(kite(root, ang, L, w, 0.35), None, ICE, core=0.6, A=A, line="#FFFFFF")
+    eye = [circle(D, 56, fill="#9CC2FF", opacity="0.55", filter="url(#bloom)")]
+    eye += gild(A, circle_pts(D, 30, 60), 5, ICEM, closed=True)
+    eye += gem(D, 24, "#F3F8FF", "#5B8DE6", facets=12)
+    for k in range(8):
+        a_ = math.radians(22.5 + k * 45)
+        q = (D[0] + 26 * math.cos(a_), D[1] + 26 * math.sin(a_))
+        eye += [circle((q[0] + 0.6, q[1] + 0.9), 3.2, fill=ICEM.ink), circle(q, 2.7, fill=ICEM.light), circle((q[0] - 0.7, q[1] - 0.8), 1.0, fill="#FFFFFF")]
+    eye += [circle(D, 6, fill="#FFB627", opacity="0.9", filter="url(#haze)"), circle(D, 2.4, fill="#FFF4D0")]
+    tears = []
+    o = f["lash"][-1]
+    for k, (dx, dy, r_) in enumerate(((2, 42, 12), (12, 112, 9), (4, 184, 7))):
+        c = (o[0] + dx, o[1] + dy)
+        tears += [circle(c, r_ * 2.4, fill="#9CC2FF", opacity="0.45", filter="url(#haze)")]
+        tears += crystal(drop(c, r_, r_ * 2.4, 6), (c[0] - 1.5, c[1] - 2), ICE, core=0.9, A=A, line="#FFFFFF")
+    front = []
+    rarc = half_arc(out, 1)
+    front += arc_frame(rarc, ICEM, widths=(3.5, 7, 3), inward=-1)
+    front += gild(A, [(CX, 226), (CX, 772)], 5, ICEM)
+    front += brow_inlay(A, f["brow"], 6, ICEM)
+    front += [group([path(poly(f["lash"], close=False), fill="none", stroke="#7FB0FF", stroke_width="6", opacity="0.85")], filter="url(#glow)"),
+              path(poly(f["lash"], close=False), fill="none", stroke="#FFFFFF", stroke_width="2")]
+    sparks = glints([(CX + 140, 300, 11, 0.9), (D[0] - 12, D[1] - 16, 12, 1.0), (CX - 380, 300, 8, 0.7), (CX + 390, 340, 8, 0.7),
+                     (CX - 150, 230, 9, 0.9), (CX - 90, 520, 7, 0.8)])
+    body = [group(cut_ + spires, filter="url(#lift)"), face, group(front), group(tears), group(eye)]
+    return back, body + sparks
+
+
+# --- Master: the first whole face (gothic) ----------------------------------------------------------
+
+GLASS = ["#170A2E", "#2A1260", "#45208E", "#6A36C0", "#9563E6", "#C6A4FF", "#F0E4FF"]
+AMETHYST = ("#F5EAFF", "#9C62E8")
+
+
+def lancet(c, r0, r1, th, half):
+    """A pointed-arch pane of a rose window, between radius r0 and r1, centred on angle th."""
+    pts = []
+    for i in range(7):
+        a = th - half + 2 * half * i / 6
+        pts.append((c[0] + r0 * math.cos(a), c[1] + r0 * math.sin(a)))
+    side = r1 - (r1 - r0) * 0.28
+    pR = (c[0] + side * math.cos(th + half * 0.92), c[1] + side * math.sin(th + half * 0.92))
+    pL = (c[0] + side * math.cos(th - half * 0.92), c[1] + side * math.sin(th - half * 0.92))
+    tip = (c[0] + r1 * math.cos(th), c[1] + r1 * math.sin(th))
+    kR = (c[0] + (side + (r1 - side) * 0.7) * math.cos(th + half * 0.62), c[1] + (side + (r1 - side) * 0.7) * math.sin(th + half * 0.62))
+    kL = (c[0] + (side + (r1 - side) * 0.7) * math.cos(th - half * 0.62), c[1] + (side + (r1 - side) * 0.7) * math.sin(th - half * 0.62))
+    pts = list(reversed(pts))
+    pts += [pL] + bez(pL, kL, (tip[0] + (kL[0] - tip[0]) * 0.3, tip[1] + (kL[1] - tip[1]) * 0.3), tip, 10)[1:]
+    pts += bez(tip, (tip[0] + (kR[0] - tip[0]) * 0.3, tip[1] + (kR[1] - tip[1]) * 0.3), kR, pR, 10)[1:]
+    return pts
+
+
+def rose_window(A, c, R, seed=3):
+    g = rng(seed)
+    out = []
+    glow = A.uid("rose")
+    A.defs.append(radial(glow, [(0, "#FFD9A0", 0.9), (0.25, "#FF9A5A", 0.55), (0.6, "#8A4BD8", 0.2), (1, "#2A1260", 0)], cx=c[0], cy=c[1], r=R, units="userSpaceOnUse"))
+    out.append(circle(c, R, fill="#0C0618"))
+    n = 16
+    hues = [GLASS[2], GLASS[3], "#3B2C9E", "#7A2C9E", GLASS[4], "#2E4AAE"]
+    for k in range(n):
+        th = 2 * math.pi * k / n - math.pi / 2
+        pane = lancet(c, R * 0.47, R * 0.93, th, math.pi / n * 0.82)
+        col = hues[k % len(hues)]
+        gid = A.uid("pane")
+        A.defs.append(radial(gid, [(0, "#F0E4FF", 0.95), (0.35, col, 0.95), (1, darken(col, 0.45), 0.95)], cx=0.5, cy=0.3, r=0.8))
+        out.append(path(poly(pane), fill=f"url(#{gid})"))
+        cut = []
+        mid_r = R * (0.6 + 0.12 * g.random())
+        cut.append(poly([(c[0] + R * 0.47 * math.cos(th), c[1] + R * 0.47 * math.sin(th)), (c[0] + R * 0.86 * math.cos(th), c[1] + R * 0.86 * math.sin(th))], close=False))
+        for rr in (mid_r, mid_r + R * 0.12):
+            cut.append(poly([(c[0] + rr * math.cos(th - math.pi / n * 0.75), c[1] + rr * math.sin(th - math.pi / n * 0.75)),
+                             (c[0] + rr * math.cos(th + math.pi / n * 0.75), c[1] + rr * math.sin(th + math.pi / n * 0.75))], close=False))
+        out.append(path(" ".join(cut), fill="none", stroke="#0C0618", stroke_width="1.3", opacity="0.85"))
+        out += gild(A, pane + [pane[0]], 3.2, GOLDM)
+        oc = (c[0] + R * 0.97 * math.cos(th + math.pi / n), c[1] + R * 0.97 * math.sin(th + math.pi / n))
+        out += [circle(oc, 10, fill=GLASS[5], opacity="0.9")]
+        out += gild(A, circle_pts(oc, 10, 24), 2.2, GOLDM, closed=True)
+    inner = R * 0.44
+    for k in range(8):
+        th = 2 * math.pi * k / 8
+        lc = (c[0] + inner * 0.55 * math.cos(th), c[1] + inner * 0.55 * math.sin(th))
+        out += [circle(lc, inner * 0.42, fill=GLASS[3 + k % 3], opacity="0.9")]
+        out += gild(A, circle_pts(lc, inner * 0.42, 40), 2.4, GOLDM, closed=True)
+    out.append(circle(c, R, fill=f"url(#{glow})"))
+    out += gild(A, circle_pts(c, inner, 120), 5, GOLDM, closed=True)
+    out += ring(c, R + 8, GOLDM, widths=(5, 10, 4), beads_n=96)
+    return out
+
+
+def spire(A, base, h, w, m, gem_c=AMETHYST, seed=1):
+    """A gothic pinnacle: a tall spear with crockets up its edges, a finial and a set stone."""
+    g = rng(seed)
+    out = []
+    sp = [(base[0], base[1]), (base[0], base[1] - h)]
+    p, (lft, rgt, spn) = spine_shape(sp, feather(w, "spear"), m, n=36, band=0.22)
+    out += p
+    for i in range(6, len(spn) - 6, 4):
+        for side, edge in ((1, rgt), (-1, lft)):
+            q = edge[i]
+            out += leaf_cut(q, -90 + side * 52 + g.uniform(-6, 6), 11 + (len(spn) - i) * 0.12, 5, ramp_of(m))
+    tip = spn[-1]
+    for a_ in (-150, -30, -90):
+        out += leaf_cut((tip[0], tip[1] + 6), a_, 14, 6, ramp_of(m))
+    gp = spn[int(len(spn) * 0.34)]
+    out += [circle(gp, 10, fill=gem_c[1], opacity="0.5", filter="url(#haze)")]
+    out += crystal([(gp[0], gp[1] - w * 0.36), (gp[0] + w * 0.2, gp[1]), (gp[0], gp[1] + w * 0.36), (gp[0] - w * 0.2, gp[1])],
+                   (gp[0] - 1, gp[1] - 2), list(gem_ramp(*gem_c)), core=0.8, A=A, line="#FFFFFF")
+    return out
+
+
+def gem_ramp(light, deep):
+    gc = gem_colors_k(light, deep)
+    return [gc["ink"], gc["abyss"], gc["deep"], gc["mid"], gc["light"], gc["spark"], "#FFFFFF"]
+
+
+def gem_colors_k(light, deep):
+    from metal import gem_colors
+    return gem_colors(light, deep)
+
+
+def pendant(A, top, length, m, gem_c, sway=0.0):
+    out = []
+    y, x = top[1], top[0]
+    k = 0
+    while y < top[1] + length:
+        if k in (6, 14):
+            out += crystal([(x, y - 2), (x + 6, y + 10), (x, y + 22), (x - 6, y + 10)], (x - 1, y + 7), list(gem_ramp(*gem_c)), core=0.8, A=A, line="#FFFFFF")
+            y += 26
+        else:
+            out += [circle((x + 0.5, y + 0.8), 3.3, fill=m.ink), circle((x, y), 2.9, fill=m.mid), circle((x - 0.8, y - 0.9), 1.2, fill=m.spark)]
+            y += 7.5
+        x += sway
+        k += 1
+    out += crystal([(x, y - 2), (x + 5, y + 14), (x, y + 44), (x - 5, y + 14)], (x - 1, y + 10), list(gem_ramp(*gem_c)), core=0.8, A=A, line="#FFFFFF")
+    return out
+
+
+def gothic_arch(base_l, base_r, apex):
+    l = bez(base_l, (base_l[0], base_l[1] - (base_l[1] - apex[1]) * 0.7), (apex[0] + (base_l[0] - apex[0]) * 0.25, apex[1] + 12), apex, 18)
+    r = bez(apex, (apex[0] + (base_r[0] - apex[0]) * 0.25, apex[1] + 12), (base_r[0], base_r[1] - (base_r[1] - apex[1]) * 0.7), base_r, 18)
+    return l + r[1:]
+
+
+def master_tier(A):
+    m = GOLDM
+    right = [(CX, 272), (CX + 78, 274), (CX + 146, 306), (CX + 174, 384), (CX + 176, 478), (CX + 160, 580), (CX + 122, 672),
+             (CX + 66, 740), (CX, 782)]
+    out = pointed_outline(right)
+    g = mood_geo("serene", mouth="closed", top=272, chin=782, k=0.93, ex=80, ey=460, ew=48, up=24, lo=16, tip=558, my=654, mw=44)
+    fR, fL = features("serene", 1, g), features("serene", -1, g)
+    s = Sculpt(out, S=2.5)
+    base_form(s, CX, 272, 782, 176, depth=128, edge=22)
+    sculpt_half(s, "serene", 1, g, fR, center=True)
+    sculpt_half(s, "serene", -1, g, fL, center=False)
+    carve_details(s, g, fR)
+    s.mult = 1 - 0.12 * s.crackle(30, 0.6, 91)
+    s.paint(s.crackle(15, 0.45, 92), "#C9A04A", 0.32)
+    mat = Material("#1E1428", "#BEB2CC", "#FFFFFF", spec=0.95, spec_p=280, sheen=0.08, sheen_p=10, wrap=0.22, ambient=0.1,
+                   rim="#C9A6FF", rim_k=0.5, rim_p=2.3, bounce="#9C62E8", bounce_k=0.12, ao_r=9, ao_k=0.09,
+                   pool="#7E58B8", pool_k=0.5, pool_lo=0.6, pool_hi=3.4)
+    face = s.image(mat, relief=1.35)
+
+    C0 = (CX, 468)
+    back = aura(A, C0, 520, "#7A3FD0", 0.34)
+    back += dust(C0, 330, 520, 140, "#E6D6FF", 55)
+    back += rose_window(A, C0, 300)
+    spires = []
+    for dx, h, w in ((-150, 120, 28), (150, 120, 28), (-84, 196, 36), (84, 196, 36), (0, 268, 48)):
+        x = CX + dx
+        ytop = min(p[1] for p in out if abs(p[0] - x) < 6)
+        spires += spire(A, (x, ytop + 30), h + 30, w, m, seed=int(dx) + 200)
+    holes = []
+    for f_ in (fR, fL):
+        holes += ember_hole(A, f_["eye"], "#FFB03A", 0.85)
+    front = []
+    rim, _ = frame(out, m, widths=(4, 8, 3), step=3)
+    front += rim
+    for f_, sdd in ((fR, 1), (fL, -1)):
+        front += gild(A, f_["eye"], 4.4, m, closed=True)
+        I, O = f_["inner"], f_["outer"]
+        ec = f_["eye_c"]
+        X = lambda dx: CX + sdd * dx
+        # an ogee from the brow jewel over the eye and down the cheek to the chin
+        ogee = spline([(X(16), 356), (X(50), 372), (ec[0], ec[1] - 76), (O[0] + sdd * 16, ec[1] - 22), (O[0] + sdd * 8, ec[1] + 64),
+                       (X(104), 646), (X(42), 734), (X(3), 772)], False, 10)
+        front += gild(A, ogee, 3.2, m)
+        # a pointed frame round the eye
+        loop = spline([(X(26), ec[1] + 6), (ec[0] - sdd * 20, ec[1] - 40), (ec[0] + sdd * 4, ec[1] - 52), (O[0] + sdd * 4, O[1] - 2),
+                       (ec[0] + sdd * 10, ec[1] + 30), (X(40), ec[1] + 26), (X(26), ec[1] + 6)], False, 8)
+        front += gild(A, loop, 2.2, m)
+        apex = (ec[0] + sdd * 2, ec[1] - 52)
+        for dxy in ((0, -14), (-7, -6), (7, -6)):
+            front += gild(A, circle_pts((apex[0] + dxy[0], apex[1] + dxy[1]), 4.2, 18), 1.3, m, closed=True)
+        for t in (0.42, 0.62, 0.8):
+            q = ogee[int(t * (len(ogee) - 1))]
+            front += [circle(q, 6, fill="#9C62E8", opacity="0.5", filter="url(#haze)")] + gem(q, 4.2, *AMETHYST)
+        front += gild(A, bez((I[0] + sdd * 2, I[1] + 22), (I[0] + sdd * 4, I[1] + 90), (X(40), 600), (X(46), 646), 24), 1.8, m)
+        front += pendant(A, (X(172), 432), 300, m, AMETHYST, sway=sdd * 0.25)
+    fore = (CX, 336)
+    front += [circle(fore, 30, fill="#9C62E8", opacity="0.55", filter="url(#bloom)")]
+    front += gild(A, [(fore[0], fore[1] - 30), (fore[0] + 15, fore[1]), (fore[0], fore[1] + 30), (fore[0] - 15, fore[1])], 4, m, closed=True)
+    front += crystal([(fore[0], fore[1] - 25), (fore[0] + 11, fore[1]), (fore[0], fore[1] + 25), (fore[0] - 11, fore[1])],
+                     (fore[0] - 2, fore[1] - 5), list(gem_ramp(*AMETHYST)), core=0.9, A=A, line="#FFFFFF")
+    front += crystal(drop((CX, 764), 6, 16, 6), (CX - 1, 762), list(gem_ramp(*AMETHYST)), core=0.8, A=A, line="#FFFFFF")
+    sparks = glints([(CX - 120, 300, 11, 0.9), (CX, 60, 12, 0.95), (fore[0] - 8, fore[1] - 14, 9, 0.95), (CX - 330, 380, 8, 0.7),
+                     (CX + 300, 300, 8, 0.7)])
+    body = [group(spires, filter="url(#lift)"), group(holes), face, group(front)]
+    return back, body + sparks
+
+
+# --- Grandmaster: the defiant face (horned, kumadori) ---------------------------------------------------
+
+BONE = Material("#20180F", "#B5A384", "#F3EAD8", spec=0.5, spec_p=80, sheen=0.1, sheen_p=8, wrap=0.3, ambient=0.12,
+                rim="#FF6A5A", rim_k=0.45, rim_p=2.4, bounce="#B8323A", bounce_k=0.1, ao_r=6, ao_k=0.1)
+IRONB = Metal("#8E949C", "#3A3F46", "#121417")
+
+
+def tapered(spine, w0, w1=0.6):
+    """The outline of a shape that tapers along a spine (a horn)."""
+    _, (lft, rgt, sp) = spine_shape(spine, lambda t: w0 * (1 - t) ** 0.9 + w1, IRONB, n=len(spine))
+    return lft + list(reversed(rgt))
+
+
+def horn(A, spine, w0, mat, rings=7, seed=1):
+    pts = tapered(spine, w0)
+    h = Sculpt(pts, S=2.5, pad=8)
+    h.pillow(w0 * 0.55, w0 * 0.5, power=0.55)
+    sp = resample(spine, rings + 2)[1:-1]
+    for i, p in enumerate(sp):
+        j = min(len(spine) - 2, int((i + 1) / (rings + 1) * (len(spine) - 1)))
+        dx, dy = spine[j + 1][0] - spine[j][0], spine[j + 1][1] - spine[j][1]
+        L = math.hypot(dx, dy) or 1
+        nx, ny = -dy / L, dx / L
+        ww = w0 * (1 - (i + 1) / (rings + 1)) ** 0.9 * 0.6 + 2
+        h.ridge([(p[0] - nx * ww, p[1] - ny * ww), (p[0] + nx * ww, p[1] + ny * ww)], r=2.6, a=-2.2)
+    h.z += h.noise(3, seed) * 0.4
+    return h.image(mat)
+
+
+def grandmaster_tier(A):
+    right = [(CX, 292), (CX + 84, 294), (CX + 150, 324), (CX + 178, 402), (CX + 176, 494), (CX + 158, 594), (CX + 120, 676),
+             (CX + 64, 738), (CX, 770)]
+    out = pointed_outline(right)
+    g = mood_geo("fierce", mouth="closed", top=292, chin=770, k=0.94, ex=82, ey=472, ew=52, up=16, lo=12, idy=12, ody=-16,
+                 tip=568, my=666, mw=58)
+    fR, fL = features("fierce", 1, g), features("fierce", -1, g)
+    s = Sculpt(out, S=2.5)
+    base_form(s, CX, 292, 770, 178, depth=130, edge=22)
+    sculpt_half(s, "fierce", 1, g, fR, center=True, nose_k=1.9)
+    sculpt_half(s, "fierce", -1, g, fL, center=False)
+    s.ridge([(CX, 300), (CX, g["ey"] - 46)], r=13, a=lambda t: 7 + 5 * t)
+    carve_details(s, g, fR)
+    paint = np.zeros_like(s.z)
+    for sdd in (1, -1):
+        X = lambda dx: CX + sdd * dx
+        strokes = [
+            (bez((X(20), g["ey"] - 34), (X(50), 404), (X(112), 352), (X(170), 312), 30), 30),
+            (bez((X(118), g["ey"] + 4), (X(152), g["ey"] - 24), (X(172), 424), (X(180), 386), 24), 22),
+            (bez((X(34), g["ey"] + 28), (X(78), g["ey"] + 46), (X(122), g["ey"] + 40), (X(158), g["ey"] + 12), 24), 12),
+            (bez((X(26), g["tip"] + 6), (X(50), g["tip"] + 46), (X(62), g["my"]), (X(82), g["my"] + 34), 24), 14),
+            (bez((X(70), g["my"] + 40), (X(84), g["my"] + 60), (X(96), g["my"] + 72), (X(110), g["my"] + 80), 16), 9),
+        ]
+        for sp, w in strokes:
+            shape = tapered(sp, w, 0.8)
+            paint = np.maximum(paint, s.fill(shape))
+    flame = tapered(bez((CX, g["ey"] - 50), (CX - 6, 400), (CX + 8, 360), (CX, 318), 24), 20, 0.8)
+    paint = np.maximum(paint, s.fill(flame))
+    from scipy import ndimage
+    s.paint(ndimage.gaussian_filter(paint, 0.7 * s.S), "#C40F1E", 0.95)
+    mat = Material("#24181A", "#D9CFCB", "#FFFFFF", spec=1.0, spec_p=300, sheen=0.08, sheen_p=10, wrap=0.24, ambient=0.11,
+                   rim="#FF7A66", rim_k=0.5, rim_p=2.3, bounce="#B8323A", bounce_k=0.12, ao_r=9, ao_k=0.09,
+                   pool="#6A1E24", pool_k=0.3, pool_lo=0.8, pool_hi=4)
+    face = s.image(mat, relief=1.3)
+
+    C0 = (CX, 480)
+    back = aura(A, C0, 520, "#B8323A", 0.34)
+    back += dust(C0, 320, 520, 120, "#FFC9BC", 66)
+    E = (CX, 228)
+    cor = A.uid("cor")
+    A.defs.append(radial(cor, [(0, "#000000", 1), (0.46, "#000000", 1), (0.5, "#FFE2B0", 1), (0.56, "#FF6A2A", 0.85), (0.75, "#B8323A", 0.35), (1, "#B8323A", 0)],
+                         cx=E[0], cy=E[1], r=220, units="userSpaceOnUse"))
+    back.append(circle(E, 220, fill=f"url(#{cor})"))
+    g8 = rng(88)
+    for k in range(40):
+        a = g8.uniform(0, 2 * math.pi)
+        r0, r1 = 104, 104 + g8.uniform(40, 130)
+        pts = [(E[0] + (r0 + (r1 - r0) * t) * math.cos(a + 0.15 * math.sin(t * 5 + k)), E[1] + (r0 + (r1 - r0) * t) * math.sin(a + 0.15 * math.sin(t * 5 + k))) for t in [i / 12 for i in range(13)]]
+        back.append(path(poly(pts, close=False), fill="none", stroke="#FF8A4A", stroke_width=f"{g8.uniform(0.6, 1.8):.1f}", opacity=f"{g8.uniform(0.2, 0.55):.2f}"))
+    back += [circle(E, 102, fill="#040305"), circle(E, 103, fill="none", stroke="#FFD9A0", stroke_width="1.6", opacity="0.8")]
+    bead = (E[0] - 72, E[1] - 72)
+    back += [circle(bead, 16, fill="#FFE2B0", opacity="0.7", filter="url(#haze)"), sparkle_k(bead, 22), circle(bead, 3.4, fill="#FFFFFF")]
+    horns = []
+    for sdd in (1, -1):
+        X = lambda dx: CX + sdd * dx
+        sp = bez((X(140), 360), (X(214), 260), (X(170), 130), (X(60), 92), 40)
+        horns.append(horn(A, sp, 44, BONE, rings=8, seed=3 + sdd))
+        tipp = sp[-1]
+        horns.extend(gild(A, [tipp, (tipp[0] + sdd * 14, tipp[1] + 4)], 3, GOLDM))
+        spk = [(X(168), 420), (X(300), 196)]
+        p, _ = spine_shape(spk, feather(26, "spike"), IRONB, n=24, band=0.2)
+        horns.extend(p)
+        for t in (0.12, 0.2, 0.28):
+            q = (spk[0][0] + (spk[1][0] - spk[0][0]) * t, spk[0][1] + (spk[1][1] - spk[0][1]) * t)
+            horns.extend(gild(A, [(q[0] - 12, q[1] - 7 * sdd * 0 - 6), (q[0] + 12, q[1] + 6)], 3.4, Metal("#7A5040", "#3A2218", "#1A0D08")))
+        q = (spk[0][0] + (spk[1][0] - spk[0][0]) * 0.34, spk[0][1] + (spk[1][1] - spk[0][1]) * 0.34)
+        horns.extend(gild(A, circle_pts(q, 8, 20), 2.6, GOLDM, closed=True))
+    back += [group(horns, filter="url(#lift)")]
+    holes = []
+    for f_ in (fR, fL):
+        holes += ember_hole(A, f_["eye"], "#FF7A2A", 1.0)
+    front = []
+    rim, _ = frame(out, GOLDM, widths=(4, 8, 3), step=3)
+    front += rim
+    for f_ in (fR, fL):
+        front += gild(A, f_["eye"], 4.6, GOLDM, closed=True)
+        front += brow_inlay(A, f_["brow"], 9, Metal("#5A5F68", "#1E2126", "#08090B"))
+    front += [group(gild(A, fR["mid"], 3.2, GOLDM))]
+    gemp = (CX, 330)
+    front += [circle(gemp, 26, fill="#B8323A", opacity="0.6", filter="url(#bloom)")]
+    front += crystal([(gemp[0], gemp[1] - 22), (gemp[0] + 12, gemp[1]), (gemp[0], gemp[1] + 22), (gemp[0] - 12, gemp[1])], (gemp[0] - 2, gemp[1] - 4),
+                     list(gem_ramp("#FFC9BC", "#B8323A")), core=0.9, A=A, line="#FFFFFF")
+    sparks = glints([(CX - 130, 320, 11, 0.9), (CX - 330, 260, 8, 0.7), (CX + 320, 300, 8, 0.7), (gemp[0] - 7, gemp[1] - 12, 8, 0.95)])
+    body = [group(holes), face, group(front)]
+    return back, body + sparks
+
+
+def sparkle_k(p, s_):
+    from metal import sparkle
+    return sparkle(p, s_, "#FFFFFF", 0.95)
+
+
+# --- Challenger: three faces in one --------------------------------------------------------------------
+
+CYAN = ("#EBFDFF", "#56CBE4")
+
+
+def face_group(A, mood, sides, shift_xy=(0, 0), scale=1.0, cut_inner=None, glow="#FFB03A", seed=1, kintsugi=False, tear=False):
+    right = [(CX, 300), (CX + 84, 302), (CX + 146, 336), (CX + 170, 410), (CX + 168, 500), (CX + 150, 590), (CX + 112, 666),
+             (CX + 58, 722), (CX, 744)]
+    out = face_outline(right)
+    if mood == "serene":
+        g = mood_geo("serene", mouth="closed", top=300, chin=744, k=0.9, ex=78, ey=470, ew=46, up=22, lo=15, tip=562, my=660, mw=42)
+    elif mood == "laugh":
+        g = mood_geo("laugh", top=300, chin=744, k=0.9, ex=78, ey=462, ew=50, up=44, lo=-10, idy=8, ody=2, tip=548, my=614, mw=84, mup=-4, mlo=60, mcd=-24)
+    else:
+        g = mood_geo("cry", top=300, chin=744, k=0.9, ex=78, ey=470, ew=48, mw=70, mup=36, mlo=-8, mcd=20, my=660, tip=556)
+    fs = {sd: features(mood, sd, g) for sd in sides}
+    s = Sculpt(out, S=2.5)
+    if cut_inner is not None:
+        s.cut(half_plane([(CX + cut_inner * 30, 200), (CX + cut_inner * 30, 820)], cut_inner))
+    base_form(s, CX, 300, 744, 170, depth=128, edge=22)
+    for i, sd in enumerate(sides):
+        sculpt_half(s, mood, sd, g, fs[sd], center=(i == 0))
+    carve_details(s, g, fs[sides[0]])
+    mat = Material("#2A2318", "#D8CDBC", "#FFFFFF", spec=1.0, spec_p=300, sheen=0.08, sheen_p=10, wrap=0.24, ambient=0.11,
+                   rim="#8FEFFF", rim_k=0.45, rim_p=2.3, bounce="#FFB03A", bounce_k=0.1, ao_r=9, ao_k=0.08,
+                   pool="#C8962E", pool_k=0.4, pool_lo=0.7, pool_hi=3.6)
+    veins = []
+    if kintsugi:
+        KP = Polygon(out).buffer(-16)
+        for k, (st, hd) in enumerate((((CX - 150, 380), 20), ((CX + 40, 312), 80), ((CX + 150, 560), 190), ((CX - 60, 730), -80))):
+            v = walk(st, hd, 12, 13, 28, seed * 10 + k, KP)
+            if len(v) > 3:
+                veins.append(v)
+                s.groove_line(v, 1.8, 1.8, soft=0.5)
+    img = s.image(mat)
+    keep = out if cut_inner is None else split_face(out, [(CX + cut_inner * 30, 200), (CX + cut_inner * 30, 820)])[0 if cut_inner > 0 else 1]
+    holes = []
+    for sd in sides:
+        holes += ember_hole(A, fs[sd]["eye"], glow, 0.95)
+    if g["mouth"] == "open":
+        holes += ember_hole(A, fs[sides[0]]["mouth"], "#FF9A2E", 0.85)
+    parts = [group(holes, clip_path=clip(A, keep)), img]
+    met = []
+    rim, _ = frame(out, GOLDM, widths=(4, 9, 3), step=3)
+    met += [group(rim, clip_path=clip(A, Polygon(keep).buffer(1).exterior.coords[:-1]))] if cut_inner is not None else rim
+    for sd in sides:
+        met += gild(A, fs[sd]["eye"], 4.6, GOLDM, closed=True)
+        met += brow_inlay(A, fs[sd]["brow"], 8, GOLDM)
+    if g["mouth"] == "open":
+        met += [group(gild(A, fs[sides[0]]["mouth"], 5.2, GOLDM, closed=True), clip_path=clip(A, keep))]
+    else:
+        met += gild(A, fs[sides[0]]["mid"], 3, GOLDM)
+    for v in veins:
+        met += inlay(v, 3.4, GOLDM, prof=lambda t: 3.0 * (1 - t) ** 0.4 + 0.8)
+    if mood == "laugh":
+        met += laugh_rays(fs[sides[0]]["outer"], sides[0], GOLDM)
+    if tear:
+        f_ = fs[sides[0]]
+        ec = f_["eye_c"]
+        trail = bez((ec[0] + 22, ec[1] + 16), (ec[0] + 30, ec[1] + 50), (ec[0] + 22, ec[1] + 86), (ec[0] + 28, ec[1] + 116), 24)
+        met += inlay(trail, 6, GOLDM, prof=lambda t: 1.4 + 4 * t)
+        tp = (trail[-1][0] + 1, trail[-1][1] + 20)
+        met += [circle(tp, 20, fill="#56CBE4", opacity="0.55", filter="url(#bloom)")]
+        met += crystal(drop(tp, 10, 24, 6), (tp[0] - 2, tp[1] - 3), list(gem_ramp(*CYAN)), core=0.9, A=A, line="#FFFFFF")
+    tr = f"translate({shift_xy[0]},{shift_xy[1]}) translate({CX} 500) scale({scale}) translate({-CX} -500)"
+    return group(parts + met, transform=tr, filter="url(#drop)")
+
+
+def challenger_tier(A):
+    m = GOLDM
+    C0 = (CX, 500)
+    back = aura(A, C0, 520, "#2AA6C8", 0.3) + aura(A, C0, 360, "#FFC35A", 0.22)
+    back += dust(C0, 300, 520, 160, "#E9FBFF", 77)
+    rays = []
+    for k in range(120):
+        a = math.radians(k * 3)
+        L = 470 if k % 2 == 0 else 400
+        if k % 10 == 0:
+            L = 500
+        rays.append(path(poly([(C0[0] + 200 * math.cos(a), C0[1] + 200 * math.sin(a)), (C0[0] + L * math.cos(a), C0[1] + L * math.sin(a))], close=False),
+                         stroke=m.hi, stroke_width="1.6" if k % 10 == 0 else "0.8", opacity="0.45" if k % 10 == 0 else "0.25"))
+    back += rays
+    back += gild(A, circle_pts(C0, 338), 3.2, m, closed=True)
+    back += gild(A, circle_pts(C0, 326), 1.8, m, closed=True)
+    for k in range(24):
+        a = math.radians(-90 + k * 15)
+        p = (C0[0] + 332 * math.cos(a), C0[1] + 332 * math.sin(a))
+        back += [circle(p, 4.6, fill=CYAN[1], opacity="0.9"), circle((p[0] - 1.2, p[1] - 1.4), 1.6, fill="#FFFFFF")]
+    crown = []
+    for k, (da, L, w) in enumerate(((0, 300, 40), (-13, 250, 32), (13, 250, 32), (-26, 205, 28), (26, 205, 28), (-39, 165, 24), (39, 165, 24),
+                                    (-52, 128, 20), (52, 128, 20))):
+        a = math.radians(-90 + da)
+        root = (C0[0] + 150 * math.cos(a), C0[1] + 150 * math.sin(a))
+        tip = (C0[0] + (150 + L) * math.cos(a), C0[1] + (150 + L) * math.sin(a))
+        p, (lft, rgt, sp) = spine_shape([root, tip], feather(w, "spike"), m, n=30, band=0.25)
+        crown += p
+        gp = sp[int(len(sp) * (0.42 if k else 0.38))]
+        crown += [circle(gp, 12, fill=CYAN[1], opacity="0.5", filter="url(#haze)")] + gem(gp, 6 + (2 if k == 0 else 0), *CYAN)
+    back += [group(crown, filter="url(#lift)")]
+    wings = []
+    for sdd in (1, -1):
+        for k, (ang, L, w) in enumerate(((-28, 300, 46), (-10, 280, 42), (8, 250, 38), (26, 214, 32), (44, 170, 26))):
+            a_ = ang if sdd > 0 else 180 - ang
+            root = (CX + sdd * 230, 470 + k * 16)
+            wings += fin(A, root, a_, L, w, m, sdd, curl=0.35 - k * 0.04, enamel="#1F7A92", jewel=(k == 0))
+    back += [group(wings, filter="url(#lift)")]
+    left = face_group(A, "laugh", (-1, 1), shift_xy=(-150, 24), scale=0.9, glow="#FFB627", seed=2)
+    rightf = face_group(A, "cry", (1, -1), shift_xy=(150, 24), scale=0.9, glow="#FFB03A", seed=3, tear=True)
+    center = face_group(A, "serene", (1, -1), glow="#FFE9A8", seed=4, kintsugi=True)
+    top = [circle((CX, 262), 70, fill="#FF9A2E", opacity="0.45", filter="url(#bloom)"), ember_mark(A, (CX, 256), 104)]
+    sparks = glints([(CX - 140, 330, 12, 0.95), (CX, 26, 14, 1.0), (CX - 300, 200, 10, 0.8), (CX + 300, 200, 10, 0.8), (CX - 400, 470, 8, 0.7),
+                     (CX + 400, 470, 8, 0.7)])
+    body = [left, rightf, center, group(top)]
+    return back, body + sparks
+
+
+def mix_pal(pal, t):
+    from metal import mix
+    t = max(0.0, min(0.999, t)) * (len(pal) - 1)
+    i = int(t)
+    return mix(pal[i], pal[min(i + 1, len(pal) - 1)], t - i)
+
+
+TIERS = {"Iron": iron_tier, "Bronze": bronze_tier, "Silver": silver_tier, "Gold": gold_tier, "Platinum": platinum_tier,
+         "Emerald": emerald_tier, "Diamond": diamond_tier, "Master": master_tier, "Grandmaster": grandmaster_tier,
+         "Challenger": challenger_tier}
 
 
 def build(tier):
@@ -1230,9 +1372,9 @@ def build(tier):
 
 
 if __name__ == "__main__":
-    out = sys.argv[1] if len(sys.argv) > 1 else "/tmp/masks"
-    os.makedirs(out, exist_ok=True)
+    out_dir = sys.argv[1] if len(sys.argv) > 1 else "/tmp/masks"
+    os.makedirs(out_dir, exist_ok=True)
     for t in (sys.argv[2:] or list(TIERS)):
-        with open(os.path.join(out, f"{t.lower()}.svg"), "w") as f_:
+        with open(os.path.join(out_dir, f"{t.lower()}.svg"), "w") as f_:
             f_.write(build(t))
     print("ok")

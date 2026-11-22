@@ -10,8 +10,9 @@ the layers).
 | `kit.py` | Geometry, SVG helpers, and the app's colour math (`Magic.of`), so the art matches the UI |
 | `metal.py` | Light, metal ramps, bevelled frames, faceted shapes along a spine (feathers, horns, crown points, leaves), gems, beads |
 | `sigil.py` | Champion sigils (the Deep Learning one is the first; motifs by icon family) |
-| `porcelain.py` | Sculpted porcelain: a face as a height map, lit like glazed ceramic (glaze glints, hollows, rim light, glaze pooling, crackle) |
-| `masks.py` | The rank masks. Iron to Diamond are half faces (laugh keeps the left, cry the right; the missing half is the tier's abstraction); Master to Challenger are full faces. Iron to Platinum are done |
+| `porcelain.py` | Sculpted porcelain: a face as a height map, lit like glazed ceramic (glaze glints, hollows, rim light, glaze pooling, crackle, marble veins, jade glow, chiselled facets, column flutes) |
+| `maskkit.py` | Shared pieces for the masks: curves, metal work, gems, the Ember, half-face seams and expressions (laugh, cry, serene, fierce) |
+| `masks.py` | The ten rank masks, each a different shape. Iron to Diamond are half faces (laugh keeps the left, cry the right; the missing half is the tier's abstraction); Master, Grandmaster and Challenger are full faces |
 | `ranks.py` | The earlier shield crests (replaced by `masks.py`) |
 
 Render (needs `rsvg-convert` and the Python packages `shapely`, `numpy`, `scipy` and `Pillow`):

@@ -51,7 +51,8 @@ class Material:
 
     def __init__(self, shadow, mid, lit, spec=0.55, spec_p=90, sheen=0.16, sheen_p=12, wrap=0.3,
                  ambient=0.16, rim="#FFFFFF", rim_k=0.35, rim_p=2.6, bounce="#000000", bounce_k=0.0,
-                 ao_r=9.0, ao_k=0.06, pool=None, pool_k=0.0, pool_lo=0.6, pool_hi=4.0, highlight="#FFFFFF"):
+                 ao_r=9.0, ao_k=0.06, pool=None, pool_k=0.0, pool_lo=0.6, pool_hi=4.0, highlight="#FFFFFF",
+                 sss="#000000", sss_k=0.0):
         self.__dict__.update(locals())
         del self.__dict__["self"]
 
@@ -151,6 +152,37 @@ class Sculpt:
         self.solid = self.alpha > 0.5
         self.edge = ndimage.distance_transform_edt(self.solid) / self.S
 
+    def pillow(self, w, h, power=0.5):
+        """Rounded across its width, like a horn, a flame or a tube."""
+        self.z += h * np.clip(self.edge / w, 0, 1) ** power
+
+    def flutes(self, x0, x1, period, depth, cover=None):
+        """Column flutes between x0 and x1: shallow hollows meeting at sharp edges."""
+        t = ((self.X - x0) / period) % 1.0
+        u = 2 * t - 1
+        g = -depth * np.sqrt(np.clip(1 - u * u, 0, 1))
+        inside = (self.X >= x0) & (self.X <= x1)
+        g = np.where(inside, g, 0.0)
+        if cover is not None:
+            g = g * cover
+        self.z += g
+
+    def facet(self, spacing, seed, jitter=0.45, extra=()):
+        """Chisel the surface into flat planes (a piecewise-flat copy of it)."""
+        from scipy.interpolate import LinearNDInterpolator
+        g = np.random.default_rng(seed)
+        pts = []
+        for y in np.arange(self.y0, self.y1 + spacing, spacing):
+            for x in np.arange(self.x0, self.x1 + spacing, spacing):
+                pts.append((x + g.uniform(-jitter, jitter) * spacing, y + g.uniform(-jitter, jitter) * spacing))
+        pts += list(extra)
+        P = np.array(pts)
+        iy = (P[:, 1] - self.y0) * self.S - 0.5
+        ix = (P[:, 0] - self.x0) * self.S - 0.5
+        zv = ndimage.map_coordinates(self.z, [iy, ix], order=1, mode="nearest")
+        zz = LinearNDInterpolator(P, zv)(self.X, self.Y)
+        self.z = np.where(np.isnan(zz), self.z, zz)
+
     def noise(self, scale, seed):
         g = np.random.default_rng(seed).standard_normal((self.H, self.W))
         g = ndimage.gaussian_filter(g, scale * self.S)
@@ -168,6 +200,14 @@ class Sculpt:
         d, _ = cKDTree(pts).query(q, k=2)
         e = (d[:, 1] - d[:, 0]).reshape(self.H, self.W)
         return 1 - smoothstep(0, width, e)
+
+    def veins(self, freq, seed, angle=70.0, turb=2.4, width=0.07):
+        """Marble veins: thin wandering lines."""
+        n = self.noise(22, seed) * 0.6 + self.noise(8, seed + 1) * 0.3 + self.noise(2.5, seed + 2) * 0.1
+        a = math.radians(angle)
+        u = self.X * math.cos(a) + self.Y * math.sin(a)
+        v = np.abs(np.sin(u * freq + n * turb))
+        return 1 - smoothstep(0, width, v)
 
     def speckle(self, count, rmin, rmax, seed):
         g = np.random.default_rng(seed)
@@ -208,6 +248,8 @@ class Sculpt:
             t = (smoothstep(mat.pool_lo, mat.pool_hi, cav) * mat.pool_k)[..., None]
             col = col * (1 - t) + (lin(mat.pool) * (0.45 + 0.7 * v)[..., None]) * t
         col = col * self.mult[..., None]
+        if mat.sss_k:
+            col = col + (np.clip(1 - diff, 0, 1) ** 1.3 * mat.sss_k)[..., None] * lin(mat.sss)
         glaze = (mat.spec * ndh ** mat.spec_p + mat.sheen * ndh ** mat.sheen_p) * np.clip(ao * 1.1, 0, 1)
         col = col + glaze[..., None] * lin(mat.highlight)
         fres = (1 - nz) ** mat.rim_p
