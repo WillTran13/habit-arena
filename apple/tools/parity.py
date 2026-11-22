@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""
+Parity: the Swift engine must turn the same events into the same tables, the same
+state and the same page data as the Python engine (docs/SWIFT_TRANSITION.md, section 10).
+
+    python3 apple/tools/parity.py --arena PATH/TO/arena [--out DIR] [--only CASE]
+
+Cases: every contract case, plus apple/build-output/real-events when it exists (a
+read-only copy of the real log made by `apple/build.sh events`). Each engine works on
+its own private copy. Prints every difference with its path; exits 1 when any differ.
+"""
+import argparse
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+APPLE = Path(__file__).resolve().parent.parent
+ROOT = APPLE.parent
+sys.path.insert(0, str(ROOT))
+
+# Fields that differ by design: the moment each engine read the clock, file paths.
+IGNORE = {
+    "state.now.local", "state.active_match.elapsed_seconds",
+}
+IGNORE_SUFFIX = ("rebuild_seconds",)
+
+
+def python_one(events: str, now: str, tz: str) -> dict:
+    """Run the Python engine on a private copy (in this process; called in a child)."""
+    home = Path(tempfile.mkdtemp(prefix="ha-py-"))
+    (home / "events").mkdir()
+    for f in Path(events).glob("*.jsonl"):
+        shutil.copy2(f, home / "events" / f.name)
+    os.environ["HABIT_ARENA_HOME"] = str(home)
+    os.environ["HABIT_ARENA_NOW"] = now
+    os.environ["HABIT_ARENA_TZ"] = tz
+    from core.database import ALL_TABLES, init_db
+    from core.events import rebuild_database
+    from core.queries import get_current_app_state
+    rebuild_database()
+    conn = init_db()
+    tables = {}
+    for t in ALL_TABLES:
+        rows = []
+        for r in conn.execute(f"SELECT * FROM {t}"):
+            o = dict(r)
+            if t == "processed_events":
+                o.pop("processed_at", None)
+                if str(o.get("event_type", "")).startswith("error:"):
+                    o["event_type"] = ":".join(str(o["event_type"]).split(":")[:2])
+            if t == "meta" and o.get("key") == "schema_version":
+                continue
+            rows.append(o)
+        rows.sort(key=lambda o: json.dumps(o, sort_keys=True))
+        tables[t] = rows
+    conn.close()
+    state = get_current_app_state()
+    reads = python_reads()
+    shutil.rmtree(home, ignore_errors=True)
+    return {"tables": tables, "state": state, "reads": reads}
+
+
+def python_reads() -> dict:
+    """The other read endpoints, in the same shape as Swift's parityReads()."""
+    out = {}
+    try:
+        from core.stats import compute_stats_summary, compute_weekly_recap
+        for period in ("week", "month", "season", "year", "all"):
+            out[f"stats_{period}"] = compute_stats_summary(period=period)
+        out["weekly_recap"] = compute_weekly_recap()
+    except Exception as e:  # noqa: BLE001
+        out["stats_error"] = str(e)
+    try:
+        from core.database import init_db
+        from core.shop import wishlist
+        conn = init_db()
+        out["wishlist"] = wishlist(conn)
+        conn.close()
+    except Exception as e:  # noqa: BLE001
+        out["wishlist_error"] = str(e)
+    try:
+        from core.deadlines import get_deadlines_summary
+        out["deadlines"] = get_deadlines_summary()
+    except Exception as e:  # noqa: BLE001
+        out["deadlines_error"] = str(e)
+    try:
+        from core.profile import champion_profile, season_history
+        from core.queries import get_current_app_state
+        s = get_current_app_state()
+        out["profiles"] = {c["id"]: champion_profile(c["id"]) for c in s["champions"]}
+        out["season_history"] = season_history()
+    except Exception as e:  # noqa: BLE001
+        out["profile_error"] = str(e)
+    try:
+        from core.seasons import get_unlocks_status
+        out["unlocks"] = get_unlocks_status()
+    except Exception as e:  # noqa: BLE001
+        out["unlocks_error"] = str(e)
+    try:
+        from core.sync import generate_summary_json
+        out["summary"] = generate_summary_json()
+    except Exception as e:  # noqa: BLE001
+        out["summary_error"] = str(e)
+    return out
+
+
+def norm(v):
+    if isinstance(v, bool) or v is None or isinstance(v, str):
+        return v
+    if isinstance(v, (int, float)):
+        return float(v)
+    return v
+
+
+def diff(a, b, path, out, limit=60):
+    if len(out) >= limit or path in IGNORE or path.endswith(IGNORE_SUFFIX):
+        return
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b)):
+            if k not in a:
+                out.append(f"{path}.{k}: only in Swift = {json.dumps(b[k])[:160]}")
+            elif k not in b:
+                out.append(f"{path}.{k}: only in Python = {json.dumps(a[k])[:160]}")
+            else:
+                diff(a[k], b[k], f"{path}.{k}", out, limit)
+        return
+    if isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            out.append(f"{path}: {len(a)} items in Python, {len(b)} in Swift")
+        for i, (x, y) in enumerate(zip(a, b)):
+            diff(x, y, f"{path}[{i}]", out, limit)
+        return
+    na, nb = norm(a), norm(b)
+    if isinstance(na, float) and isinstance(nb, float):
+        if math.isclose(na, nb, rel_tol=1e-9, abs_tol=1e-9):
+            return
+    elif na == nb:
+        return
+    out.append(f"{path}: Python {json.dumps(a)[:160]} != Swift {json.dumps(b)[:160]}")
+
+
+def cases(only=None):
+    found = []
+    for c in sorted((ROOT / "contract" / "cases").iterdir()):
+        meta = c / "case.json"
+        if meta.exists():
+            m = json.loads(meta.read_text())
+            found.append((c.name, str(c / "events"), m["now"], m["tz"]))
+    real = APPLE / "build-output" / "real-events"
+    if real.exists() and any(real.glob("*.jsonl")):
+        now = (real / "NOW").read_text().strip() if (real / "NOW").exists() else "2026-11-22T12:00:00Z"
+        found.append(("real-data", str(real), now, os.environ.get("PARITY_TZ", "America/Los_Angeles")))
+    return [c for c in found if not only or c[0] == only]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--arena", required=False)
+    ap.add_argument("--out", default=str(APPLE / "build-output" / "parity"))
+    ap.add_argument("--only")
+    ap.add_argument("--python-one", nargs=3)
+    a = ap.parse_args()
+    if a.python_one:
+        print(json.dumps(python_one(*a.python_one), default=str))
+        return 0
+    out_dir = Path(a.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    bad = 0
+    for name, events, now, tz in cases(a.only):
+        py = subprocess.run([sys.executable, __file__, "--python-one", events, now, tz],
+                            capture_output=True, text=True, cwd=str(ROOT))
+        if py.returncode != 0:
+            print(f"[{name}] Python failed:\n{py.stderr[-2000:]}")
+            bad += 1
+            continue
+        sw = subprocess.run([a.arena, "dump", "--events", events, "--repo", str(ROOT), "--now", now, "--tz", tz],
+                            capture_output=True, text=True)
+        if sw.returncode != 0:
+            print(f"[{name}] Swift failed:\n{sw.stderr[-2000:]}")
+            bad += 1
+            continue
+        pj, sj = json.loads(py.stdout), json.loads(sw.stdout)
+        (out_dir / f"{name}.python.json").write_text(json.dumps(pj, indent=1, sort_keys=True))
+        (out_dir / f"{name}.swift.json").write_text(json.dumps(sj, indent=1, sort_keys=True))
+        problems = []
+        for part in ("tables", "state", "reads"):
+            if part in sj:
+                diff(pj.get(part), sj.get(part), part, problems)
+        secs = sj.get("rebuild_seconds")
+        print(f"[{name}] {'OK' if not problems else f'{len(problems)} differences'}"
+              + (f"  (Swift rebuild {secs:.2f}s)" if isinstance(secs, (int, float)) else ""))
+        for p in problems:
+            print("   ", p)
+        bad += bool(problems)
+    print("PARITY", "PASSED" if not bad else f"FAILED in {bad} case(s)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,519 @@
+// Ported from core/ledger.py at commit a39408a. The highest-risk file of the port:
+// every LP and CP point is derived here from facts in the event log. One timeline in
+// local wall-clock time; ties keep the same order as Python (time, then kind, then the
+// order the rows were read).
+
+import Foundation
+
+let VITALITY_ID = "vitality"
+let LEGACY_BONUS_PREFIXES = ["node_bonus_", "balanced_bonus_", "clash_bonus_"]
+
+final class WeekRecord {
+    let championID: String
+    let weekStart: LocalDay
+    let goal: Int
+    let frozen: Bool
+    var wins = 0
+    var goalMet = false
+    var metAt: JSON = .null
+    init(_ cid: String, _ week: LocalDay, goal: Int, frozen: Bool) {
+        championID = cid; weekStart = week; self.goal = goal; self.frozen = frozen
+    }
+}
+
+/// Values of a key over time, for example a Champion's weekly goal.
+final class ValueHistory {
+    private(set) var items: [String: [(WallTime, Int, JSON)]] = [:]
+    private var n = 0
+
+    func add(_ key: String, _ at: WallTime, _ value: JSON) {
+        n += 1
+        items[key, default: []].append((at, n, value))
+    }
+    func has(_ key: String) -> Bool { items[key] != nil }
+    func finish() {
+        for k in items.keys { items[k]?.sort { ($0.0, $0.1) < ($1.0, $1.1) } }
+    }
+    func valueAt(_ key: String, _ at: WallTime, _ fallback: JSON = .null, beforeFirst: String = "first") -> JSON {
+        guard let entries = items[key], let first = entries.first else { return fallback }
+        if at < first.0 && beforeFirst == "default" { return fallback }
+        var value = first.2
+        for (when, _, v) in entries {
+            if when <= at { value = v } else { break }
+        }
+        return value
+    }
+    func anyBetween(_ key: String, _ start: WallTime, _ end: WallTime, _ pred: (JSON) -> Bool) -> Bool {
+        if pred(valueAt(key, start)) { return true }
+        for (when, _, v) in items[key] ?? [] where start <= when && when < end && pred(v) { return true }
+        return false
+    }
+}
+
+struct LedgerResult {
+    var rows: [[JSON]] = []
+    var matchUpdates: [[JSON]] = []
+    var careUpdates: [[JSON]] = []
+    var weekOrder: [String] = []
+    var weeks: [String: WeekRecord] = [:]
+    var seasonResults: [(String, String, JSON)] = []
+    var createdWeeks: [String: LocalDay] = [:]
+}
+
+private enum TimelineItem {
+    case match(Row), care(Row), node(Row), clash(Row), weekClose(LocalDay), seasonStart(LocalDay)
+}
+
+extension Arena {
+    func computeLedger(today todayIn: LocalDay? = nil, now nowIn: WallTime? = nil) throws -> LedgerResult {
+        let now = nowIn ?? nowLocal()
+        let today = todayIn ?? logicalDayOf(now)
+        let currentWeek = today.weekStart
+
+        let scoring = rules.scoring, limits = rules.limits
+        let careCfg = rules["care_points"]
+        let careAlias = rules.get("care_aliases", [:])
+        let capExempt = Set(rules.get("care_cap_exempt", ["weekly_checkup"]).arrayValue.map { pyStr($0) })
+        let minWin = rules.match["min_win_minutes"].int ?? 10
+        let balancedMin = rules["balance"]["balanced_week_min_cp_percent"].double ?? 25
+        let dlCfg = rules.get("deadlines", [:])
+
+        var res = LedgerResult()
+
+        // ------------------------------------------------------------ facts
+        let champRows = try db.rows("SELECT * FROM champions")
+        if champRows.isEmpty { return res }
+        var champOrder: [String] = []
+        var champs: [String: Row] = [:]
+        var created: [String: WallTime] = [:]
+        for r in champRows {
+            let id = pyStr(r.v("id"))
+            if champs[id] == nil { champOrder.append(id) }
+            champs[id] = r
+        }
+        var hist: [String: ValueHistory] = [:]
+        func h(_ cid: String) -> ValueHistory {
+            if let x = hist[cid] { return x }
+            let x = ValueHistory(); hist[cid] = x; return x
+        }
+        for r in try db.rows("SELECT champion_id, key, value, effective_at FROM champion_history ORDER BY id") {
+            if let at = parseLocal(r.v("effective_at")) { h(pyStr(r.v("champion_id"))).add(pyStr(r.v("key")), at, r.v("value")) }
+        }
+        for cid in champOrder {
+            guard let c = champs[cid] else { continue }
+            let hh = h(cid)
+            let cr = parseLocal(c.v("created_at")) ?? now
+            created[cid] = cr
+            for key in ["weekly_goal", "mode", "is_benched", "is_retired"] where !hh.has(key) {
+                hh.add(key, cr, c.v(key))
+            }
+            hh.finish()
+        }
+
+        let settingsHist = ValueHistory()
+        for r in try db.rows("SELECT key, value, effective_at FROM settings_history ORDER BY id") {
+            if let at = parseLocal(r.v("effective_at")) { settingsHist.add(pyStr(r.v("key")), at, r.v("value")) }
+        }
+        settingsHist.finish()
+
+        var busy = Set<LocalDay>()
+        for r in try db.rows("SELECT date FROM busy_days") {
+            if let d = LocalDay(iso: r.v("date").stringValue) { busy.insert(d) }
+        }
+
+        var clashPeriods: [(String, LocalDay, LocalDay)] = []
+        var recoveryDays = Set<LocalDay>()
+        var clashFinishes: [(WallTime, Row)] = []
+        for r in try db.rows("SELECT * FROM clashes") {
+            guard let start = LocalDay(iso: String(r.v("start_date").stringValue.prefix(10))) else { continue }
+            let fin = r.v("finished_at").truthy ? parseLocal(r.v("finished_at")) : nil
+            let end: LocalDay
+            if let fin { end = logicalDayOf(fin) }
+            else if let e = LocalDay(iso: String(r.v("end_date").stringValue.prefix(10))) { end = min(e, today) }
+            else { end = today }
+            clashPeriods.append((pyStr(r.v("champion_id")), start, end))
+            if let fin {
+                let finDay = logicalDayOf(fin)
+                for i in 0..<7 { recoveryDays.insert(finDay + i) }
+                if r.v("is_victorious").truthy { clashFinishes.append((fin, r)) }
+            }
+        }
+        func clashOn(_ d: LocalDay) -> Bool { clashPeriods.contains { $0.1 <= d && d <= $0.2 } }
+        func frozenByClash(_ cid: String, _ week: LocalDay) -> Bool {
+            let wkEnd = week + 6
+            return clashPeriods.contains { $0.0 != cid && $0.1 <= wkEnd && $0.2 >= week }
+        }
+        func isRecoveryWeek(_ week: LocalDay) -> Bool { (0..<7).contains { recoveryDays.contains(week + $0) } }
+
+        // ------------------------------------------------------- week goals
+        func weekRecord(_ cid: String, _ week: LocalDay) -> WeekRecord {
+            let key = cid + "|" + week.iso
+            if let r = res.weeks[key] { return r }
+            let c = champs[cid] ?? Row()
+            let hh = h(cid)
+            let ws = dayStart(week), we = ws.adding(days: 7)
+            let cr = created[cid] ?? now
+            let createdDay = logicalDayOf(cr)
+            let rec: WeekRecord
+            if week + 6 < createdDay {
+                rec = WeekRecord(cid, week, goal: 0, frozen: true)
+            } else if cid == VITALITY_ID || c.v("is_vitality").truthy {
+                rec = WeekRecord(cid, week, goal: 1, frozen: false)
+            } else {
+                let frozen = hh.anyBetween("mode", ws, we, { pyStr($0).lowercased() == "normal" })
+                    || hh.anyBetween("is_benched", ws, we, { truthyValue($0) })
+                    || hh.anyBetween("is_retired", ws, we, { truthyValue($0) })
+                    || frozenByClash(cid, week)
+                let goalRaw = hh.valueAt("weekly_goal", max(ws, cr), c.v("weekly_goal"))
+                let baseGoal = (try? pyInt(goalRaw.or(.int(0)))) ?? 0
+                let free = (0..<7).filter { !busy.contains(week + $0) }.count
+                let goal = frozen ? 0 : calculateEffectiveWeeklyGoal(baseGoal, freeDays: free, recovery: isRecoveryWeek(week))
+                rec = WeekRecord(cid, week, goal: goal, frozen: frozen || goal <= 0)
+            }
+            res.weeks[key] = rec
+            res.weekOrder.append(key)
+            return rec
+        }
+
+        // --------------------------------------------------------- timeline
+        var timeline: [(WallTime, Int, Int, TimelineItem)] = []
+        var seq = 0
+        func push(_ at: WallTime, _ order: Int, _ item: TimelineItem) { seq += 1; timeline.append((at, order, seq, item)) }
+
+        for m in try db.rows("SELECT * FROM matches") {
+            if let st = parseLocal(m.v("start_time")) { push(st, 2, .match(m)) }
+        }
+        for c in try db.rows("SELECT * FROM care_actions") {
+            if let at = parseLocal(c.v("created_at")) { push(at, 2, .care(c)) }
+        }
+        for n in try db.rows("SELECT * FROM tree_nodes WHERE state = 'done' AND done_at IS NOT NULL") {
+            if let at = parseLocal(n.v("done_at")) { push(at, 2, .node(n)) }
+        }
+        for (fin, clash) in clashFinishes { push(fin, 2, .clash(clash)) }
+
+        let starts = champOrder.compactMap { created[$0] } + timeline.map { $0.0 }
+        let firstMoment = starts.min() ?? now
+        let firstDay = logicalDayOf(firstMoment)
+        let firstWeek = firstDay.weekStart
+
+        var wk = firstWeek
+        while wk < currentWeek {
+            push(dayStart(wk + 7), 0, .weekClose(wk))
+            wk = wk + 7
+        }
+        let (sStart, _) = seasonBounds(firstDay)
+        var (_, sEnd) = seasonBounds(sStart)
+        var nxt = sEnd + 1
+        while nxt <= today {
+            push(dayStart(nxt), 1, .seasonStart(nxt))
+            (_, sEnd) = seasonBounds(nxt)
+            nxt = sEnd + 1
+        }
+        timeline.sort { ($0.0, $0.1, $0.2) < ($1.0, $1.1, $1.2) }
+
+        // ------------------------------------------------------------ state
+        var earned: [String: Int] = [:]
+        var earnedOrder: [String] = []
+        var carry: [String: Int] = [:]
+        var carryOrder: [String] = []
+        var activity: [String: String] = [:]
+        var placementsLeft: [String: Int] = [:]
+        var benchedAtChange: [String: Bool] = [:]
+        var winsDay: [String: Int] = [:]
+        var focusDay: [LocalDay: Int] = [:]
+        var cpDay: [LocalDay: Int] = [:]
+        var lpWeek: [LocalDay: Int] = [:]
+        var cpWeek: [LocalDay: Int] = [:]
+        var endStreak: [String: Int] = [:]
+        var rowN = 0
+
+        func ck(_ cid: String, _ skey: String) -> String { cid + "|" + skey }
+
+        func addRow(_ cid: String, _ source: String, _ points: Int, _ day: LocalDay, _ ref: JSON, _ note: String = "",
+                    countsAsEarned: Bool = true) {
+            rowN += 1
+            let skey = seasonKey(day)
+            if countsAsEarned {
+                let k = ck(cid, skey)
+                if earned[k] == nil { earnedOrder.append(k) }
+                earned[k, default: 0] += points
+            }
+            res.rows.append([.string(String(format: "L%07d", rowN)), .string(cid), .string(source), .int(points),
+                             .string(day.iso), .string(skey), ref, .string(note)])
+        }
+
+        func settingAt(_ key: String, _ at: WallTime) -> JSON? {
+            let v = settingsHist.valueAt(key, at, .null, beforeFirst: "default")
+            return (v.isNull || v == "") ? nil : v
+        }
+        let schedHist = try ScheduleHistory(self)
+        func bedtimeOn(_ day: LocalDay, _ at: WallTime) -> String {
+            let prefs = prefsFrom { settingAt($0, at) }
+            return planDay(day, schedHist.entriesAround(day, at), prefs)["bedtime"].stringValue
+        }
+
+        func streakBefore(_ cid: String, _ beforeWeek: LocalDay) -> Int {
+            var n = 0
+            var w = beforeWeek - 7
+            var guardN = 0
+            while guardN < 400 {
+                guardN += 1
+                let rec: WeekRecord
+                if let r = res.weeks[cid + "|" + w.iso] { rec = r }
+                else {
+                    if w < firstWeek { break }
+                    rec = weekRecord(cid, w)
+                }
+                if rec.frozen { w = w - 7; continue }
+                if rec.goalMet { n += 1; w = w - 7 } else { break }
+            }
+            return n
+        }
+
+        func balanced(_ week: LocalDay) -> Bool {
+            let tot = (lpWeek[week] ?? 0) + (cpWeek[week] ?? 0)
+            return tot > 0 && Double(cpWeek[week] ?? 0) * 100.0 / Double(tot) >= balancedMin
+        }
+
+        for (at, _, _, item) in timeline {
+            switch item {
+            case let .weekClose(week):
+                let isBal = balanced(week)
+                if champs[VITALITY_ID] != nil { weekRecord(VITALITY_ID, week).goalMet = isBal }
+                if isBal {
+                    let bonus = scoring["balanced_week_bonus_lp"].int ?? 0
+                    for cid in champOrder where cid != VITALITY_ID {
+                        if let rec = res.weeks[cid + "|" + week.iso], rec.goalMet {
+                            addRow(cid, "balanced_week", bonus, week + 6, .null, "Balanced Week")
+                        }
+                    }
+                }
+
+            case let .seasonStart(newDay):
+                let newKey = seasonKey(newDay)
+                let prevKey = seasonKey(newDay - 1)
+                let isYearly = newDay.month == 1 && newDay.day == 1
+                for cid in champOrder {
+                    guard let cr = created[cid], !(cr >= at) else { continue }
+                    let hh = h(cid)
+                    if truthyValue(hh.valueAt("is_retired", at, .int(0))) { continue }
+                    let finalPrev = (carry[ck(cid, prevKey)] ?? 0) + (earned[ck(cid, prevKey)] ?? 0)
+                    let lastWeek = (newDay - 1).weekStart
+                    var met = 0, counted = 0, guardN = 0
+                    var w = lastWeek
+                    while counted < 8 && w >= firstWeek && guardN < 60 {
+                        guardN += 1
+                        let rec = weekRecord(cid, w)
+                        if !rec.frozen {
+                            counted += 1
+                            if rec.goalMet { met += 1 }
+                        }
+                        w = w - 7
+                    }
+                    var hadWin = false
+                    for i in 0..<8 where lastWeek - 7 * i >= firstWeek {
+                        if weekRecord(cid, lastWeek - 7 * i).wins > 0 { hadWin = true; break }
+                    }
+                    endStreak[ck(cid, prevKey)] = streakBefore(cid, newDay.weekStart + 7)
+                    let benchedNow = truthyValue(hh.valueAt("is_benched", at, .int(0)))
+                    let isNormal = pyStr(hh.valueAt("mode", at, "ranked")).lowercased() == "normal"
+                    let newLP: Int, act: String, placements: Int
+                    if benchedNow && !(benchedAtChange[cid] ?? false) {
+                        newLP = finalPrev; act = "bench_freeze"; placements = 0
+                    } else {
+                        let r = calculateSeasonReset(finalPrev, weeksMet: met, isNormal: isNormal, hadWin: hadWin, yearly: isYearly)
+                        newLP = r.newLP; act = r.activity; placements = cid != VITALITY_ID ? r.placements : 0
+                    }
+                    benchedAtChange[cid] = benchedNow
+                    let k = ck(cid, newKey)
+                    if carry[k] == nil { carryOrder.append(k) }
+                    carry[k] = newLP
+                    activity[k] = act
+                    placementsLeft[cid] = placements
+                    if newLP != 0 {
+                        addRow(cid, "season_carry", newLP, newDay, .null, "Carry-over from \(prevKey)", countsAsEarned: false)
+                    }
+                }
+
+            case let .match(m):
+                let day = logicalDayOf(at), week = day.weekStart
+                let cid = pyStr(m.v("champion_id"))
+                let mid = pyStr(m.v("id"))
+                if champs[cid] == nil || (champs[cid]?.v("is_vitality").truthy ?? false) || LEGACY_BONUS_PREFIXES.contains(where: { mid.hasPrefix($0) }) {
+                    res.matchUpdates.append([0, 0, .string((["skipped": true] as JSON).dumps()), "not_counted", m.v("id")])
+                    continue
+                }
+                let duration = (try? pyInt(m.v("duration_minutes").or(.int(0)))) ?? 0
+                let outcome = m.v("outcome").truthy ? pyStr(m.v("outcome")).lowercased() : "progress"
+                let isWin = duration >= minWin && outcome != "abandoned"
+                if !isWin {
+                    res.matchUpdates.append([0, 0, .string((["abandoned": true] as JSON).dumps()), "abandoned", m.v("id")])
+                    continue
+                }
+                let nBefore = winsDay[cid + "|" + day.iso] ?? 0
+                let outcomeLP = scoring["outcome_lp"]
+                let base = (outcomeLP.get(outcome) ?? outcomeLP["progress"]).int ?? 0
+                let firstBonus = nBefore == 0 ? (scoring["first_win_of_day_bonus_lp"].int ?? 0) : 0
+                let limitH = (clashOn(day) ? limits["daily_focus_hours_limit_clash"] : limits["daily_focus_hours_limit"]).double ?? 4
+                let bedtime = bedtimeOn(day, at)
+                var guardName: String?
+                if nBefore >= (limits["max_daily_lp_wins_per_champion"].int ?? 3) { guardName = "daily_cap" }
+                else if (focusDay[day] ?? 0) >= Int(limitH * 60) { guardName = "focus_limit" }
+                else if isInSleepWindow(at, bedtime: bedtime) { guardName = "sleep_window" }
+
+                var lp = 0
+                var breakdown = JSONObject()
+                if guardName == nil {
+                    lp = base + firstBonus
+                    breakdown["base"] = .int(base)
+                    breakdown["first_win"] = .int(firstBonus)
+                    if outcome == "shipped" { breakdown["shipped_bonus"] = scoring.get("shipped_bonus_lp", 15) }
+                    if (placementsLeft[cid] ?? 0) > 0 {
+                        let mult = scoring["placements_multiplier"].double ?? 1
+                        let extra = Int(Double(lp) * mult) - lp
+                        lp += extra
+                        placementsLeft[cid, default: 0] -= 1
+                        breakdown["placement"] = .int(extra)
+                    }
+                } else {
+                    breakdown["guard"] = .string(guardName ?? "")
+                }
+                winsDay[cid + "|" + day.iso, default: 0] += 1
+                focusDay[day, default: 0] += duration
+                addRow(cid, "match", lp, day, m.v("id"), outcome)
+                lpWeek[week, default: 0] += lp
+
+                let rec = weekRecord(cid, week)
+                rec.wins += 1
+                if !rec.frozen && !rec.goalMet && rec.goal > 0 && rec.wins >= rec.goal {
+                    rec.goalMet = true
+                    rec.metAt = m.v("id")
+                    let bonus = scoring["weekly_goal_met_bonus_lp"].int ?? 0
+                    addRow(cid, "weekly_goal", bonus, day, m.v("id"), "Weekly goal met")
+                    lpWeek[week, default: 0] += bonus
+                    breakdown["weekly_goal"] = .int(bonus)
+                }
+                res.matchUpdates.append([.int(lp), 1, .string(JSON.object(breakdown).dumps()), JSON(guardName), m.v("id")])
+
+            case let .care(c):
+                let day = logicalDayOf(at), week = day.weekStart
+                let action = pyStr(c.v("action_type"))
+                let key = careAlias.get(action).map { pyStr($0) } ?? action
+                var baseCP: Int
+                if let v = careCfg.get(key) { baseCP = (try? pyInt(v)) ?? 0 }
+                else { baseCP = (try? pyInt(c.v("base_cp").or(.int(0)))) ?? 0 }
+                if key == "shutdown_note" {
+                    let (bh, bm) = Arena.parseHHMMGuard(.string(bedtimeOn(day, at)), (23, 0))
+                    let t = floorMod(at.hour * 60 + at.minute - dsh * 60, 1440)
+                    let b = floorMod(bh * 60 + bm - dsh * 60, 1440)
+                    if t > b { baseCP = 0 }
+                }
+                let mult = recoveryDays.contains(day) ? (dlCfg.get("recovery_cp_multiplier", 2.0).double ?? 2.0) : 1.0
+                let pts = pyRound(Double(baseCP) * mult)
+                let award: Int
+                if capExempt.contains(key) { award = pts }
+                else {
+                    award = max(0, min(pts, (limits["max_daily_cp"].int ?? 0) - (cpDay[day] ?? 0)))
+                    cpDay[day, default: 0] += award
+                }
+                cpWeek[week, default: 0] += award
+                if champs[VITALITY_ID] != nil {
+                    addRow(VITALITY_ID, "care", award, day, c.v("id"), key)
+                    weekRecord(VITALITY_ID, week).wins += 1
+                }
+                res.careUpdates.append([.int(award), c.v("id")])
+
+            case let .node(n):
+                let day = logicalDayOf(at), week = day.weekStart
+                let cid = pyStr(n.v("champion_id"))
+                if champs[cid] != nil {
+                    let b = scoring["node_completed_bonus_lp"].int ?? 0
+                    addRow(cid, "node", b, day, n.v("id"), pyStr(n.v("title")))
+                    lpWeek[week, default: 0] += b
+                }
+
+            case let .clash(clash):
+                let day = logicalDayOf(at), week = day.weekStart
+                let cid = pyStr(clash.v("champion_id"))
+                if champs[cid] != nil {
+                    let b = scoring["clash_victory_bonus_lp"].int ?? 0
+                    addRow(cid, "clash_victory", b, day, clash.v("id"), "Clash Victory")
+                    lpWeek[week, default: 0] += b
+                }
+            }
+        }
+
+        // --------------------------------------------- weeks up to this week
+        for cid in champOrder {
+            let createdWeek = logicalDayOf(created[cid] ?? now).weekStart
+            res.createdWeeks[cid] = createdWeek
+            var w = max(createdWeek, firstWeek)
+            while w <= currentWeek {
+                let rec = weekRecord(cid, w)
+                if cid == VITALITY_ID && w == currentWeek { rec.goalMet = balanced(w) }
+                w = w + 7
+            }
+        }
+
+        // Season results for the current season and every season with data.
+        let curKey = seasonKey(today)
+        var keys: [String] = []
+        var seen = Set<String>()
+        for k in earnedOrder + carryOrder {
+            let s = String(k.split(separator: "|").last ?? "")
+            if seen.insert(s).inserted { keys.append(s) }
+        }
+        if seen.insert(curKey).inserted { keys.append(curKey) }
+        for cid in champOrder {
+            for skey in keys {
+                let c = carry[ck(cid, skey)] ?? 0, e = earned[ck(cid, skey)] ?? 0
+                if skey != curKey && c == 0 && e == 0 { continue }
+                res.seasonResults.append((cid, skey, [
+                    "carry_lp": .int(c), "earned_lp": .int(e), "final_lp": .int(c + e),
+                    "activity": JSON(activity[ck(cid, skey)]),
+                    "placements_left": .int(skey == curKey ? (placementsLeft[cid] ?? 0) : 0),
+                    "end_streak": JSON(endStreak[ck(cid, skey)]),
+                ]))
+            }
+        }
+        return res
+    }
+
+    /// recompute_ledger(): compute, then write the derived tables.
+    @discardableResult
+    func recomputeLedger(today todayIn: LocalDay? = nil, now nowIn: WallTime? = nil) throws -> LedgerResult {
+        let result = try computeLedger(today: todayIn, now: nowIn)
+        let now = nowIn ?? nowLocal()
+        let today = todayIn ?? logicalDayOf(now)
+        let currentWeek = today.weekStart
+        try db.transaction {
+            try db.run("DELETE FROM lp_ledger")
+            try db.run("DELETE FROM weeks")
+            try db.run("DELETE FROM season_results")
+            for r in result.rows {
+                try db.run("INSERT INTO lp_ledger (id, champion_id, source, points, local_day, season_key, ref_id, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", r)
+            }
+            for u in result.matchUpdates {
+                try db.run("UPDATE matches SET lp_earned = ?, is_win = ?, lp_breakdown = ?, guard = ? WHERE id = ?", u)
+            }
+            for u in result.careUpdates {
+                try db.run("UPDATE care_actions SET cp_earned = ? WHERE id = ?", u)
+            }
+            for key in result.weekOrder {
+                guard let r = result.weeks[key] else { continue }
+                if r.goal == 0 && r.frozen && r.wins == 0 && r.weekStart < currentWeek,
+                   let cw = result.createdWeeks[r.championID], r.weekStart < cw { continue }
+                try db.run("INSERT INTO weeks (champion_id, week_start, goal, wins, goal_met, frozen, in_progress) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                           [.string(r.championID), .string(r.weekStart.iso), .int(r.goal), .int(r.wins), .int(r.goalMet ? 1 : 0),
+                            .int(r.frozen ? 1 : 0), .int(r.weekStart == currentWeek ? 1 : 0)])
+            }
+            for (cid, skey, v) in result.seasonResults {
+                try db.run("INSERT INTO season_results (champion_id, season_key, carry_lp, earned_lp, final_lp, activity, placements_left, end_streak) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                           [.string(cid), .string(skey), v["carry_lp"], v["earned_lp"], v["final_lp"], v["activity"],
+                            v["placements_left"], v["end_streak"]])
+            }
+            try db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('ledger_day', ?)", [.string(today.iso)])
+        }
+        return result
+    }
+}

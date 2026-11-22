@@ -10,3 +10,8 @@ content/_open/
 history/
 history.log
 drill.json
+
+# Swift app build output
+apple/build-output/
+apple/**/.build/
+apple/**/.swiftpm/

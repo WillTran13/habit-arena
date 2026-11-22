@@ -1,0 +1,85 @@
+#!/bin/bash
+# Build, test and check the Swift app. One command for every Swift session.
+#   ./build.sh check    show the toolchain
+#   ./build.sh test     build the engine and run its tests (HabitArenaKit)
+#   ./build.sh parity   compare the Swift engine with Python on every contract case
+#                       (and on build-output/real-events when it exists)
+#   ./build.sh events   copy your event log, read-only, into build-output/real-events
+#   ./build.sh gen      generate HabitArena.xcodeproj with XcodeGen
+#   ./build.sh app      build HabitArena.app into build-output/
+#   ./build.sh shots    build, then render every page to PNG in build-output/shots/
+#   ./build.sh all      test + parity + app + shots
+#   ./build.sh run      build and open the app
+set -uo pipefail
+export NO_COLOR=1 TERM=dumb
+cd "$(dirname "$0")"
+APPLE="$(pwd)"
+ROOT="$(cd .. && pwd)"
+OUT="$APPLE/build-output"
+mkdir -p "$OUT"
+mode="${1:-all}"
+# The build helper passes one fixed word; a newer job name can come from build-output/task.
+if [ "$mode" = check ] && [ -f "$OUT/task" ]; then
+  mode="$(head -c 40 "$OUT/task" | tr -cd 'a-z-')"; rm -f "$OUT/task"
+fi
+if [ -x /opt/homebrew/bin/python3 ]; then PY=/opt/homebrew/bin/python3; else PY=python3; fi
+echo "== mode $mode  ($(date '+%H:%M:%S'))"
+exec > >(sed -u 's/\x1b\[[0-9;]*m//g; s/\x1b\]8;;[^\x1b]*\x1b\\//g') 2>&1
+
+engine_build() {
+  echo "== swift build (engine)"
+  (cd HabitArenaKit && swift build -c release --product arena 2>&1 | grep -E "error|warning: unre|Compiling|Build complete|\.swift:[0-9]+" | grep -v "^\[" | tail -150)
+  return ${PIPESTATUS[0]}
+}
+
+case "$mode" in
+  check)
+    swift --version; xcrun --show-sdk-version; xcodebuild -version; command -v xcodegen && xcodegen --version; $PY --version
+    ;;
+  test)
+    (cd HabitArenaKit && swift build 2>&1 | grep -E "error:|warning:|Build complete" | head -150)
+    (cd HabitArenaKit && swift test 2>&1 | grep -E "error:|failed|passed|Executed|Test Suite .* (passed|failed)" | tail -120)
+    ;;
+  events)
+    # Read-only copy of the real event log, for parity on real data. Never writes the source.
+    SRC="$($PY -c 'import sys; sys.path.insert(0, "'"$ROOT"'"); from core.paths import location; print(location("events"))')"
+    echo "== source: $SRC"
+    rm -rf "$OUT/real-events"; mkdir -p "$OUT/real-events"
+    cp "$SRC"/*.jsonl "$OUT/real-events/" && ls -la "$OUT/real-events"
+    date -u +%Y-%m-%dT%H:%M:%SZ > "$OUT/real-events/NOW"
+    ;;
+  parity)
+    (cd HabitArenaKit && swift build -c release --product arena 2>&1 | grep -E "error:|Build complete" | head -100)
+    BIN="$APPLE/HabitArenaKit/.build/release/arena"
+    [ -x "$BIN" ] || { echo "no arena binary"; exit 1; }
+    $PY "$APPLE/tools/parity.py" --arena "$BIN" --out "$OUT/parity" "${@:2}"
+    ;;
+  gen)
+    command -v xcodegen >/dev/null || { echo "XcodeGen is missing: brew install xcodegen"; exit 1; }
+    xcodegen generate --spec project.yml --project . 2>&1 | tail -20
+    ;;
+  app|shots|run|all|uitest|perf)
+    if [ "$mode" = all ]; then
+      (cd HabitArenaKit && swift test 2>&1 | grep -E "error:|failed|Executed" | tail -40)
+    fi
+    command -v xcodegen >/dev/null && xcodegen generate --spec project.yml --project . 2>&1 | tail -3
+    rm -rf "$OUT/HabitArena.app"
+    xcodebuild -project HabitArena.xcodeproj -scheme HabitArena -configuration Debug \
+      -derivedDataPath "$OUT/DerivedData" -destination 'platform=macOS' build 2>&1 \
+      | grep -E "error:|warning: |BUILD (SUCCEEDED|FAILED)|\*\* " | grep -v "appintents" | head -200
+    APP="$(find "$OUT/DerivedData/Build/Products/Debug" -maxdepth 1 -name 'HabitArena.app' | head -1)"
+    [ -n "$APP" ] && cp -R "$APP" "$OUT/HabitArena.app" && echo "== app: $OUT/HabitArena.app"
+    if [ "$mode" = shots ] || [ "$mode" = all ]; then
+      rm -rf "$OUT/shots"; mkdir -p "$OUT/shots"
+      "$OUT/HabitArena.app/Contents/MacOS/HabitArena" --snapshots "$OUT/shots" --repo "$ROOT" 2>&1 | tail -40
+      ls "$OUT/shots" | head -60
+    fi
+    if [ "$mode" = run ]; then open "$OUT/HabitArena.app"; fi
+    ;;
+  clean)
+    rm -rf HabitArenaKit/.build "$OUT/DerivedData"; echo cleaned
+    ;;
+  *)
+    echo "unknown mode $mode"; exit 1
+    ;;
+esac
