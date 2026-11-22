@@ -1829,6 +1829,9 @@
     "status_wins": "{n} of {goal} wins this week",
     "status_match": "{name} match, {time} left",
     "status_started": "Match started on {name}.",
-    "care_hover": "{action}: +{cp} CP"
+    "care_hover": "{action}: +{cp} CP",
+    "story_hint": "Click or press → for the next card. ← goes back. Space pauses.",
+    "story_pause": "Pause",
+    "story_play": "Play"
   }
 }

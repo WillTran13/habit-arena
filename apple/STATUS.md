@@ -94,6 +94,13 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] Match found replaces the start sheet (November 22, 2026): a League-style moment with a calm ring
       (12 seconds, then it refills and says there is no rush), Accept!, Decline, the energy check with
       Medium picked, Left and Right to change the Champion. Shots match-found and match-found-low.
+- [x] Recall break clock rebuilt: an hourglass between two Greek columns, sand that falls over the break,
+      a sage glow that breathes (4 s in, 6 s out), gold glow when it is over. Shots recall, recall-ready, recall-over.
+- [x] Story recap rebuilt (presentation only; the engine's cards are unchanged): it plays by itself (about
+      7 s a card, Space pauses, click or arrows to move, cards that ask for input wait, no auto-play with
+      VoiceOver), each card reveals in order with the number counting up, and each kind of card has its own
+      scene and color (laurel, Champion shield, rank crest with rays, flame with embers, constellation,
+      24-hour dial, 52-week grid). Shots story-1 to story-8 and story-year-calendar.
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)

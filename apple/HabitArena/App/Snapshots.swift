@@ -151,9 +151,13 @@ enum Snapshots {
             if let data = try? await e.seasonRecap(sn["number"].i, sn["year"].i) {
                 let cards = data["cards"].list
                 note("recap cards: \(cards.count)")
-                for i in [0, 3, cards.count - 1] where i >= 0 && i < cards.count {
+                for i in cards.indices {   // every card: each has its own scene
                     shot("story-\(i + 1)", StoryView(kind: "season", title: model.t("season.recap"), cards: cards, index: i), width: 1200, height: 800)
                 }
+                // A sample Year Wrapped card for the calendar scene (the sample number is made up; it is a layout check).
+                let sample: JSON = ["title": .string(model.t("recaps.year_2_title")), "stat": "41",
+                                    "subtitle": .string(model.t("recaps.year_2_sub")), "visual": "calendar"]
+                shot("story-year-calendar", StoryView(kind: "year", title: model.t("season.wrapped"), cards: [sample, sample], index: 0), width: 1200, height: 800)
             }
         }
         note("done: \(saved) images")
