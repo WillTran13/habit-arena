@@ -144,6 +144,7 @@ public final class SQLiteDB {
     public var lastInsertRowID: Int { Int(sqlite3_last_insert_rowid(handle)) }
 
     /// BEGIN ... COMMIT, rolled back on error (Python's `with conn:` around explicit work).
+    @discardableResult
     public func transaction<T>(_ body: () throws -> T) throws -> T {
         try run("BEGIN")
         do {

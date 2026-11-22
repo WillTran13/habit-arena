@@ -2,6 +2,7 @@
 //   arena tables --events DIR --repo ROOT [--now ISO] [--tz NAME]
 //   arena state  --events DIR --repo ROOT [--now ISO] [--tz NAME]
 //   arena dump   --events DIR --repo ROOT [--now ISO] [--tz NAME]   (everything the parity tool compares)
+//   arena script --script FILE --home DIR --repo ROOT                (one command script, apple/tools/commands.py)
 import ArenaCore
 import Foundation
 
@@ -15,6 +16,20 @@ while args.count >= 2, args[0].hasPrefix("--") {
 func fail(_ m: String) -> Never {
     FileHandle.standardError.write((m + "\n").data(using: .utf8) ?? Data())
     exit(2)
+}
+if command == "script" {
+    guard let file = opts["script"], let home = opts["home"], let repo = opts["repo"] else {
+        fail("usage: arena script --script FILE --home DIR --repo ROOT")
+    }
+    do {
+        let script = try JSON.parse(data: Data(contentsOf: URL(fileURLWithPath: file)))
+        let out = try ScriptRunner(script: script, home: URL(fileURLWithPath: home, isDirectory: true),
+                                   repo: URL(fileURLWithPath: repo, isDirectory: true)).run()
+        print(out.dumps(ensureASCII: false))
+        exit(0)
+    } catch {
+        fail("error: \(error)")
+    }
 }
 guard let eventsPath = opts["events"], let repo = opts["repo"] else {
     fail("usage: arena tables|state|dump --events DIR --repo ROOT [--now ISO] [--tz NAME]")

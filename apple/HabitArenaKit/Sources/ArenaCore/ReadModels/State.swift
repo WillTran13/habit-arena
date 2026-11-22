@@ -479,9 +479,7 @@ extension Arena {
         out["profiles"] = .object(profiles)
         out["season_history"] = try seasonHistory()
         out["unlocks"] = try unlocksStatus()
-        var summary = try summaryJSON(state: state)
-        summary["generated_at"] = nil
-        out["summary"] = summary
+        out["summary"] = try summaryJSON(state: state)
         return .object(out)
     }
 }

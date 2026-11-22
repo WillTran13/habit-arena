@@ -48,13 +48,50 @@ struct PyRegex {
     }
 }
 
-/// str.strip(chars) in Python.
-func pyStrip(_ s: String, _ chars: String = " \t\n\r\u{0B}\u{0C}") -> String {
-    let set = Set(chars)
-    var a = s.startIndex, b = s.endIndex
-    while a < b, set.contains(s[a]) { a = s.index(after: a) }
-    while b > a, set.contains(s[s.index(before: b)]) { b = s.index(before: b) }
-    return String(s[a..<b])
+/// The characters Python's str.isspace() accepts: what strip() and split() remove by default.
+let PY_WHITESPACE: Set<Unicode.Scalar> = Set(
+    [0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x85, 0xA0, 0x1680,
+     0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A,
+     0x2028, 0x2029, 0x202F, 0x205F, 0x3000].compactMap { Unicode.Scalar($0) })
+
+/// str.strip(chars) in Python, by code point (so "\r\n" at the end goes, like in Python).
+func pyStrip(_ s: String, _ chars: String? = nil) -> String {
+    let set = chars.map { Set($0.unicodeScalars) } ?? PY_WHITESPACE
+    let u = Array(s.unicodeScalars)
+    var a = 0, b = u.count
+    while a < b, set.contains(u[a]) { a += 1 }
+    while b > a, set.contains(u[b - 1]) { b -= 1 }
+    var v = String.UnicodeScalarView()
+    v.append(contentsOf: u[a..<b])
+    return String(v)
+}
+
+/// str.lstrip() and str.rstrip() with Python's default whitespace.
+func pyLStrip(_ s: String) -> String {
+    var v = String.UnicodeScalarView()
+    v.append(contentsOf: s.unicodeScalars.drop { PY_WHITESPACE.contains($0) })
+    return String(v)
+}
+func pyRStrip(_ s: String) -> String {
+    let u = Array(s.unicodeScalars)
+    var b = u.count
+    while b > 0, PY_WHITESPACE.contains(u[b - 1]) { b -= 1 }
+    var v = String.UnicodeScalarView()
+    v.append(contentsOf: u[0..<b])
+    return String(v)
+}
+
+/// str.split() with no argument: runs of whitespace separate, empty parts are dropped.
+func pySplit(_ s: String) -> [String] {
+    var out: [String] = []
+    var cur = String.UnicodeScalarView()
+    for c in s.unicodeScalars {
+        if PY_WHITESPACE.contains(c) {
+            if !cur.isEmpty { out.append(String(cur)); cur = String.UnicodeScalarView() }
+        } else { cur.append(c) }
+    }
+    if !cur.isEmpty { out.append(String(cur)) }
+    return out
 }
 
 extension Arena {

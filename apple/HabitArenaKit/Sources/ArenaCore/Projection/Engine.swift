@@ -39,6 +39,10 @@ public final class Arena {
     public var campaignDateOverride: LocalDay?
     /// The last Time Machine backup macOS reported (the app fills this; tests leave it empty).
     public var detectedBackup: JSON = ["date": .null, "source": .null, "checked": false]
+    /// The undoable action being written (Python's thread-local user_action).
+    var currentAction: ActionContext?
+    /// Things only the app can do (macOS Focus, Time Machine). Tests leave them empty.
+    public var hooks = ArenaHooks()
 
     public var dsh: Int { rules.dayStartHour }
 
@@ -68,11 +72,43 @@ public final class Arena {
     public var today: LocalDay { toLogicalDay(nowUTC()) }
 }
 
-/// new_id("m") = "m_" + 10 hex characters, lowercase like Python.
-public func newID(_ prefix: String) -> String {
-    let hex = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
-    return "\(prefix)_\(hex.prefix(10))"
+/// Things only the app can do, outside the log: turn macOS Focus on or off, ask Time Machine
+/// for its last backup. Tests and the parity tool leave them empty.
+public struct ArenaHooks {
+    public var focus: ((Bool) -> Void)?
+    public var detectBackup: (() -> JSON)?
+    public init() {}
 }
 
+/// Where new ids come from. Random in the app. Tests and the command parity tool count
+/// instead, and Python's uuid.uuid4 is patched to count the same way, so both engines make
+/// the same ids in the same order and their event logs can be compared byte for byte.
+public final class IDSource: @unchecked Sendable {
+    public static let shared = IDSource()
+    private let lock = NSLock()
+    private var counter: Int?
+
+    /// Count from n: the next id uses n + 1 (Python: uuid.UUID(int=(n + 1) << 96)).
+    public func startCounting(at n: Int = 0) { lock.lock(); counter = n; lock.unlock() }
+    public func useRandom() { lock.lock(); counter = nil; lock.unlock() }
+
+    /// One uuid4 as 32 lowercase hex digits.
+    func nextHex() -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        if let n = counter {
+            counter = n + 1
+            return String(format: "%08x", n + 1) + String(repeating: "0", count: 24)
+        }
+        return UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
+    }
+}
+
+/// new_id("m") = "m_" + the first 10 hex digits of one uuid4, like Python.
+public func newID(_ prefix: String) -> String { "\(prefix)_\(IDSource.shared.nextHex().prefix(10))" }
+
 /// str(uuid.uuid4()) in Python: lowercase with hyphens.
-public func newUUID() -> String { UUID().uuidString.lowercased() }
+public func newUUID() -> String {
+    let h = Array(IDSource.shared.nextHex())
+    return [h[0..<8], h[8..<12], h[12..<16], h[16..<20], h[20..<32]].map { String($0) }.joined(separator: "-")
+}

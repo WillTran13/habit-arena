@@ -4,6 +4,8 @@
 #   ./build.sh test     build the engine and run its tests (HabitArenaKit)
 #   ./build.sh parity   compare the Swift engine with Python on every contract case
 #                       (and on build-output/real-events when it exists)
+#   ./build.sh commands run every command script through both engines (apple/tools/scripts)
+#   ./build.sh verify   test + parity + commands, one report
 #   ./build.sh events   copy your event log, read-only, into build-output/real-events
 #   ./build.sh gen      generate HabitArena.xcodeproj with XcodeGen
 #   ./build.sh app      build HabitArena.app into build-output/
@@ -26,10 +28,15 @@ if [ -x /opt/homebrew/bin/python3 ]; then PY=/opt/homebrew/bin/python3; else PY=
 echo "== mode $mode  ($(date '+%H:%M:%S'))"
 exec > >(sed -u 's/\x1b\[[0-9;]*m//g; s/\x1b\]8;;[^\x1b]*\x1b\\//g') 2>&1
 
-engine_build() {
-  echo "== swift build (engine)"
-  (cd HabitArenaKit && swift build -c release --product arena 2>&1 | grep -E "error|warning: unre|Compiling|Build complete|\.swift:[0-9]+" | grep -v "^\[" | tail -150)
-  return ${PIPESTATUS[0]}
+BIN="$APPLE/HabitArenaKit/.build/release/arena"
+release_arena() {
+  # The release build of the command-line engine, for the parity tools.
+  (cd HabitArenaKit && swift build -c release --product arena 2>&1 | grep -E "error:|warning: var|warning: imm|Build complete" | head -120)
+  [ -x "$BIN" ] || { echo "no arena binary"; return 1; }
+}
+run_tests() {
+  (cd HabitArenaKit && swift build 2>&1 | grep -E "error:|warning:|Build complete" | head -150)
+  (cd HabitArenaKit && swift test 2>&1 | grep -E "error:|failed|passed|Executed|Test Suite .* (passed|failed)" | tail -120)
 }
 
 case "$mode" in
@@ -37,8 +44,19 @@ case "$mode" in
     swift --version; xcrun --show-sdk-version; xcodebuild -version; command -v xcodegen && xcodegen --version; $PY --version
     ;;
   test)
-    (cd HabitArenaKit && swift build 2>&1 | grep -E "error:|warning:|Build complete" | head -150)
-    (cd HabitArenaKit && swift test 2>&1 | grep -E "error:|failed|passed|Executed|Test Suite .* (passed|failed)" | tail -120)
+    run_tests
+    ;;
+  commands)
+    release_arena || exit 1
+    $PY "$APPLE/tools/commands.py" --arena "$BIN" --out "$OUT/commands" "${@:2}"
+    ;;
+  verify)
+    run_tests
+    release_arena || exit 1
+    echo "== parity"
+    $PY "$APPLE/tools/parity.py" --arena "$BIN" --out "$OUT/parity"
+    echo "== commands"
+    $PY "$APPLE/tools/commands.py" --arena "$BIN" --out "$OUT/commands"
     ;;
   events)
     # Read-only copy of the real event log, for parity on real data. Never writes the source.
@@ -49,9 +67,7 @@ case "$mode" in
     date -u +%Y-%m-%dT%H:%M:%SZ > "$OUT/real-events/NOW"
     ;;
   parity)
-    (cd HabitArenaKit && swift build -c release --product arena 2>&1 | grep -E "error:|Build complete" | head -100)
-    BIN="$APPLE/HabitArenaKit/.build/release/arena"
-    [ -x "$BIN" ] || { echo "no arena binary"; exit 1; }
+    release_arena || exit 1
     $PY "$APPLE/tools/parity.py" --arena "$BIN" --out "$OUT/parity" "${@:2}"
     ;;
   gen)

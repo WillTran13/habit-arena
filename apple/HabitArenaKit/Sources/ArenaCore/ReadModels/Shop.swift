@@ -82,13 +82,13 @@ extension Arena {
         let shop = rules["shop"]
         var out = JSONObject()
         if !partial || body.has("name") {
-            let name = String(pyStr(body["name"].or("")).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-                .prefix(shop["name_max"].int ?? 60))
+            let name = pyPrefix(pySplit(pyStr(body["name"].or(""))).joined(separator: " "),
+                                shop["name_max"].int ?? 60)
             if name.isEmpty { throw ShopError(code: "wish_name", description: "Give the reward a name.") }
             out["name"] = .string(name)
         }
         if !partial || body.has("price") {
-            let price = Int(pyStrip(pyStr(body["price"]))) ?? 0
+            let price = (try? pyInt(.string(pyStrip(pyStr(body["price"]))))) ?? 0
             let lo = shop["price_min"].int ?? 1, hi = shop["price_max"].int ?? 100000
             if !(lo <= price && price <= hi) {
                 throw ShopError(code: "wish_price", description: "Set a price from \(lo) to \(hi) Embers.")
@@ -96,7 +96,7 @@ extension Arena {
             out["price"] = .int(price)
         }
         if !partial || body.has("note") {
-            out["note"] = .string(String(pyStrip(pyStr(body["note"].or(""))).prefix(shop["note_max"].int ?? 200)))
+            out["note"] = .string(pyPrefix(pyStrip(pyStr(body["note"].or(""))), shop["note_max"].int ?? 200))
         }
         return .object(out)
     }

@@ -502,6 +502,14 @@ public struct PyValueError: Error, CustomStringConvertible {
     public init(_ d: String) { description = d }
 }
 
+/// s[:n] in Python: the first n code points (Swift's prefix counts grapheme clusters, so a
+/// title with an emoji or a combining mark would be cut in a different place).
+public func pyPrefix(_ s: String, _ n: Int) -> String {
+    var v = String.UnicodeScalarView()
+    v.append(contentsOf: s.unicodeScalars.prefix(max(0, n)))
+    return String(v)
+}
+
 /// int(value) in Python: bools and numbers convert; text must be a whole number.
 public func pyInt(_ v: JSON) throws -> Int {
     switch v {

@@ -153,6 +153,8 @@ public struct WallTime: Hashable, Comparable, Sendable, CustomStringConvertible 
     public var isoSeconds: String { day.iso + "T" + String(format: "%02d:%02d:%02d", hour, minute, second) }
     /// strftime("%H:%M")
     public var hhmm: String { String(format: "%02d:%02d", hour, minute) }
+    /// strftime("%Y-%m-%d %H:%M")
+    public var strftimeMinutes: String { day.iso + " " + hhmm }
     public var description: String { iso }
 
     /// The habit day: before day_start_hour it is still the previous day.

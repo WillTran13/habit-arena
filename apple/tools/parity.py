@@ -39,10 +39,19 @@ def python_one(events: str, now: str, tz: str) -> dict:
     os.environ["HABIT_ARENA_HOME"] = str(home)
     os.environ["HABIT_ARENA_NOW"] = now
     os.environ["HABIT_ARENA_TZ"] = tz
-    from core.database import ALL_TABLES, init_db
     from core.events import rebuild_database
     from core.queries import get_current_app_state
     rebuild_database()
+    tables = python_tables()
+    state = get_current_app_state()
+    reads = python_reads()
+    shutil.rmtree(home, ignore_errors=True)
+    return {"tables": tables, "state": state, "reads": reads}
+
+
+def python_tables() -> dict:
+    """Every table, rows sorted, in the same shape as Swift's dumpTables()."""
+    from core.database import ALL_TABLES, init_db
     conn = init_db()
     tables = {}
     for t in ALL_TABLES:
@@ -59,10 +68,7 @@ def python_one(events: str, now: str, tz: str) -> dict:
         rows.sort(key=lambda o: json.dumps(o, sort_keys=True))
         tables[t] = rows
     conn.close()
-    state = get_current_app_state()
-    reads = python_reads()
-    shutil.rmtree(home, ignore_errors=True)
-    return {"tables": tables, "state": state, "reads": reads}
+    return tables
 
 
 def python_reads() -> dict:
