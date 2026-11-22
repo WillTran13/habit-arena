@@ -25,8 +25,10 @@ struct SettingsPage: View {
                             GridRow {
                                 Text(model.t("schedule.types_long.\(ty)")).font(.body(12.5)).foregroundStyle(p.faint.color)
                                 TimeText(value: st["day_\(ty)_start"].str) { v in save("day_\(ty)_start", .string(v)) }
+                                    .accessibilityLabel("\(model.t("schedule.types_long.\(ty)")) \(model.t("settings.from"))")
                                 Text(model.t("settings.to")).font(.body(12.5)).foregroundStyle(p.faint.color)
                                 TimeText(value: st["day_\(ty)_end"].str) { v in save("day_\(ty)_end", .string(v)) }
+                                    .accessibilityLabel("\(model.t("schedule.types_long.\(ty)")) \(model.t("settings.to"))")
                             }
                         }
                     }
@@ -43,8 +45,10 @@ struct SettingsPage: View {
                             GridRow {
                                 Text(model.t("settings.prime_\(ty)")).font(.body(12.5)).foregroundStyle(p.faint.color)
                                 OptionalTimeText(value: st["prime_\(ty)_start"].str) { v in save("prime_\(ty)_start", .string(v)) }
+                                    .accessibilityLabel("\(model.t("settings.prime_\(ty)")) \(model.t("settings.from"))")
                                 Text(model.t("settings.to")).font(.body(12.5)).foregroundStyle(p.faint.color)
                                 OptionalTimeText(value: st["prime_\(ty)_end"].str) { v in save("prime_\(ty)_end", .string(v)) }
+                                    .accessibilityLabel("\(model.t("settings.prime_\(ty)")) \(model.t("settings.to"))")
                             }
                         }
                     }
@@ -338,6 +342,7 @@ private struct IPhoneGroup: View {
 private struct DataGroup: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
+    @State var eventsMeta: (count: Int, bytes: Int)? = nil
     var body: some View {
         let f = model.folders
         let tm = model.state["backup_reminder"]
@@ -349,7 +354,8 @@ private struct DataGroup: View {
                 Text(f?.configured == true ? model.t("settings.data_hint") : model.t("settings.where_moved_no")).font(.body(12.5)).foregroundStyle(p.faint.color)
                     .frame(maxWidth: 620, alignment: .leading).padding(.bottom, 8)
                 if let f {
-                    pathRow(model.t("settings.where_events"), model.t("settings.where_events_hint"), f.events)
+                    let meta = eventsMeta.map { " · " + model.t("settings.where_events_meta", ["n": grouped($0.count), "kb": String(format: "%.1f", Double($0.bytes) / 1024)]) } ?? ""
+                    pathRow(model.t("settings.where_events"), model.t("settings.where_events_hint") + meta, f.events)
                     pathRow(model.t("settings.where_db"), model.t("settings.where_db_hint"), f.data)
                     pathRow(model.t("settings.where_cloud"), model.t("settings.where_cloud_hint"), f.cloud)
                 }
@@ -372,6 +378,21 @@ private struct DataGroup: View {
                 }
             }
         }
+        .onAppear { if let f = model.folders { eventsMeta = eventFilesMeta(f.events) } }
+    }
+
+    /// Event lines and bytes in the event folder, like server.py _storage_overview. Read only.
+    private func eventFilesMeta(_ folder: URL) -> (count: Int, bytes: Int) {
+        let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? [])
+            .filter { $0.pathExtension == "jsonl" }
+        var count = 0, bytes = 0
+        for f in files {
+            bytes += (try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            if let text = try? String(contentsOf: f, encoding: .utf8) {
+                count += text.split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) }.count
+            }
+        }
+        return (count, bytes)
     }
 
     private func tmLine(_ tm: JSON) -> String {

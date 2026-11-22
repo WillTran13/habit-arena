@@ -283,13 +283,18 @@ struct Notice<Actions: View>: View {
     var symbol: String
     var title: String
     var bodyText: String? = nil
+    /// A small Ember chip after the title ("+25 Embers").
+    var badge: String? = nil
     @ViewBuilder var actions: Actions
     @Environment(\.palette) private var p
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
             Image(systemName: symbol).font(.system(size: 19, weight: .regular)).foregroundStyle(iconColor).frame(width: 24)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
+                HStack(spacing: 8) {
+                    Text(title).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
+                    if let badge { Chip(tone: .gold) { EmberGem(size: 13); Text(badge) } }
+                }
                 if let bodyText, !bodyText.isEmpty {
                     Text(bodyText).font(.body(13.5)).foregroundStyle(p.slate.color).fixedSize(horizontal: false, vertical: true)
                 }
@@ -298,14 +303,23 @@ struct Notice<Actions: View>: View {
             actions
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
-        .background(p.lacquer.color(0.7), in: RoundedRectangle(cornerRadius: 3))
+        .background {
+            ZStack {
+                RoundedRectangle(cornerRadius: 3).fill(p.lacquer.color(0.7))
+                // A chapter (.notice.lore): a gold wash from the left.
+                if tone == .lore {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(LinearGradient(colors: [p.gold.color(0.08), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.7, y: 0.5)))
+                }
+            }
+        }
         .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(border, lineWidth: 1))
     }
     private var iconColor: Color {
-        switch tone { case .plain, .lore: p.gold.color; case .hex: p.hex.color; case .sage: p.sage.color; case .amber: p.amber.color }
+        switch tone { case .plain: p.gold.color; case .lore: p.goldHi.color; case .hex: p.hex.color; case .sage: p.sage.color; case .amber: p.amber.color }
     }
     private var border: Color {
-        switch tone { case .plain, .lore: p.line; case .hex: p.hex.color(0.35); case .sage: p.sage.color(0.35); case .amber: p.amber.color(0.4) }
+        switch tone { case .plain: p.line; case .lore: p.gold.color(0.45); case .hex: p.hex.color(0.35); case .sage: p.sage.color(0.35); case .amber: p.amber.color(0.4) }
     }
 }
 

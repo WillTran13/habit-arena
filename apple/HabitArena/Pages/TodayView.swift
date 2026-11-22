@@ -22,7 +22,11 @@ struct TodayView: View {
                 }.arenaButton()
             }
             .overlay(alignment: .bottomLeading) { EmptyView() }
-            DayLine().padding(.top, -14).padding(.bottom, 22)
+            VStack(alignment: .leading, spacing: 6) {
+                DayLine()
+                WhisperLine()
+            }
+            .padding(.top, -14).padding(.bottom, 22)
 
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 28) {
@@ -102,6 +106,23 @@ struct DayLine: View {
 
 // MARK: - Notices
 
+/// The campaign's line for this week, under the day line (today.js whisperLine).
+struct WhisperLine: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    var body: some View {
+        let cur = model.state.at("campaign.current")
+        if cur["whisper"].on {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "pencil.line").font(.system(size: 12)).foregroundStyle(p.gold.color)
+                Text(cur["whisper"].str).font(.system(size: 16.5, weight: .semibold, design: .serif)).foregroundStyle(p.slate.color)
+                Button(cur["name"].str) { model.pageData["season_tab"] = .string("story"); model.show(.season) }
+                    .buttonStyle(.plain).font(.body(12.5)).foregroundStyle(p.faint.color).fixedSize()
+            }
+        }
+    }
+}
+
 struct TodayNotices: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
@@ -126,6 +147,13 @@ struct TodayNotices: View {
         } else if s.at("recovery.active").on {
             out.append(AnyView(Notice(tone: .sage, symbol: "leaf", title: model.t("clash.recovery", ["date": Fmt.shortDate(s.at("recovery.end").str)]))))
         }
+        // A chapter that opened and has not been read on this Mac yet (today.js chapterNotice).
+        let cur = s.at("campaign.current")
+        if cur.on, let ch = cur["chapters"].list.reversed().first(where: { !Seen.isRead(cur["key"].str, $0["n"].i) }) {
+            out.append(AnyView(Notice(tone: .lore, symbol: "book", title: model.t("campaign.chapter_new", ["title": ch["title"].str]), bodyText: cur["name"].str) {
+                Button(model.t("campaign.chapter_read")) { model.sheet = .chapter(key: cur["key"].str, n: ch["n"].i) }.arenaButton(.gold, .sm)
+            }))
+        }
         let sc = s["schedule"]
         if sc["today_rest"].on {
             let logged = s["today_actions"].list.contains { $0["kind"].str == "care" && !$0["undone"].on && $0.at("vars.type").str == "planned_rest_day" }
@@ -149,7 +177,7 @@ struct TodayNotices: View {
         }
         if s["pending_recap"].on {
             out.append(AnyView(Notice(symbol: "trophy", title: model.t("season.pending")) {
-                Button(model.t("season.play_recap")) { model.show(.season) }.arenaButton(.plain, .sm)
+                Button(model.t("season.play_recap")) { playRecap(model, s["pending_recap"].str) }.arenaButton(.plain, .sm)
             }))
         }
         if s["is_checkup_ready"].on {
@@ -190,7 +218,8 @@ struct BackupNotice: View {
         let text = b["last_backup"].on
             ? model.t("backup.body", ["days": b["days_since"].i, "matches": b.at("at_stake.matches").i, "since": since])
             : model.t("backup.body_never", ["matches": b.at("at_stake.matches").i, "since": since])
-        Notice(symbol: "externaldrive.badge.timemachine", title: b["last_backup"].on ? model.t("backup.title") : model.t("backup.title_never"), bodyText: text) {
+        Notice(symbol: "externaldrive.badge.timemachine", title: b["last_backup"].on ? model.t("backup.title") : model.t("backup.title_never"), bodyText: text,
+               badge: b["reward"].i > 0 ? model.t("backup.reward", ["n": b["reward"].i]) : nil) {
             HStack(spacing: 6) {
                 Button { Task { if let r = await model.post("/api/backup/confirm") { model.toast(r["reward"].i > 0 ? model.t("backup.noted", ["n": r["reward"].i]) : model.t("backup.noted_plain"), undo: r["action"]["id"].string) } } } label: {
                     HStack(spacing: 6) { Image(systemName: "checkmark"); Text(model.t("backup.done")) }
@@ -658,6 +687,8 @@ struct WeekDots: View {
                     .help(model.t("board.week_tip", ["date": Fmt.shortDate(w["week_start"].str), "status": model.t(status)]))
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.t("board.history_label", ["n": model.state["weekly_history"].list.count]))
     }
 }
 

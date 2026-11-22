@@ -223,6 +223,7 @@ struct CaptureView: View {
                     TextField("", text: $text, prompt: Text(model.t("capture.placeholder")).foregroundStyle(p.placeholder.color))
                         .textFieldStyle(.plain).font(.body(19)).foregroundStyle(p.ivory.color)
                         .focused($focused)
+                        .accessibilityLabel(model.t("capture.title"))
                         .onSubmit { submit() }
                         .onChange(of: text) { _, new in Task { await updatePreview(new) } }
                 }

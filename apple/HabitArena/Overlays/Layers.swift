@@ -158,7 +158,7 @@ struct StoryView: View {
 
     private func saveGoal() async {
         if let r = await model.post("/api/settings", ["year_goal": .string(goal.trimmingCharacters(in: .whitespacesAndNewlines))]) {
-            model.toast(model.t("settings.saved"), undo: r["action"]["id"].string)
+            model.toast(model.t("season.goal_saved"), undo: r["action"]["id"].string)
         }
     }
 }

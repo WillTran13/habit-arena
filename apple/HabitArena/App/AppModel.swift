@@ -419,8 +419,11 @@ final class AppModel {
         var tst = Toast(text: text, error: error)
         if let a = actionID { tst.actionLabel = t("common.undo"); tst.actionToken = "undo:\(a)" }
         if let r = redoID { tst.actionLabel = t("common.redo"); tst.actionToken = "redo:\(r)" }
+        push(tst, life: (actionID != nil || redoID != nil) ? 7 : (error ? 5 : 3.8))
+    }
+
+    private func push(_ tst: Toast, life: Double) {
         withAnimation(.spring(duration: 0.38, bounce: 0.3)) { toasts.append(tst) }
-        let life: Double = (actionID != nil || redoID != nil) ? 7 : (error ? 5 : 3.8)
         let id = tst.id
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(life))
@@ -428,11 +431,22 @@ final class AppModel {
         }
     }
 
+    /// Leaving the Schedule with unsaved shifts: the draft stays, so say so and offer the way
+    /// back (main.js onRoute).
+    private func noteLeavingSchedule(to next: Page) {
+        guard page == .schedule, next != .schedule, scheduleDraftCount > 0 else { return }
+        let n = scheduleDraftCount
+        var tst = Toast(text: n == 1 ? t("schedule.left_unsaved_one") : t("schedule.left_unsaved", ["n": n]))
+        tst.actionLabel = t("schedule.back_to"); tst.actionToken = "page:\(Page.schedule.rawValue)"
+        push(tst, life: 7)
+    }
+
     func runToastAction(_ tst: Toast) async {
         toasts.removeAll { $0.id == tst.id }
         guard let token = tst.actionToken else { return }
         if token.hasPrefix("undo:") { await undo(String(token.dropFirst(5))) }
         if token.hasPrefix("redo:") { await redo(String(token.dropFirst(5))) }
+        if token.hasPrefix("page:"), let p = Page(rawValue: String(token.dropFirst(5))) { show(p) }
     }
 
     func confirm(title: String, body: String, confirm: String, onYes: @escaping () async -> Void) {
@@ -617,10 +631,12 @@ final class AppModel {
     // MARK: Page data
 
     func show(_ p: Page) {
+        noteLeavingSchedule(to: p)
         withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.25)) { page = p; profileID = nil }
         Task { await reloadPageData() }
     }
     func showProfile(_ id: String) {
+        noteLeavingSchedule(to: .champions)
         withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.25)) { page = .champions; profileID = id }
         Task { await reloadPageData() }
     }

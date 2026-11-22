@@ -615,7 +615,7 @@ struct WishForm: View {
             }
         } foot: {
             Button(model.t("common.cancel")) { model.sheet = nil }.arenaButton()
-            Button(model.t("common.save")) { save(w) }.arenaButton(.gold).keyboardShortcut(.defaultAction)
+            Button(model.t("rewards.save")) { save(w) }.arenaButton(.gold).keyboardShortcut(.defaultAction)
         }
         .onAppear { if let w { name = w["name"].str; price = w["price"].str; note = w["note"].str } }
     }

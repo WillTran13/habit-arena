@@ -58,7 +58,7 @@ private struct OverviewTab: View {
     }
 }
 
-@MainActor private func playRecap(_ model: AppModel, _ key: String) {
+@MainActor func playRecap(_ model: AppModel, _ key: String) {
     Task {
         guard let e = model.engine else { return }
         let parts = key.split(separator: "-S")
