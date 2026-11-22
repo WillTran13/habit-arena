@@ -2,12 +2,13 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 6 (November 21, 2026): D1, D2 and D3 done. The data lives in Application Support and iCloud Drive, a daily history copy goes to GitHub, and docs/RECOVERY.md says how to get it back. Next: C3 (before January 1, 2027), then the Swift plan (docs/SWIFT_TRANSITION.md). 181/181 tests passing at any hour  
+> **Status:** Swift Mac app (November 22, 2026): `apple/` holds a native Mac app on a Swift engine that matches Python table for table. It builds, and 40 screenshots of every page and moment were reviewed. It opens your data read-only until the switch (decision 14). The web app is unchanged and stays the writer. 182/182 Python tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
 
 ## Table of Contents
+- [Swift Mac app](#swift-mac-app-november-22-2026)
 - [UI pass U3: the League match screen](#ui-pass-u3-the-league-match-screen-november-22-2026)
 - [UI pass U2: the match timer](#ui-pass-u2-the-match-timer-november-21-2026)
 - [UI pass U1: motion, Recall, Codex, match length](#ui-pass-u1-motion-recall-codex-match-length)
@@ -26,6 +27,33 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## Swift Mac app (November 22, 2026)
+
+The plan in `docs/SWIFT_TRANSITION.md` (path C): one shared Swift engine, Python as the answer key, then a native Mac app. Everything lives in `apple/`, apart from the web app, which did not change.
+
+| Part | What | Status |
+|------|------|--------|
+| Engine | `apple/HabitArenaKit` (ArenaCore): replay, ledger, scoring, streaks, guards, schedule, every read model and command, undo and redo | All 28 tables equal to Python on 6 contract cases and on the real log; 9 command scripts and 30 random ones equal |
+| Mac app | `apple/HabitArena`: SwiftUI, macOS 26, built with XcodeGen | Builds with no warnings; 40 screenshots reviewed |
+| Words | Every word comes from `locales/en.json`; Mac-only words are in its `mac` section | A key check runs before each build |
+
+**How it stays safe.** Your real data opens read-only (shadow mode): the Swift app shows it but never writes. To try writes, use a dev folder (Settings window, or `--demo`). Python stays the only writer until you make the switch (decision 14). `./build.sh events` copies your event log read-only for the parity check.
+
+**What it adds on the Mac.**
+- A menu bar item: the flame and your daily streak; during a match, the time left. Click it for Start match, Up next, care buttons, and Capture.
+- Capture from any app with Option+Cmd+K (a Spotlight-like panel).
+- The Dock icon fills with a thin ring while a match runs; right-click it to start a match or log care.
+- Liquid Glass toolbar, SF Symbols, Swift Charts (hover a bar to read it), and the Arena, Victory, Recall and stories drawn natively.
+- `habitarena://start?champion=ID` starts a match (for an NFC desk tag or a Shortcut). Notifications are off until you turn them on.
+
+**Commands.** In `apple/`: `./build.sh verify` (engine tests, parity, command scripts), `./build.sh app` (build), `./build.sh shots` (draw every page and moment to `build-output/shots/`), `./build.sh run` (build and open).
+
+**Fixed in the screenshot review.** The app hung at launch: a clock in the menu bar label redrew in a loop and the app grew to 38 GB. The label now reads a once-a-second clock. Also: a dark square around the 4th stage crystal; the Champion profile now has the web's Deadlines, Mastery path, season names and Vitality body; the unlock timeline, milestones and Stats heatmap fill their rows. A shots run now writes `boot.txt` (each launch step) and, if it hangs, `sample.txt` (where it is stuck), then stops by itself.
+
+**Not in the Mac app yet** (the web app keeps doing these until the switch): backups and restore, the daily history copy, iPhone sync and the summary export, Trello import, and the Shortcuts recipes.
+
+**Next:** the switch is your call (decision 14). Until then, use the web app as usual.
 
 ## UI pass U3: the League match screen (November 22, 2026)
 
