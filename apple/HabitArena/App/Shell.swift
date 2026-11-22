@@ -23,6 +23,10 @@ struct ShellView: View {
                 detail
             }
             .navigationSplitViewStyle(.balanced)
+            // The window keeps its name (Window menu, Mission Control), but the toolbar shows no
+            // title: macOS 26 puts a toolbar title in a glass capsule, and the page heads itself.
+            .navigationTitle(model.t("nav.\(model.page.rawValue)"))
+            .toolbar(removing: .title)
             .toolbar { toolbar }
 
             if model.arenaOpen, model.state["active_match"].on {
@@ -110,9 +114,6 @@ struct ShellView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            Text(model.t("nav.\(model.page.rawValue)")).font(.display(15)).foregroundStyle(p.ivory.color)
-        }
         ToolbarItemGroup(placement: .primaryAction) {
             Button { CapturePanel.shared.show(model) } label: { Label(model.t("nav.capture"), systemImage: "plus") }
                 .help("\(model.t("nav.capture")) (⌘K)")

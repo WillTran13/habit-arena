@@ -216,7 +216,6 @@ private struct SnapshotWindow: View {
             Rectangle().fill(p.lineSoft).frame(width: 1)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 14) {
-                    Text(model.t("nav.\(page.rawValue)")).font(.display(15)).foregroundStyle(p.ivory.color)
                     Spacer()
                     Image(systemName: "plus").foregroundStyle(p.slate.color)
                     Image(systemName: "arrow.uturn.backward").foregroundStyle(p.slate.color)
