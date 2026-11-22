@@ -212,6 +212,10 @@ extension Arena {
         if newCount > 0 || forceLedger || ledgerDay == nil || ledgerDay != todayISO {
             try recomputeLedger()
         }
+        if newCount > 0 && exportsSummary && canWrite {
+            // Python's real app writes the iPhone summary after each rebuild with new events.
+            _ = try? exportSummary()
+        }
         return newCount
     }
 }

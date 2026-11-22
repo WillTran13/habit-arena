@@ -1,0 +1,32 @@
+{
+  "name": "sync-and-backups",
+  "about": "Plan P11: the iPhone's file comes in from iCloud, this Mac's goes out, summary.json follows every change, and backups are made, listed and restored (and a missing one is refused).",
+  "tz": "America/Los_Angeles",
+  "start": "2026-11-18T18:00:00Z",
+  "steps": [
+    {"read": "sync_status"},
+    {"post": "/api/champions", "body": {"name": "Deep Learning", "role": "School", "weekly_goal": 3, "icon": "brain", "color": "#3987E5", "banked_section": "school"}, "save": "dl"},
+    {"post": "/api/matches/start", "body": {"champion_id": "$ref:dl.champion.id"}},
+    {"advance": 30},
+    {"post": "/api/matches/finish", "body": {"outcome": "shipped", "note": "Đạo hàm ngược"}},
+    {"cloud": "iphone.jsonl", "event": "care_action_logged", "data": {"id": "care_phone1", "action_type": "workout_or_run"}},
+    {"advance": 5},
+    {"cloud": "iphone.jsonl", "event": "care_action_logged", "data": {"id": "care_phone2", "action_type": "sleep_in_window"}},
+    {"post": "/api/sync/pull", "body": {}},
+    {"read": "sync_status"},
+    {"read": "state"},
+    {"post": "/api/sync/pull", "body": {}},
+    {"post": "/api/backups/create", "body": {}, "save": "b1"},
+    {"advance": 10},
+    {"post": "/api/care/log", "body": {"action_type": "recall_break_finished"}},
+    {"post": "/api/backups/create", "body": {}},
+    {"read": "backups"},
+    {"post": "/api/backups/restore", "body": {"file_name": "$ref:b1.file_name"}},
+    {"read": "state"},
+    {"read": "backups"},
+    {"post": "/api/backups/restore", "body": {"file_name": "backup_none.json"}},
+    {"post": "/api/backups/restore", "body": {}},
+    {"post": "/api/sync/export", "body": {}},
+    {"read": "summary"}
+  ]
+}

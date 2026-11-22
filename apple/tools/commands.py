@@ -179,6 +179,12 @@ def python_run(script_path: str, home_dir: str) -> dict:
             return generate_summary_json()
         if what == "capture_preview":
             return parse_quick_capture(arg, get_current_app_state()["champions"])
+        if what == "sync_status":
+            from core.sync import get_sync_status
+            return get_sync_status()
+        if what == "backups":
+            from core.backup import list_backups
+            return {"backups": list_backups()}
         raise ValueError(f"unknown read {what}")
 
     steps = []
@@ -194,6 +200,15 @@ def python_run(script_path: str, home_dir: str) -> dict:
             if step.get("save"):
                 saved[step["save"]] = body
             steps.append({"i": i, "post": step["post"], "status": status, "body": body})
+        elif "cloud" in step:
+            # A line another device wrote into the iCloud folder (core/sync.py pulls it).
+            dev = Path(step["cloud"]).stem
+            folder = home / "icloud" / "HabitArena" / "events"
+            folder.mkdir(parents=True, exist_ok=True)
+            ev = create_event(step["event"], resolve(step.get("data", {})), device=dev)
+            with open(folder / step["cloud"], "a", encoding="utf-8") as f:
+                f.write(json.dumps(ev, ensure_ascii=False) + "\n")
+            steps.append({"i": i, "cloud": step["cloud"]})
         elif "event" in step:
             dev = step.get("device", "mac")
             append_event(create_event(step["event"], resolve(step.get("data", {})), device=dev), device=dev)
@@ -211,9 +226,36 @@ def python_run(script_path: str, home_dir: str) -> dict:
     banked = home / "data" / "Banked.md"
     if banked.exists():
         files["Banked.md"] = banked.read_text(encoding="utf-8")
+    files.update(other_files(home))
     state = get_current_app_state()
     return web({"steps": steps, "log": log, "files": files, "tables": python_tables(), "state": state,
                 "reads": python_reads()})
+
+
+def other_files(home: Path) -> dict:
+    """summary.json (beside the events and in iCloud), the iCloud event files, and the backups."""
+    out = {}
+    for rel in ("events/summary.json", "icloud/HabitArena/summary.json"):
+        if (home / rel).exists():
+            out[rel] = (home / rel).read_text(encoding="utf-8")
+    for f in sorted((home / "icloud" / "HabitArena" / "events").glob("*.jsonl")):
+        out[f"icloud/HabitArena/events/{f.name}"] = f.read_text(encoding="utf-8")
+    backups = sorted((home / "backups").glob("backup_*.json"))
+    if backups:
+        out["backups"] = [f.read_text(encoding="utf-8") for f in backups]
+    return out
+
+
+def normalize(data: dict, home: str) -> dict:
+    """What differs only by folder or by the real clock: the home folder, backup file names,
+    and file times."""
+    text = json.dumps(data, ensure_ascii=False)
+    for h in sorted({home, os.path.realpath(home)}, key=len, reverse=True):
+        text = text.replace(json.dumps(h)[1:-1], "<home>")
+    text = re.sub(r"backup_\d{4}-\d\d-\d\d_\d{6}_\d{6}\.json", "backup_<time>.json", text)
+    text = re.sub(r'"modified": "\d{4}-\d\d-\d\dT\d\d:\d\d"', '"modified": "<time>"', text)
+    text = re.sub(r'"summary_last_modified": "[^"]*"', '"summary_last_modified": "<time>"', text)
+    return json.loads(text)
 
 
 def compare(name: str, py: dict, sw: dict) -> list:
@@ -296,7 +338,7 @@ def main():
                 print(f"[{name}] Swift failed:\n{sw.stderr[-3000:]}")
                 bad += 1
                 continue
-            pj, sj = json.loads(py.stdout), json.loads(sw.stdout)
+            pj, sj = normalize(json.loads(py.stdout), py_home), normalize(json.loads(sw.stdout), sw_home)
         finally:
             shutil.rmtree(py_home, ignore_errors=True)
             shutil.rmtree(sw_home, ignore_errors=True)

@@ -43,6 +43,11 @@ public final class Arena {
     var currentAction: ActionContext?
     /// Things only the app can do (macOS Focus, Time Machine). Tests leave them empty.
     public var hooks = ArenaHooks()
+    /// The other devices' files at the last look (pull_if_changed).
+    var lastRemoteSignature: [String]?
+    /// Write summary.json after each rebuild that applied new events, as Python's real app
+    /// does (rebuild_database with no test folders). The app and the command scripts set it.
+    public var exportsSummary = false
 
     public var dsh: Int { rules.dayStartHour }
 

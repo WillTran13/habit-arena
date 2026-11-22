@@ -49,6 +49,7 @@ public struct ScriptRunner {
         defer { IDSource.shared.useRandom() }
         let arena = try Arena(folders: folders, resources: resources, clock: clock(start))
         if let d = script["campaign_date"].string { arena.campaignDateOverride = LocalDay(iso: d) }
+        arena.exportsSummary = true   // Python's runner is the real app in a folder: it writes summary.json
         var now = start
         var saved: [String: JSON] = [:]
         var results: [JSON] = []
@@ -104,6 +105,18 @@ public struct ScriptRunner {
                 let (status, body) = arena.performResponse(path, try resolve(step.get("body", [:])))
                 if let name = step["save"].string { saved[name] = body }
                 results.append(["i": .int(i), "post": .string(path), "status": .int(status), "body": body])
+            } else if let file = step["cloud"].string {
+                // A line another device wrote into the iCloud folder (syncDeviceEvents pulls it).
+                let dev = (file as NSString).deletingPathExtension
+                let ev = arena.createEvent(step["event"].stringValue, try resolve(step.get("data", [:])), device: dev)
+                let dir = try folders.ensure(folders.cloud.appendingPathComponent("events", isDirectory: true))
+                let url = dir.appendingPathComponent(file)
+                if !fm.fileExists(atPath: url.path) { fm.createFile(atPath: url.path, contents: nil) }
+                let h = try FileHandle(forWritingTo: url)
+                try h.seekToEnd()
+                try h.write(contentsOf: Data((ev.dumps(ensureASCII: false) + "\n").utf8))
+                try h.close()
+                results.append(["i": .int(i), "cloud": .string(file)])
             } else if let type = step["event"].string {
                 let dev = step.get("device", "mac").stringValue
                 let ev = arena.createEvent(type, try resolve(step.get("data", [:])), device: dev)
@@ -127,6 +140,15 @@ public struct ScriptRunner {
         if fm.fileExists(atPath: banked.path) {
             files["Banked.md"] = .string(String(decoding: try Data(contentsOf: banked), as: UTF8.self))
         }
+        // summary.json, the iCloud event files and the backups (commands.py other_files).
+        func text(_ u: URL) throws -> JSON { .string(String(decoding: try Data(contentsOf: u), as: UTF8.self)) }
+        for rel in ["events/summary.json", "icloud/HabitArena/summary.json"] where fm.fileExists(atPath: home.appendingPathComponent(rel).path) {
+            files[rel] = try text(home.appendingPathComponent(rel))
+        }
+        let cloudEvents = folders.cloud.appendingPathComponent("events", isDirectory: true)
+        for n in arena.jsonlNames(cloudEvents) { files["icloud/HabitArena/events/\(n)"] = try text(cloudEvents.appendingPathComponent(n)) }
+        let backups = ((try? fm.contentsOfDirectory(atPath: folders.backups.path)) ?? []).filter { $0.hasPrefix("backup_") && $0.hasSuffix(".json") }.sorted()
+        if !backups.isEmpty { files["backups"] = .array(try backups.map { try text(folders.backups.appendingPathComponent($0)) }) }
         // The same order as the Python runner: the state first (it rebuilds), then the tables.
         let state = try arena.currentAppState()
         let tables = try arena.dumpTables()
@@ -154,6 +176,8 @@ public struct ScriptRunner {
         case "codex": return ["chapters": .array(a.codexChapters()), "changelog": .array(try a.changelog())]
         case "campaign": return try a.campaign(a.campaignToday)
         case "summary": return try a.summaryJSON()
+        case "sync_status": return try a.syncStatus()
+        case "backups": return ["backups": a.listBackups()]
         case "capture_preview": return a.parseQuickCapture(arg.stringValue, try a.currentAppState()["champions"].arrayValue)
         default: throw ScriptError(description: "unknown read \(what)")
         }

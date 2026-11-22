@@ -248,7 +248,7 @@ def sync_device_events(
     synced_files: List[str] = []
 
     # 1. Pull remote files into local events (e.g. iphone.jsonl)
-    for remote_file in cloud_dir.glob("*.jsonl"):
+    for remote_file in sorted(cloud_dir.glob("*.jsonl")):
         device_name = remote_file.stem
         local_dest = loc_dir / remote_file.name
 
@@ -346,9 +346,9 @@ def get_sync_status(
     has_summary = summary_file.exists()
 
     # Find devices in local and cloud
-    local_devices = [f.stem for f in loc_dir.glob("*.jsonl")]
+    local_devices = sorted(f.stem for f in loc_dir.glob("*.jsonl"))
     cloud_events = cloud_path / "events"
-    cloud_devices = [f.stem for f in cloud_events.glob("*.jsonl")] if cloud_events.exists() else []
+    cloud_devices = sorted(f.stem for f in cloud_events.glob("*.jsonl")) if cloud_events.exists() else []
 
     all_devices = sorted(list(set(local_devices + cloud_devices)))
 

@@ -364,6 +364,39 @@ extension JSON {
         return out
     }
 
+    /// json.dumps(value, indent=n): one item per line, ", " becomes ",\n", ": " stays.
+    public func dumps(indent: Int, ensureASCII: Bool = true) -> String {
+        var out = ""
+        JSON.writeIndented(self, into: &out, ascii: ensureASCII, indent: indent, level: 0)
+        return out
+    }
+
+    private static func writeIndented(_ v: JSON, into out: inout String, ascii: Bool, indent: Int, level: Int) {
+        let pad = String(repeating: " ", count: indent * (level + 1))
+        switch v {
+        case let .array(a) where !a.isEmpty:
+            out += "[\n"
+            for (n, x) in a.enumerated() {
+                out += pad
+                writeIndented(x, into: &out, ascii: ascii, indent: indent, level: level + 1)
+                out += n < a.count - 1 ? ",\n" : "\n"
+            }
+            out += String(repeating: " ", count: indent * level) + "]"
+        case let .object(o) where !o.pairs.isEmpty:
+            out += "{\n"
+            for (n, (k, x)) in o.pairs.enumerated() {
+                out += pad
+                writeString(k, into: &out, ascii: ascii)
+                out += ": "
+                writeIndented(x, into: &out, ascii: ascii, indent: indent, level: level + 1)
+                out += n < o.pairs.count - 1 ? ",\n" : "\n"
+            }
+            out += String(repeating: " ", count: indent * level) + "}"
+        default:
+            write(v, into: &out, ascii: ascii, sortKeys: false)
+        }
+    }
+
     private static func write(_ v: JSON, into out: inout String, ascii: Bool, sortKeys: Bool) {
         switch v {
         case .null: out += "null"

@@ -138,3 +138,47 @@ enum Sound {
         if !player.isPlaying { player.play() }
     }
 }
+
+// MARK: - Safety copies (read only)
+
+/// The status files of the safety copies Python's tools keep: the daily history copy
+/// (core/history.py, run by its launch agent) and the restore drill (core/recovery.py).
+/// The app only reads them, and can ask the history agent to run now.
+enum SafetyFiles {
+    static let historyLabel = "com.habitarena.history"
+
+    static var historyAgent: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents/\(historyLabel).plist")
+    }
+
+    /// history.status(): configured, path, and the last run, copy, push and error.
+    static func history(_ f: Folders) -> JSON {
+        let fm = FileManager.default
+        let dir = f.events.deletingLastPathComponent().appendingPathComponent("history", isDirectory: true)
+        var out: JSON = [:]
+        if let d = fm.contents(atPath: dir.appendingPathComponent(".status.json").path), let j = try? JSON.parse(data: d), j.object != nil {
+            out = j
+        }
+        out["configured"] = .bool(fm.fileExists(atPath: dir.appendingPathComponent(".git").path))
+        out["path"] = .string(dir.path)
+        out["agent_installed"] = .bool(fm.fileExists(atPath: historyAgent.path))
+        return out
+    }
+
+    /// recovery.last_drill(): the last restore drill, or null.
+    static func drill(_ f: Folders) -> JSON {
+        let u = f.events.deletingLastPathComponent().appendingPathComponent("drill.json")
+        guard let d = FileManager.default.contents(atPath: u.path), let j = try? JSON.parse(data: d), j.object != nil else { return .null }
+        return j
+    }
+
+    /// Ask launchd to run the history agent now (a copy that is already running goes on).
+    static func kickHistoryAgent() {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        p.arguments = ["kickstart", "gui/\(getuid())/\(historyLabel)"]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        try? p.run()
+    }
+}

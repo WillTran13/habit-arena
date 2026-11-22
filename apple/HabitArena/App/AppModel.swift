@@ -90,6 +90,13 @@ actor Engine {
     func seasonRecap(_ season: Int, _ year: Int) throws -> JSON { try arena.seasonRecapView(season, year) }
     func yearWrapped(_ year: Int) throws -> JSON { try arena.yearWrappedView(year) }
     func summary() throws -> JSON { try arena.summaryJSON() }
+
+    // iCloud and backups (core/sync.py, core/backup.py): they write only when this app is the writer.
+    func setExportsSummary(_ on: Bool) { arena.exportsSummary = on }
+    func pullIfChanged() -> Bool { arena.pullIfChanged() != nil }
+    func syncStatus() -> JSON { (try? arena.syncStatus()) ?? .null }
+    func backups() -> JSON { arena.listBackups() }
+    func ensureWeeklyBackup() { arena.ensureWeeklyBackup() }
     func capturePreview(_ text: String, _ champions: [JSON]) -> JSON { arena.parseQuickCapture(text, champions) }
 
     /// A cheap fingerprint of the event files: sizes and times. A change means new events
@@ -281,7 +288,9 @@ final class AppModel {
             await e.setHooks(SystemHooks.engineHooks(dev: m != .real))
             await e.setDetectedBackup(SystemHooks.detectedBackup())
             loadError = nil
+            await e.setExportsSummary(true)   // summary.json follows each change, as in Python's app
             if canWrite { _ = try? await e.seasonChange() }   // once per season, like Python at launch
+            await housekeeping()
             await refresh(force: true)
             BootTrace.note("state: \(state["champions"].list.count) champions")
             await loadUnlocks()
@@ -311,6 +320,8 @@ final class AppModel {
 
     func refresh(force: Bool = false) async {
         guard let e = engine else { return }
+        // The iPhone's file changes in iCloud, not in the event folder: look there first.
+        if await e.canWrite { _ = await e.pullIfChanged() }
         let sig = await e.logSignature()
         if !force && sig == lastSignature { return }
         lastSignature = sig
@@ -361,6 +372,16 @@ final class AppModel {
         timers.append(Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.refresh(force: true) }
         })
+        // Every hour, like server.py _housekeeping: the weekly backup when it is due.
+        timers.append(Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.housekeeping() }
+        })
+    }
+
+    /// The weekly backup when due. Only the writer backs up; the other app does it otherwise.
+    func housekeeping() async {
+        guard let e = engine, await e.canWrite else { return }
+        await e.ensureWeeklyBackup()
     }
 
     private func loadUnlocks() async {
@@ -661,6 +682,9 @@ final class AppModel {
             pageData["shop"] = (try? await e.shop()) ?? .null
         case .codex:
             pageData["codex"] = (try? await e.codex()) ?? .null
+        case .settings:
+            pageData["sync"] = await e.syncStatus()
+            pageData["backups"] = await e.backups()
         default: break
         }
     }

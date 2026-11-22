@@ -15,6 +15,8 @@ public struct Folders: Sendable, Equatable {
     public var storageFile: URL?
     public var configured: Bool
     public var sandboxed: Bool
+    /// storage.json names the iCloud folder (Python's storage_config().get("cloud")).
+    public var cloudFromStorage = false
 
     public var database: URL { data.appendingPathComponent("arena-swift.sqlite") }
     public var writerLock: URL { events.appendingPathComponent(".writer") }
@@ -49,11 +51,13 @@ public struct Folders: Sendable, Equatable {
         }
         func url(_ s: String) -> URL { URL(fileURLWithPath: (s as NSString).expandingTildeInPath, isDirectory: true) }
         let root = projectRoot ?? appSupport
-        return Folders(events: cfg["events"].map(url) ?? root.appendingPathComponent("events", isDirectory: true),
-                       data: cfg["data"].map(url) ?? root.appendingPathComponent("data", isDirectory: true),
-                       backups: cfg["backups"].map(url) ?? root.appendingPathComponent("backups", isDirectory: true),
-                       cloud: cfg["cloud"].map(url) ?? iCloudDrive.appendingPathComponent("HabitArena", isDirectory: true),
-                       storageFile: storage, configured: !cfg.isEmpty, sandboxed: false)
+        var f = Folders(events: cfg["events"].map(url) ?? root.appendingPathComponent("events", isDirectory: true),
+                        data: cfg["data"].map(url) ?? root.appendingPathComponent("data", isDirectory: true),
+                        backups: cfg["backups"].map(url) ?? root.appendingPathComponent("backups", isDirectory: true),
+                        cloud: cfg["cloud"].map(url) ?? iCloudDrive.appendingPathComponent("HabitArena", isDirectory: true),
+                        storageFile: storage, configured: !cfg.isEmpty, sandboxed: false)
+        f.cloudFromStorage = cfg["cloud"] != nil
+        return f
     }
 
     public func ensure(_ u: URL) throws -> URL {

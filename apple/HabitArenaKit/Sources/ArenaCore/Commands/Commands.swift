@@ -175,6 +175,14 @@ extension Arena {
             ])
             return [:]
         }
+        case "/api/backups/create": return { _ in var r = try self.createBackup(); r["backups"] = self.listBackups(); return r }
+        case "/api/backups/restore": return { b in
+            var r = try self.restoreBackup(fileName: pyStr(b.get("file_name", "")))
+            r["backups"] = self.listBackups()
+            return r
+        }
+        case "/api/sync/pull": return { _ in try self.syncDeviceEvents() }
+        case "/api/sync/export": return { _ in try self.exportSummary() }
         case "/api/backup/confirm": return backupConfirm
         case "/api/backup/snooze": return { _ in
             let days = try pyInt(self.rules["backup"]["time_machine"].get("snooze_days", 7))

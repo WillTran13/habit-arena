@@ -147,6 +147,9 @@ struct SettingsGroup<Content: View>: View {
 struct SettingRow<Control: View>: View {
     var label: String
     var hint: String? = nil
+    /// A line about how it is going (.status-line): green when fine, amber when it needs you.
+    var status: String? = nil
+    var statusTone: NoticeTone = .plain
     @ViewBuilder var control: Control
     @Environment(\.palette) private var p
     var body: some View {
@@ -154,6 +157,11 @@ struct SettingRow<Control: View>: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(label).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
                 if let hint, !hint.isEmpty { Text(hint).font(.body(12.5)).foregroundStyle(p.faint.color).fixedSize(horizontal: false, vertical: true) }
+                if let status, !status.isEmpty {
+                    Text(status).font(.body(12.5, .medium))
+                        .foregroundStyle(statusTone == .sage ? p.sageInk : statusTone == .amber ? p.amberInk : p.slate.color)
+                        .fixedSize(horizontal: false, vertical: true).padding(.top, 3)
+                }
             }
             .frame(maxWidth: 440, alignment: .leading)
             Spacer(minLength: 12)
@@ -310,9 +318,17 @@ private struct IPhoneGroup: View {
     var body: some View {
         SettingsGroup(title: model.t("settings.iphone")) {
             Text(model.t("settings.iphone_hint")).font(.body(12.5)).foregroundStyle(p.faint.color).frame(maxWidth: 620, alignment: .leading).padding(.bottom, 8)
-            SettingRow(label: model.t("settings.sync_now"), hint: model.t("mac.sync_hint")) {
-                Button { } label: { HStack { Image(systemName: "arrow.triangle.2.circlepath"); Text(model.t("settings.sync_now")) } }
-                    .arenaButton(.plain, .sm).disabled(true).help(model.t("mac.web_only"))
+            let sync = model.pageData["sync"] ?? .null
+            SettingRow(label: model.t("settings.sync_now"), hint: model.canWrite ? syncLine(sync) : model.t("mac.sync_hint")) {
+                Button { Task { await syncNow() } } label: { HStack { Image(systemName: "arrow.triangle.2.circlepath"); Text(model.t("settings.sync_now")) } }
+                    .arenaButton(.plain, .sm).writes(model)
+            }
+            SettingRow(label: model.t("settings.summary"), hint: sync["has_summary_file"].on ? prettyPath(sync["icloud_path"].str) : "") {
+                Button {
+                    let u = URL(fileURLWithPath: sync["icloud_path"].str).appendingPathComponent("summary.json")
+                    NSWorkspace.shared.activateFileViewerSelecting([u])
+                } label: { HStack { Image(systemName: "doc.text"); Text(verbatim: "summary.json") } }
+                    .arenaButton(.ghost, .sm).disabled(!sync["has_summary_file"].on)
             }
             VStack(alignment: .leading, spacing: 10) {
                 Text(model.t("settings.nfc")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
@@ -339,10 +355,37 @@ private struct IPhoneGroup: View {
     }
 }
 
+extension IPhoneGroup {
+    /// "Last sync: 2026-11-22 07:30 · Devices: iphone, mac" (settings.js iphoneSection).
+    func syncLine(_ sync: JSON) -> String {
+        guard sync.on else { return "" }
+        let last = sync["last_sync"].on ? String(sync["last_sync"].str.replacingOccurrences(of: "T", with: " ").prefix(16)) : model.t("settings.never")
+        let devices = sync["known_devices"].list.map(\.str)
+        return "\(model.t("settings.last_sync", ["time": last])) · \(model.t("settings.devices")): \(devices.isEmpty ? "mac" : devices.joined(separator: ", "))"
+    }
+
+    func syncNow() async {
+        if let r = await model.post("/api/sync/pull") {
+            model.toast(model.t("settings.synced", ["n": r["new_events_processed"]]))
+            await model.reloadPageData()
+        }
+    }
+}
+
+/// A path as the web shows it: iCloud Drive and ~ instead of the long forms.
+func prettyPath(_ path: String) -> String {
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    var s = path.replacingOccurrences(of: "\(home)/Library/Mobile Documents/com~apple~CloudDocs", with: "iCloud Drive")
+    if s.hasPrefix(home) { s = "~" + s.dropFirst(home.count) }
+    return s
+}
+
 private struct DataGroup: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
     @State var eventsMeta: (count: Int, bytes: Int)? = nil
+    @State var showBackups = false
+    @State var historyRunning = false
     var body: some View {
         let f = model.folders
         let tm = model.state["backup_reminder"]
@@ -357,17 +400,26 @@ private struct DataGroup: View {
                     let meta = eventsMeta.map { " · " + model.t("settings.where_events_meta", ["n": grouped($0.count), "kb": String(format: "%.1f", Double($0.bytes) / 1024)]) } ?? ""
                     pathRow(model.t("settings.where_events"), model.t("settings.where_events_hint") + meta, f.events)
                     pathRow(model.t("settings.where_db"), model.t("settings.where_db_hint"), f.data)
-                    pathRow(model.t("settings.where_cloud"), model.t("settings.where_cloud_hint"), f.cloud)
+                    let sync = model.pageData["sync"] ?? .null
+                    let lastSync = sync["last_sync"].on ? " · " + model.t("settings.last_sync", ["time": when(sync["last_sync"].str)]) : ""
+                    pathRow(model.t("settings.where_cloud"), model.t("settings.where_cloud_hint") + lastSync,
+                            sync["icloud_path"].on ? URL(fileURLWithPath: sync["icloud_path"].str, isDirectory: true) : f.cloud)
                 }
             }
             SettingsGroup(title: model.t("settings.safety_title")) {
-                SettingRow(label: model.t("settings.backups"), hint: model.t("mac.backups_hint")) {
-                    if let f { showButton(f.backups) }
+                let h = f.map { SafetyFiles.history($0) } ?? .null
+                SettingRow(label: model.t("settings.history"), hint: model.t("settings.history_hint"),
+                           status: historyLine(h), statusTone: h["last_error"].on ? .amber : h["configured"].on ? .sage : .plain) {
+                    if h["configured"].on && h["agent_installed"].on {
+                        Button { Task { await copyHistory(h) } } label: { HStack { Image(systemName: "arrow.triangle.2.circlepath"); Text(model.t("settings.history_now")) } }
+                            .arenaButton(.plain, .sm).disabled(historyRunning)
+                    }
                 }
-                SettingRow(label: model.t("settings.history"), hint: model.t("settings.history_hint")) {
-                    Text(model.t("mac.web_only")).font(.body(12.5)).foregroundStyle(p.faint.color)
-                }
-                SettingRow(label: model.t("settings.drill"), hint: model.t("settings.drill_hint")) { EmptyView() }
+                backupsRow()
+                let drill = f.map { SafetyFiles.drill($0) } ?? .null
+                SettingRow(label: model.t("settings.drill"), hint: model.t("settings.drill_hint"),
+                           status: drill.on ? model.t(drill["ok"].on ? "settings.drill_ok" : "settings.drill_fail", ["date": when(drill["at"].str)]) : model.t("settings.drill_never"),
+                           statusTone: drill.on ? (drill["ok"].on ? .sage : .amber) : .plain) { EmptyView() }
                 SettingRow(label: model.t("settings.tm"), hint: "\(tmHint) \(tmLine(tm))") {
                     HStack(spacing: 10) {
                         Button(model.t("backup.open_tm")) { SystemHooks.openTimeMachine() }.arenaButton(.ghost, .sm)
@@ -393,6 +445,98 @@ private struct DataGroup: View {
             }
         }
         return (count, bytes)
+    }
+
+    /// "Nov 22 07:30" (settings.js when()).
+    private func when(_ iso: String) -> String {
+        iso.isEmpty ? "" : "\(Fmt.shortDate(String(iso.prefix(10)))) \(iso.dropFirst(11).prefix(5))"
+    }
+
+    private func historyLine(_ h: JSON) -> String {
+        if !h["configured"].on { return model.t("settings.history_none") }
+        if h["last_error"].on { return model.t("settings.history_error", ["time": when(h["last_run"].str), "error": h["last_error"].str]) }
+        if h["last_pushed"].on && h["last_pushed"] == h["last_ok"] { return model.t("settings.history_ok", ["time": when(h["last_ok"].str)]) }
+        if h["last_ok"].on { return model.t("settings.history_local", ["time": when(h["last_ok"].str)]) }
+        return model.t("settings.history_none")
+    }
+
+    /// The launch agent makes the copy (core/history.py); Copy now asks it to run now and
+    /// waits for its status file to change.
+    private func copyHistory(_ before: JSON) async {
+        guard let f = model.folders else { return }
+        historyRunning = true
+        defer { historyRunning = false }
+        SafetyFiles.kickHistoryAgent()
+        for _ in 0..<45 {
+            try? await Task.sleep(for: .seconds(2))
+            let now = SafetyFiles.history(f)
+            if now["last_run"] != before["last_run"] {
+                if now["last_error"].on { model.toast(now["last_error"].str, error: true) } else { model.toast(model.t("settings.history_done")) }
+                return
+            }
+        }
+        model.toast(model.t("common.error"), error: true)
+    }
+
+    /// Backups (settings.js dataSection): how many, the newest, Back up now, and the list to restore from.
+    @ViewBuilder private func backupsRow() -> some View {
+        let list = (model.pageData["backups"] ?? .null).list
+        let days = model.rules.at("backup.weekly_every_days")
+        let keep = model.rules.at("backup.weekly_keep")
+        SettingRow(label: model.t("settings.backups"),
+                   hint: model.canWrite ? model.t("settings.backups_hint2", ["days": days]) : model.t("mac.backups_hint"),
+                   status: list.isEmpty ? nil : model.t("settings.backups_meta", ["n": list.count, "keep": keep, "date": when(list[0]["modified"].str)]),
+                   statusTone: .sage) {
+            HStack(spacing: 10) {
+                if let f = model.folders { showButton(f.backups) }
+                Button { Task { await backupNow() } } label: { HStack { Image(systemName: "archivebox"); Text(model.t("settings.backup_now")) } }
+                    .arenaButton(.plain, .sm).writes(model)
+            }
+        }
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Button { withAnimation(.easeOut(duration: 0.2)) { showBackups.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).rotationEffect(.degrees(showBackups ? 90 : 0))
+                        Text(model.t("settings.restore_list", ["n": list.count]))
+                    }
+                    .font(.body(12.5)).foregroundStyle(p.slate.color).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 8)
+                if showBackups {
+                    ForEach(Array(list.prefix(12).enumerated()), id: \.offset) { _, b in
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(b["modified"].str.replacingOccurrences(of: "T", with: " ")).font(.body(13.5)).monospacedDigit().foregroundStyle(p.ivory.color)
+                                Text("\(b["file_name"].str) · \(b["size_kb"].str) KB").font(.body(12)).foregroundStyle(p.faint.color)
+                            }
+                            Spacer()
+                            Button { restore(b["file_name"].str) } label: { HStack { Image(systemName: "arrow.uturn.backward"); Text(model.t("settings.restore")) } }
+                                .arenaButton(.ghost, .sm).writes(model)
+                        }
+                        .ledgerRow()
+                    }
+                }
+            }
+            .padding(.bottom, 10)
+        }
+    }
+
+    private func backupNow() async {
+        if await model.post("/api/backups/create") != nil {
+            model.toast(model.t("settings.backup_done"))
+            await model.reloadPageData()
+        }
+    }
+
+    private func restore(_ name: String) {
+        model.confirm(title: model.t("settings.restore"), body: model.t("settings.restore_confirm", ["name": name]), confirm: model.t("settings.restore")) {
+            if let r = await model.post("/api/backups/restore", ["file_name": .string(name)]) {
+                model.toast(model.t("settings.restored", ["n": r["restored_events"]]))
+                await model.reloadPageData()
+            }
+        }
     }
 
     private func tmLine(_ tm: JSON) -> String {
