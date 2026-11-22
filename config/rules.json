@@ -10,7 +10,10 @@
     "long_break_threshold_matches": 3,
     "in_row_gap_minutes": 45,
     "_energy_note": "Energy picks the match length: the Champion's own length times this factor, rounded to 5 minutes, at most long_match_max_minutes. Low energy offers the warm-up instead.",
-    "energy_length": {"medium": 1, "high": 2},
+    "energy_length": {
+      "medium": 1,
+      "high": 2
+    },
     "long_match_max_minutes": 90
   },
   "limits": {
@@ -512,5 +515,18 @@
       100,
       500
     ]
+  },
+  "backup": {
+    "_note": "Backups (Revision 6, D3). weekly_*: the JSON backups in iCloud Drive. history_every_hours: how often the daily copy of the event files goes to the private habit-arena-data repo. time_machine: the reminder you turn on in Settings; reward_embers are Embers only (never LP), at most once per reward_every_days.",
+    "weekly_every_days": 7,
+    "weekly_keep": 12,
+    "history_every_hours": 20,
+    "time_machine": {
+      "remind_after_days": 90,
+      "snooze_days": 7,
+      "reward_embers": 25,
+      "reward_every_days": 90,
+      "check_every_minutes": 60
+    }
   }
 }

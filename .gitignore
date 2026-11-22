@@ -7,3 +7,6 @@ events/*.json
 .DS_Store
 data/codex/
 content/_open/
+history/
+history.log
+drill.json

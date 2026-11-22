@@ -82,6 +82,14 @@ def _embers_brief(conn, rules) -> Dict[str, Any]:
     return {"balance": w["embers"]["balance"], "claimable": sum(1 for x in w["wishes"] if x["can_claim"])}
 
 
+def _backup_reminder(conn, settings, today, rules) -> Dict[str, Any]:
+    """The Time Machine reminder (Revision 6, D3): off until you turn it on."""
+    from datetime import date as _date
+    from core.timemachine import reminder
+    day = today if isinstance(today, _date) else _date.fromisoformat(str(today))
+    return reminder(conn, settings, day, rules)
+
+
 def _campaign_brief(today):
     """The current season of Vael and any teaser, in a few fields (full data: /api/campaign)."""
     try:
@@ -477,6 +485,7 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         "today_is_busy": today in busy,
         "campaign": _campaign_brief(today),
         "embers": _embers_brief(conn, rules),
+        "backup_reminder": _backup_reminder(conn, settings, today, rules),
         "season": {
             "key": skey,
             "number": season_number(today, rules),

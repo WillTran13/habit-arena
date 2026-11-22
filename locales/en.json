@@ -1190,7 +1190,8 @@
           "Each reward shows how close you are and about how many hours of matches it takes.",
           "When you buy the real thing, press Claim. The price leaves your Embers. Your LP and rank stay the same.",
           "World projects: each place the campaign has shown has a small, a medium, and a large project ({cost_small}, {cost_medium}, {cost_large} Embers). Give Embers a little at a time. When it is paid, it is built for good.",
-          "Claimed by mistake? Undo it like any other action."
+          "Claimed by mistake? Undo it like any other action.",
+          "Time Machine reminder (off until you turn it on in Settings): when you back up the Mac, press Done for {tm_reward} Embers, at most once every {tm_every} days. Embers only; LP never changes."
         ],
         "numbers": [
           {
@@ -1204,6 +1205,10 @@
           {
             "item": "World projects",
             "value": "{cost_small} / {cost_medium} / {cost_large} Embers"
+          },
+          {
+            "item": "Time Machine backup",
+            "value": "{tm_reward} Embers, once every {tm_every} days"
           }
         ],
         "example": "You set New trail shoes at 1,500 Embers. After about 30 hours of matches you have enough. You buy the shoes, press Claim, and 1,500 Embers leave your balance.",
@@ -1322,7 +1327,41 @@
     "prime_full": "Full days",
     "prime_off": "Days off",
     "edit_schedule": "Edit schedule",
-    "minutes": "min"
+    "minutes": "min",
+    "data_hint": "Your history is the event log. Everything else (the database, ranks, Embers) is rebuilt from it.",
+    "where_title": "Where your data lives",
+    "where_events": "Event log",
+    "where_events_hint": "The source of truth: one line for each thing you did.",
+    "where_events_meta": "{n} events · {kb} KB",
+    "where_db": "Database",
+    "where_db_hint": "Rebuilt from the event log. Safe to delete.",
+    "where_cloud": "iCloud folder",
+    "where_cloud_hint": "Carries event files between this Mac and the iPhone.",
+    "where_moved_no": "Data still lives in the code folder. Move it: python3 tools/storage.py move",
+    "show": "Show in Finder",
+    "safety_title": "Safety copies",
+    "backups_meta": "{n} of {keep} kept · newest {date}",
+    "backups_hint2": "Every {days} days, a full copy of the event log goes to the backups folder.",
+    "history": "Daily history copy",
+    "history_hint": "Every day, the event files go to your private GitHub repo. Every past version stays.",
+    "history_ok": "Last copy {time} · pushed to GitHub",
+    "history_local": "Last copy {time} · saved here; the next run pushes it",
+    "history_error": "Last try {time} failed: {error}",
+    "history_none": "Not set up. In Terminal: python3 tools/history.py setup --remote <your habit-arena-data URL>",
+    "history_now": "Copy now",
+    "history_done": "History copied.",
+    "drill": "Restore drill",
+    "drill_hint": "Restores each copy into a throwaway folder and checks the numbers. Run it in Terminal: python3 tools/storage.py drill",
+    "drill_ok": "Passed {date}",
+    "drill_fail": "Did not pass on {date}. See docs/RECOVERY.md",
+    "drill_never": "Never run",
+    "tm": "Time Machine",
+    "tm_hint": "A quiet card on Today when your last backup is over {days} days old. Done earns {n} Embers, at most once every {every} days. LP never changes.",
+    "tm_last": "Last backup {date}",
+    "tm_last_you": "Last backup {date} (noted by you)",
+    "tm_unknown": "macOS did not share the last backup date. Your Done is trusted.",
+    "tm_none": "No backup found yet",
+    "restore_list": "Restore from a backup ({n})"
   },
   "keys": {
     "title": "Keyboard",
@@ -1360,7 +1399,8 @@
     "undo_nothing": "Nothing to undo today.",
     "redo_nothing": "Nothing to redo.",
     "schedule_empty": "Pick a shift for at least one day.",
-    "apply_empty": "Nothing to apply."
+    "apply_empty": "Nothing to apply.",
+    "tm_not_recent": "Time Machine still shows an older backup. Back up first, then tap Done."
   },
   "recaps": {
     "season_1_title": "Season Summary",
@@ -1460,7 +1500,8 @@
       "wish_edited": "Edited reward: {name}",
       "wish_removed": "Removed reward: {name}",
       "wish_claimed": "Claimed: {name} ({price} Embers)",
-      "project_funded": "Gave {n} Embers: {name}"
+      "project_funded": "Gave {n} Embers: {name}",
+      "backup_done": "Time Machine backup noted (+{n} Embers)"
     }
   },
   "log": {
@@ -1709,5 +1750,20 @@
     "built_count": "{n} built",
     "built_of": "{n} of {total} built",
     "built_cost": "Built with {n} Embers"
+  },
+  "backup": {
+    "title": "Time to back up this Mac",
+    "title_never": "No Time Machine backup found",
+    "body": "{days} days since your last Time Machine backup. {matches} matches since {since} live only on this Mac and in your safety copies.",
+    "body_never": "Time Machine keeps a copy of the whole Mac, Habit Arena included. {matches} matches since {since} are worth one.",
+    "reward": "+{n} Embers",
+    "done": "Done",
+    "later": "In 1 week",
+    "off": "Turn off",
+    "open_tm": "Open Time Machine",
+    "noted": "Backup noted. +{n} Embers.",
+    "noted_plain": "Backup noted.",
+    "snoozed": "I'll ask again on {date}.",
+    "turned_off": "Time Machine reminder off. Turn it on again in Settings, Data."
   }
 }

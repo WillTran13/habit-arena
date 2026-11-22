@@ -81,6 +81,8 @@ def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
     shop = r["shop"]
     v.update(embers_per_point=shop["embers_per_point"], price_min=shop["price_min"], price_max=f"{shop['price_max']:,}",
              **{f"cost_{k}": f"{n:,}" for k, n in shop["project_costs"].items()})
+    tm = r.get("backup", {}).get("time_machine", {})
+    v.update(tm_reward=tm.get("reward_embers", 0), tm_every=tm.get("reward_every_days", 90))
     v["mastery_list"] = ", ".join(f"M{x['level']} {x['hours']}h" for x in mastery)
     v["milestones"] = ", ".join(f"{x['hours']}h" for x in r.get("unlocks", {}).get("milestones", []))
     return v

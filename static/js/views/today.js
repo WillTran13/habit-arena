@@ -5,6 +5,7 @@ import { ic, rosterRow, questRow, champById, champDot, notice, paceStatus, activ
 import { fmtHours } from "./schedule.js";
 import { teaserCard } from "./season.js";
 import { seen } from "../campaign.js";
+import { emberGem } from "../gem.js";
 
 const CARE = [
   ["workout_or_run", "run"], ["meal_outside_people", "people"], ["sleep_in_window", "moon"],
@@ -104,6 +105,21 @@ function scheduleNotices(s) {
   return out;
 }
 
+// Time Machine reminder (Revision 6, D3): only when you turned it on and the last backup is old.
+// Quiet on purpose: no alert, no guilt; Done, a week's snooze, or off.
+function backupNotice(b) {
+  const since = b.at_stake.since ? shortDate(b.at_stake.since) : "";
+  const body = b.last_backup
+    ? t("backup.body", { days: b.days_since, matches: b.at_stake.matches, since })
+    : t("backup.body_never", { matches: b.at_stake.matches, since });
+  const reward = b.reward ? html`<span class="chip ember-chip">${raw(emberGem(14))}${t("backup.reward", { n: b.reward })}</span>` : "";
+  return notice({ iconName: "archive", title: html`${b.last_backup ? t("backup.title") : t("backup.title_never")} ${reward}`, body,
+    actions: html`<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">
+      <button class="btn btn-gold sm" data-action="backup-done">${ic("check", "sm")}${t("backup.done")}</button>
+      <button class="btn btn-ghost sm" data-action="backup-later">${t("backup.later")}</button>
+      <button class="btn btn-ghost sm" data-action="backup-off">${t("backup.off")}</button></div>` });
+}
+
 function notices(s) {
   const out = [];
   if (s.clash) {
@@ -130,6 +146,7 @@ function notices(s) {
   if (s.season.is_finals) {
     out.push(notice({ iconName: "flag", title: t("home.finals", { days: s.season.days_left, n: s.season.number }) }));
   }
+  if (s.backup_reminder?.due) out.push(backupNotice(s.backup_reminder));
   const month = Number(s.now.logical_day.slice(5, 7));
   if (month === 1 && s.settings.year_goal) {
     out.push(notice({ iconName: "target", title: t("home.year_goal"), body: s.settings.year_goal }));

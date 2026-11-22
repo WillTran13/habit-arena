@@ -2,7 +2,7 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 6 in progress (November 21, 2026): a permanent home for the data and code. D1 (foundations) done; D2 (the move) waits for Will. A UI pass (U1: motion, Recall in the tab, Codex reading, match length) is done. Revision 5 (Rewards) done. C3 must ship before January 1, 2027. 163/163 tests passing at any hour  
+> **Status:** Revision 6 (November 21, 2026): D1, D2 and D3 done. The data lives in Application Support and iCloud Drive, a daily history copy goes to GitHub, and docs/RECOVERY.md says how to get it back. Next: C3 (before January 1, 2027), then the Swift plan (docs/SWIFT_TRANSITION.md). 181/181 tests passing at any hour  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
@@ -47,9 +47,21 @@ Test added: `TestMatchLength` in `tests/test_api_flow.py` (25 → 50 for High, 6
 | Build | What | Status |
 | :-- | :-- | :-- |
 | D1 | Folder settings (`storage.json`), the safe move tool, a fixed test clock, the engine contract | Done |
-| D2 | GitHub repo, code to `~/Developer/habit-arena`, data to `~/Library/Application Support/HabitArena` and iCloud Drive, Settings shows where data lives | Next (Will does three small steps) |
-| D3 | Daily history copy (`habit-arena-data` repo), weekly backups to iCloud, RECOVERY.md, a restore drill | Planned |
+| D2 | GitHub repo, code to `~/Developer/habit-arena`, data to `~/Library/Application Support/HabitArena` and iCloud Drive, Settings shows where data lives | Done |
+| D3 | Daily history copy (`habit-arena-data` repo), weekly backups to iCloud, RECOVERY.md, a restore drill, the Time Machine reminder | Done |
 | Then | Lite phone app (same rules.json, same contract cases) | Planned |
+
+### R6.2 D2 and D3: what changed (November 21, 2026)
+
+- **D2, the move (done by Will on his Mac):** code at `~/Developer/habit-arena`, pushed to the private `WillTran13/habit-arena`; events in `~/Library/Application Support/HabitArena/events`; weekly backups in `iCloud Drive/HabitArena/backups`. The totals matched before and after (174 Embers, level 2).
+- **Settings → Data** (`static/js/views/settings.js`, `GET /api/storage`): where the event log, database and iCloud folder live (with Show in Finder), and four safety copies with their state: the daily history copy, weekly backups (with Restore), the restore drill, and Time Machine.
+- **Daily history copy** (`core/history.py`, `tools/history.py`): copies the event files into a Git clone of the private `habit-arena-data` repo, commits only when something changed, and pushes. Runs from a launch agent at 03:30 (missed runs happen at wake), from the app every 20 hours (`backup.history_every_hours`), and by hand. Never asks for a password; a failed push keeps the local commit for the next run.
+- **Weekly backups** now also run from an hourly check while the app is open (before: only at launch). Their numbers moved to `rules.json` (`backup.weekly_every_days`, `backup.weekly_keep`).
+- **Restore drill** (`core/recovery.py`, `tools/storage.py drill`): restores the daily history and the newest weekly backup into throwaway folders and checks them against the live log. The result shows in Settings.
+- **Time Machine reminder** (`core/timemachine.py`, Today card, SPEC 4t item 6): off until turned on; due after 90 days; Done, In 1 week, Turn off; +25 Embers at most every 90 days, computed from `backup_confirmed` events in `core/shop.py` (never LP). Done is refused when macOS still shows an old backup date. Undo works.
+- **Schema 5:** a `backup_checks` table (the database rebuilds itself once).
+- **Docs:** docs/RECOVERY.md (six cases and the drill), docs/DATA_AND_BACKUP.md updated, the Rewards chapter of the Codex.
+- **Tests:** `tests/test_backups.py` (16) and `TestBackupsOverHttp`.
 
 ### R6.1 D1: what changed
 

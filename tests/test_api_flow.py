@@ -360,6 +360,39 @@ class TestRewardsOverHttp(TestApiFlow):
             os.environ.pop("HABIT_ARENA_CAMPAIGN_DATE", None)
 
 
+class TestBackupsOverHttp(TestApiFlow):
+    """Revision 6 (D2, D3): the data panel, the Time Machine reminder, Done with Undo, and the snooze."""
+
+    test_full_click_path = None  # runs once, in TestApiFlow
+
+    def test_storage_overview(self):
+        s = self.get("/api/storage")
+        for key in ("events", "data", "backups", "cloud", "history", "drill", "time_machine"):
+            self.assertIn(key, s)
+        self.assertFalse(s["history"]["configured"])
+        self.assertIsNone(s["time_machine"]["date"])          # tests never ask macOS
+
+    def test_reminder_done_undo_and_snooze(self):
+        reward = self.get("/api/rules")["backup"]["time_machine"]["reward_embers"]
+        state = self.get("/api/state")
+        self.assertFalse(state["backup_reminder"]["enabled"])  # off until turned on
+        state = self.post("/api/settings", {"tm_reminder": True})["state"]
+        self.assertTrue(state["backup_reminder"]["due"])
+        before = state["embers"]["balance"]
+        res = self.post("/api/backup/confirm")
+        self.assertEqual(res["reward"], reward)
+        self.assertEqual(res["state"]["embers"]["balance"], before + reward)
+        self.assertFalse(res["state"]["backup_reminder"]["due"])
+        lp_before = sum(c["season_lp"] for c in state["champions"])
+        self.assertEqual(sum(c["season_lp"] for c in res["state"]["champions"]), lp_before)   # Embers only
+        undone = self.post("/api/actions/undo", {"id": res["action"]["id"]})["state"]
+        self.assertEqual(undone["embers"]["balance"], before)
+        self.assertTrue(undone["backup_reminder"]["due"])
+        snoozed = self.post("/api/backup/snooze")
+        self.assertFalse(snoozed["state"]["backup_reminder"]["due"])
+        self.assertEqual(snoozed["state"]["backup_reminder"]["snoozed_until"], snoozed["snoozed_until"])
+
+
 class TestMatchLength(unittest.TestCase):
     """Energy sets the match length (SPEC 4e, November 21, 2026)."""
 

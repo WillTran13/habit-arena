@@ -33,12 +33,36 @@ def embers(conn: sqlite3.Connection, rules: Optional[Dict[str, Any]] = None) -> 
     marks = ", ".join("?" for _ in excluded) or "''"
     points = conn.execute(f"SELECT COALESCE(SUM(points), 0) FROM lp_ledger WHERE source NOT IN ({marks})",
                           excluded).fetchone()[0] or 0
-    earned = max(0, int(points)) * int(shop["embers_per_point"])
+    bonus = backup_bonus(conn, rules)["total"]
+    earned = max(0, int(points)) * int(shop["embers_per_point"]) + bonus
     spent = conn.execute("SELECT COALESCE(SUM(claimed_price), 0) FROM wishes WHERE claimed_at IS NOT NULL").fetchone()[0] or 0
     spent += conn.execute("SELECT COALESCE(SUM(amount), 0) FROM project_funds").fetchone()[0] or 0
     minutes = conn.execute("SELECT COALESCE(SUM(duration_minutes), 0) FROM matches").fetchone()[0] or 0
     per_hour = round(earned / (minutes / 60.0)) if minutes >= 60 else None
-    return {"earned": earned, "spent": int(spent), "balance": earned - int(spent), "per_hour": per_hour}
+    return {"earned": earned, "spent": int(spent), "balance": earned - int(spent), "per_hour": per_hour,
+            "backup_bonus": bonus}
+
+
+def backup_bonus(conn: sqlite3.Connection, rules: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """
+    Embers for Time Machine backups (Revision 6, D3). Computed from the facts, never stored in events:
+    a confirmed backup earns reward_embers when it is the first one, or when at least
+    reward_every_days have passed since the last one that earned. Embers only: LP and ranks never move.
+    """
+    tm = (rules or load_rules()).get("backup", {}).get("time_machine", {})
+    reward, every = int(tm.get("reward_embers", 0)), int(tm.get("reward_every_days", 90))
+    total, last_day = 0, None
+    try:
+        rows = conn.execute("SELECT confirmed_at FROM backup_checks ORDER BY confirmed_at").fetchall()
+    except sqlite3.OperationalError:
+        rows = []
+    for r in rows:
+        day = to_logical_day(parse_ts(r["confirmed_at"]))
+        if last_day is None or (day - last_day).days >= every:
+            total += reward
+            last_day = day
+    return {"total": total, "last_rewarded_day": last_day.isoformat() if last_day else None,
+            "next_reward_day": (last_day.fromordinal(last_day.toordinal() + every)).isoformat() if last_day else None}
 
 
 def wishlist(conn: sqlite3.Connection, rules: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

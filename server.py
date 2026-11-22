@@ -23,6 +23,9 @@ sys.path.insert(0, str(ROOT_DIR))
 
 from core import paths  # noqa: E402
 from core.backup import create_backup, ensure_weekly_backup, list_backups, restore_backup  # noqa: E402
+from core import history  # noqa: E402
+from core.recovery import last_drill  # noqa: E402
+from core.timemachine import detect_last_backup  # noqa: E402
 from core.banked import export_match_to_banked  # noqa: E402
 from core.clock import now_utc, parse_ts  # noqa: E402
 from core.codex import get_codex_chapters, get_changelog, write_codex_markdown  # noqa: E402
@@ -63,6 +66,8 @@ SETTINGS_KEYS = {
     "get_ready_minutes", "wind_down_minutes", "travel_minutes", "regular_bedtime",
     "prime_am_start", "prime_am_end", "prime_pm_start", "prime_pm_end",
     "prime_full_start", "prime_full_end", "prime_off_start", "prime_off_end",
+    # Backups (Revision 6, D3): the Time Machine reminder, off until you turn it on.
+    "tm_reminder",
 }
 
 
@@ -148,6 +153,7 @@ ACTION_KINDS = {
     "/api/schedule/week": "schedule_week",
     "/api/schedule/day": "schedule_day",
     "/api/schedule/apply": "schedule_apply",
+    "/api/backup/confirm": "backup_done",
     "/api/shop/wish": "wish_added",
     "/api/shop/wish/update": "wish_edited",
     "/api/shop/wish/remove": "wish_removed",
@@ -183,6 +189,8 @@ def _describe_action(ctx, path: str, body: Dict[str, Any], result: Dict[str, Any
         v.update(title=body.get("title") or _lookup("tree_nodes", "title", body.get("id")), state=body.get("state"))
     elif kind in ("deadline_added", "deadline_edited", "deadline_done"):
         v.update(title=body.get("title") or _lookup("deadlines", "title", body.get("id")))
+    elif kind == "backup_done":
+        v.update(n=result.get("reward", 0))
     elif kind == "project_funded":
         v.update(name=(result.get("project") or {}).get("name"), n=result.get("amount"))
     elif kind.startswith("wish_"):
@@ -310,6 +318,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(profile)
             if path == "/api/backups":
                 return self.send_json({"backups": list_backups()})
+            if path == "/api/storage":
+                return self.send_json(_storage_overview())
             if path == "/api/sync/status":
                 return self.send_json(get_sync_status())
             if path == "/api/sync/summary":
@@ -375,6 +385,11 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             "/api/season/recap-seen": self.recap_seen,
             "/api/codex/propose": self.propose_rule,
             "/api/backups/create": self.backup_now,
+            "/api/history/run": lambda b: {"history": history.snapshot(), "storage": _storage_overview()},
+            "/api/storage/reveal": self.reveal,
+            "/api/backup/confirm": self.backup_confirm,
+            "/api/backup/snooze": self.backup_snooze,
+            "/api/backup/open-time-machine": self.open_time_machine,
             "/api/backups/restore": self.backup_restore,
             "/api/sync/export": lambda b: export_summary_json(),
             "/api/sync/pull": self.sync_pull,
@@ -972,6 +987,54 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         res["backups"] = list_backups()
         return res
 
+    def reveal(self, body):
+        """Show a data folder in Finder (macOS only; known folders only)."""
+        lay = paths.layout()
+        kind = str(body.get("kind", ""))
+        target = {"history": str(history.history_dir())}.get(kind) or lay.get(kind)
+        if kind not in ("events", "data", "backups", "cloud", "history") or not target:
+            raise ApiError("Unknown folder", code="not_found")
+        if sys.platform != "darwin" or paths.is_sandboxed():
+            return {"path": target, "opened": False}
+        import subprocess
+        subprocess.Popen(["open", target])
+        return {"path": target, "opened": True}
+
+    def backup_confirm(self, body):
+        """You made a Time Machine backup. macOS confirms the date when it will tell us."""
+        from datetime import date as _date
+        from core.shop import backup_bonus
+        rules = load_rules()
+        today = to_logical_day(now_utc())
+        det = detect_last_backup(force=True)
+        if det.get("date") and (today - _date.fromisoformat(det["date"])).days > 1:
+            raise ApiError(f"Time Machine still shows {det['date']} as the last backup. Back up first, then tap Done.",
+                           code="tm_not_recent")
+        conn = init_db()
+        before = backup_bonus(conn, rules)["total"]
+        conn.close()
+        _event("backup_confirmed", {"id": new_id("bk"), "backup_date": det.get("date") or today.isoformat(),
+                                    "detected": bool(det.get("date"))})
+        rebuild_database()
+        conn = init_db()
+        after = backup_bonus(conn, rules)["total"]
+        conn.close()
+        return {"reward": after - before, "backup_date": det.get("date") or today.isoformat()}
+
+    def backup_snooze(self, body):
+        from datetime import timedelta as _td
+        days = int(load_rules()["backup"]["time_machine"].get("snooze_days", 7))
+        until = (to_logical_day(now_utc()) + _td(days=days)).isoformat()
+        _event("settings_updated", {"tm_reminder_snooze_until": until})
+        return {"snoozed_until": until}
+
+    def open_time_machine(self, body):
+        if sys.platform != "darwin" or paths.is_sandboxed():
+            return {"opened": False}
+        import subprocess
+        subprocess.Popen(["open", "x-apple.systempreferences:com.apple.Time-Machine-Settings.extension"])
+        return {"opened": True}
+
     def sync_pull(self, body):
         return sync_device_events()
 
@@ -996,6 +1059,60 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         return import_trello_cards(cards or [], default_champion_id=champ)
 
 
+def _folder_info(folder: Path, pattern: str) -> Dict[str, Any]:
+    try:
+        files = sorted(folder.glob(pattern)) if folder.exists() else []
+    except OSError:
+        files = []
+    return {"path": str(folder), "files": len(files), "bytes": sum(f.stat().st_size for f in files if f.is_file())}
+
+
+def _storage_overview() -> Dict[str, Any]:
+    """Settings, Data: where every kind of file lives and how each safety copy is doing (D2, D3)."""
+    lay = paths.layout()
+    rules = load_rules()
+    events = _folder_info(Path(lay["events"]), "*.jsonl")
+    events["count"] = 0
+    for f in Path(lay["events"]).glob("*.jsonl"):
+        try:
+            events["count"] += sum(1 for line in f.read_text(encoding="utf-8").splitlines() if line.strip())
+        except OSError:
+            pass
+    backups = list_backups()
+    sync = {}
+    try:
+        sync = get_sync_status()
+    except Exception:
+        pass
+    return {
+        "configured": lay["configured"], "storage_file": lay["storage_file"],
+        "events": events,
+        "data": {"path": str(paths.db_file()), "bytes": paths.db_file().stat().st_size if paths.db_file().exists() else 0},
+        "backups": {"path": lay["backups"], "count": len(backups), "newest": backups[0]["modified"] if backups else None,
+                    "keep": rules["backup"]["weekly_keep"], "every_days": rules["backup"]["weekly_every_days"]},
+        "cloud": {"path": lay["cloud"], "last_sync": sync.get("last_sync"), "devices": sync.get("known_devices", [])},
+        "history": history.status(),
+        "drill": last_drill(),
+        "time_machine": detect_last_backup(),
+    }
+
+
+def _safe(job):
+    try:
+        job()
+    except Exception as err:  # a safety copy must never stop the app
+        print(f"Housekeeping notice: {err}")
+
+
+def _housekeeping():
+    """Every hour while the app runs: the weekly backup and the daily history copy, when due."""
+    import time
+    while True:
+        time.sleep(3600)
+        for job in (ensure_weekly_backup, history.snapshot_if_due):
+            _safe(job)
+
+
 def run_server(port: int = 8080, host: str = "127.0.0.1"):
     try:
         check_and_apply_season_transition()
@@ -1006,6 +1123,9 @@ def run_server(port: int = 8080, host: str = "127.0.0.1"):
     except Exception as err:
         print(f"Backup notice: {err}")
     pull_if_changed()  # read iPhone events on launch
+    # The daily history copy can wait for the network, so it never holds up the launch.
+    threading.Thread(target=lambda: _safe(history.snapshot_if_due), daemon=True).start()
+    threading.Thread(target=_housekeeping, daemon=True).start()
     try:
         write_codex_markdown()
     except Exception:

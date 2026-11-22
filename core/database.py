@@ -14,7 +14,7 @@ from typing import Optional
 
 from core import paths
 
-SCHEMA_VERSION = "4"
+SCHEMA_VERSION = "5"
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -247,6 +247,14 @@ CREATE TABLE IF NOT EXISTS project_funds (
     created_at TEXT NOT NULL
 );
 
+-- Backups (Revision 6, D3): each time you said a Time Machine backup was done.
+CREATE TABLE IF NOT EXISTS backup_checks (
+    id TEXT PRIMARY KEY,
+    confirmed_at TEXT NOT NULL,
+    backup_date TEXT NOT NULL,
+    detected INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS changelog (
     id TEXT PRIMARY KEY,
     date TEXT NOT NULL,
@@ -314,7 +322,7 @@ ALL_TABLES = [
     "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants",
     "busy_days", "deadlines", "clashes", "checkups", "changelog", "lp_ledger", "weeks",
     "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history",
-    "wishes", "project_funds",
+    "wishes", "project_funds", "backup_checks",
 ]
 
 # Written outside the event log, so a replay keeps them.

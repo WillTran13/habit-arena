@@ -662,6 +662,7 @@ Goal: the history outlives any one computer, tool, or service. Full plan: docs/D
 3. Backups keep history: weekly snapshots in iCloud Drive, a daily copy of the event files in a private Git repo, and Time Machine if available. A restore is tested at least once.
 4. The code lives in Git with a private GitHub remote, outside any synced folder.
 5. Engine contract: every app that scores Habit Arena reads the same config/rules.json and passes the cases in contract/.
+6. Time Machine reminder (added November 21, 2026, at Will's request): off until turned on in Settings. When the last Time Machine backup is older than `backup.time_machine.remind_after_days`, a quiet card on Today (never a pop-up or system alert) offers Done, In 1 week, and Turn off. Done gives `reward_embers` Embers, at most once per `reward_every_days`. Embers only: LP, ranks and account level never change. The app reads the last backup date from macOS when it can; otherwise Done is trusted. Recovery steps: docs/RECOVERY.md.
 
 ## 5. Screens
 

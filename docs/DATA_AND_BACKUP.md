@@ -2,7 +2,7 @@
 
 **In one sentence:** your history is a few small text files (the event log); keep them on your Mac, share them through iCloud Drive, keep dated copies with history somewhere else, and keep the code in Git on GitHub, so any Mac (or phone) can rebuild everything from those files.
 
-Status: the plan was agreed on November 20, 2026 (Revision 6). This file is the reference; the build log is in DOCUMENTATION.md, Revision 6.
+Status: D1, D2 and D3 are done (November 21, 2026). This file is the reference; the build log is in DOCUMENTATION.md, Revision 6. When something breaks, use **docs/RECOVERY.md**.
 
 ---
 
@@ -14,6 +14,7 @@ Status: the plan was agreed on November 20, 2026 (Revision 6). This file is the 
 | Event copies for other devices | same | Rebuilt from the Macs' and phones' own files | iCloud Drive: `HabitArena/events/` |
 | Database (`habit_arena.db`) | KB to MB | Nothing: rebuilt from the events in seconds | Mac: `~/Library/Application Support/HabitArena/data/` |
 | Weekly backups (`backup_*.json`) | KB each | Lose old restore points only | iCloud Drive: `HabitArena/backups/` |
+| Daily history (Git) | KB, grows slowly | Lose old versions only | `~/Library/Application Support/HabitArena/history/`, pushed to the private `habit-arena-data` repo |
 | Code | MB | Lose the app, not the data | `~/Developer/habit-arena` + private GitHub repo |
 | Settings like folder paths | bytes | Re-create in a minute | `~/Library/Application Support/HabitArena/storage.json` |
 
@@ -45,7 +46,9 @@ iCloud Drive/HabitArena/                                  the road between devic
     events/iphone.jsonl                                   the iPhone's file (Shortcuts today, the phone app later)
     summary.json                                          numbers for the iPhone widgets and Shortcuts
     backups/backup_*.json                                 weekly snapshots, off the Mac
-habit-arena-data (private GitHub repo)                    daily copy of the event files, with full history (build D3)
+    history/                                              Git clone of habit-arena-data: the daily copy, every day kept (D3)
+    drill.json                                            result of the last restore drill
+habit-arena-data (private GitHub repo)                    the daily copy, pushed at 03:30 (or at wake) and by the app every 20 hours
 Time Machine (optional external drive)                    the whole Mac, including Application Support
 ```
 
@@ -57,7 +60,7 @@ How the app finds its folders (core/paths.py): `HABIT_ARENA_HOME` (tests and dem
 | :-- | :-- | :-- |
 | Mac is off | The iPhone keeps logging to `iphone.jsonl` in iCloud | Nothing. The Mac picks the events up at its next sync. Later, the phone app shows its own numbers (it scores with the same rules). |
 | Mac has no internet | Everything on the Mac | Nothing. iCloud uploads when it is back. |
-| Mac is lost or broken | iPhone logging; iCloud copy of `mac.jsonl` (as of the last sync); the data repo (as of the last day) | Follow RECOVERY.md (build D3): clone the code, copy the newest event files into the new Mac's events folder, rebuild, check the totals. |
+| Mac is lost or broken | iPhone logging; iCloud copy of `mac.jsonl` (as of the last sync); the data repo (as of the last day) | docs/RECOVERY.md, case 4: clone the code and the data repo, copy the event files in, rebuild, run the drill. |
 | A file is damaged or deleted, and iCloud copied that everywhere | The data repo and Time Machine keep older versions | Restore the file from the data repo history, then rebuild. |
 | iCloud account problem | The Mac's local events; the data repo | Use the app on the Mac; fix iCloud; nothing to restore. |
 | GitHub is gone | Your Mac's clone of the code; the events | Push the code to any other Git host. |
@@ -67,8 +70,8 @@ How the app finds its folders (core/paths.py): `HABIT_ARENA_HOME` (tests and dem
 | Build | What | Who does what |
 | :-- | :-- | :-- |
 | **D1 Foundations** (done) | Folder settings in code (`core/paths.py`, `storage.json`), the safe move tool (`tools/storage.py`), a fixed clock for tests, and the engine contract (`contract/`) for the phone app. Nothing moves yet. | Claude |
-| **D2 The move** | 1. Will creates a private GitHub repo and pushes the code. 2. Will drags the code folder from `~/.gemini/antigravity/scratch/` to `~/Developer/`. 3. Claude runs `tools/storage.py move --dry-run`, then `move`, and checks the totals. 4. Will right-clicks `iCloud Drive/HabitArena` and chooses Keep Downloaded. 5. Settings shows where the data lives and when it last synced. | Will: steps 1, 2, 4. Claude: 3, 5. |
-| **D3 Backups and recovery** | Daily copy of the event files into a private `habit-arena-data` repo (with history); weekly backups also go to iCloud; `RECOVERY.md`; one real restore drill on a test folder. Time Machine if you have a drive. | Claude builds; Will approves GitHub access once. |
+| **D2 The move** (done November 21, 2026) | 1. Will creates a private GitHub repo and pushes the code. 2. Will drags the code folder from `~/.gemini/antigravity/scratch/` to `~/Developer/`. 3. Claude runs `tools/storage.py move --dry-run`, then `move`, and checks the totals. 4. Will right-clicks `iCloud Drive/HabitArena` and chooses Keep Downloaded. 5. Settings shows where the data lives and when it last synced. | Will: steps 1, 2, 4. Claude: 3, 5. |
+| **D3 Backups and recovery** (done November 21, 2026) | Daily copy of the event files into the private `habit-arena-data` repo (`tools/history.py`, a launch agent at 03:30, and the app's hourly check); weekly backups in iCloud Drive; `docs/RECOVERY.md`; the restore drill (`tools/storage.py drill`); the Time Machine reminder (off until turned on; +25 Embers at most every 90 days). | Claude builds; Will runs `tools/history.py setup` and `install` once. |
 | Then: **Lite phone app** | Logs matches and care, shows today's numbers, reads and writes `iCloud Drive/HabitArena/events`, scores with the same `config/rules.json`, and passes the same contract cases. | Later |
 
 ## 6. Rules that keep it alive for years

@@ -32,7 +32,7 @@ contract/cases/<case>/
    - `champions` (sorted by id): season LP, carried LP, placements left, rank (name, tier, division, marks), this week (wins, goal, met, frozen), the effective weekly goal, weekly streak (current, best), wins today, total hours, mastery level, CP today.
    - `ledger_by_source`: total points per source (`match`, `weekly_goal`, `care`, `season_carry`, ...).
    - `match_lp`: each match's LP, in day order.
-   - `embers`: earned, spent, balance. `wishes`: open and claimed names.
+   - `embers`: earned (every LP and CP point except season carry-over, plus the Time Machine backup Embers from `backup_confirmed` events, see SPEC 4t item 6), spent, balance. `wishes`: open and claimed names.
 4. Compare with `expected.json`. Every value must match exactly.
 
 Words (status messages, labels) are not part of the contract; they come from `locales/en.json`.

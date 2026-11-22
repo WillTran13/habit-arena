@@ -501,6 +501,29 @@ export const actions = {
     await post("/api/settings", { [key]: on });
     toast(t("settings.saved"));
   },
+  "backup-done": async () => {
+    const res = await post("/api/backup/confirm");
+    toast(res.reward ? t("backup.noted", { n: res.reward }) : t("backup.noted_plain"));
+  },
+  "backup-later": async () => {
+    const res = await post("/api/backup/snooze");
+    toast(t("backup.snoozed", { date: res.snoozed_until }), { undo: false });
+  },
+  "backup-off": async () => {
+    await post("/api/settings", { tm_reminder: false });
+    toast(t("backup.turned_off"), { undo: false });
+  },
+  "open-time-machine": async () => { await post("/api/backup/open-time-machine"); },
+  "reveal-folder": async (el) => {
+    const res = await post("/api/storage/reveal", { kind: el.dataset.kind });
+    if (!res.opened) { try { await navigator.clipboard.writeText(res.path); toast(t("settings.copied")); } catch { /* no clipboard */ } }
+  },
+  "history-now": async () => {
+    const res = await post("/api/history/run");
+    store.ui.storage = res.storage;
+    toast(res.history?.ok ? t("settings.history_done") : (res.history?.error || t("common.error")), { error: !res.history?.ok });
+    hooks.rerender();
+  },
   "backup-now": async () => { await post("/api/backups/create"); toast(t("settings.backup_done")); await hooks.reload(); },
   "restore-backup": (el) => {
     const name = el.dataset.name;

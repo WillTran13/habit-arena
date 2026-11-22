@@ -5,6 +5,7 @@ Where your data lives, and moving it safely (Revision 6). See docs/DATA_AND_BACK
   python3 tools/storage.py status             show every folder, its files, and the numbers they give
   python3 tools/storage.py move --dry-run     show what a move would do, change nothing
   python3 tools/storage.py move               move the data out of the code folder (copy, check, then switch)
+  python3 tools/storage.py drill              restore every kind of copy into a throwaway folder and check it (docs/RECOVERY.md)
 
 The move never deletes anything. It copies the event files and backups, checks every
 copy byte for byte, writes the storage file, rebuilds the database from the new copy,
@@ -127,10 +128,25 @@ def move(args) -> int:
     return 0
 
 
+def drill() -> int:
+    from core.recovery import run_drill
+    if paths.is_sandboxed():
+        print("Note: HABIT_ARENA_HOME is set, so this drills the test folder, not your real data.")
+    res = run_drill()
+    print(f"Live log: {res['live_events']} events · totals {json.dumps(res['live_totals'])}")
+    names = {"history": "Daily history copy (GitHub)", "weekly": "Newest weekly backup (iCloud Drive)"}
+    for c in res["checks"]:
+        mark = {True: "PASS", False: "FAIL", None: "SKIP"}[c["ok"]]
+        print(f"  {mark}  {names[c['copy']]}: {c['detail']}")
+    print("Drill passed." if res["ok"] else "Drill did not pass. See docs/RECOVERY.md before changing anything.")
+    return 0 if res["ok"] else 1
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("status")
+    sub.add_parser("drill")
     mv = sub.add_parser("move")
     mv.add_argument("--dry-run", action="store_true")
     mv.add_argument("--force", action="store_true", help="move again even if a storage file exists")
@@ -139,6 +155,8 @@ def main():
     args = ap.parse_args()
     if args.cmd == "move":
         return move(args)
+    if args.cmd == "drill":
+        return drill()
     return status()
 
 

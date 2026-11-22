@@ -14,7 +14,12 @@ from core.clock import now_utc
 from core.database import get_db_path, init_db
 from core.events import get_events_dir, rebuild_database
 
-KEEP = 12
+KEEP = 12  # default; config/rules.json backup.weekly_keep wins
+
+
+def _cfg() -> Dict[str, Any]:
+    from core.scoring import rules_readonly
+    return rules_readonly().get("backup", {})
 
 
 def get_backups_dir(custom_path: Optional[str] = None) -> Path:
@@ -65,7 +70,8 @@ def create_backup(backup_dir: Optional[str] = None, events_dir: Optional[str] = 
                    "events_count": len(events), "events": events, "tables_snapshot": tables},
                   f, ensure_ascii=False, indent=2)
 
-    for old in sorted(b_dir.glob("backup_*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[KEEP:]:
+    keep = int(_cfg().get("weekly_keep", KEEP))
+    for old in sorted(b_dir.glob("backup_*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[keep:]:
         try:
             old.unlink()
         except OSError:
@@ -85,11 +91,11 @@ def list_backups(backup_dir: Optional[str] = None) -> List[Dict[str, Any]]:
 
 def ensure_weekly_backup(backup_dir: Optional[str] = None, events_dir: Optional[str] = None,
                          db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
-    """Make a backup when the newest one is 7 days old or older (called at launch)."""
+    """Make a backup when the newest one is weekly_every_days old or older (at launch and every hour)."""
     existing = list_backups(backup_dir)
     if existing:
         newest = datetime.fromisoformat(existing[0]["modified"])
-        if datetime.now() - newest < timedelta(days=7):
+        if datetime.now() - newest < timedelta(days=int(_cfg().get("weekly_every_days", 7))):
             return None
     return create_backup(backup_dir, events_dir, db_path, reason="weekly")
 

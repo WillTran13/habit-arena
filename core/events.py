@@ -437,6 +437,13 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
             conn.execute("INSERT OR REPLACE INTO project_funds (id, project_id, amount, created_at) VALUES (?, ?, ?, ?)",
                          (data.get("id", ev_id), data["project_id"], _int(data["amount"], 0), ts))
 
+    elif ev_type == "backup_confirmed":
+        # A Time Machine backup you confirmed (Revision 6, D3). Its Ember reward is computed in core/shop.py.
+        from core.streaks import to_logical_day
+        day = str(data.get("backup_date") or "")[:10] or to_logical_day(parse_ts(ts) or now_utc()).isoformat()
+        conn.execute("INSERT OR REPLACE INTO backup_checks (id, confirmed_at, backup_date, detected) VALUES (?, ?, ?, ?)",
+                     (data.get("id", ev_id), ts, day, _bool_int(data.get("detected"))))
+
     elif ev_type == "deadline_created":
         conn.execute("""
         INSERT OR REPLACE INTO deadlines (
@@ -573,6 +580,7 @@ FALLBACK_ACTION_KINDS = {
     "care_action_logged": "care", "match_finished": "match", "task_created": "quest_added",
     "task_completed": "quest_done", "busy_day_marked": "busy_day", "busy_day_removed": "busy_day_off",
     "shutdown_note_saved": "shutdown_note", "deadline_completed": "deadline_done",
+    "backup_confirmed": "backup_done",
 }
 
 

@@ -1,13 +1,15 @@
 // Settings: work and sleep, today view, sound and motion, links, iPhone, data.
-import { html, t, store, esc, get } from "../core.js";
+import { html, t, store, esc, get, shortDate } from "../core.js";
 import { ic, champDot } from "../components.js";
 
 export async function loadSettings() {
-  const [backups, sync, recipes] = await Promise.all([
+  const [backups, sync, recipes, storage] = await Promise.all([
     get("/api/backups").catch(() => ({ backups: [] })),
     get("/api/sync/status").catch(() => null),
     get("/api/shortcuts/recipes").catch(() => ({ shortcuts: [] })),
+    get("/api/storage").catch(() => null),
   ]);
+  store.ui.storage = storage;
   store.ui.backups = backups.backups || [];
   store.ui.sync = sync;
   store.ui.recipes = recipes.shortcuts || [];
@@ -57,7 +59,7 @@ export function renderSettings() {
 
     <section class="set-group"><h2>${t("settings.links")}</h2>
       ${row(t("settings.obsidian"), t("settings.obsidian_hint"), html`<input class="input" name="obsidian_vault" value="${st.obsidian_vault || ""}" placeholder="~/Obsidian/Vault" data-change="setting" aria-label="${t("settings.obsidian")}">`)}
-      ${row(t("settings.icloud"), t("settings.icloud_hint"), html`<input class="input" name="icloud_folder" value="${st.icloud_folder || ""}" placeholder="iCloud Drive/HabitArena" data-change="setting" aria-label="${t("settings.icloud")}">`)}
+      ${store.ui.storage?.configured ? "" : row(t("settings.icloud"), t("settings.icloud_hint"), html`<input class="input" name="icloud_folder" value="${st.icloud_folder || ""}" placeholder="iCloud Drive/HabitArena" data-change="setting" aria-label="${t("settings.icloud")}">`)}
       <div class="set-row"><div><span class="label">${t("settings.trello")}</span><span class="hint">${t("settings.trello_hint")}</span></div>
         <form class="ctl stack" data-submit="trello" autocomplete="off">
           <input class="input" name="trello_api_key" placeholder="${st.trello_configured ? t("settings.trello_saved") : t("settings.trello_key")}" aria-label="${t("settings.trello_key")}">
@@ -70,12 +72,7 @@ export function renderSettings() {
 
     ${iphoneSection(s, champs, origin)}
 
-    <section class="set-group"><h2>${t("settings.data")}</h2>
-      ${row(t("settings.backups"), t("settings.backups_hint"), html`<button class="btn sm" data-action="backup-now">${ic("archive", "sm")}${t("settings.backup_now")}</button>`)}
-      ${(store.ui.backups || []).length ? html`<div class="ledger" style="border-top:0">${store.ui.backups.slice(0, 6).map((b) => html`<div class="ledger-row" style="min-height:44px">
-        <div class="grow"><div class="l-title" style="font-size:13.5px">${b.modified.replace("T", " ")}</div><div class="l-meta">${b.file_name} · ${b.size_kb} KB</div></div>
-        <button class="btn btn-ghost sm" data-action="restore-backup" data-name="${b.file_name}">${ic("undo", "sm")}${t("settings.restore")}</button></div>`)}</div>` : ""}
-    </section>
+    ${dataSection(s)}
 
     <section class="set-group"><h2>${t("keys.title")}</h2>
       <div class="keys">${[["Space", t("keys.space")], ["N", t("keys.n")], ["⌘K", t("keys.k")], ["⌘Z", t("keys.undo")], ["⇧⌘Z", t("keys.redo")], ["?", t("keys.q")], ["1–5", t("keys.digits")], ["Esc", t("keys.esc")], ["← →", t("keys.arrows")], ["G then T/C/D/S", t("keys.g")]].map(([k, d]) => html`<div><kbd>${k}</kbd><span>${d}</span></div>`)}</div>
@@ -108,4 +105,46 @@ function iphoneSection(s, champs, origin) {
         return html`<div class="ledger-row" style="min-height:42px"><span class="row" style="gap:8px;min-width:160px">${champDot(c)}${c.name}</span><code class="grow faint" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${url}</code><button class="btn btn-ghost sm" data-action="copy" data-copy="${url}">${t("settings.copy")}</button></div>`;
       })}</div></div>
   </section>`;
+}
+
+// Data (Revision 6, D2 and D3): where each kind of file lives, and how each safety copy is doing.
+const when = (iso) => (iso ? `${shortDate(iso.slice(0, 10))} ${iso.slice(11, 16)}` : "");
+const prettyPath = (p) => p.replace(/^\/Users\/[^/]+\/Library\/Mobile Documents\/com~apple~CloudDocs/, "iCloud Drive").replace(/^\/Users\/[^/]+/, "~");
+const kb = (bytes) => (bytes / 1024).toFixed(1);
+const pathLine = (path) => html`<code class="path-line" title="${path}">${prettyPath(path)}</code>`;
+const showBtn = (kind) => html`<button class="btn btn-ghost sm" data-action="reveal-folder" data-kind="${kind}">${ic("folder", "sm")}${t("settings.show")}</button>`;
+function dataSection(s) {
+  const d = store.ui.storage;
+  const tm = s.backup_reminder || {};
+  const tmRules = store.rules?.backup?.time_machine || {};
+  const backups = store.ui.backups || [];
+  if (!d) return "";
+  const h = d.history || {};
+  const histLine = !h.configured ? t("settings.history_none")
+    : h.last_error ? t("settings.history_error", { time: when(h.last_run), error: h.last_error })
+    : h.last_pushed && h.last_pushed === h.last_ok ? t("settings.history_ok", { time: when(h.last_ok) })
+    : h.last_ok ? t("settings.history_local", { time: when(h.last_ok) }) : t("settings.history_none");
+  const drill = d.drill;
+  const tmLine = tm.last_backup ? t(tm.source === "you" ? "settings.tm_last_you" : "settings.tm_last", { date: shortDate(tm.last_backup) })
+    : tm.mac_checked ? t("settings.tm_none") : t("settings.tm_unknown");
+  return html`
+    <section class="set-group" id="data"><h2>${t("settings.where_title")}</h2>
+      <p class="hint" style="max-width:70ch;margin-bottom:6px">${d.configured ? t("settings.data_hint") : t("settings.where_moved_no")}</p>
+      ${row(t("settings.where_events"), html`${t("settings.where_events_hint")} <span class="faint">· ${t("settings.where_events_meta", { n: d.events.count.toLocaleString("en-US"), kb: kb(d.events.bytes) })}</span>${pathLine(d.events.path)}`, showBtn("events"))}
+      ${row(t("settings.where_db"), html`${t("settings.where_db_hint")}${pathLine(d.data.path)}`, showBtn("data"))}
+      ${row(t("settings.where_cloud"), html`${t("settings.where_cloud_hint")}${d.cloud.last_sync ? html` <span class="faint">· ${t("settings.last_sync", { time: when(d.cloud.last_sync) })}</span>` : ""}${pathLine(d.cloud.path)}`, showBtn("cloud"))}
+    </section>
+
+    <section class="set-group"><h2>${t("settings.safety_title")}</h2>
+      ${row(t("settings.history"), html`${t("settings.history_hint")}<span class="status-line${h.last_error ? " warn" : h.configured ? " ok" : ""}">${histLine}</span>${h.configured ? pathLine(h.path) : ""}`,
+        h.configured ? html`<button class="btn sm" data-action="history-now">${ic("sync", "sm")}${t("settings.history_now")}</button>` : "")}
+      ${row(t("settings.backups"), html`${t("settings.backups_hint2", { days: d.backups.every_days })}${d.backups.newest ? html`<span class="status-line ok">${t("settings.backups_meta", { n: d.backups.count, keep: d.backups.keep, date: when(d.backups.newest) })}</span>` : ""}${pathLine(d.backups.path)}`,
+        html`<button class="btn sm" data-action="backup-now">${ic("archive", "sm")}${t("settings.backup_now")}</button>`)}
+      ${backups.length ? html`<details class="recipe backup-list"><summary><span class="hint">${t("settings.restore_list", { n: backups.length })}</span></summary><div class="ledger" style="border-top:0">${backups.slice(0, 12).map((b) => html`<div class="ledger-row" style="min-height:44px">
+        <div class="grow"><div class="l-title" style="font-size:13.5px">${b.modified.replace("T", " ")}</div><div class="l-meta">${b.file_name} · ${b.size_kb} KB</div></div>
+        <button class="btn btn-ghost sm" data-action="restore-backup" data-name="${b.file_name}">${ic("undo", "sm")}${t("settings.restore")}</button></div>`)}</div></details>` : ""}
+      ${row(t("settings.drill"), html`${t("settings.drill_hint")}<span class="status-line${drill ? (drill.ok ? " ok" : " warn") : ""}">${drill ? t(drill.ok ? "settings.drill_ok" : "settings.drill_fail", { date: when(drill.at) }) : t("settings.drill_never")}</span>`, "")}
+      ${row(t("settings.tm"), html`${t("settings.tm_hint", { days: tm.remind_after_days ?? tmRules.remind_after_days, n: tmRules.reward_embers, every: tmRules.reward_every_days })}<span class="status-line">${tmLine}</span>`,
+        html`<button class="btn btn-ghost sm" data-action="open-time-machine">${t("backup.open_tm")}</button>${toggle("tm_reminder", tm.enabled, t("settings.tm"))}`)}
+    </section>`;
 }
