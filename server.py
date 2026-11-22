@@ -36,7 +36,7 @@ from core.focus import set_macos_focus_mode  # noqa: E402
 from core.shop import ShopError, clean_wish, fund_amount, wishlist, world_projects  # noqa: E402
 from core.profile import champion_profile, season_history  # noqa: E402
 from core.queries import get_current_app_state  # noqa: E402
-from core.scoring import load_rules, rank_progress  # noqa: E402
+from core.scoring import load_rules, match_minutes, rank_progress  # noqa: E402
 from core.seasons import (check_and_apply_season_transition, generate_season_recap,  # noqa: E402
                           generate_year_wrapped, get_season_for_date, get_unlocks_status)
 from core.seasons_calc import parse_season_key  # noqa: E402
@@ -489,12 +489,14 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             raise ApiError("Pick a Champion first.", code="champion_required")
         rules = load_rules()
         warmup = bool(body.get("is_warmup"))
-        planned = rules["match"]["warmup_minutes"] if warmup else int(body.get("planned_minutes") or champ["default_duration"])
+        energy = body.get("energy")
+        planned = (rules["match"]["warmup_minutes"] if warmup
+                   else int(body.get("planned_minutes") or match_minutes(champ["default_duration"], energy, rules)))
         mid = new_id("m")
         _event("match_started", {
             "id": mid, "champion_id": cid, "task_id": body.get("task_id"), "deadline_id": body.get("deadline_id"),
             "start_time": now_utc().isoformat(), "planned_duration_minutes": max(1, min(180, planned)),
-            "is_warmup": warmup, "energy": body.get("energy"),
+            "is_warmup": warmup, "energy": energy,
         })
         _focus(True)
         return {"match_id": mid}

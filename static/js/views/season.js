@@ -188,11 +188,11 @@ function chapterList(s) {
     const ch = all[i];
     if (ch) {
       const read = seen.isRead(s.key, ch.n);
-      rows.push(html`<button class="chapter${read ? " read" : " unread"}" data-action="open-chapter" data-key="${s.key}" data-n="${ch.n}">
+      rows.push(html`<button class="chap-row${read ? " read" : " unread"}" data-action="open-chapter" data-key="${s.key}" data-n="${ch.n}">
         <span class="ch-n"><b>${roman(ch.n)}</b></span><span class="grow"><span class="ch-title">${ch.title}</span></span>
         ${read ? ic("check", "sm") : html`<span class="chip gold">${t("campaign.chapter_read")}</span>`}</button>`);
     } else {
-      rows.push(html`<div class="chapter locked"><span class="ch-n"><b>${roman(i + 1)}</b></span><span class="grow ch-locked">${ic("lock", "sm")}<span>${t("campaign.chapter_locked", { week: weeks[i] })}</span></span></div>`);
+      rows.push(html`<div class="chap-row locked"><span class="ch-n"><b>${roman(i + 1)}</b></span><span class="grow ch-locked">${ic("lock", "sm")}<span>${t("campaign.chapter_locked", { week: weeks[i] })}</span></span></div>`);
     }
   }
   return html`<div class="chapters">${rows}</div>`;

@@ -30,6 +30,7 @@ def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
     v = {
         "day_start": f"{r['day_start_hour']:02d}:00",
         "match_default": m["default_duration_minutes"], "min_win": m["min_win_minutes"],
+        "long_factor": f"{(m.get('energy_length') or {}).get('high', 1):g}", "long_max": m.get("long_match_max_minutes", 90),
         "warmup": m["warmup_minutes"], "recall": m["recall_break_minutes"], "long_break": m["long_break_minutes"],
         "long_break_after": m["long_break_threshold_matches"],
         "lp_shipped": s["outcome_lp"]["shipped"], "lp_progress": s["outcome_lp"]["progress"],

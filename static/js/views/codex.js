@@ -55,14 +55,21 @@ function searchResults(results, q) {
 
 function chapter(c, all) {
   const byId = Object.fromEntries(all.map((x) => [x.id, x]));
-  return html`<article class="chapter">
+  const i = all.findIndex((x) => x.id === c.id);
+  const prev = all[i - 1], next = all[i + 1];
+  return html`<article class="chapter codex-page">
+    <div class="codex-kicker">${t("codex.chapter_of", { n: i + 1, total: all.length })}</div>
     <h2>${c.title}</h2>
     <p class="lead">${c.one_line}</p>
     ${c.how_it_works && c.how_it_works.length ? html`<h3>${t("codex.how")}</h3><ol>${c.how_it_works.map((x) => html`<li>${x}</li>`)}</ol>` : ""}
     ${c.numbers && c.numbers.length ? html`<h3>${t("codex.numbers")}</h3><table>${c.numbers.map((n) => html`<tr><td>${n.item}</td><td>${n.value}</td></tr>`)}</table>` : ""}
     ${c.example ? html`<h3>${t("codex.example")}</h3><blockquote>${c.example}</blockquote>` : ""}
     ${c.related && c.related.length ? html`<h3>${t("codex.related")}</h3><div class="chips">${c.related.filter((r) => byId[r]).map((r) => html`<a class="chip gold" href="#/codex/${r}">${byId[r].title}</a>`)}</div>` : ""}
-    <div class="row" style="margin-top:30px;gap:10px"><button class="btn sm" data-action="propose" data-chapter="${c.title}">${ic("edit", "sm")}${t("codex.propose")}</button></div>
+    <nav class="codex-turn" aria-label="${t("codex.title")}">
+      ${prev ? html`<a class="turn prev" href="#/codex/${prev.id}"><span class="turn-dir">${ic("left", "sm")}${t("codex.prev")}</span><span class="turn-title">${prev.title}</span></a>` : html`<span></span>`}
+      ${next ? html`<a class="turn next" href="#/codex/${next.id}"><span class="turn-dir">${t("codex.next")}${ic("right", "sm")}</span><span class="turn-title">${next.title}</span></a>` : html`<span></span>`}
+    </nav>
+    <div class="row" style="margin-top:22px;gap:10px"><button class="btn btn-ghost sm" data-action="propose" data-chapter="${c.title}">${ic("edit", "sm")}${t("codex.propose")}</button></div>
   </article>`;
 }
 

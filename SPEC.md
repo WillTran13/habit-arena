@@ -114,7 +114,7 @@ The game layer sits on top of healthy work habits. It does not replace them. Peo
 2. **Long break:** after 3 matches in a row, the app suggests a 20-minute break. This matches the daily cap of 3 LP wins per Champion.
 3. **Rest days are part of the plan:** the weekly goal means 2 or 3 rest days a week never break the weekly streak.
 4. **Daily cap:** the 3-win cap also stops burnout.
-5. **Energy check:** before a match, one tap rates energy (low, medium, high). On low days, the app offers a 10-minute "warm-up match" that still counts toward the daily streak.
+5. **Energy check:** before a match, one tap rates energy (low, medium, high). On low days, the app offers a 10-minute "warm-up match" that still counts toward the daily streak. Medium starts the Champion's own length. High starts a long match: twice the Champion's length, rounded to 5 minutes, at most 90 minutes (changed November 21, 2026; numbers in rules.json → match). Each button shows its length. LP does not grow with length.
 6. **Prime hours:** the user picks the best focus hours. The Play button glows during those hours.
 7. **Shutdown:** at the end of the day, a 1-line note: "What is the first step tomorrow?" The note shows on the next match screen, so starting is easy.
 8. **Placement week:** the first week of each new season is for placements. Home shows placement progress instead of the rank drop, so the reset feels like a fresh start.

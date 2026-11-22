@@ -358,3 +358,18 @@ class TestRewardsOverHttp(TestApiFlow):
         finally:
             os.environ.pop("HABIT_ARENA_DEV", None)
             os.environ.pop("HABIT_ARENA_CAMPAIGN_DATE", None)
+
+
+class TestMatchLength(unittest.TestCase):
+    """Energy sets the match length (SPEC 4e, November 21, 2026)."""
+
+    def test_lengths(self):
+        from core.scoring import match_minutes, load_rules
+        r = load_rules()
+        self.assertEqual(match_minutes(25, "medium", r), 25)
+        self.assertEqual(match_minutes(25, "high", r), 50)
+        self.assertEqual(match_minutes(25, "low", r), 25)          # low offers the warm-up instead
+        self.assertEqual(match_minutes(25, None, r), 25)
+        self.assertEqual(match_minutes(60, "high", r), r["match"]["long_match_max_minutes"])   # capped
+        self.assertEqual(match_minutes(95, "high", r), 95)         # never shorter than the Champion's own
+        self.assertEqual(match_minutes(35, "high", r), 70)

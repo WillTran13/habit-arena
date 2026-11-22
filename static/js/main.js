@@ -10,11 +10,12 @@ import { renderRewards, loadRewards } from "./views/rewards.js";
 import { renderCodex, loadCodex } from "./views/codex.js";
 import { renderSettings, loadSettings } from "./views/settings.js";
 import { renderSchedule, loadSchedule } from "./views/schedule.js";
-import { overlays, openOverlay, overlayOpen, renderOverlay, tickOverlay } from "./overlays.js";
+import { overlays, openOverlay, overlayOpen, renderOverlay, tickOverlay, recallState, recallLeft, tickRecall } from "./overlays.js";
 import { actions, submits, changes, inputs } from "./actions.js";
 import { mountCharts } from "./charts.js";
 import { applySeasonTheme } from "./theme.js";
 import { initFeel, enterView } from "./feel.js";
+import { morph } from "./morph.js";
 import { emblem, seen, revealDue, revealPages } from "./campaign.js";
 import { emberGem } from "./gem.js";
 
@@ -69,21 +70,24 @@ function renderRail() {
   const health = Object.values(s.schedule?.health || {}).filter((h) => h && h.days_set > 0);
   const toFix = health.reduce((n, h) => n + (h.to_fix || 0), 0);
   const badges = { today: s.is_checkup_ready ? "1" : "", deadlines: s.deadlines.filter((d) => !d.is_done && d.pace.status === "Behind").length || "", schedule: toFix || "" };
-  $("#nav").innerHTML = NAV.map(([key, ico]) => `<a href="#/${key}" ${current === key ? 'aria-current="page"' : ""}>${icon(ico)}<span class="lbl">${esc(t(`nav.${key}`))}</span>${badges[key] ? `<span class="badge">${badges[key]}</span>` : ""}</a>`).join("");
+  morph($("#nav"), NAV.map(([key, ico]) => `<a href="#/${key}" ${current === key ? 'aria-current="page"' : ""}>${icon(ico)}<span class="lbl">${esc(t(`nav.${key}`))}</span>${badges[key] ? `<span class="badge">${badges[key]}</span>` : ""}</a>`).join(""), { animate: false });
   const m = s.active_match;
   const left = m ? Math.max(0, m.planned_minutes * 60 - matchElapsed(m)) : 0;
-  $("#rail-foot").innerHTML = `
+  morph($("#rail-foot"), `
     ${m && !overlayOpen("arena") ? `<button class="match-pill" data-action="open-arena">${icon("timer")}<span><span class="t" id="pill-time">${clock(left)}</span><span class="n" style="display:block">${esc(m.champion_name)}</span></span></button>` : ""}
+    ${recallPill()}
     ${seasonChip(s)}
     ${s.embers ? `<a class="level-row ember-row" href="#/rewards" data-tip="${esc(t("rewards.embers_help"))}"><span>${emberGem(15)}${esc(t("rewards.embers"))}</span><strong class="num">${Number(s.embers.balance).toLocaleString("en-US")}</strong></a>` : ""}
-    <div class="level-row" data-tip="${esc(t("board.level_help", { points: s.account_points }))}"><span>${esc(t("board.level", { n: "" }).trim())}</span><strong class="num">${s.account_level}</strong></div>`;
+    <div class="level-row" data-tip="${esc(t("board.level_help", { points: s.account_points }))}"><span>${esc(t("board.level", { n: "" }).trim())}</span><strong class="num">${s.account_level}</strong></div>`);
   const tabs = [["today", "today"], ["champions", "champions"], ["deadlines", "deadlines"], ["stats", "stats"]];
   const moreOn = ["schedule", "season", "rewards", "codex", "settings"].includes(current);
-  $("#tabbar").innerHTML = tabs.map(([key, ico]) => `<a href="#/${key}" ${current === key ? 'aria-current="page"' : ""}>${icon(ico)}<span>${esc(t(`nav.${key}`))}</span></a>`).join("")
-    + `<button data-action="open-more" ${moreOn ? 'aria-current="page"' : ""}>${icon("menu")}<span>${esc(t("nav.more"))}</span></button>`;
+  morph($("#tabbar"), tabs.map(([key, ico]) => `<a href="#/${key}" ${current === key ? 'aria-current="page"' : ""}>${icon(ico)}<span>${esc(t(`nav.${key}`))}</span></a>`).join("")
+    + `<button data-action="open-more" ${moreOn ? 'aria-current="page"' : ""}>${icon("menu")}<span>${esc(t("nav.more"))}</span></button>`, { animate: false });
 }
 
 // ── Views ───────────────────────────────────────────────────────────────
+// ?fresh=1 draws every update from scratch (to compare, or if morph ever misbehaves).
+const freshMode = () => location.search.includes("fresh=1");
 let lastRouteKey = "";
 function renderView({ keepScroll = true } = {}) {
   const route = ROUTES[store.route.name];
@@ -95,7 +99,11 @@ function renderView({ keepScroll = true } = {}) {
   const focusKey = active && view.contains(active) ? active.id || active.name : null;
   const caret = focusKey && typeof active.selectionStart === "number" ? [active.selectionStart, active.selectionEnd] : null;
   const y = window.scrollY;
-  view.innerHTML = String(route.render(store.route.params));
+  const markup = String(route.render(store.route.params));
+  // A new page is drawn fresh (and plays its entrance); an update to the same page
+  // changes only what differs, so nothing flashes and transitions can play.
+  if (keepScroll && view.firstElementChild && !freshMode()) morph(view, markup);
+  else view.innerHTML = markup;
   restoreFields(view, typed);
   if (focusKey) {
     const el = view.querySelector(`#${CSS.escape(focusKey)}`) || view.querySelector(`[name="${CSS.escape(focusKey)}"]`);
@@ -125,11 +133,24 @@ async function onRoute() {
   document.title = titleFor();
 }
 
+// A running Recall break shows in the sidebar like a match (it keeps going when hidden).
+function recallPill() {
+  const r = recallState();
+  if (!r || !r.started || overlayOpen("recall") || store.state?.active_match) return "";
+  const left = recallLeft(r);
+  return `<button class="match-pill recall-pill${left <= 0 ? " ready" : ""}" data-action="open-recall">${icon("coffee")}<span><span class="t" id="recall-pill-time">${left > 0 ? clock(left) : esc(t("recall.ready"))}</span><span class="n" style="display:block">${esc(r.kind === "long" ? t("recall.long_title") : t("recall.title"))}</span></span></button>`;
+}
+
 function titleFor() {
   const m = store.state?.active_match;
   if (m) {
     const left = Math.max(0, m.planned_minutes * 60 - matchElapsed(m));
     return t("match.title_tag", { time: clock(left), name: m.champion_name });
+  }
+  const r = recallState();
+  if (r && r.started) {
+    const left = recallLeft(r);
+    return left > 0 ? t("recall.title_tag", { time: clock(left) }) : t("recall.title_done");
   }
   return `${t(`nav.${ROUTES[store.route.name].nav}`)} — Habit Arena`;
 }
@@ -264,8 +285,9 @@ function startTimers() {
       const pill = $("#pill-time");
       const left = Math.max(0, m.planned_minutes * 60 - matchElapsed(m));
       if (pill) pill.textContent = clock(left);
-      document.title = titleFor();
     }
+    tickRecall();
+    if (m || recallState()?.started) document.title = titleFor();
     tickOverlay();
   }, 1000);
 }

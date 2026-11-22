@@ -10,7 +10,6 @@ const GOLD = "var(--gold)";
 const GILT = "var(--gold-hi)";
 const INK = "var(--slate)";     // axis text
 const GRID = "rgba(236, 230, 216, .07)";
-const AXIS = "rgba(var(--ink-rgb), var(--axis-a, .16))";
 // Sequential ramp for magnitude on a dark surface: more = lighter gold.
 export const HEAT_RAMP = ["var(--track)", "color-mix(in srgb, var(--gold) 28%, var(--track))", "color-mix(in srgb, var(--gold) 52%, var(--track))", "color-mix(in srgb, var(--gold) 78%, var(--track))", "var(--gold-hi)"];
 
@@ -18,6 +17,17 @@ function placeholder(kind, spec, height) {
   const id = `ch${++seq}`;
   SPECS.set(id, { kind, spec, height });
   return raw(`<div class="chart" data-chart="${id}" style="height:${height}px"></div>`);
+}
+
+// morph.js asks this before it replaces a chart box: when the new render asks for
+// the same chart, the drawn one stays (no flash) and the new placeholder is dropped.
+export function keepChart(el, newId) {
+  const next = SPECS.get(newId);
+  if (!el._chart || !next) return false;
+  if (JSON.stringify(el._chart) !== JSON.stringify(next)) return false;
+  SPECS.delete(newId);
+  el.dataset.chart = newId;
+  return true;
 }
 
 export function mountCharts(root = document) {
@@ -166,7 +176,7 @@ function drawLines(spec, W, H) {
     const tip = `${esc(lb)}<br>${rows}`;
     const x0 = Math.max(m.l, xs(i) - band / 2);
     const x1 = Math.min(m.l + iw, xs(i) + band / 2);
-    out += `<g class="xband"><line x1="${xs(i)}" x2="${xs(i)}" y1="${m.t}" y2="${m.t + ih}" style="stroke:${AXIS}"/><rect x="${x0}" y="${m.t}" width="${Math.max(1, x1 - x0)}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/></g>`;
+    out += `<g class="xband"><line x1="${xs(i)}" x2="${xs(i)}" y1="${m.t}" y2="${m.t + ih}"/><rect x="${x0}" y="${m.t}" width="${Math.max(1, x1 - x0)}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/></g>`;
   });
   return out + "</svg>";
 }

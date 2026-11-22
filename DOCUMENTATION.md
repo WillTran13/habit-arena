@@ -2,12 +2,13 @@
 
 > **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
 > **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
-> **Status:** Revision 6 in progress (November 20, 2026): a permanent home for the data and code. D1 (foundations) done; D2 (the move) next. Revision 5 (Rewards) done. C3 must ship before January 1, 2027. 162/162 tests passing at any hour  
+> **Status:** Revision 6 in progress (November 21, 2026): a permanent home for the data and code. D1 (foundations) done; D2 (the move) waits for Will. A UI pass (U1: motion, Recall in the tab, Codex reading, match length) is done. Revision 5 (Rewards) done. C3 must ship before January 1, 2027. 163/163 tests passing at any hour  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
 ---
 
 ## Table of Contents
+- [UI pass U1: motion, Recall, Codex, match length](#ui-pass-u1-motion-recall-codex-match-length)
 - [Revision 6: A permanent home (data, backup, engine contract)](#revision-6-a-permanent-home-data-backup-engine-contract)
 - [Revision 5: Rewards (Embers and the Wishlist)](#revision-5-rewards-embers-and-the-wishlist)
 - [Revision 4: The campaign (season content for 2027 to 2036)](#revision-4-the-campaign-season-content-for-2027-to-2036)
@@ -23,6 +24,21 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## UI pass U1: motion, Recall, Codex, match length
+
+*November 21, 2026. One commit on `revision-2`, between D1 and D2.*
+
+| Will asked | What changed | Where |
+| :-- | :-- | :-- |
+| Smoother motion everywhere | Pages no longer redraw from scratch on every update. `morph()` changes only what differs, so a pressed button stays on the page, bars slide to their new width, numbers in `.num` count to their new value, new items fade in, and drawn charts stay when their data is the same. A new page is still drawn fresh and plays its entrance. `?fresh=1` in the address turns morph off (to compare). | `static/js/morph.js`; `renderView`, rail, nav, and tab bar in `main.js`; same-overlay updates in `overlays.js`; `keepChart` in `charts.js` |
+| Fluid button presses | Press is quick (70 ms down), release springs back (380 ms, small overshoot). Each kind sinks by its own amount (`--press`): buttons .965, cards .985, icons and checkboxes .88. Toggles and progress fills glide. | `app.css` section 17 |
+| Codex hard to read on a laptop | The cause: Season chapter rows used the class `.chapter`, which also styles Codex pages, so Codex text was squeezed into a narrow centered card. Rows are now `.chap-row`. A duplicate `.two-col` rule was also removed. Codex pages got a "Chapter N of M" line, a 68-character measure, more line height, and Previous / Next links at the bottom. | `views/season.js`, `views/codex.js`, `app.css` |
+| Recall time in the tab title | A running break now lives outside the overlay (`store.ui.recall`, saved in the browser). Hide (or Esc) keeps it running: the sidebar shows a green pill, the tab shows "04:28 · Recall break", and both turn gold at the end with the chime. Skip ends it; a new match ends it too. The dial is a ring that fills. | `overlays.js` (`recallState`, `tickRecall`), `main.js` (`recallPill`, `titleFor`), `actions.js` |
+| High and Medium gave the same length | That was the old SPEC (energy only changed the Low offer). Will chose: Medium = the Champion's length; High = 2x, rounded to 5 minutes, at most 90. Each button shows its minutes. LP does not grow with length. | `config/rules.json` (`energy_length`, `long_match_max_minutes`), `core/scoring.py` (`match_minutes`), `server.py`, `overlays.js` (`energyMinutes`), SPEC 4e item 5, Codex "Matches, Breaks, and Outcomes" |
+| Look for related issues | Chart hover lines: an inline stroke kept every day line visible on the line chart; now only the one under the pointer shows. `button.chapter` hover rules pointed at the old class. | `charts.js`, `app.css` |
+
+Test added: `TestMatchLength` in `tests/test_api_flow.py` (25 → 50 for High, 60 → 90 cap, 95 stays 95).
 
 ## Revision 6: A permanent home (data, backup, engine contract)
 

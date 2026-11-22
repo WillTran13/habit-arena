@@ -452,7 +452,11 @@
     "focus_on": "Focus mode on",
     "title_tag": "{time} left · {name}",
     "resume": "Back to match",
-    "hide": "Hide"
+    "hide": "Hide",
+    "energy_minutes": "{min} min",
+    "energy_long": "Long match",
+    "energy_note_low": "Warm-up offer",
+    "energy_note_medium": "Champion's length"
   },
   "outcome": {
     "title": "Match done. How did it go?",
@@ -501,7 +505,10 @@
     "done": "Finish break",
     "finished": "Break done. +{cp} CP.",
     "skip": "Skip break",
-    "early": "{left} left. Finish the break to earn CP."
+    "early": "{left} left. Finish the break to earn CP.",
+    "ready": "Done",
+    "title_tag": "{time} · Recall break",
+    "title_done": "Break done · Habit Arena"
   },
   "deadlines": {
     "title": "Deadlines",
@@ -798,8 +805,9 @@
           "Shipped means something is finished. It gives {lp_shipped} LP and adds a line to Banked.md.",
           "Progress means real work moved forward. It gives {lp_progress} LP.",
           "Stuck means time spent with no progress. It gives {lp_stuck} LP and asks what blocked you. Stuck still counts for streaks.",
-          "After a match, a {recall}-minute Recall break gives +{cp_recall} CP. After {long_break_after} matches in a row, take a {long_break}-minute break.",
+          "After a match, a {recall}-minute Recall break gives +{cp_recall} CP. After {long_break_after} matches in a row, take a {long_break}-minute break. Hide keeps a break running; the sidebar and the browser tab show the time left.",
           "On a low-energy day, a {warmup}-minute warm-up match still counts for the daily streak.",
+          "Energy sets the length: Medium starts the Champion's own length; High starts a long match ({long_factor}x, at most {long_max} minutes). LP does not grow with length.",
           "Prime hours are your best focus hours, and they follow the day: AM days {prime_am}, PM days {prime_pm}, days off {prime_off}, Full days none. The Start button glows during them. Change them in Settings."
         ],
         "numbers": [
@@ -1231,7 +1239,10 @@
       }
     ],
     "changelog": "Changelog",
-    "changelog_lead": "Every rule change, with the reason."
+    "changelog_lead": "Every rule change, with the reason.",
+    "chapter_of": "Chapter {n} of {total}",
+    "prev": "Previous",
+    "next": "Next"
   },
   "settings": {
     "title": "Settings",

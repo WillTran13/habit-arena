@@ -135,6 +135,19 @@ svg { display: block; }
 }
 .match-pill .t { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--hex); }
 .match-pill .n { font-size: 12.5px; color: var(--slate); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recall-pill { background: rgba(var(--sage-rgb), .08); border-color: rgba(var(--sage-rgb), .4); margin-bottom: 8px; }
+.recall-pill .t { color: var(--sage); }
+.recall-pill .icon { color: var(--sage); }
+.recall-pill.ready { border-color: var(--gold); background: rgba(var(--gold-rgb), .1); animation: prime-glow 2.8s ease-in-out infinite; }
+.recall-pill.ready .t { color: var(--gold-hi); }
+/* The Recall dial: a ring that fills as the break runs. */
+.recall-dial { position: relative; display: grid; place-items: center; width: 190px; height: 190px; margin: 20px auto 6px; border-radius: 50%;
+  background: conic-gradient(var(--sage) calc(var(--p, 0) * 360deg), rgba(var(--ink-rgb), .08) 0); transition: background .9s linear; }
+.recall-dial::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--modal-bg, var(--raised)); }
+.recall-dial .dial-time { position: relative; font-size: 46px; color: var(--ivory); font-variant-numeric: tabular-nums; }
+.recall-dial.running .dial-time { color: var(--sage); }
+.recall-dial.done { background: conic-gradient(var(--gold) 360deg, transparent 0); box-shadow: 0 0 28px -6px rgba(var(--gold-rgb), .7); }
+.recall-dial.done .dial-time { color: var(--gold-hi); }
 .main { min-width: 0; padding: 30px 44px 64px; }
 .page { max-width: 1240px; margin: 0 auto; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
@@ -525,8 +538,9 @@ input[type="time"].input, input[type="date"].input { color-scheme: var(--scheme,
 .table-view td.n { text-align: right; font-variant-numeric: tabular-nums; }
 
 .chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+/* The crosshair shows only under the pointer (an inline stroke used to keep every one visible). */
+.chart .xband line { stroke: transparent; transition: stroke .15s var(--ease); }
 .chart .xband:hover line { stroke: rgba(var(--ink-rgb), .35); }
-.chart .xband line { stroke: transparent; }
 .heat-scroll { overflow-x: auto; padding-bottom: 4px; }
 .blockers { margin: 10px 0 0; padding-left: 20px; font-size: 14px; }
 .blockers li { padding: 4px 0; }
@@ -573,17 +587,28 @@ input[type="time"].input, input[type="date"].input { color-scheme: var(--scheme,
 .codex-nav a span:first-child { color: var(--faint); font-variant-numeric: tabular-nums; width: 18px; }
 .codex-nav a:hover { color: var(--ivory); background: rgba(var(--ink-rgb), .04); }
 .codex-nav a[aria-current="true"] { color: var(--gold-hi); background: rgba(var(--gold-rgb), .08); }
-.chapter { max-width: 72ch; }
-.chapter h2 { font-family: var(--display); font-size: 28px; font-weight: 600; margin-bottom: 10px; }
-.chapter .lead { font-size: 17px; color: var(--ivory); line-height: 1.5; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
-.chapter h3 { font-size: 14px; font-weight: 600; color: var(--gold); margin: 24px 0 10px; }
-.chapter ol { margin: 0; padding-left: 22px; }
-.chapter ol li { margin: 6px 0; padding-left: 4px; color: var(--ivory); }
+.chapter { max-width: 68ch; }
+.codex-kicker { font-size: 12.5px; font-weight: 600; color: var(--faint); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.chapter h2 { font-family: var(--title-font, var(--display)); font-size: 30px; font-weight: 600; line-height: 1.15; margin-bottom: 12px; }
+.chapter .lead { font-size: 18px; color: var(--ivory); line-height: 1.55; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.chapter h3 { font-size: 13px; font-weight: 600; color: var(--gold); margin: 30px 0 12px; }
+.chapter ol { margin: 0; padding-left: 24px; counter-reset: none; }
+.chapter ol li { margin: 0 0 10px; padding-left: 6px; color: var(--ivory); line-height: 1.65; font-size: 15.5px; }
 .chapter ol li::marker { color: var(--gold); font-weight: 600; }
 .chapter table { border-collapse: collapse; width: 100%; max-width: 520px; font-size: 14px; }
 .chapter td { padding: 7px 4px; border-bottom: 1px solid var(--line-soft); }
 .chapter td:last-child { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-.chapter blockquote { margin: 0; padding: 14px 18px; border-left: 2px solid var(--gold); background: rgba(var(--gold-rgb), .05); color: var(--ivory); }
+.chapter blockquote { margin: 0; padding: 14px 18px; border-left: 2px solid var(--gold); background: rgba(var(--gold-rgb), .05); color: var(--ivory); line-height: 1.6; }
+.codex-turn { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--line); }
+.codex-turn .turn { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid var(--line-soft); border-radius: var(--r); text-decoration: none; color: var(--ivory);
+  transition: border-color .2s, background .2s, transform .35s var(--spring); }
+.codex-turn .turn:hover { border-color: rgba(var(--gold-rgb), .5); background: rgba(var(--gold-rgb), .05); }
+.codex-turn .turn.prev:hover { transform: translateX(-2px); }
+.codex-turn .turn.next:hover { transform: translateX(2px); }
+.codex-turn .next { text-align: right; align-items: flex-end; }
+.turn-dir { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--gold); }
+.turn-title { font-weight: 600; }
+.codex-nav { max-height: calc(100vh - 48px); overflow-y: auto; }
 .search { position: relative; }
 .search .icon { position: absolute; left: 11px; top: 11px; color: var(--faint); }
 .search .input { padding-left: 36px; }
@@ -702,6 +727,9 @@ details.recipe summary::-webkit-details-marker { display: none; }
 .choice[aria-pressed="true"] { border-color: var(--gold); background: rgba(var(--gold-rgb), .09); }
 .choice .c-title { font-weight: 600; font-size: 15px; }
 .choice .c-desc { font-size: 12.5px; color: var(--slate); line-height: 1.4; }
+.choice .c-len { font-size: 13px; font-weight: 600; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.choice.energy .c-head { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.choice.energy .c-len { font-family: var(--display); font-size: 22px; line-height: 1.1; margin-top: 4px; }
 .choice .c-lp { font-size: 12.5px; color: var(--gold-hi); font-weight: 600; }
 .champ-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .champ-pick button { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: var(--r); border: 1px solid rgba(var(--ink-rgb), .12); font-size: 13.5px; }
@@ -820,13 +848,25 @@ details.recipe summary::-webkit-details-marker { display: none; }
    Quick, physical answers to every press. Gold buttons shimmer on hover
    and burst where you press. Pages rise in; overlays open with weight and
    leave softly. All of it stops under reduced motion. */
-.btn, .icon-btn, .nav a, .tabbar a, .tabbar button, .choice, .champ-pick button, .seg button, .sd-types button, .check, .stepper button {
+/* Press physics (November 21, 2026): the press is quick (70 ms down), the release
+   springs back (380 ms, a small overshoot). Going into :active uses the fast
+   transition; leaving it uses the slow spring. --press sets how deep each kind sinks.
+   This works because morph.js keeps the pressed element on the page after a click. */
+.btn, .icon-btn, .nav a, .tabbar a, .tabbar button, .choice, .champ-pick button, .seg button, .sd-types button, .check, .stepper button, .chap-row, .codex-turn .turn, .swatch, .toggle {
   position: relative; isolation: isolate;
-  transition: border-color .15s, background .15s, color .15s, box-shadow .2s, transform .09s var(--ease);
+  --press: .965;
+  transition: border-color .18s var(--ease), background-color .18s var(--ease), color .18s var(--ease), box-shadow .25s var(--ease), opacity .2s var(--ease), transform .38s var(--spring);
 }
+.choice, .champ-pick button, .chap-row, .codex-turn .turn { --press: .985; }
+.nav a, .tabbar a, .tabbar button { --press: .975; }
+.icon-btn, .check, .swatch, .stepper button { --press: .88; }
 .btn { overflow: hidden; }
-.btn:active:not(:disabled), .icon-btn:active, .seg button:active, .sd-types button:active, .choice:active, .champ-pick button:active { transform: translateY(1px) scale(.985); }
-.icon-btn:active { transform: scale(.9); }
+:is(.btn, .seg button, .sd-types button, .choice, .champ-pick button, .chap-row, .codex-turn .turn, .nav a, .tabbar a, .tabbar button, .stepper button, .swatch, .toggle):active:not(:disabled),
+.icon-btn:active:not(:disabled), .check:active {
+  transform: translateY(1px) scale(var(--press));
+  transition: border-color .18s, background-color .18s, color .18s, box-shadow .12s, transform .07s var(--ease);
+}
+.icon-btn:active:not(:disabled), .check:active, .swatch:active { transform: scale(var(--press)); }
 .btn:not(.btn-ghost):not(.btn-gold):hover:not(:disabled) { box-shadow: 0 0 0 1px rgba(var(--gold-rgb), .22), 0 0 16px -2px rgba(var(--gold-rgb), .28); }
 .btn-hex:hover { box-shadow: 0 0 0 1px rgba(var(--hex-rgb), .25), 0 0 16px -2px rgba(var(--hex-rgb), .35) !important; }
 /* Gold buttons: a band of light crosses on hover, the face lifts. */
@@ -837,7 +877,15 @@ details.recipe summary::-webkit-details-marker { display: none; }
 }
 .btn-gold:hover:not(:disabled)::before { animation: gold-sheen .7s var(--ease) forwards; }
 .btn-gold:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 246, 220, .6), 0 0 0 1px rgba(var(--gold-hi-rgb), .35), 0 4px 18px -4px rgba(var(--gold-rgb), .65); transform: translateY(-1px); }
-.btn-gold:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 6px rgba(0, 0, 0, .28); }
+.btn-gold:active:not(:disabled) { transform: translateY(1px) scale(var(--press)); box-shadow: inset 0 2px 6px rgba(0, 0, 0, .28); }
+/* Toggles and segments slide their state instead of snapping. */
+.toggle::after, .toggle .knob { transition: transform .32s var(--spring), background-color .2s var(--ease); }
+/* Progress fills glide to their new width when a number changes (morph keeps the bar). */
+.bar > span, .bar > i, .meter > span, .progress > span, .fill { transition: width .6s var(--ease), background-color .3s var(--ease); }
+/* Something new on a page fades in (morph adds .m-in). "translate" composes with an
+   element's own transform, so rotated diamonds and gems keep their angle. */
+.m-in { animation: m-in .34s var(--ease) both; }
+@keyframes m-in { from { opacity: 0; translate: 0 5px; } to { opacity: 1; translate: 0 0; } }
 /* The burst: a ring of light from the point you pressed. */
 .tap::after {
   content: ""; position: absolute; left: var(--px, 50%); top: var(--py, 50%); width: 10px; height: 10px; z-index: 2;
@@ -1053,18 +1101,18 @@ a.frame:hover, .frame.hoverable:hover, .roster-row:hover .frame { --frame-line: 
 .act-twist { display: flex; gap: 6px; margin-top: 8px; color: var(--gold-hi) !important; }
 
 .chapters { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
-.chapter { display: flex; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--lacquer); color: var(--ivory); transition: border-color .15s, background .15s, transform .09s var(--ease); }
-button.chapter:hover { border-color: var(--line-strong); background: linear-gradient(90deg, rgba(var(--gold-rgb), .08), var(--lacquer) 70%); }
-button.chapter:active { transform: translateY(1px); }
-.chapter.unread { border-left: 2px solid var(--gold); }
-.chapter.locked { border-style: dashed; background: none; color: var(--faint); }
+.chap-row { display: flex; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--lacquer); color: var(--ivory); transition: border-color .15s, background .15s, transform .09s var(--ease); }
+button.chap-row:hover { border-color: var(--line-strong); background: linear-gradient(90deg, rgba(var(--gold-rgb), .08), var(--lacquer) 70%); }
+button.chap-row:active { transform: translateY(1px) scale(.99); }
+.chap-row.unread { border-left: 2px solid var(--gold); }
+.chap-row.locked { border-style: dashed; background: none; color: var(--faint); }
 .ch-n { display: grid; place-items: center; width: 32px; height: 32px; flex: none; transform: rotate(45deg); border: 1px solid var(--line-strong); font-family: var(--display); font-size: 11.5px; font-weight: 600; color: var(--gold); }
 .ch-n b { transform: rotate(-45deg); font-weight: 600; }
-.chapter.locked .ch-n { border-style: dashed; color: var(--faint); }
+.chap-row.locked .ch-n { border-style: dashed; color: var(--faint); }
 .ch-title { display: block; font-weight: 600; }
 .ch-meta { display: block; font-size: 12.5px; color: var(--faint); }
 .ch-locked { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.chapter.read .icon { color: var(--sage); }
+.chap-row.read .icon { color: var(--sage); }
 .whispers { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
 .whispers li { display: grid; grid-template-columns: 70px 1fr; gap: 12px; align-items: baseline; font-family: var(--verse-font); font-weight: 600; font-size: 17.5px; color: var(--ivory); }
 .whispers li:first-child { color: var(--gold-hi); }
@@ -1118,7 +1166,6 @@ button.chapter:active { transform: translateY(1px); }
 .factions dt { font-weight: 600; color: var(--ivory); }
 .factions dd { margin: 0; color: var(--slate); }
 .sayings { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; font-family: var(--verse-font); font-weight: 600; font-size: 17px; color: var(--ivory); }
-.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
 
 /* The teaser: the coming season in its own colors, nothing more. */
 .camp-teaser { display: flex; align-items: center; gap: 22px; padding: 22px 24px; border: 1px solid color-mix(in srgb, var(--t-primary) 55%, transparent); border-radius: var(--r);

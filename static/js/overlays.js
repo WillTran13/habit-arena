@@ -7,6 +7,7 @@ import { ic, champById, activeChampions, champDot, actionRow } from "./component
 import { bars, mountCharts } from "./charts.js";
 import { healthPanel, fmtHours } from "./views/schedule.js";
 import { ghostOut, overlayIn } from "./feel.js";
+import { morph } from "./morph.js";
 import { emblem, monogram, roman, seen } from "./campaign.js";
 import { applySeasonTheme } from "./theme.js";
 import { emberGem } from "./gem.js";
@@ -57,7 +58,11 @@ export function renderOverlay(force = false) {
   const same = lastRendered === o;
   const values = same ? captureFields(root) : {};
   const focusName = same && document.activeElement && root.contains(document.activeElement) ? document.activeElement.name : null;
-  root.innerHTML = String(r(o));
+  const markup = String(r(o));
+  // The same overlay updating itself (a choice picked, a timer state): change only what
+  // differs. Overlays with mount hooks attach listeners, so they are drawn fresh.
+  if (same && !MOUNT[o.type] && root.firstElementChild) morph(root, markup);
+  else root.innerHTML = markup;
   if (!same) overlayIn(root);
   lastRendered = o;
   restoreFields(root, values);
@@ -75,7 +80,6 @@ export function tickOverlay() {
   const o = STATE.current;
   if (!o) return;
   if (o.type === "arena") tickArena();
-  if (o.type === "recall") tickRecall();
 }
 
 // Key handling for overlays. Returns true when the key was used.
@@ -133,8 +137,14 @@ function renderStart(o) {
     </div>
     <div class="field"><span class="label">${t("match.energy")}</span>
       <div class="choice-grid">
-        ${[["low", "1"], ["medium", "2"], ["high", "3"]].map(([lvl, k]) => html`<button class="choice" data-action="start-energy" data-energy="${lvl}" aria-pressed="${o.energy === lvl}">
-          <span class="c-title">${t(`match.energy_${lvl}`)}</span><span class="c-desc"><kbd>${k}</kbd></span></button>`)}
+        ${[["low", "1"], ["medium", "2"], ["high", "3"]].map(([lvl, k]) => {
+          const min = lvl === "low" ? warm : energyMinutes(len, lvl);
+          const note = lvl === "low" ? t("match.energy_note_low") : lvl === "high" && min > len ? t("match.energy_long") : t("match.energy_note_medium");
+          return html`<button class="choice energy" data-action="start-energy" data-energy="${lvl}" aria-pressed="${o.energy === lvl}">
+            <span class="c-head"><span class="c-title">${t(`match.energy_${lvl}`)}</span><kbd>${k}</kbd></span>
+            <span class="c-len">${t("match.energy_minutes", { min })}</span>
+            <span class="c-desc">${note}</span></button>`;
+        })}
       </div>
     </div>
     ${o.energy === "low" ? html`<div class="notice sage" style="margin-top:16px">${ic("leaf", "lg")}<div class="grow"><div class="n-body" style="color:var(--ivory)">${t("match.warmup_offer")}</div></div></div>` : ""}`;
@@ -142,6 +152,15 @@ function renderStart(o) {
     ? html`<button class="btn" data-action="start-go" data-warmup="0">${t("match.start_full", { min: len })}</button><button class="btn btn-gold" data-action="start-go" data-warmup="1" autofocus>${ic("play", "sm")}${t("match.start_warmup")} · ${warm} ${t("common.min")}</button>`
     : "";
   return modal(t("match.pick_title"), body, { foot });
+}
+
+// Energy sets the length (same rule as core/scoring.py match_minutes).
+export function energyMinutes(base, energy) {
+  const m = store.rules?.match || {};
+  const factor = (m.energy_length || {})[energy] ?? 1;
+  if (factor === 1) return base;
+  const longer = Math.round((base * factor) / 5) * 5;
+  return Math.max(base, Math.min(longer, m.long_match_max_minutes ?? longer));
 }
 
 // ── Arena: the running match ────────────────────────────────────────────
@@ -292,29 +311,61 @@ export function finishVictory() {
 }
 
 // ── Recall break ─────────────────────────────────────────────────────────
+// A running break lives in store.ui.recall (and localStorage), not in the overlay:
+// Hide keeps it going in the sidebar and the browser tab, like a match.
+const RECALL_KEY = "ha.recall";
+export function recallState() {
+  if (store.ui.recall === undefined) {
+    try { store.ui.recall = JSON.parse(localStorage.getItem(RECALL_KEY) || "null"); } catch { store.ui.recall = null; }
+  }
+  return store.ui.recall;
+}
+export function setRecall(r) {
+  store.ui.recall = r;
+  try { r ? localStorage.setItem(RECALL_KEY, JSON.stringify(r)) : localStorage.removeItem(RECALL_KEY); } catch { /* storage off */ }
+}
+export function recallLeft(r = recallState()) {
+  return r && r.started ? Math.max(0, r.minutes * 60 - (Date.now() - r.started) / 1000) : null;
+}
 function recallMinutes(o) { return o.kind === "long" ? store.rules?.match?.long_break_minutes || 20 : store.rules?.match?.recall_break_minutes || 5; }
 function renderRecall(o) {
-  const min = recallMinutes(o);
+  const r = recallState();
+  const running = !!(r && r.started);
+  const min = running ? r.minutes : recallMinutes(o);
+  const kind = running ? r.kind : o.kind;
   const cp = store.rules?.care_points?.recall_break_finished || 2;
-  const running = !!o.started;
-  const left = running ? Math.max(0, min * 60 - (Date.now() - o.started) / 1000) : min * 60;
-  const title = o.kind === "long" ? t("recall.long_title") : t("recall.title");
+  const left = running ? recallLeft(r) : min * 60;
+  const title = kind === "long" ? t("recall.long_title") : t("recall.title");
+  const pct = running ? 1 - left / (min * 60) : 0;
   const body = html`
-    <p class="muted">${o.kind === "long" ? t("recall.long_body", { n: store.state.matches_in_row, min }) : t("recall.body", { min, cp })}</p>
-    <div class="dial-time" id="recall-time" style="font-size:56px;margin:22px 0 4px;color:${running ? "var(--sage)" : "var(--ivory)"}">${clock(left)}</div>`;
+    <p class="muted">${kind === "long" ? t("recall.long_body", { n: store.state.matches_in_row, min }) : t("recall.body", { min, cp })}</p>
+    <div class="recall-dial${running ? " running" : ""}${running && left <= 0 ? " done" : ""}" style="--p:${pct.toFixed(4)}">
+      <div class="dial-time" id="recall-time">${clock(left)}</div>
+    </div>`;
   const foot = running
-    ? html`<button class="btn btn-ghost left" data-action="close-overlay">${t("recall.skip")}</button><button class="btn" id="recall-done" data-action="recall-done" ${left > 0 ? "disabled" : ""}>${ic("check", "sm")}${t("recall.done")}</button>`
-    : html`<button class="btn btn-ghost left" data-action="close-overlay">${t("recall.skip")}</button><button class="btn btn-gold" data-action="recall-start" autofocus>${ic("coffee", "sm")}${o.kind === "long" ? t("recall.start_long", { min }) : t("recall.start")}</button>`;
+    ? html`<button class="btn btn-ghost left" data-action="recall-skip">${t("recall.skip")}</button>
+      ${left > 0 ? html`<button class="btn btn-ghost" data-action="close-overlay">${t("common.hide")}<kbd>Esc</kbd></button>` : ""}
+      <button class="btn${left <= 0 ? " btn-gold" : ""}" id="recall-done" data-action="recall-done" ${left > 0 ? "disabled" : "autofocus"}>${ic("check", "sm")}${t("recall.done")}</button>`
+    : html`<button class="btn btn-ghost left" data-action="recall-skip">${t("recall.skip")}</button><button class="btn btn-gold" data-action="recall-start" data-kind="${kind}" data-min="${min}" autofocus>${ic("coffee", "sm")}${kind === "long" ? t("recall.start_long", { min }) : t("recall.start")}</button>`;
   return modal(title, body, { foot });
 }
-function tickRecall() {
-  const o = STATE.current;
-  if (!o.started) return;
-  const left = Math.max(0, recallMinutes(o) * 60 - (Date.now() - o.started) / 1000);
+// Every second: the dial in the overlay, the sidebar pill, and the chime at the end.
+export function tickRecall() {
+  const r = recallState();
+  if (!r || !r.started) return;
+  const left = recallLeft(r);
   const el = $("#recall-time");
   if (el) el.textContent = clock(left);
-  const done = $("#recall-done");
-  if (done && left <= 0 && done.disabled) { done.disabled = false; done.classList.add("btn-gold"); chime("care"); }
+  const dial = $(".recall-dial");
+  if (dial) dial.style.setProperty("--p", (1 - left / (r.minutes * 60)).toFixed(4));
+  const pill = $("#recall-pill-time");
+  if (pill) pill.textContent = left > 0 ? clock(left) : t("recall.ready");
+  if (left <= 0 && !r.rang) {
+    setRecall({ ...r, rang: true });
+    chime("care");
+    if (STATE.current?.type === "recall") renderOverlay(true);
+    hooks.rail();
+  }
 }
 
 // ── Quick capture palette ───────────────────────────────────────────────

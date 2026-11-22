@@ -182,6 +182,22 @@ class MatchScoringResult:
     reason: str
 
 
+def match_minutes(default_minutes: int, energy: Optional[str], rules: Optional[Dict[str, Any]] = None) -> int:
+    """
+    How long a match runs for an energy level (SPEC 4e, changed November 21, 2026).
+    Medium: the Champion's own length. High: a long match (2x), rounded to 5 minutes,
+    capped by long_match_max_minutes. Low (and no energy): the Champion's own length;
+    the warm-up is a separate choice.
+    """
+    m = (rules or rules_readonly())["match"]
+    base = int(default_minutes or m["default_duration_minutes"])
+    factor = (m.get("energy_length") or {}).get(energy or "", 1)
+    if factor == 1:
+        return base
+    longer = int(round(base * factor / 5.0) * 5)
+    return max(base, min(longer, int(m.get("long_match_max_minutes", longer))))
+
+
 def score_match(
     duration_minutes: int,
     outcome: str,  # "shipped", "progress", "stuck"

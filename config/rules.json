@@ -8,7 +8,10 @@
     "recall_break_minutes": 5,
     "long_break_minutes": 20,
     "long_break_threshold_matches": 3,
-    "in_row_gap_minutes": 45
+    "in_row_gap_minutes": 45,
+    "_energy_note": "Energy picks the match length: the Champion's own length times this factor, rounded to 5 minutes, at most long_match_max_minutes. Low energy offers the warm-up instead.",
+    "energy_length": {"medium": 1, "high": 2},
+    "long_match_max_minutes": 90
   },
   "limits": {
     "max_active_champions": 5,

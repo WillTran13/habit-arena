@@ -2,7 +2,7 @@
 // (data-change / data-input) in the app is handled here.
 import { store, get, post, attempt, t, toast, chime, hooks, navigate, matchElapsed, $, $$, undoHooks, addDays } from "./core.js";
 import { activeChampions, champById, actionLabel } from "./components.js";
-import { openOverlay, closeOverlay, updateOverlay, currentOverlay, renderOverlay, finishVictory, storyStep } from "./overlays.js";
+import { openOverlay, closeOverlay, updateOverlay, currentOverlay, renderOverlay, finishVictory, storyStep, recallState, setRecall } from "./overlays.js";
 import { loadSchedule, previewSchedule, setDraftDay, draftList } from "./views/schedule.js";
 import { revealPages } from "./campaign.js";
 import { findWish } from "./views/rewards.js";
@@ -38,6 +38,7 @@ async function startMatch(el, e, opts = {}) {
 async function beginMatch({ warmup, energy }) {
   const o = currentOverlay();
   if (!o || o.type !== "start") return;
+  setRecall(null);  // a new match ends any break
   const res = await post("/api/matches/start", {
     champion_id: o.champion, task_id: o.task, deadline_id: o.deadline, is_warmup: warmup, energy,
   });
@@ -109,10 +110,18 @@ export const actions = {
     o.final = true;
     finishVictory();
   },
-  "recall-start": () => updateOverlay({ started: Date.now() }),
+  "recall-start": (el) => {
+    setRecall({ kind: el.dataset.kind || "recall", minutes: Number(el.dataset.min) || 5, started: Date.now() });
+    renderOverlay(true);
+    hooks.rail();
+  },
+  "recall-skip": () => { setRecall(null); closeOverlay(); hooks.rail(); },
+  "open-recall": (el) => openOverlay({ type: "recall", kind: recallState()?.kind || "recall", returnFocus: el }),
   "recall-done": async () => {
     const res = await post("/api/care/log", { action_type: "recall_break_finished" });
+    setRecall(null);
     closeOverlay();
+    hooks.rail();
     const cp = res.care_action?.cp_awarded || 0;
     chime("care");
     toast(cp ? t("recall.finished", { cp }) : t("vitality.logged_zero"));
