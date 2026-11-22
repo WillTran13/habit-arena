@@ -74,7 +74,7 @@ function renderRail() {
   const m = s.active_match;
   const left = m ? Math.max(0, m.planned_minutes * 60 - matchElapsed(m)) : 0;
   morph($("#rail-foot"), `
-    ${m && !overlayOpen("arena") ? `<button class="match-pill" data-action="open-arena">${icon("timer")}<span><span class="t" id="pill-time">${clock(left)}</span><span class="n" style="display:block">${esc(m.champion_name)}</span></span></button>` : ""}
+    ${m && !overlayOpen("arena") ? `<button class="match-pill" data-action="open-arena">${icon("timer")}<span><span class="t" id="pill-time">${clock(left)}</span><span class="n" style="display:block">${esc(m.champion_name)}</span></span><i class="pill-bar" id="pill-bar" style="transform:scaleX(${Math.min(1, 1 - left / (m.planned_minutes * 60)).toFixed(4)})"></i></button>` : ""}
     ${recallPill()}
     ${seasonChip(s)}
     ${s.embers ? `<a class="level-row ember-row" href="#/rewards" data-tip="${esc(t("rewards.embers_help"))}"><span>${emberGem(15)}${esc(t("rewards.embers"))}</span><strong class="num">${Number(s.embers.balance).toLocaleString("en-US")}</strong></a>` : ""}
@@ -285,6 +285,8 @@ function startTimers() {
       const pill = $("#pill-time");
       const left = Math.max(0, m.planned_minutes * 60 - matchElapsed(m));
       if (pill) pill.textContent = clock(left);
+      const bar = $("#pill-bar");
+      if (bar) bar.style.transform = `scaleX(${Math.min(1, 1 - left / (m.planned_minutes * 60)).toFixed(4)})`;
     }
     tickRecall();
     if (m || recallState()?.started) document.title = titleFor();

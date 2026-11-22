@@ -133,6 +133,8 @@ svg { display: block; }
   display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r);
   background: rgba(var(--hex-rgb), 0.08); border: 1px solid rgba(var(--hex-rgb), 0.35); color: var(--ivory); width: 100%; text-align: left;
 }
+.match-pill { position: relative; overflow: hidden; }
+.match-pill .pill-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); transform-origin: left; transition: transform 1s linear; box-shadow: 0 0 8px rgba(var(--gold-rgb), .6); }
 .match-pill .t { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--hex); }
 .match-pill .n { font-size: 12.5px; color: var(--slate); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recall-pill { background: rgba(var(--sage-rgb), .08); border-color: rgba(var(--sage-rgb), .4); margin-bottom: 8px; }
@@ -756,17 +758,58 @@ details.recipe summary::-webkit-details-marker { display: none; }
 
 /* Match dial — the one big instrument */
 .arena {
-  position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  position: fixed; inset: 0; z-index: 70; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
   background: radial-gradient(900px 700px at 50% 45%, var(--raised) 0%, var(--abyss) 60%, var(--rail) 100%); padding: 24px;
 }
 .arena-rays { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; pointer-events: none; }
 .arena-top { position: relative; display: flex; align-items: center; gap: 12px; color: var(--slate); }
 .arena-top .name { font-family: var(--display); font-weight: 600; font-size: 20px; color: var(--ivory); }
-.dial { position: relative; width: min(400px, 78vw); aspect-ratio: 1; }
-.dial svg { width: 100%; height: 100%; }
+.dial { position: relative; width: min(420px, 78vw, 52vh); aspect-ratio: 1; }
+.dial svg { width: 100%; height: 100%; overflow: visible; }
 .dial-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.dial-time { font-size: clamp(54px, 9vw, 76px); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ivory); line-height: 1; }
+.dial-time { display: flex; font-size: clamp(54px, 9vw, 78px); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ivory); line-height: 1;
+  text-shadow: 0 0 28px rgba(var(--gold-rgb), .18); transition: color .8s var(--ease), text-shadow .8s var(--ease); }
 .dial-label { font-size: 13px; color: var(--slate); }
+
+/* Timer polish (November 21, 2026): a calm, satisfying clock for deep work. */
+.dial-time .dg, .dial-time .sep { display: inline-block; }
+.dial-time .sep { opacity: .55; padding: 0 .02em; animation: sep-breathe 2s ease-in-out infinite; }
+@keyframes sep-breathe { 0%, 100% { opacity: .55; } 50% { opacity: .25; } }
+.dial-time .dg.roll { animation: digit-roll .42s var(--spring) both; }
+@keyframes digit-roll { from { transform: translateY(-32%); opacity: 0; filter: blur(2px); } to { transform: none; opacity: 1; filter: none; } }
+.dial-sub { margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--faint); padding: 3px 10px; border: 1px solid var(--line-soft); border-radius: 99px;
+  font-variant-numeric: tabular-nums; transition: color .6s, border-color .6s, background-color .6s; }
+.dial-sub.won { color: var(--gold-hi); border-color: rgba(var(--gold-rgb), .45); background: rgba(var(--gold-rgb), .08); }
+.dial .tk { stroke: rgba(200,170,110,.22); stroke-width: 1; transition: stroke .9s var(--ease), stroke-width .9s var(--ease); }
+.dial .tk.big { stroke: rgba(200,170,110,.5); stroke-width: 2; }
+.dial .tk.on { stroke: rgba(240,217,160,.85); }
+.dial .tk.big.on { stroke: #F3E1B0; }
+.dial .tk.fresh { stroke: #FFF4D6; stroke-width: 3; filter: drop-shadow(0 0 4px rgba(255,236,190,.9)); }
+.dial-arc-glow { opacity: .28; filter: blur(6px); }
+.dial-head { filter: drop-shadow(0 0 6px rgba(255,230,170,.8)); }
+.dial-head circle:last-child { animation: head-pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes head-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.35); } }
+.dial .win-mark path { fill: rgba(200,170,110,.35); stroke: rgba(200,170,110,.7); stroke-width: 1; transition: fill .8s, stroke .8s; }
+.dial .win-mark.won path { fill: var(--hex); stroke: #BFF3FF; filter: drop-shadow(0 0 5px rgba(116,215,234,.9)); }
+.dial-core { animation: core-breathe 7s ease-in-out infinite; transform-origin: 200px 200px; }
+@keyframes core-breathe { 0%, 100% { opacity: .75; transform: scale(.97); } 50% { opacity: 1; transform: scale(1.03); } }
+/* A quarter done, or the match starts to count: one soft ripple from the ring. */
+.dial::after { content: ""; position: absolute; inset: 5%; border-radius: 50%; border: 2px solid rgba(243,225,176,.7); opacity: 0; pointer-events: none; }
+.dial.ripple::after { animation: dial-ripple 1.4s var(--ease) both; }
+@keyframes dial-ripple { 0% { opacity: .9; transform: scale(.94); } 100% { opacity: 0; transform: scale(1.18); } }
+.arena-glow { position: absolute; left: 50%; top: 46%; width: 760px; height: 760px; margin: -380px 0 0 -380px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(var(--gold-rgb), .09), rgba(var(--gold-rgb), .03) 55%, transparent); animation: arena-breathe 8s ease-in-out infinite; }
+@keyframes arena-breathe { 0%, 100% { opacity: .6; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
+.arena .arena-rays { inset: -30%; width: 160%; height: 160%; animation: rays-turn 360s linear infinite; }
+@keyframes rays-turn { to { transform: rotate(360deg); } }
+/* The last minute: the clock warms to bright gold. */
+.arena.final .dial-time { color: var(--gold-hi); text-shadow: 0 0 36px rgba(var(--gold-rgb), .45); }
+.arena.final .dial-arc-glow { opacity: .5; }
+.arena.final .dial-head circle:last-child { animation-duration: 1s; }
+.reduce-motion .dial-core, .reduce-motion .arena-glow, .reduce-motion .arena .arena-rays, .reduce-motion .dial-head circle:last-child, .reduce-motion .dial-time .sep { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dial-core, .arena-glow, .arena .arena-rays, .dial-head circle:last-child, .dial-time .sep { animation: none; }
+}
 .arena-quest { position: relative; text-align: center; max-width: 560px; }
 .arena-quest .q { font-size: 19px; font-weight: 600; }
 .arena-quest .s { color: var(--slate); margin-top: 6px; font-size: 14.5px; }
@@ -1542,3 +1585,5 @@ button.chap-row:active { transform: translateY(1px) scale(.99); }
 .status-line.warn { color: var(--amber-ink); }
 .backup-list summary { cursor: pointer; padding: 6px 0; }
 .ember-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; vertical-align: 1px; color: var(--gold-hi); border-color: rgba(var(--gold-rgb), .35); }
+/* Buttons placed in a corner keep their place (section 17 gives every button position: relative). */
+.btn.arena-hide, .story-close { position: absolute; }

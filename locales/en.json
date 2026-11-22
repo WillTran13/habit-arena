@@ -457,7 +457,9 @@
     "energy_long": "Long match",
     "energy_note_low": "Warm-up offer",
     "energy_note_medium": "Champion's length",
-    "pick_energy_first": "Pick your energy to start"
+    "pick_energy_first": "Pick your energy to start",
+    "focused": "{min} min of focus",
+    "counts_at": "Counts as a win at {min} min"
   },
   "outcome": {
     "title": "Match done. How did it go?",

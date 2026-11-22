@@ -155,30 +155,49 @@ export function rays(count = 48) {
 <g fill="none" stroke="rgba(200,170,110,.08)"><circle cx="500" cy="500" r="250"/><circle cx="500" cy="500" r="330"/><circle cx="500" cy="500" r="420"/></g></svg>`;
 }
 
-// The match dial: 60 ticks, a gold progress arc, a hextech core.
-export function dial(progress, { ring = "deco" } = {}) {
-  const r = 168, c = 2 * Math.PI * r;
+// The match dial (polished November 21, 2026): 60 ticks that light up as time passes,
+// a gold arc that sweeps smoothly (drawn every frame in overlays.js, so it is right
+// even after the Mac sleeps), a glowing head with a short trail, the win mark where
+// the match starts to count, and a hextech core that breathes.
+export function dial(progress, { ring = "deco", winAt = null } = {}) {
+  const r = 168;
+  const p = Math.max(0, Math.min(1, progress));
+  const lit = Math.floor(p * 60);
   let ticks = "";
   for (let i = 0; i < 60; i++) {
     const a = (i / 60) * Math.PI * 2;
     const big = i % 5 === 0;
-    const r1 = big ? 184 : 188, r2 = 194;
+    const r1 = big ? 182 : 187, r2 = 194;
     const x1 = 200 + Math.sin(a) * r1, y1 = 200 - Math.cos(a) * r1, x2 = 200 + Math.sin(a) * r2, y2 = 200 - Math.cos(a) * r2;
-    ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${big ? "rgba(200,170,110,.6)" : "rgba(200,170,110,.25)"}" stroke-width="${big ? 2 : 1}"/>`;
+    ticks += `<line class="tk${big ? " big" : ""}${i < lit ? " on" : ""}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
   }
-  const p = Math.max(0, Math.min(1, progress));
+  let win = "";
+  if (winAt != null && winAt > 0 && winAt < 1) {
+    const a = winAt * 360;
+    win = `<g class="win-mark${p >= winAt ? " won" : ""}" transform="rotate(${a.toFixed(2)} 200 200)"><path d="M200 22 L206 32 L200 42 L194 32 Z"/></g>`;
+  }
   const sun = ring === "sunburst" ? rays(24).replace('class="arena-rays"', 'class="dial-sun"') : "";
   return `<svg viewBox="0 0 400 400" aria-hidden="true">
 <defs>
   <linearGradient id="dialGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3E1B0"/><stop offset=".5" stop-color="#C8AA6E"/><stop offset="1" stop-color="#9C7A42"/></linearGradient>
-  <radialGradient id="dialCore"><stop offset="0" stop-color="rgba(116,215,234,.16)"/><stop offset=".6" stop-color="rgba(116,215,234,.04)"/><stop offset="1" stop-color="rgba(116,215,234,0)"/></radialGradient>
+  <linearGradient id="dialTrail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F3E1B0" stop-opacity="0"/><stop offset="1" stop-color="#FFF4D6" stop-opacity=".95"/></linearGradient>
+  <radialGradient id="dialCore"><stop offset="0" stop-color="rgba(116,215,234,.18)"/><stop offset=".6" stop-color="rgba(116,215,234,.05)"/><stop offset="1" stop-color="rgba(116,215,234,0)"/></radialGradient>
+  <radialGradient id="dialHeadGlow"><stop offset="0" stop-color="#FFF4D6" stop-opacity=".9"/><stop offset=".35" stop-color="#F0D9A0" stop-opacity=".45"/><stop offset="1" stop-color="#C8AA6E" stop-opacity="0"/></radialGradient>
 </defs>
 ${sun}
-<circle cx="200" cy="200" r="150" fill="url(#dialCore)"/>
-${ticks}
+<circle class="dial-core" cx="200" cy="200" r="150" fill="url(#dialCore)"/>
+<g class="dial-ticks">${ticks}</g>
 <circle cx="200" cy="200" r="${r}" fill="none" stroke="rgba(236,230,216,.07)" stroke-width="6"/>
-<circle id="dialArc" cx="200" cy="200" r="${r}" fill="none" stroke="url(#dialGold)" stroke-width="6" stroke-linecap="round"
-  stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - p)).toFixed(1)}" transform="rotate(-90 200 200)" style="transition: stroke-dashoffset 1s linear"/>
+<circle class="dial-arc-glow" id="dialGlow" cx="200" cy="200" r="${r}" fill="none" stroke="#C8AA6E" stroke-width="10" pathLength="1"
+  stroke-dasharray="1" stroke-dashoffset="${(1 - p).toFixed(4)}" transform="rotate(-90 200 200)"/>
+<circle id="dialArc" cx="200" cy="200" r="${r}" fill="none" stroke="url(#dialGold)" stroke-width="6" stroke-linecap="round" pathLength="1"
+  stroke-dasharray="1" stroke-dashoffset="${(1 - p).toFixed(4)}" transform="rotate(-90 200 200)"/>
+${win}
+<g class="dial-head" id="dialHead" transform="rotate(${(p * 360).toFixed(2)} 200 200)"${p <= 0 ? ' opacity="0"' : ""}>
+  <path d="M152 39 A168 168 0 0 1 200 32" fill="none" stroke="url(#dialTrail)" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="200" cy="32" r="16" fill="url(#dialHeadGlow)"/>
+  <circle cx="200" cy="32" r="4.2" fill="#FFF8E6"/>
+</g>
 <circle cx="200" cy="200" r="148" fill="none" stroke="rgba(200,170,110,.18)" stroke-width="1"/>
 <path d="M200 44 L206 54 L200 64 L194 54 Z" fill="#C8AA6E"/>
 </svg>`;

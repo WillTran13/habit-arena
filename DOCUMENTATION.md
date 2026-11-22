@@ -8,6 +8,7 @@
 ---
 
 ## Table of Contents
+- [UI pass U2: the match timer](#ui-pass-u2-the-match-timer-november-21-2026)
 - [UI pass U1: motion, Recall, Codex, match length](#ui-pass-u1-motion-recall-codex-match-length)
 - [Revision 6: A permanent home (data, backup, engine contract)](#revision-6-a-permanent-home-data-backup-engine-contract)
 - [Revision 5: Rewards (Embers and the Wishlist)](#revision-5-rewards-embers-and-the-wishlist)
@@ -24,6 +25,17 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## UI pass U2: the match timer (November 21, 2026)
+
+- The ring sweeps smoothly (drawn every frame from the clock, so it is right after the Mac sleeps) with a glowing head and a short trail.
+- The 60 ticks light up as the match runs; the newest one flares.
+- A diamond on the ring marks where the match starts to count as a win (`match.min_win_minutes`); it turns hextech blue when reached, and a pill under the clock says "Counts as a win at 10 min", then "14 min of focus".
+- Digits roll in when they change; the colon breathes; a soft ripple runs out from the ring at each quarter and when the match starts to count.
+- The core and the background glow breathe slowly; the rays turn once every 6 minutes. In the last minute the clock warms to bright gold.
+- The sidebar pill shows a thin gold progress line.
+- Fix: the Hide button and the story close button sit in their corner again (U1 had given every button `position: relative`).
+- Reduce Motion turns the breathing, turning and per-frame sweep off (the ring then moves once a second).
 
 ## UI pass U1: motion, Recall, Codex, match length
 
