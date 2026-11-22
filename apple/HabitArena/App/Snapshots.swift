@@ -95,6 +95,8 @@ enum Snapshots {
         let preview = await model.engine?.capturePreview(sample, model.state["champions"].list) ?? .null
         shot("panel-capture", CaptureView(close: {}, text: sample, preview: preview), width: 620)
         shot("panel-menubar", MenuBarPanel(), width: 340)
+        // The same panel on a white desk in light mode: no part of it may let the desk through.
+        shot("panel-menubar-light", MenuBarPanel().padding(24).background(Color.white).environment(\.colorScheme, .light), width: 388)
         // The forms as they open for something new (an edit form fills itself when it appears,
         // which a drawing never does).
         shot("sheet-quest", QuestForm(id: nil, champion: first), width: 520)
@@ -119,6 +121,7 @@ enum Snapshots {
             model.arenaOpen = false
             shot("arena-late", ArenaView(), width: 1440, height: 900)
             shot("window-timer", SnapshotWindow(page: .today), width: 1440, height: 900)
+            shot("panel-menubar-match", MenuBarPanel(), width: 340)
             shot("sheet-outcome", OutcomeSheet(fromTimer: true), width: 600)
             await model.finishMatch(outcome: "shipped", note: "", blocker: "", complete: false)
             if let v = model.victory {
@@ -131,6 +134,7 @@ enum Snapshots {
             }
             model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-95))
             shot("recall", RecallView(), width: 900, height: 640)
+            shot("panel-menubar-recall", MenuBarPanel(), width: 340)
             model.recall = nil
         }
 

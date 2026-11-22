@@ -89,6 +89,8 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] Mac app screenshots reviewed: 40 shots of every page, sheet and moment (`./build.sh shots`, run b25)
 - [x] P11 system features: iCloud sync and summary.json, backups and restore, Trello, Shortcuts actions,
       the history status, snapshot import; command scripts 11 of 11 equal (sync-and-backups, trello-and-shortcuts)
+- [x] Menu bar redesign: the label in the menu bar's own ink; the panel on its own opaque surface
+      (status on top, Now, Up next, Vitality tiles, Capture, footer); shots of idle, match, break, and on a white desk
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)

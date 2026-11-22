@@ -45,12 +45,12 @@ One app, two faces: a full window in the Dock for planning and review, and a men
 
 ### The menu bar item
 
-- **In the menu bar:** a flame and today's daily streak when idle. During a match: time left, for example `18:42`. During a Recall break: time left in sage. When either ends: the time turns gold.
-- **Click it:** a glass panel about 340 points wide opens. From top to bottom:
-  1. **Now:** the match ring with Champion, quest, and Finish; or the Recall ring with Finish break; or Start match with Champion chips (keys 1 to 5).
-  2. **Today:** the main quest and Up next. Tick to complete.
-  3. **Care:** the care actions as small buttons with their CP.
-  4. **Status:** daily and weekly streak, the Balance meter, Embers.
+- **In the menu bar:** a flame and today's daily streak when idle. During a match: a timer and the time left, for example `18:42`; a bell when the time is up. During a Recall break: a cup and the time left. The label uses the menu bar's own ink, so it reads in light and dark mode (November 22, 2026: colors in the label were too faint).
+- **Click it:** a panel 340 points wide opens, on the app's own opaque lacquer (not glass: the app's light text was unreadable on light glass). From top to bottom:
+  1. **Status:** daily streak, weekly streak, Embers, and this week's wins with a meter. A "Read-only mode" chip before the switch.
+  2. **Now:** the match ring with Champion, quest, Back to match and Finish; or the Recall ring with Finish break; or Start match: one row per Champion with this week's wins as pips.
+  3. **Up next:** three open quests; tick to complete.
+  4. **Vitality:** the care actions as tiles with their CP; the line under them names the tile under the pointer, or shows today's CP. Balance on the right.
   5. **Capture:** one text field; Enter adds the quest.
   6. **Footer:** Open Habit Arena, Settings, Quit.
 - **Global shortcut:** opens Capture from any app. Default ⌥⌘K, changeable in Settings. Never ⌃Space: macOS uses it to switch input sources, and you type Vietnamese.
@@ -319,7 +319,8 @@ Apple's rule: glass is for controls that float above content, never for content.
 | Match and Recall pill | Yes | `.glassEffect(.regular.tint(...).interactive(), in: .capsule)` |
 | Arena buttons (Finish, Stuck, End) | Yes | One `GlassEffectContainer` around the row |
 | Sheets, popovers, menus | Yes (system) | Default on macOS 26 |
-| Menu bar panel, Capture panel, toasts | Yes | Glass background on a single container |
+| Capture panel, toasts | Yes | Glass background on a single container |
+| Menu bar panel | **No** | Opaque lacquer, so the Mac's light or dark mode never changes how it reads |
 | Cards, lists, ledger, charts, Codex text, crests | **No** | Opaque art deco surfaces |
 
 Checks before a screen is done: text on glass reaches 4.5:1 contrast; the screen reads well with Reduce Transparency on, and with the macOS 27 glass slider at both ends.

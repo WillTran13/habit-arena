@@ -18,7 +18,7 @@ struct MenuBarLabel: View {
     var body: some View {
         let _ = BootTrace.once("menu bar label")
         if model.state["active_match"].on, let n = model.matchNumbers(at: MenuTicker.shared.now) {
-            Text(n.left > 0 ? Fmt.clock(n.left) : "00:00").monospacedDigit()
+            Text("\(Image(systemName: n.left > 0 ? "timer" : "bell.fill")) \(n.left > 0 ? Fmt.clock(n.left) : "00:00")").monospacedDigit()
         } else if let r = model.recall, let s = r.started {
             let left = Double(r.minutes * 60) - MenuTicker.shared.now.timeIntervalSince(s)
             Text("\(Image(systemName: "cup.and.saucer")) \(left > 0 ? Fmt.clock(left) : "✓")").monospacedDigit()
@@ -47,120 +47,380 @@ final class MenuTicker {
     }
 }
 
+/// The menu bar panel (plan section 2), top to bottom: who you are this week (streaks, Embers,
+/// wins), Now (the match, the break, or Start match), Up next, Vitality, Capture, and a footer.
+/// It paints its own art deco surface: the app's text is light ink, and on the system's glass
+/// it was unreadable in light mode and faint in dark mode. Nothing here depends on the Mac's
+/// appearance or the wallpaper behind the panel.
 struct MenuBarPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
     @Environment(\.openWindow) private var openWindow
     @State var capture = ""
+    @State var careHover: String?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            VStack(alignment: .leading, spacing: 16) {
+                now
+                upNext
+                care
+                captureBox
+            }
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14)
+            footer
+        }
+        .frame(width: 340)
+        .background(PanelSurface())
+        .environment(\.colorScheme, model.palette.scheme)
+    }
+
+    // MARK: Header: the week at a glance
+
+    private var header: some View {
         let s = model.state
-        VStack(alignment: .leading, spacing: 14) {
-            // 1. Now
-            TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                if let n = model.matchNumbers(at: ctx.date) {
-                    HStack(spacing: 14) {
-                        ZStack {
-                            Circle().stroke(p.track.color, lineWidth: 5)
-                            Circle().trim(from: 0, to: n.progress).stroke(Magic.of(n.m["champion_color"].string).bright.color, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
-                            Text(Fmt.clock(n.left)).font(.body(13, .semibold)).monospacedDigit().foregroundStyle(n.left > 0 ? p.ivory.color : p.goldHi.color)
-                        }.frame(width: 64, height: 64)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(n.m["champion_name"].str).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
-                            Text(n.m["task_title"].on ? n.m["task_title"].str : model.t("match.no_quest")).font(.body(12.5)).foregroundStyle(p.slate.color).lineLimit(2)
-                            HStack(spacing: 6) {
-                                Button(model.t("match.resume")) { open(); model.arenaOpen = true }.arenaButton(.plain, .sm)
-                                if n.elapsed >= model.minWinSeconds {
-                                    Button(model.t("match.finish")) { open(); model.sheet = .outcome(fromTimer: false) }.arenaButton(.gold, .sm).writes(model)
-                                }
+        let wins = model.activeChampions.reduce(0) { $0 + $1["wins_this_week"].i }
+        let goal = model.activeChampions.reduce(0) { $0 + $1["effective_weekly_goal"].i }
+        let weeks = s.at("weekly_streak.current").i
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center) {
+                Text("HABIT ARENA").font(.display(13, bold: true)).tracking(2).foregroundStyle(p.goldHi.color)
+                Spacer()
+                if !model.canWrite {
+                    Chip(tone: .hex) { Image(systemName: "eye"); Text(model.t("mac.shadow_title")) }
+                        .help(model.t("mac.shadow_body"))
+                }
+            }
+            HStack(alignment: .top, spacing: 0) {
+                stat("\(s.at("daily_streak.current").i)", model.t("board.daily_streak")) {
+                    Image(systemName: "flame.fill").font(.system(size: 13)).foregroundStyle(p.gold.color)
+                }
+                stat("\(weeks)", model.t("board.weekly_streak")) { Flame(weeks: weeks, base: 15) }
+                stat(grouped(s.at("embers.balance").i), model.t("rewards.embers")) { EmberGem(size: 13) }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(model.t("mac.status_wins", ["n": wins, "goal": goal]))
+                    .font(.body(12.5, .medium)).monospacedDigit().foregroundStyle(p.slate.color)
+                Meter(value: goal > 0 ? Double(wins) / Double(goal) : 0, height: 4)
+            }
+        }
+        .padding(16)
+        .background(p.rail.color.opacity(0.55))
+        .overlay(alignment: .bottom) { Rectangle().fill(p.line).frame(height: 1) }
+    }
+
+    private func stat<Icon: View>(_ value: String, _ label: String, @ViewBuilder icon: () -> Icon) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                icon().frame(width: 18, height: 18)
+                Text(value).font(.body(18, .semibold)).monospacedDigit().foregroundStyle(p.ivory.color)
+            }
+            Text(label).font(.body(11.5)).foregroundStyle(p.faint.color).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Now: the match, the break, or Start match
+
+    private var now: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            if let n = model.matchNumbers(at: ctx.date) {
+                let color = Magic.of(n.m["champion_color"].string).bright.color
+                DecoFrame(tone: .hex, padding: EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 14) {
+                            PanelRing(progress: n.progress, color: color, text: Fmt.clock(n.left), done: n.left <= 0)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(n.m["champion_name"].str).font(.body(14, .semibold)).foregroundStyle(p.ivory.color).lineLimit(1)
+                                Text(n.m["task_title"].on ? n.m["task_title"].str : model.t("match.no_quest"))
+                                    .font(.body(12.5)).foregroundStyle(p.slate.color).lineLimit(2)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        HStack(spacing: 8) {
+                            Button(model.t("match.resume")) { open(); model.arenaOpen = true }.arenaButton(.plain, .sm)
+                            if n.elapsed >= model.minWinSeconds {
+                                Button(model.t("match.finish")) { open(); model.sheet = .outcome(fromTimer: false) }.arenaButton(.gold, .sm).writes(model)
                             }
                         }
                     }
-                } else if let r = model.recall, let st = r.started {
-                    let left = Double(r.minutes * 60) - ctx.date.timeIntervalSince(st)
-                    HStack(spacing: 12) {
-                        Image(systemName: "cup.and.saucer").font(.system(size: 22)).foregroundStyle(p.sage.color)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(left > 0 ? Fmt.clock(left) : model.t("recall.ready")).font(.body(15, .semibold)).monospacedDigit().foregroundStyle(left > 0 ? p.sage.color : p.goldHi.color)
+                }
+            } else if let r = model.recall, let st = r.started {
+                let total = Double(max(1, r.minutes) * 60)
+                let left = max(0, total - ctx.date.timeIntervalSince(st))
+                DecoFrame(tone: .custom(p.sage.color(0.45)), padding: EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)) {
+                    HStack(spacing: 14) {
+                        PanelRing(progress: 1 - left / total, color: p.sage.color, text: left > 0 ? Fmt.clock(left) : model.t("recall.ready"), done: left <= 0)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(model.t(r.kind == "long" ? "recall.long_title" : "recall.title")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
                             if left <= 0 {
                                 Button(model.t("recall.done")) { Task { await model.finishRecall() } }.arenaButton(.gold, .sm).writes(model)
                             }
                         }
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(model.t("home.start_match")).font(.body(12.5, .semibold)).foregroundStyle(p.slate.color)
-                        FlowRow(spacing: 6) {
-                            ForEach(Array(model.activeChampions.prefix(5).enumerated()), id: \.offset) { i, c in
-                                Button { open(); model.startMatch(champion: c["id"].str) } label: {
-                                    HStack(spacing: 6) { Dot(color: Color(hex: c["color"].str)); Text(c["name"].str); Text("\(i + 1)").foregroundStyle(p.faint.color) }
-                                }.arenaButton(.plain, .sm).writes(model)
-                            }
-                        }
+                        Spacer(minLength: 0)
                     }
                 }
-            }
-            Divider()
-            // 2. Today
-            if s["main_quest"].on || !s["open_tasks"].list.isEmpty {
+            } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(model.t("home.up_next")).font(.body(12.5, .semibold)).foregroundStyle(p.slate.color)
-                    ForEach(Array(s["open_tasks"].list.prefix(4)), id: \.self["id"].str) { q in
-                        HStack(spacing: 8) {
-                            Button { Task { await model.completeQuest(q["id"].str) } } label: { Image(systemName: "circle").foregroundStyle(p.gold.color) }
-                                .buttonStyle(.plain).writes(model)
-                            Text(q["title"].str).font(.body(13)).foregroundStyle(p.ivory.color).lineLimit(1)
-                            if q["is_main_quest"].on { Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(p.gold.color) }
+                    sectionLabel(model.t("home.start_match"))
+                    VStack(spacing: 2) {
+                        ForEach(Array(model.activeChampions.prefix(5)), id: \.self["id"].str) { c in
+                            PanelChampionRow(champion: c) { open(); model.startMatch(champion: c["id"].str) }
+                                .writes(model)
                         }
                     }
                 }
-                Divider()
             }
-            // 3. Care
-            VStack(alignment: .leading, spacing: 6) {
-                Text(model.t("vitality.title")).font(.body(12.5, .semibold)).foregroundStyle(p.slate.color)
-                FlowRow(spacing: 6) {
-                    ForEach(CARE_ACTIONS, id: \.0) { key, symbol in
-                        Button { Task { await model.logCare(key) } } label: {
-                            HStack(spacing: 5) { Image(systemName: symbol); Text("+\(model.rules.at("care_points.\(key)").i)") }
-                        }.arenaButton(.plain, .sm).help(model.t("care_actions.\(key)")).writes(model)
-                    }
+        }
+    }
+
+    // MARK: Up next
+
+    @ViewBuilder private var upNext: some View {
+        let quests = Array(model.state["open_tasks"].list.prefix(3))
+        if !quests.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                sectionLabel(model.t("home.up_next"))
+                ForEach(quests, id: \.self["id"].str) { q in
+                    PanelQuestRow(quest: q) { Task { await model.completeQuest(q["id"].str) } }
+                        .writes(model)
                 }
             }
-            Divider()
-            // 4. Status
-            HStack(spacing: 16) {
-                HStack(spacing: 5) { Flame(weeks: s.at("weekly_streak.current").i, base: 14); Text("\(s.at("weekly_streak.current").i)w") }
-                HStack(spacing: 5) { Image(systemName: "flame").foregroundStyle(p.gold.color); Text("\(s.at("daily_streak.current").i)d") }
-                HStack(spacing: 5) { EmberGem(size: 13); Text(grouped(s.at("embers.balance").i)) }
+        }
+    }
+
+    // MARK: Vitality: one tile per care action; the line under it names the one under the pointer
+
+    private var care: some View {
+        let s = model.state
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                sectionLabel(model.t("vitality.title"))
                 Spacer()
-                Text(model.t("board.balance_value", ["cp": Int(s.at("balance.cp_percent").n.rounded())])).foregroundStyle(p.faint.color)
+                Text(model.t("board.balance_value", ["cp": Int(s.at("balance.cp_percent").n.rounded())]))
+                    .font(.body(12, .medium)).monospacedDigit().foregroundStyle(p.sageInk)
+                    .help(model.t("board.balance"))
             }
-            .font(.body(12.5, .medium)).monospacedDigit().foregroundStyle(p.ivory.color)
-            // 5. Capture
+            HStack(spacing: 6) {
+                ForEach(CARE_ACTIONS, id: \.0) { key, symbol in
+                    PanelCareTile(symbol: symbol, points: model.rules.at("care_points.\(key)").i, name: model.t("care_actions.\(key)"),
+                                  hover: Binding(get: { careHover == key }, set: { careHover = $0 ? key : (careHover == key ? nil : careHover) })) {
+                        Task { await model.logCare(key) }
+                    }
+                    .writes(model)
+                }
+            }
+            Group {
+                if let key = careHover {
+                    Text(model.t("mac.care_hover", ["action": model.t("care_actions.\(key)"), "cp": model.rules.at("care_points.\(key)").i])).foregroundStyle(p.ivory.color)
+                } else {
+                    Text(model.t("vitality.today", ["cp": s.at("balance.today_cp").i, "cap": s.at("balance.daily_cp_cap").i])).foregroundStyle(p.faint.color)
+                }
+            }
+            .font(.body(12)).monospacedDigit().lineLimit(1)
+        }
+    }
+
+    // MARK: Capture
+
+    private var captureBox: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                sectionLabel(model.t("nav.capture"))
+                Spacer()
+                Text("⌥⌘K").font(.body(11.5, .medium)).foregroundStyle(p.faint.color).help(model.t("mac.key_global"))
+            }
             ArenaField(placeholder: model.t("capture.placeholder"), text: $capture) {
                 let text = capture
                 capture = ""
                 Task { _ = await model.capture(text) }
             }
             .disabled(!model.canWrite)
-            Divider()
-            // 6. Footer
-            HStack {
-                Button(model.t("mac.open_app")) { open() }.buttonStyle(.plain)
-                Spacer()
-                SettingsLink { Text(model.t("nav.settings")) }.buttonStyle(.plain)
-                Button(model.t("mac.quit")) { NSApp.terminate(nil) }.buttonStyle(.plain)
-            }
-            .font(.body(12.5)).foregroundStyle(p.slate.color)
+            .help(model.canWrite ? "" : model.t("mac.shadow_tip"))
         }
-        .padding(16)
-        .frame(width: 340)
+    }
+
+    // MARK: Footer
+
+    private var footer: some View {
+        HStack(spacing: 2) {
+            Button { open() } label: {
+                HStack(spacing: 7) { Image(systemName: "macwindow"); Text(model.t("mac.open_app")) }
+            }
+            .arenaButton(.ghost, .sm)
+            Spacer()
+            PanelSettingsButton(label: model.t("nav.settings"))
+            IconButton(symbol: "power", label: model.t("mac.quit")) { NSApp.terminate(nil) }
+        }
+        .padding(.horizontal, 8).padding(.vertical, 6)
+        .background(p.rail.color.opacity(0.55))
+        .overlay(alignment: .top) { Rectangle().fill(p.lineSoft).frame(height: 1) }
+    }
+
+    private func sectionLabel(_ text: String) -> some View {
+        Text(text).font(.body(12, .semibold)).foregroundStyle(p.slate.color)
     }
 
     private func open() {
         openWindow(id: "main")
         NSApp.activate()
+    }
+}
+
+/// The panel's own surface: the app's deep lacquer with its soft top glow. Opaque on purpose.
+struct PanelSurface: View {
+    @Environment(\.palette) private var p
+    var body: some View {
+        ZStack {
+            p.abyss.color
+            RadialGradient(colors: [p.pageGlow.color(p.pageGlowAlpha), .clear], center: UnitPoint(x: 0.85, y: -0.05), startRadius: 0, endRadius: 360)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// The match or break ring: progress around, the time inside (gold when it is over).
+struct PanelRing: View {
+    var progress: Double
+    var color: Color
+    var text: String
+    var done: Bool
+    @Environment(\.palette) private var p
+    var body: some View {
+        ZStack {
+            Circle().stroke(p.track.color, lineWidth: 5)
+            Circle().trim(from: 0, to: max(0, min(1, progress)))
+                .stroke(done ? p.gold.color : color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text(text).font(.body(13, .semibold)).monospacedDigit().foregroundStyle(done ? p.goldHi.color : p.ivory.color)
+                .minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 6)
+        }
+        .frame(width: 62, height: 62)
+    }
+}
+
+/// One Champion to start a match on: its color, its name, and this week's wins as pips.
+struct PanelChampionRow: View {
+    var champion: JSON
+    var action: () -> Void
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    @Environment(\.isEnabled) private var enabled
+    @State var hover = false
+    var body: some View {
+        let wins = champion["wins_this_week"].i
+        let goal = champion["effective_weekly_goal"].on ? champion["effective_weekly_goal"].i : champion["weekly_goal"].i
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Dot(color: Color(hex: champion["color"].str), size: 9)
+                Text(champion["name"].str).font(.body(13.5, .medium)).foregroundStyle(p.ivory.color).lineLimit(1)
+                Spacer(minLength: 8)
+                if goal > 0 && goal <= 7 {
+                    HStack(spacing: 3) {
+                        ForEach(0..<goal, id: \.self) { i in
+                            Circle().fill(i < wins ? p.gold.color : p.track.color).frame(width: 6, height: 6)
+                        }
+                    }
+                } else {
+                    Text("\(wins)/\(goal)").font(.body(12)).monospacedDigit().foregroundStyle(p.faint.color)
+                }
+                Image(systemName: "play.fill").font(.system(size: 10)).foregroundStyle(hover && enabled ? p.goldHi.color : p.goldLo.color)
+                    .frame(width: 14).opacity(enabled ? 1 : 0.3)
+            }
+            .padding(.horizontal, 10).frame(height: 32)
+            .background(hover && enabled ? p.gold.color(0.07) : .clear, in: RoundedRectangle(cornerRadius: 3))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(hover && enabled ? p.lineStrong : .clear, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(depth: 0.98))
+        .onHover { hover = $0 }
+        .help(model.t("mac.status_wins", ["n": wins, "goal": goal]))
+        .accessibilityLabel("\(model.t("home.start_match")): \(champion["name"].str)")
+    }
+}
+
+/// One open quest; the circle completes it (it shows the check under the pointer).
+struct PanelQuestRow: View {
+    var quest: JSON
+    var complete: () -> Void
+    @Environment(\.palette) private var p
+    @Environment(\.isEnabled) private var enabled
+    @State var hover = false
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: complete) {
+                Image(systemName: hover && enabled ? "checkmark.circle" : "circle")
+                    .font(.system(size: 14)).foregroundStyle(p.gold.color).opacity(enabled ? 1 : 0.4)
+                    .frame(width: 18, height: 18).contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle(depth: 0.85))
+            .onHover { hover = $0 }
+            .accessibilityLabel(quest["title"].str)
+            Text(quest["title"].str).font(.body(13)).foregroundStyle(p.ivory.color).lineLimit(1)
+            if quest["is_main_quest"].on {
+                Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(p.gold.color)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(height: 28)
+    }
+}
+
+/// A care action as a small tile: its symbol and its CP. The panel names it under the row.
+struct PanelCareTile: View {
+    var symbol: String
+    var points: Int
+    var name: String
+    @Binding var hover: Bool
+    var action: () -> Void
+    @Environment(\.palette) private var p
+    @Environment(\.isEnabled) private var enabled
+    @State var busy = false
+    var body: some View {
+        let on = hover && enabled
+        Button {
+            busy = true
+            action()
+            busy = false
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(p.sage.color)
+                Text("+\(points)").font(.body(11.5, .semibold)).monospacedDigit().foregroundStyle(p.sageInk)
+            }
+            .opacity(enabled ? 1 : 0.45)
+            .frame(maxWidth: .infinity).frame(height: 50)
+            .background(on ? p.sage.color(0.1) : p.lacquer.color, in: RoundedRectangle(cornerRadius: 3))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(on ? p.sage.color(0.5) : p.lineSoft, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(depth: 0.94))
+        .disabled(busy)
+        .onHover { hover = $0 }
+        .help(name)
+        .accessibilityLabel(name)
+    }
+}
+
+/// Settings as an icon, the same size and hover as IconButton.
+struct PanelSettingsButton: View {
+    var label: String
+    @Environment(\.palette) private var p
+    @State var hover = false
+    var body: some View {
+        SettingsLink {
+            Image(systemName: "gearshape")
+                .font(.system(size: 14, weight: .medium))
+                .frame(width: 32, height: 32)
+                .foregroundStyle(hover ? p.ivory.color : p.slate.color)
+                .background(hover ? p.ivory.color(0.06) : .clear, in: RoundedRectangle(cornerRadius: 3))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(depth: 0.88))
+        .onHover { hover = $0 }
+        .help(label)
+        .accessibilityLabel(label)
     }
 }
 
