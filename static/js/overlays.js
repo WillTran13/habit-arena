@@ -195,8 +195,7 @@ function stageRow(progress) {
   const st = stageStates(progress);
   const done = st.filter((s) => s.state === "done").length;
   return html`<div class="stages" id="arena-stages" role="img" aria-label="${t("match.stages_label", { done })}">
-    <div class="st-track"><i id="st-fill" style="transform:scaleX(${Math.min(1, progress).toFixed(4)})"></i></div>
-    ${st.map((s, i) => html`<div class="st ${s.state}${i === 3 ? " ult" : ""}" data-key="st${i}" style="--f:${s.fill.toFixed(4)}">${raw(stageIcon(i))}<span class="st-cd"></span></div>`)}
+    ${st.map((s, i) => html`${i ? html`<i class="conn${st[i - 1].state === "done" ? " on" : ""}" data-key="cn${i}"></i>` : ""}<div class="st s${i + 1} ${s.state}${i === 3 ? " ult" : ""}" data-key="st${i}"><span class="st-aura"></span>${raw(stageIcon(i))}</div>`)}
   </div>`;
 }
 function renderArena() {
@@ -211,7 +210,6 @@ function renderArena() {
   const rank = c?.rank ? `${c.rank.display_name} · ${c.rank.lp} ${t("common.lp")}` : "";
   return html`<section class="arena${n.left <= 60 ? " final" : ""}${counts ? " won" : ""}" role="dialog" aria-modal="true" aria-label="${t("match.running")}" style="${magicVars(m.champion_color || c?.color)}">
     ${raw(rays())}
-    <div class="arena-mesh" aria-hidden="true"></div>
     <div class="arena-glow" aria-hidden="true"></div>
     <button class="btn btn-ghost arena-hide" data-action="close-overlay">${t("common.hide")}<kbd>Esc</kbd></button>
     <div class="arena-top">${c ? raw(crest(c.rank.crest_tier, 34)) : ""}
@@ -231,7 +229,7 @@ function renderArena() {
     </div>
     <div class="arena-actions" id="arena-actions">
       ${counts
-        ? html`<button class="btn btn-magic lg" data-action="finish-now">${ic("check", "sm")}${t("match.finish")}</button>`
+        ? html`<button class="btn btn-gold lg" data-action="finish-now">${ic("check", "sm")}${t("match.finish")}</button>`
         : html`<button class="btn lg" data-action="end-match">${t("match.end")}</button>`}
     </div>
     <p class="hint arena-note">${t("match.pause_note")}</p>
@@ -257,12 +255,6 @@ function startDialLoop() {
       const tf = `${Math.min(1, (n.progress * 360) / DIAL.trail).toFixed(4)} 2`;
       head.querySelectorAll(".trail").forEach((tr) => tr.setAttribute("stroke-dasharray", tf));
     }
-    const st = stageStates(n.progress);
-    document.querySelectorAll("#arena-stages .st.charge").forEach((el) => {
-      const s = st[Number(el.dataset.key.slice(2))];
-      if (s) el.style.setProperty("--f", s.fill.toFixed(4));
-    });
-    document.getElementById("st-fill")?.style.setProperty("transform", `scaleX(${n.progress.toFixed(4)})`);
     dialRaf = reduceMotion() ? (setTimeout(() => { dialRaf = 0; startDialLoop(); }, 1000), 1) : requestAnimationFrame(frame);
   };
   dialRaf = requestAnimationFrame(frame);
@@ -338,6 +330,7 @@ function tickArena() {
   $$("#arena-stages .st").forEach((el, i) => {
     for (const s of ["done", "charge", "lock"]) el.classList.toggle(s, states[i].state === s);
   });
+  $$("#arena-stages .conn").forEach((el, i) => el.classList.toggle("on", states[i].state === "done"));
   const stage = states.filter((s) => s.state === "done").length;
   if (prev && stage > prev.stage && stage < 4) {
     flareStage(stage - 1);

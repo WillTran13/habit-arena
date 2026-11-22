@@ -760,6 +760,9 @@ details.recipe summary::-webkit-details-marker { display: none; }
    information; the Champion's magic (--m-*, set from its color) is the information.
    The arena is always dark: it is a focus room, whatever the app theme. */
 .arena {
+  --gold: #C8AA6E; --gold-hi: #E9D5A4; --gold-lo: #8A6E3F; --gold-ink: #1B1409; --ivory: #ECE6D8; --slate: #A7AEBD;
+  --gold-rgb: 200, 170, 110; --gold-hi-rgb: 232, 205, 140; --line-strong: rgba(200, 170, 110, .38);
+  --gold-top: color-mix(in srgb, #C8AA6E 68%, white); --gold-bottom: color-mix(in srgb, #C8AA6E 82%, black);
   --a-cream: #F0E6D2; --a-gold: #C8AA6E; --a-gold-lo: #785A28; --a-gold-dk: #463714; --a-grey: #A09B8C; --a-void: #010A13;
   --m-deep: #005A82; --m-mid: #0397AB; --m-bright: #0AC8B9; --m-pale: #CDFAFA; --m-rgb: 10, 200, 185; --m-deep-rgb: 0, 90, 130; --m-pale-rgb: 205, 250, 250;
   position: fixed; inset: 0; z-index: 70; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
@@ -767,8 +770,6 @@ details.recipe summary::-webkit-details-marker { display: none; }
   background: radial-gradient(900px 700px at 50% 44%, rgba(var(--m-deep-rgb), .42) 0%, #06111F 48%, var(--a-void) 82%) #06111F;
 }
 .arena-rays { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; pointer-events: none; }
-.arena-mesh { position: absolute; inset: 0; opacity: .05; pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'%3E%3Cpath d='M14 0 L28 8 L28 24 L14 32 L0 24 L0 8 Z M14 32 L14 48' fill='none' stroke='%23C8AA6E' stroke-width='1'/%3E%3C/svg%3E"); }
 .arena-top { position: relative; display: flex; align-items: center; gap: 12px; }
 .arena-top .name { font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: .1em; color: var(--a-cream); }
 .arena-top .rank { margin-top: 2px; font-size: 11.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--a-grey); }
@@ -852,44 +853,79 @@ details.recipe summary::-webkit-details-marker { display: none; }
 .arena.final .dial-arc-glow { opacity: .55; }
 .arena.final .dial .head-bloom { animation-duration: 1s; }
 
-/* The 4 stages: one rune that grows toward the big 4th one. */
-.stages { position: relative; display: flex; align-items: center; gap: 22px; padding: 0 6px; }
-.st-track { position: absolute; left: 22px; right: 30px; top: 50%; height: 2px; margin-top: -1px; background: var(--a-gold-dk); }
-.st-track i { position: absolute; inset: 0; transform-origin: left; background: linear-gradient(90deg, var(--m-deep), var(--m-bright)); box-shadow: 0 0 8px rgba(var(--m-rgb), .7); }
-.st { position: relative; width: 44px; height: 44px; display: grid; place-items: center; background: #0A1428; border: 1.5px solid var(--a-gold-lo);
-  transition: border-color .6s, box-shadow .6s, opacity .6s; }
-.st .rune { width: 26px; height: 26px; position: relative; z-index: 1; }
-.st .rn-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.st .rn-core { fill: currentColor; }
-.st .rn-star { fill: rgba(var(--m-rgb), .14); }
-.st-cd { position: absolute; inset: 0; pointer-events: none; }
-.st.lock { opacity: .42; color: var(--a-gold); }
-.st.lock .rn-star { fill: none; }
-.st.done { color: var(--m-pale); border-color: var(--a-cream); box-shadow: 0 0 10px rgba(var(--m-rgb), .35), inset 0 0 12px rgba(var(--m-rgb), .25); }
-.st.done .rune { filter: drop-shadow(0 0 4px rgba(var(--m-rgb), .9)); }
-/* The stage you are in glows and breathes; the dark part is what is left (like a cooldown). */
-.st.charge { color: var(--m-pale); border-color: var(--m-bright); animation: st-breathe 2.4s ease-in-out infinite; }
-.st.charge .rune { animation: rune-glow 2.4s ease-in-out infinite; }
-.st.charge .st-cd { background: conic-gradient(transparent 0 calc(var(--f, 0) * 360deg), rgba(1,10,19,.74) 0); }
-@keyframes st-breathe { 0%, 100% { box-shadow: 0 0 6px rgba(var(--m-rgb), .35), inset 0 0 8px rgba(var(--m-rgb), .2); } 50% { box-shadow: 0 0 18px rgba(var(--m-rgb), .75), inset 0 0 16px rgba(var(--m-rgb), .45); } }
-@keyframes rune-glow { 0%, 100% { filter: drop-shadow(0 0 2px rgba(var(--m-rgb), .6)); } 50% { filter: drop-shadow(0 0 8px rgba(var(--m-pale-rgb), 1)); } }
-/* The 4th stage is bigger, double framed, and turns a ring of light while it charges. */
-.st.ult { width: 58px; height: 58px; margin-left: 8px; border-width: 2px; outline: 1px solid var(--a-gold-lo); outline-offset: 3px; }
-.st.ult .rune { width: 36px; height: 36px; }
-.st.ult.charge::before { content: ""; position: absolute; inset: -7px; pointer-events: none; filter: blur(2px);
-  background: conic-gradient(from 0deg, transparent 0 72%, rgba(var(--m-pale-rgb), .55) 86%, transparent 100%);
-  z-index: -1; animation: ult-turn 2.6s linear infinite; }
+/* The 4 stages (U3b): one Hextech crystal grows into a crowned cluster. No fill inside
+   a slot (the dial already shows time). Each stage has its own glow, and the glow builds
+   up stage by stage to the 4th, the finale. */
+.stages { position: relative; display: flex; align-items: center; }
+.conn { width: 22px; height: 2px; background: var(--a-gold-dk); transition: background-color .9s var(--ease), box-shadow .9s var(--ease); }
+.conn.on { background: linear-gradient(90deg, var(--m-mid), var(--m-bright)); box-shadow: 0 0 8px rgba(var(--m-rgb), .7); }
+.st { position: relative; width: 46px; height: 46px; display: grid; place-items: center; background: #0A1428; border: 1.5px solid var(--a-gold-lo);
+  transition: border-color .9s var(--ease), box-shadow .9s var(--ease), opacity .9s var(--ease); }
+.st .rune { position: relative; z-index: 1; width: 30px; height: 30px; overflow: visible; color: var(--m-pale); transition: color .9s, filter .9s; }
+.st .rn-line { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.st .rn-f1 { fill: var(--m-pale); } .st .rn-f2 { fill: var(--m-bright); fill-opacity: .55; } .st .rn-f3 { fill: var(--m-mid); fill-opacity: .5; }
+.st .rn-spark { transform-box: fill-box; transform-origin: center; }
+.st-aura { position: absolute; inset: -20px; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .9s var(--ease);
+  background: radial-gradient(closest-side, rgba(var(--m-pale-rgb), .32), rgba(var(--m-rgb), .18) 55%, transparent); }
+/* Not reached yet: a gold outline, waiting. */
+.st.lock { opacity: .55; }
+.st.lock .rune { color: var(--a-gold); }
+.st.lock .rn-f1, .st.lock .rn-f2, .st.lock .rn-f3 { fill: var(--a-gold); fill-opacity: .12; }
+/* Glow by stage: each one brighter than the one before. */
+.st.s1:not(.lock) { border-color: rgba(var(--m-rgb), .55); box-shadow: 0 0 6px rgba(var(--m-rgb), .25); }
+.st.s1:not(.lock) .rune { filter: drop-shadow(0 0 2px rgba(var(--m-rgb), .6)); }
+.st.s2:not(.lock) { border-color: rgba(var(--m-rgb), .85); box-shadow: 0 0 12px rgba(var(--m-rgb), .4), inset 0 0 10px rgba(var(--m-rgb), .2); }
+.st.s2:not(.lock) .rune { filter: drop-shadow(0 0 4px rgba(var(--m-rgb), .8)); }
+.st.s3:not(.lock) { border-color: var(--m-pale); box-shadow: 0 0 20px rgba(var(--m-rgb), .6), inset 0 0 14px rgba(var(--m-rgb), .35); }
+.st.s3:not(.lock) .rune { filter: drop-shadow(0 0 6px rgba(var(--m-pale-rgb), .9)); }
+.st.s3.done::after { content: ""; position: absolute; top: -4px; right: -4px; width: 6px; height: 6px; transform: rotate(45deg); background: var(--m-pale); box-shadow: 0 0 8px var(--m-bright); }
+/* The stage you are in breathes; each one in its own way. */
+.st.charge { animation: st-breathe var(--beat, 3.6s) ease-in-out infinite; }
+.st.charge .rune { animation: rune-breathe var(--beat, 3.6s) ease-in-out infinite; }
+.st.s2 { --beat: 3s; } .st.s3 { --beat: 2.4s; } .st.s4 { --beat: 1.8s; }
+@keyframes st-breathe { 50% { box-shadow: 0 0 22px rgba(var(--m-rgb), .7), inset 0 0 16px rgba(var(--m-rgb), .4); border-color: var(--m-pale); } }
+@keyframes rune-breathe { 50% { filter: drop-shadow(0 0 7px rgba(var(--m-pale-rgb), 1)); } }
+/* 2nd and 3rd: a band of light crosses the crystal. */
+.st.s2.charge::before, .st.s3.charge::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(115deg, transparent 38%, rgba(var(--m-pale-rgb), .38) 50%, transparent 62%) no-repeat; background-size: 260% 100%;
+  animation: st-shimmer var(--beat) ease-in-out infinite; }
+@keyframes st-shimmer { 0% { background-position: 140% 0; } 55%, 100% { background-position: -40% 0; } }
+/* 3rd: a spark circles the slot; the crystal's own spark twinkles. */
+.st.s3.charge::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; background: var(--m-pale);
+  box-shadow: 0 0 8px var(--m-bright); animation: st-orbit 3.2s linear infinite; }
+@keyframes st-orbit { from { transform: rotate(0deg) translateX(33px) rotate(45deg); } to { transform: rotate(360deg) translateX(33px) rotate(45deg); } }
+.st.s3.charge .rn-spark, .st.ult:not(.lock) .rn-spark { animation: twinkle 1.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.55s); }
+@keyframes twinkle { 0%, 100% { opacity: .35; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.2); } }
+/* The 4th, the finale: bigger, double framed. While it waits it holds a slow gold pulse;
+   while it charges an aura breathes, a ring of light turns, the halo flows, and sparks twinkle. */
+.st.ult { width: 60px; height: 60px; margin-left: 6px; border-width: 2px; outline: 1px solid var(--a-gold-lo); outline-offset: 3px; }
+.st.ult .rune { width: 40px; height: 40px; }
+.st.ult.lock { animation: ult-wait 5s ease-in-out infinite; }
+@keyframes ult-wait { 50% { opacity: .8; box-shadow: 0 0 14px rgba(200,170,110,.25); } }
+.st.ult.charge, .st.ult.done { border-color: #FFFFFF; outline-color: var(--m-bright); }
+.st.ult.charge .st-aura { opacity: 1; animation: aura-breathe var(--beat) ease-in-out infinite; }
+@keyframes aura-breathe { 0%, 100% { transform: scale(.85); opacity: .6; } 50% { transform: scale(1.2); opacity: 1; } }
+.st.ult.charge::before { content: ""; position: absolute; inset: -8px; z-index: -1; pointer-events: none; filter: blur(2px);
+  background: conic-gradient(from 0deg, transparent 0 70%, rgba(var(--m-pale-rgb), .6) 86%, transparent 100%); animation: ult-turn 2.6s linear infinite; }
 @keyframes ult-turn { to { transform: rotate(360deg); } }
-.arena.final .st.ult.charge { animation-duration: 1.1s; }
-.arena.final .st.ult.charge::before { animation-duration: 1.2s; }
-.st.ult.done { box-shadow: 0 0 22px rgba(var(--m-rgb), .7), inset 0 0 18px rgba(var(--m-rgb), .5); }
+.st.ult.charge .rn-halo { animation: halo-flow 1.6s linear infinite; }
+@keyframes halo-flow { to { stroke-dashoffset: -9; } }
+.arena.final .st.ult.charge { --beat: 1s; }
+.arena.final .st.ult.charge::before { animation-duration: 1.1s; }
+.st.ult.done { box-shadow: 0 0 0 3px rgba(var(--m-rgb), .25), 0 0 40px rgba(var(--m-rgb), .9), inset 0 0 22px rgba(var(--m-pale-rgb), .6); }
+.st.ult.done .st-aura { opacity: 1; }
+.st.ult.done .rune { filter: drop-shadow(0 0 8px #FFFFFF); }
 /* A stage just finished: it flares. */
 .st.flare { animation: st-flare 1.5s var(--ease) both; z-index: 2; }
-.st.flare::after { content: ""; position: absolute; inset: -14px; border: 1.5px solid rgba(var(--m-pale-rgb), .8); transform: rotate(45deg); pointer-events: none; animation: st-flare-ring 1.3s var(--ease) both; }
+.stages .st.flare::after { content: ""; position: absolute; inset: -14px; border: 1.5px solid rgba(var(--m-pale-rgb), .8); transform: rotate(45deg); pointer-events: none; animation: st-flare-ring 1.3s var(--ease) both; }
 @keyframes st-flare { 0% { transform: scale(1); } 20% { transform: scale(1.2); border-color: var(--m-pale); box-shadow: 0 0 0 4px rgba(var(--m-rgb), .25), 0 0 34px rgba(var(--m-rgb), .95), inset 0 0 22px rgba(var(--m-pale-rgb), .6); } 100% { transform: scale(1); } }
 @keyframes st-flare-ring { 0% { opacity: 1; transform: rotate(45deg) scale(.6); } 100% { opacity: 0; transform: rotate(45deg) scale(1.5); } }
-.st.ult.flare { animation: ult-flare 2.2s var(--ease) both; }
-@keyframes ult-flare { 0% { transform: scale(1); } 15% { transform: scale(1.45); box-shadow: 0 0 0 6px rgba(var(--m-rgb), .3), 0 0 70px rgba(var(--m-rgb), 1), inset 0 0 30px rgba(var(--m-pale-rgb), .8); } 100% { transform: scale(1.1); } }
+.st.ult.flare { animation: ult-flare 2.4s var(--ease) both; }
+.stages .st.ult.flare::after { inset: -22px; animation: ult-ring 1.8s var(--ease) both; }
+.st.ult.flare .st-aura { animation: aura-burst 2.4s var(--ease) both; }
+@keyframes ult-flare { 0% { transform: scale(1); } 14% { transform: scale(1.5); box-shadow: 0 0 0 6px rgba(var(--m-rgb), .3), 0 0 80px rgba(var(--m-rgb), 1), inset 0 0 30px rgba(var(--m-pale-rgb), .8); } 100% { transform: scale(1.08); } }
+@keyframes ult-ring { 0% { opacity: 1; transform: rotate(45deg) scale(.5); } 100% { opacity: 0; transform: rotate(45deg) scale(3); } }
+@keyframes aura-burst { 0% { opacity: 0; transform: scale(.5); } 15% { opacity: 1; transform: scale(3.2); } 100% { opacity: 1; transform: scale(1.2); } }
 /* The full match: the whole room fills with the Champion's light for a moment. */
 .arena.fullmatch::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3;
   background: radial-gradient(closest-side at 50% 46%, rgba(var(--m-pale-rgb), .55), rgba(var(--m-rgb), .25) 45%, transparent 80%); animation: ult-wash 2.4s var(--ease) both; }
@@ -915,17 +951,20 @@ body:not(:has(.arena)) .arena-fx { display: none; }
   font: 700 13px var(--display); letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
 .fx-toast .fx-rune .rune { width: 18px; height: 18px; color: var(--m-pale); }
 .fx-toast .rn-line { fill: none; stroke: currentColor; stroke-width: 2.4; }
-.fx-toast .rn-core { fill: currentColor; }
+.fx-toast .rn-core, .fx-toast .rn-f1 { fill: currentColor; }
+.fx-toast .rn-f2, .fx-toast .rn-f3 { fill: var(--m-bright); fill-opacity: .55; }
+.fx-toast .rn-line { stroke-width: 1.6; }
 @keyframes fx-toast-in { 0% { opacity: 0; translate: 0 8px; } 12% { opacity: 1; translate: 0 0; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 .reduce-motion .dial-core, .reduce-motion .arena-glow, .reduce-motion .arena .arena-rays, .reduce-motion .dial .head-bloom, .reduce-motion .arena .dial-time .sep,
-.reduce-motion .st.charge, .reduce-motion .st.charge .rune, .reduce-motion .st.ult.charge::before, .reduce-motion .st.flare, .reduce-motion .st.flare::after,
-.reduce-motion .dial.burst *, .reduce-motion .arena.fullmatch .dial *, .reduce-motion .dial.ripple::after, .reduce-motion .arena.fullmatch::after, .reduce-motion .fx-banner .big { animation: none; }
+.reduce-motion .st.charge, .reduce-motion .st.charge .rune, .reduce-motion .st.charge::before, .reduce-motion .st.charge::after, .reduce-motion .st .rn-spark, .reduce-motion .st .rn-halo, .reduce-motion .st-aura, .reduce-motion .st.ult.lock, .reduce-motion .st.flare, .reduce-motion .st.flare::after,
+.reduce-motion .arena .arena-actions .btn, .reduce-motion .arena .arena-actions .btn::before, .reduce-motion .dial.burst *, .reduce-motion .arena.fullmatch .dial *, .reduce-motion .dial.ripple::after, .reduce-motion .arena.fullmatch::after, .reduce-motion .fx-banner .big { animation: none; }
 .reduce-motion .fx-banner .band { animation: fade-hold 2.7s linear both; }
 @media (prefers-reduced-motion: reduce) {
-  .dial-core, .arena-glow, .arena .arena-rays, .dial .head-bloom, .arena .dial-time .sep, .st.charge, .st.charge .rune, .st.ult.charge::before,
+  .dial-core, .arena-glow, .arena .arena-rays, .dial .head-bloom, .arena .dial-time .sep, .st.charge, .st.charge .rune, .st.charge::before, .st.charge::after, .st .rn-spark, .st .rn-halo, .st-aura, .st.ult.lock,
   .st.flare, .st.flare::after, .dial.burst *, .arena.fullmatch .dial *, .dial.ripple::after, .arena.fullmatch::after, .fx-banner .big { animation: none; }
   .fx-banner .band { animation: fade-hold 2.7s linear both; }
+  .arena .arena-actions .btn, .arena .arena-actions .btn::before { animation: none !important; }
 }
 @keyframes fade-hold { 0% { opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -935,15 +974,23 @@ body:not(:has(.arena)) .arena-fx { display: none; }
 .arena-quest .s { color: var(--a-grey); margin-top: 6px; font-size: 14px; }
 .arena-quest .s .gold { color: var(--a-gold); font-weight: 600; }
 .arena-actions { position: relative; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-/* League buttons: angled ends, gold gradient border, gold caps. Magic = the in-match action. */
-.arena .arena-actions .btn { height: 50px; padding: 0 44px; border: 2px solid transparent; border-radius: 0; font: 700 15px/1 var(--display); letter-spacing: .12em; text-transform: uppercase;
-  color: var(--a-cream); background: linear-gradient(#1E2328, #1E2328) padding-box, linear-gradient(180deg, var(--a-gold), var(--a-gold-lo)) border-box;
-  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); }
-.arena .arena-actions .btn:hover { background: linear-gradient(#232A31, #232A31) padding-box, linear-gradient(180deg, #F0E6D2, var(--a-gold)) border-box; }
-.arena .arena-actions .btn-magic { color: var(--m-pale);
-  background: radial-gradient(120% 140% at 50% 120%, rgba(var(--m-rgb), .55), rgba(var(--m-deep-rgb), .45) 45%, #0A1428 75%) padding-box, linear-gradient(#0A1428, #0A1428) padding-box, linear-gradient(180deg, var(--a-gold), var(--a-gold-lo)) border-box;
-  box-shadow: inset 0 0 18px rgba(var(--m-rgb), .3); }
-.arena .arena-actions .btn-magic:hover { background: radial-gradient(120% 140% at 50% 120%, rgba(var(--m-rgb), .75), rgba(var(--m-deep-rgb), .55) 45%, #0A1428 75%) padding-box, linear-gradient(#0A1428, #0A1428) padding-box, linear-gradient(180deg, #F0E6D2, var(--a-gold)) border-box; }
+/* Buttons: the app's own design. Hover: a band of light crosses and the edge glows in the
+   Champion's color; a press sinks and bursts from the point you pressed. */
+.arena .arena-actions .btn { min-width: 180px; }
+.arena .arena-actions .btn:not(.btn-gold)::before { content: ""; position: absolute; inset: -2px auto -2px 0; width: 42%; z-index: -1; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(var(--m-pale-rgb), .3), transparent); transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+.arena .arena-actions .btn:not(.btn-gold):hover::before, .arena .arena-actions .btn-gold:hover:not(:disabled)::before { animation: arena-sheen 1.1s cubic-bezier(.45, 0, .25, 1) forwards; width: 55%; }
+.arena .arena-actions .btn-gold::before { background: linear-gradient(100deg, transparent, rgba(255, 252, 240, .7), transparent); }
+@keyframes arena-sheen { from { transform: translateX(-140%) skewX(-18deg); opacity: 1; } to { transform: translateX(260%) skewX(-18deg); opacity: 1; } }
+/* While you hover, the glow keeps breathing; it feels alive under the pointer. */
+.arena .arena-actions .btn:not(.btn-gold):hover { animation: btn-breathe 2.4s ease-in-out .9s infinite; }
+.arena .arena-actions .btn-gold:hover:not(:disabled) { animation: gold-breathe 2.4s ease-in-out .9s infinite; }
+@keyframes btn-breathe { 50% { box-shadow: 0 0 0 1px rgba(var(--m-rgb), .45), 0 0 30px -2px rgba(var(--m-rgb), .8); } }
+@keyframes gold-breathe { 50% { box-shadow: inset 0 1px 0 rgba(255, 246, 220, .6), 0 0 0 1px rgba(var(--gold-hi-rgb), .5), 0 4px 28px -2px rgba(var(--gold-rgb), .85), 0 0 44px -6px rgba(var(--m-rgb), .9); } }
+.arena .arena-actions .btn:not(.btn-gold):hover { border-color: rgba(var(--m-pale-rgb), .6); background: rgba(var(--m-rgb), .07); transform: translateY(-1px);
+  box-shadow: 0 0 0 1px rgba(var(--m-rgb), .3), 0 0 22px -4px rgba(var(--m-rgb), .65); }
+.arena .arena-actions .btn:not(.btn-gold).tap::after { background: radial-gradient(circle, rgba(var(--m-pale-rgb), .7), rgba(var(--m-pale-rgb), 0) 70%); }
+.arena .arena-actions .btn-gold:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 246, 220, .6), 0 0 0 1px rgba(var(--gold-hi-rgb), .35), 0 4px 22px -4px rgba(var(--gold-rgb), .7), 0 0 34px -8px rgba(var(--m-rgb), .8); }
 .arena .arena-actions .btn .icon { color: currentColor; }
 .arena .btn.arena-hide { position: absolute; top: 20px; right: 22px; border-radius: 0; color: var(--a-grey); border: 1px solid #3C3C41; background: transparent; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
 .arena .btn.arena-hide:hover { color: var(--a-cream); border-color: var(--a-gold-lo); }

@@ -220,13 +220,31 @@ export function stageStates(progress) {
   });
 }
 
-// One rune that grows a part at each stage, so the row reads as a climb to the 4th.
+// The 4 stage icons: one Hextech crystal grows into a crowned cluster (UI pass U3b).
+// Quartz points stand on a ground line; two-tone facets catch the light. Classes:
+// rn-f1 light facet, rn-f2 shade facet, rn-f3 base, rn-line edges, rn-spark twinkles.
+function shard(cx, top, base, w, lean = 0) {
+  const sh = top + w * 1.15, p = (x, y) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+  const g = `<path class="rn-f1" d="M${p(cx, top)} L${p(cx - w, sh)} L${p(cx - w, base)} L${p(cx, base)} Z"/>`
+    + `<path class="rn-f2" d="M${p(cx, top)} L${p(cx + w, sh)} L${p(cx + w, base)} L${p(cx, base)} Z"/>`
+    + `<path class="rn-line" d="M${p(cx - w, base)} L${p(cx - w, sh)} L${p(cx, top)} L${p(cx + w, sh)} L${p(cx + w, base)} M${p(cx, top)} L${p(cx, base)} M${p(cx - w, sh)} L${p(cx, sh + w * 0.5)} L${p(cx + w, sh)}"/>`;
+  return lean ? `<g transform="rotate(${lean} ${cx} ${base})">${g}</g>` : g;
+}
+function spark(x, y, r, i = 0) {
+  const d = `M${x} ${y - r} L${x + r * 0.3} ${y - r * 0.3} L${x + r} ${y} L${x + r * 0.3} ${y + r * 0.3} L${x} ${y + r} L${x - r * 0.3} ${y + r * 0.3} L${x - r} ${y} L${x - r * 0.3} ${y - r * 0.3} Z`;
+  return `<path class="rn-f1 rn-spark" style="--i:${i}" d="${d}"/>`;
+}
+const ground = (x1, x2) => `<path class="rn-line" d="M${x1} 34 L${x2} 34"/>`;
 export function stageIcon(i) {
-  const core = (r) => `<path class="rn-core" d="M20 ${20 - r} L${20 + r * 0.75} 20 L20 ${20 + r} L${20 - r * 0.75} 20 Z"/>`;
-  const ring = (r) => `<path class="rn-line" d="M20 ${20 - r} L${20 + r} 20 L20 ${20 + r} L${20 - r} 20 Z"/>`;
-  const rays = '<path class="rn-line" d="M27 13 L32 8 M33 27 L28 32 M13 27 L8 32 M7 13 L12 8"/>';
-  const star = '<path class="rn-line rn-star" d="M20 1 L24 12 L35 8 L28 18 L39 20 L28 22 L35 32 L24 28 L20 39 L16 28 L5 32 L12 22 L1 20 L12 18 L5 8 L16 12 Z"/>';
-  const art = [core(7), core(6) + ring(14), core(6) + ring(12) + rays, star + core(7)][i] || "";
+  const art = [
+    shard(20, 10, 33, 5.6) + ground(12, 28),
+    shard(13.5, 19, 33, 3.6, -16) + shard(21, 7, 33, 5.2) + ground(8, 30),
+    shard(11, 18, 33, 3.6, -20) + shard(29, 18, 33, 3.6, 20) + shard(20, 4, 33, 5.6) + ground(5, 35) + spark(32, 8, 2.2),
+    '<path class="rn-line rn-halo" d="M3 22 A17 17 0 0 1 37 22" stroke-dasharray="1.5 3"/>'
+      + shard(6, 24, 33, 2.4, -34) + shard(34, 24, 33, 2.4, 34) + shard(11.5, 15, 33, 3.6, -16) + shard(28.5, 15, 33, 3.6, 16) + shard(20, 1, 33, 5.8)
+      + '<path class="rn-f3" d="M4 33 L36 33 L33 38 L7 38 Z"/><path class="rn-line" d="M4 33 L36 33 L33 38 L7 38 Z"/>'
+      + spark(20, -5, 3.4, 0) + spark(5, 9, 2.2, 1) + spark(35, 9, 2.2, 2),
+  ][i] || "";
   return `<svg class="rune" viewBox="0 0 40 40" aria-hidden="true">${art}</svg>`;
 }
 
