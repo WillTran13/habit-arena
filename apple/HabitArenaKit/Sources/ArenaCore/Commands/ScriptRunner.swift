@@ -64,7 +64,8 @@ public struct ScriptRunner {
         func token(_ s: String) throws -> JSON {
             if s.hasPrefix("$ref:") {
                 let parts = s.dropFirst(5).split(separator: ".").map(String.init)
-                guard let first = parts.first, var cur = saved[first] else { throw ScriptError(description: "no saved \(s)") }
+                guard let first = parts.first else { throw ScriptError(description: "bad \(s)") }
+                var cur = saved[first] ?? .null
                 for p in parts.dropFirst() {
                     if cur.array != nil, let n = Int(p), n >= 0 { cur = cur[n] } else { cur = cur[p] }
                 }

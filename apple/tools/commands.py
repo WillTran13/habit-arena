@@ -87,7 +87,7 @@ def python_run(script_path: str, home_dir: str) -> dict:
     def token(s: str):
         if s.startswith("$ref:"):
             parts = s[5:].split(".")
-            cur = saved[parts[0]]
+            cur = saved.get(parts[0])
             for p in parts[1:]:
                 if isinstance(cur, list) and p.isdigit():
                     cur = cur[int(p)] if int(p) < len(cur) else None
@@ -262,6 +262,9 @@ def main():
     ap.add_argument("--only")
     ap.add_argument("--out", default=str(APPLE / "build-output" / "commands"))
     ap.add_argument("--python-run", nargs=2)
+    ap.add_argument("--fuzz", type=int, default=0, help="run this many random scripts (apple/tools/fuzz.py) instead")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--steps", type=int, default=80)
     a = ap.parse_args()
     if a.python_run:
         print(json.dumps(python_run(*a.python_run), ensure_ascii=False))
@@ -269,7 +272,11 @@ def main():
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     bad = 0
-    scripts = sorted(SCRIPTS.glob("*.json"))
+    if a.fuzz:
+        from fuzz import generate
+        scripts = generate(a.fuzz, a.seed, a.steps, out_dir / "fuzz-scripts")
+    else:
+        scripts = sorted(SCRIPTS.glob("*.json"))
     for path in scripts:
         name = path.stem
         if a.only and name != a.only:
@@ -299,7 +306,7 @@ def main():
             # This script opens season content before its time: keep it in memory only, and
             # report where a difference is, never what the content says.
             problems = [p.split("\n")[0].split(": ")[0] + ": differs" for p in problems]
-        else:
+        elif problems or not a.fuzz:
             (out_dir / f"{name}.python.json").write_text(json.dumps(pj, indent=1, ensure_ascii=False))
             (out_dir / f"{name}.swift.json").write_text(json.dumps(sj, indent=1, ensure_ascii=False))
         writes = sum(len([x for x in t.split("\n") if x]) for t in pj["log"].values())

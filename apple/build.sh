@@ -5,6 +5,7 @@
 #   ./build.sh parity   compare the Swift engine with Python on every contract case
 #                       (and on build-output/real-events when it exists)
 #   ./build.sh commands run every command script through both engines (apple/tools/scripts)
+#   ./build.sh fuzz     random command scripts through both engines (apple/tools/fuzz.py)
 #   ./build.sh verify   test + parity + commands, one report
 #   ./build.sh events   copy your event log, read-only, into build-output/real-events
 #   ./build.sh gen      generate HabitArena.xcodeproj with XcodeGen
@@ -49,6 +50,13 @@ case "$mode" in
   commands)
     release_arena || exit 1
     $PY "$APPLE/tools/commands.py" --arena "$BIN" --out "$OUT/commands" "${@:2}"
+    ;;
+  fuzz)
+    # Random command scripts. build-output/fuzz-count and fuzz-seed (numbers) pick which ones;
+    # the default runs seeds 1 to 12.
+    release_arena || exit 1
+    COUNT="$(cat "$OUT/fuzz-count" 2>/dev/null | tr -cd '0-9')"; SEED="$(cat "$OUT/fuzz-seed" 2>/dev/null | tr -cd '0-9')"
+    $PY "$APPLE/tools/commands.py" --arena "$BIN" --out "$OUT/fuzz" --fuzz "${COUNT:-12}" --seed "${SEED:-1}"
     ;;
   verify)
     run_tests
