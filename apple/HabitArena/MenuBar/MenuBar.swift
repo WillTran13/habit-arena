@@ -8,7 +8,10 @@ import ArenaCore
 import Carbon.HIToolbox
 import SwiftUI
 
-/// The status item. It reads MenuTicker, not a TimelineView: a TimelineView in a menu bar
+/// The status item. Each branch is one Text (symbols inline): macOS draws a plain Text in the
+/// menu bar's own ink, light or dark. An HStack is drawn once as a picture in the app's
+/// colors, and it was too dark to read on a dark menu bar.
+/// It reads MenuTicker, not a TimelineView: a TimelineView in a menu bar
 /// label redraws in a tight loop at launch (the app hung and grew to 38 GB).
 struct MenuBarLabel: View {
     var model: AppModel
@@ -18,9 +21,9 @@ struct MenuBarLabel: View {
             Text(n.left > 0 ? Fmt.clock(n.left) : "00:00").monospacedDigit()
         } else if let r = model.recall, let s = r.started {
             let left = Double(r.minutes * 60) - MenuTicker.shared.now.timeIntervalSince(s)
-            HStack(spacing: 3) { Image(systemName: "cup.and.saucer"); Text(left > 0 ? Fmt.clock(left) : "✓").monospacedDigit() }
+            Text("\(Image(systemName: "cup.and.saucer")) \(left > 0 ? Fmt.clock(left) : "✓")").monospacedDigit()
         } else {
-            HStack(spacing: 3) { Image(systemName: "flame"); Text("\(model.state.at("daily_streak.current").i)").monospacedDigit() }
+            Text("\(Image(systemName: "flame")) \(model.state.at("daily_streak.current").i)").monospacedDigit()
         }
     }
 }
