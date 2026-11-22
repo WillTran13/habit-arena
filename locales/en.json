@@ -1818,6 +1818,10 @@
     "menu_bar_value": "Flame and daily streak",
     "menu_bar_hint": "During a match the menu bar shows the time left. Close the window and the app stays in the menu bar.",
     "login": "Open at login",
-    "load_error": "Habit Arena could not open its data."
+    "load_error": "Habit Arena could not open its data.",
+    "status_streak": "Daily streak: {n} days",
+    "status_wins": "{n} of {goal} wins this week",
+    "status_match": "{name} match, {time} left",
+    "status_started": "Match started on {name}."
   }
 }

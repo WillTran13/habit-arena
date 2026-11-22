@@ -185,6 +185,9 @@ def python_run(script_path: str, home_dir: str) -> dict:
         if what == "backups":
             from core.backup import list_backups
             return {"backups": list_backups()}
+        if what == "shortcut_recipes":
+            from shortcuts.generate_shortcuts import get_shortcut_recipes
+            return {"shortcuts": get_shortcut_recipes()}
         raise ValueError(f"unknown read {what}")
 
     steps = []

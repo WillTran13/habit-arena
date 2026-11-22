@@ -1,0 +1,21 @@
+{
+  "name": "trello-and-shortcuts",
+  "about": "Plan P11: Trello cards become quests (due date, the -> first step, size from [6] or [small], no card twice, a card with no id), the default Champion comes from Settings or the first active one, and the iPhone Shortcut recipes read the same.",
+  "tz": "America/Los_Angeles",
+  "start": "2026-11-18T18:00:00Z",
+  "steps": [
+    {"post": "/api/champions", "body": {"name": "Deep Learning", "role": "School", "weekly_goal": 3, "icon": "brain", "color": "#3987E5"}, "save": "dl"},
+    {"read": "shortcut_recipes"},
+    {"post": "/api/trello/import", "body": {"cards": [
+      {"id": "abc1", "name": "  Problem set 4 [6] ", "desc": "Notes first\n-> Open the PDF on page 3\nmore", "due": "2026-11-25T17:00:00.000Z", "url": "https://trello.com/c/abc1"},
+      {"name": "A card with no id [small]"},
+      {"id": "abc3", "name": "Đọc chương 5 [Large]", "desc": "→ Mở sách ra", "due": null}
+    ]}},
+    {"post": "/api/trello/import", "body": {"cards": [{"id": "abc1", "name": "Problem set 4"}, {"id": "abc4", "name": "Lab [12]"}], "champion_id": "$ref:dl.champion.id"}},
+    {"post": "/api/trello/import", "body": {}},
+    {"post": "/api/trello/import", "body": {"cards": []}},
+    {"post": "/api/settings", "body": {"trello_champion_id": "vitality"}},
+    {"post": "/api/trello/import", "body": {"cards": [{"id": "abc9", "name": "Walk [medium]", "desc": "->"}]}},
+    {"read": "state"}
+  ]
+}

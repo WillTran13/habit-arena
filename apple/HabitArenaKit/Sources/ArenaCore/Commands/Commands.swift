@@ -181,6 +181,7 @@ extension Arena {
             r["backups"] = self.listBackups()
             return r
         }
+        case "/api/trello/import": return trelloImport
         case "/api/sync/pull": return { _ in try self.syncDeviceEvents() }
         case "/api/sync/export": return { _ in try self.exportSummary() }
         case "/api/backup/confirm": return backupConfirm

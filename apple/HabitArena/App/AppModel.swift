@@ -97,6 +97,9 @@ actor Engine {
     func syncStatus() -> JSON { (try? arena.syncStatus()) ?? .null }
     func backups() -> JSON { arena.listBackups() }
     func ensureWeeklyBackup() { arena.ensureWeeklyBackup() }
+    func importPythonSnapshots() -> Int { (try? arena.importPythonSnapshots()) ?? 0 }
+    func trelloCredentials() -> (key: String, token: String, list: String) { (try? arena.trelloCredentials()) ?? ("", "", "") }
+    func shortcutRecipes() -> JSON { arena.shortcutRecipes() }
     func capturePreview(_ text: String, _ champions: [JSON]) -> JSON { arena.parseQuickCapture(text, champions) }
 
     /// A cheap fingerprint of the event files: sizes and times. A change means new events
@@ -289,6 +292,8 @@ final class AppModel {
             await e.setDetectedBackup(SystemHooks.detectedBackup())
             loadError = nil
             await e.setExportsSummary(true)   // summary.json follows each change, as in Python's app
+            // Switch day: the first time this app writes your data, Python's frozen recaps come in once.
+            if m == .real && canWrite { _ = await e.importPythonSnapshots() }
             if canWrite { _ = try? await e.seasonChange() }   // once per season, like Python at launch
             await housekeeping()
             await refresh(force: true)
@@ -325,7 +330,13 @@ final class AppModel {
         let sig = await e.logSignature()
         if !force && sig == lastSignature { return }
         lastSignature = sig
+        let wasWriter = canWrite
         canWrite = await e.canWrite
+        if !wasWriter && canWrite && mode == .real {
+            // The writer lock just named this app (switch day): the same steps as opening.
+            _ = await e.importPythonSnapshots()
+            await housekeeping()
+        }
         do {
             let s = try await e.state()
             apply(s)
@@ -378,6 +389,18 @@ final class AppModel {
         })
     }
 
+    /// The words of the last command that failed (for a Shortcuts action to say).
+    var lastError: String?
+
+    /// A Shortcuts action can arrive while the app is still opening its data.
+    func waitUntilReady() async {
+        for _ in 0..<50 where engine == nil { try? await Task.sleep(for: .milliseconds(200)) }
+    }
+
+    func trelloCredentials() async -> (key: String, token: String, list: String) {
+        await engine?.trelloCredentials() ?? ("", "", "")
+    }
+
     /// The weekly backup when due. Only the writer backs up; the other app does it otherwise.
     func housekeeping() async {
         guard let e = engine, await e.canWrite else { return }
@@ -421,6 +444,7 @@ final class AppModel {
         }
         let res = await e.perform(path, body)
         if res.status != 200 || res.body["success"] == .bool(false) {
+            lastError = errorText(res.body)
             if !quiet { toast(errorText(res.body), error: true) }
             return nil
         }
@@ -683,6 +707,7 @@ final class AppModel {
         case .codex:
             pageData["codex"] = (try? await e.codex()) ?? .null
         case .settings:
+            pageData["recipes"] = await e.shortcutRecipes()
             pageData["sync"] = await e.syncStatus()
             pageData["backups"] = await e.backups()
         default: break

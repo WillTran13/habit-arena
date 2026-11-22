@@ -178,6 +178,7 @@ public struct ScriptRunner {
         case "summary": return try a.summaryJSON()
         case "sync_status": return try a.syncStatus()
         case "backups": return ["backups": a.listBackups()]
+        case "shortcut_recipes": return ["shortcuts": a.shortcutRecipes()]
         case "capture_preview": return a.parseQuickCapture(arg.stringValue, try a.currentAppState()["champions"].arrayValue)
         default: throw ScriptError(description: "unknown read \(what)")
         }

@@ -182,3 +182,23 @@ enum SafetyFiles {
         try? p.run()
     }
 }
+
+// MARK: - Trello
+
+/// fetch_trello_in_progress_cards(): the cards in your In Progress list. Empty when a field is
+/// missing, offline, or Trello says no (core/trello.py).
+enum TrelloFetch {
+    static func inProgressCards(key: String, token: String, list: String) async -> [JSON] {
+        guard !key.isEmpty, !token.isEmpty, !list.isEmpty,
+              var c = URLComponents(string: "https://api.trello.com/1/lists/\(list)/cards") else { return [] }
+        c.queryItems = [URLQueryItem(name: "key", value: key), URLQueryItem(name: "token", value: token),
+                        URLQueryItem(name: "fields", value: "id,name,desc,due,labels,url")]
+        guard let url = c.url else { return [] }
+        var req = URLRequest(url: url, timeoutInterval: 5)
+        req.setValue("HabitArena/1.0", forHTTPHeaderField: "User-Agent")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200,
+              let j = try? JSON.parse(data: data) else { return [] }
+        return j.array ?? []
+    }
+}

@@ -20,10 +20,11 @@ public final class SQLiteDB {
     private var cache: [String: OpaquePointer] = [:]
     public let path: String
 
-    public init(path: String) throws {
+    /// readOnly opens another app's file to read it, never to change it.
+    public init(path: String, readOnly: Bool = false) throws {
         self.path = path
         var h: OpaquePointer?
-        let rc = sqlite3_open_v2(path, &h, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
+        let rc = sqlite3_open_v2(path, &h, readOnly ? SQLITE_OPEN_READONLY : (SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE), nil)
         guard rc == SQLITE_OK, let h else {
             let msg = h.map { String(cString: sqlite3_errmsg($0)) } ?? "open failed"
             if let h { sqlite3_close_v2(h) }
