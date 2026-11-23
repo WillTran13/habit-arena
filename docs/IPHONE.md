@@ -18,11 +18,17 @@ of the event files and writes only its own file, `iCloud Drive/HabitArena/events
 
 1. The Mac sends its own file (`mac.jsonl`) to the iCloud folder after every change (`pushOwnLog`),
    and pulls the phone's file on its 2-second refresh (as before).
-2. The phone copies the other devices' files in when it opens, on pull to refresh and after each
-   log, and joins its own file with the iCloud copy by event id both ways (`EventLines`): a line
-   from a Shortcut or an older install is never lost, and nothing is counted twice.
+2. The phone syncs when it opens, on pull to refresh, after each log (the buttons do not wait for
+   it) and when it goes to the background. It copies in the other devices' files that changed, and
+   joins its own file with the iCloud copy by event id both ways (`DeviceSync`, `EventLines`): a
+   line from a Shortcut or an older install is never lost, and nothing is counted twice.
 3. Every read and write in iCloud goes through a file coordinator. The phone never writes the
-   Mac's file, summary.json, backups or season events.
+   Mac's file, summary.json, backups or season events. A file iCloud has not downloaded yet is
+   waited for, never replaced.
+4. An event that comes in late (older than something the device already logged) makes the engine
+   replay the log in time order, so the Mac and the phone always show the same numbers. The
+   two-device simulation checks this (`SyncSimulationTests`).
+5. Each folder you pick gets its own copy on the phone, so two folders never mix.
 
 ## Install (with a free Apple ID)
 
