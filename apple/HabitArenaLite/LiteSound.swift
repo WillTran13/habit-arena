@@ -77,7 +77,9 @@ final class LiteSound {
 
     private func store(_ cue: Cue, _ s: StereoBuffer) -> AVAudioPCMBuffer? {
         if let have = cache[cue] { return have }
-        guard let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(s.count)),
+        // An empty sound has no samples to copy (and no address to copy them from).
+        guard s.count > 0, s.left.count >= s.count, s.right.count >= s.count,
+              let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(s.count)),
               let ch = pcm.floatChannelData else { return nil }
         pcm.frameLength = AVAudioFrameCount(s.count)
         s.left.withUnsafeBufferPointer { ch[0].update(from: $0.baseAddress!, count: s.count) }

@@ -245,7 +245,9 @@ final class SoundPlayer {
     @discardableResult
     private func store(_ key: String, _ b: StereoBuffer) -> AVAudioPCMBuffer? {
         if let have = cache[key] { return have }
-        guard let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(b.count)),
+        // An empty sound has no samples to copy (and no address to copy them from).
+        guard b.count > 0, b.left.count >= b.count, b.right.count >= b.count,
+              let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(b.count)),
               let ch = pcm.floatChannelData else { return nil }
         pcm.frameLength = AVAudioFrameCount(b.count)
         b.left.withUnsafeBufferPointer { ch[0].update(from: $0.baseAddress!, count: b.count) }
