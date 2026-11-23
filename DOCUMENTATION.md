@@ -7,6 +7,7 @@
 ---
 
 ## Table of Contents
+- [Switch day: the Mac app writes, the web app is retired](#switch-day-the-mac-app-writes-the-web-app-is-retired-november-23-2026)
 - [The server answers only its own pages](#the-server-answers-only-its-own-pages-november-23-2026)
 - [Backups every hour](#backups-every-hour-november-23-2026)
 - [Swift Mac app](#swift-mac-app-november-22-2026)
@@ -28,6 +29,28 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## Switch day: the Mac app writes, the web app is retired (November 23, 2026)
+
+Asked by Will: everything on the Mac app now; keep the web app but retire it; a backup every night that makes sure everything is current. Reference: docs/DATA_AND_BACKUP.md, section 8, and docs/RECOVERY.md.
+
+**The Mac app is the writer.**
+- Will made the switch on the morning of November 23 with one command, `python3 apple/tools/writer.py swift` (it makes a backup first, then writes `events/.writer`). One shadow day was on record (November 22); the plan asked for 7.
+- `./build.sh preflight` ran the same day, after the switch: every event of the real log through both engines, 89 engine tests, every command script, 20 random scripts, and a Release build. All passed but one line: the real log now holds pause events, which only the Mac app writes, so Swift had a `match_pauses` row that Python cannot have. Python skips those events and reads the finished match's `duration_minutes`, so the points stay the same.
+- **Parity after the switch** (`apple/tools/parity.py`): a log with Swift-only events (`match_paused`, `match_resumed`, `mood_logged`) may fill the Swift-only fields; the run says so and compares everything else. A log without them must still leave those fields empty. Tests: `tests/test_parity_tool.py` (6).
+- **Backups in Swift** (`Backups.swift`): the same schedule as Python. `BackupPlan.keep` is `keep_plan`, `ensureBackup` is `ensure_backup`, and both apps share `data/backup_state.json`. The Mac app checks every 10 minutes; a backup is made at most once every `backup.every_minutes`, when the log changed. `backup.weekly_*` are gone from `rules.json`. Tests: `BackupScheduleTests.swift` (13).
+- **Settings → Data** in the Mac app: the new backup schedule, every kept backup in the restore list, and a new row, "Nightly check".
+
+**The nightly check** (`core/nightly.py`, `tools/nightly.py`, 19 tests).
+- One job at 03:30 (a missed run happens at wake): `data` copies the event files to the private data repo and pushes; `drill` restores the copies and compares the numbers; `backup` checks that the newest iCloud backup keeps up; `code` pushes commits that are not on GitHub.
+- It never forces a push and never commits for you. Uncommitted work is counted in the report.
+- It uses the daily history copy's launch agent, so "Copy now" in Settings starts the whole check. Turn it on once: `python3 tools/nightly.py install`.
+- Why it is needed now: the web app used to run the daily copy from its hourly housekeeping. With the web app retired, only the launch agent does.
+
+**The web app is retired, not removed.**
+- Frozen at the Git tag `python-final`. `./run.sh` still starts it; with the Mac app as the writer it opens read-only and says so.
+- Python stays as the answer key (contract, parity, command scripts) and as the home of the tools: `tools/nightly.py`, `tools/history.py`, `tools/storage.py`, `apple/tools/`.
+- The way back: quit the Mac app, `python3 apple/tools/writer.py python`, `./run.sh`. Both apps write the same lines, so nothing is lost in either direction.
 
 ## The server answers only its own pages (November 23, 2026)
 
@@ -51,7 +74,7 @@ Asked by Will: back up to iCloud more often, keep it simple, keep it safe. Refer
 - **Housekeeping** (`server.py`) now checks every `every_minutes` instead of every hour.
 - **Settings → Data** shows the new schedule and lists every kept backup for restore (before: the newest 12).
 - **Tests:** `tests/test_backup_schedule.py` (20 tests): the keep plan, when a backup is due, thinning on disk, the check.
-- **Swift app:** still has the old weekly schedule. It is read-only (shadow mode), so it makes no backups today. Port `Backups.swift` before switch day; `backup.weekly_*` stay in `rules.json` until then.
+- **Swift app:** ported the same day (`Backups.swift`, `BackupScheduleTests.swift`); see the next section up.
 
 ## Swift Mac app (November 22, 2026)
 

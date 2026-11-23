@@ -2,7 +2,7 @@
 
 **In one sentence:** your whole history is the event files (`events/*.jsonl`); find the newest good copy, put it in the events folder, and the app rebuilds every number from it.
 
-Written November 21, 2026 (Revision 6, D3). Keep this file short and true. If a step here stops matching reality, fix this file first.
+Written November 21, 2026 (Revision 6, D3). Updated November 23, 2026: the Mac app writes your data now, and the web app is retired. Keep this file short and true. If a step here stops matching reality, fix this file first.
 
 ---
 
@@ -11,7 +11,7 @@ Written November 21, 2026 (Revision 6, D3). Keep this file short and true. If a 
 | Copy | Where | How fresh | Keeps old versions |
 | :-- | :-- | :-- | :-- |
 | Live log | `~/Library/Application Support/HabitArena/events/` | Now | No |
-| Daily history | GitHub `habit-arena-data` (private), cloned at `~/Library/Application Support/HabitArena/history/` | Once a day (03:30, or at wake) | Yes, every day |
+| Daily history | GitHub `habit-arena-data` (private), cloned at `~/Library/Application Support/HabitArena/history/` | Once a night (the nightly check at 03:30, or at wake) | Yes, every day |
 | Backups | `iCloud Drive/HabitArena/backups/backup_*.json` | At most 1 hour behind (made when the log changed) | Yes: every copy for 24 hours, then 1 a day for 30 days, then 1 a week for 12 weeks |
 | iCloud road | `iCloud Drive/HabitArena/events/` | At each sync | No (sync copies mistakes too) |
 | Time Machine | Your external drive | When you back up (the app reminds you if you turn it on) | Yes |
@@ -20,16 +20,16 @@ Written November 21, 2026 (Revision 6, D3). Keep this file short and true. If a 
 
 ## Before you change anything
 
-1. Quit the app (stop `./run.sh`).
+1. Quit Habit Arena (the Mac app: ⌘Q, and Quit in its menu bar panel).
 2. Copy the whole `~/Library/Application Support/HabitArena/events/` folder to your Desktop. Whatever happens next, this copy stays.
 3. Read the case below that fits.
 
-The database (`data/habit_arena.db`) is never the problem. Deleting it is always safe; the app rebuilds it from the events at the next start.
+The database (`data/arena-swift.sqlite`; the retired web app's is `data/habit_arena.db`) is never the problem. Deleting it is always safe; the app rebuilds it from the events at the next start.
 
 ## Case 1: the numbers look wrong, but the files are fine
 
 1. Quit the app.
-2. Delete `~/Library/Application Support/HabitArena/data/habit_arena.db`.
+2. Delete `~/Library/Application Support/HabitArena/data/arena-swift.sqlite`.
 3. Start the app. It rebuilds everything from the events.
 
 ## Case 2: something was undone, removed, or edited by mistake today
@@ -46,12 +46,12 @@ Use Undo and Redo in the app (Today's log, or ⌘Z and ⇧⌘Z). The log never l
    git show <commit>:events/mac.jsonl > ~/Desktop/mac.jsonl.good
    ```
 3. Compare `~/Desktop/mac.jsonl.good` with the damaged file. Put the good one in `~/Library/Application Support/HabitArena/events/mac.jsonl`.
-4. Delete `data/habit_arena.db`, start the app, check Today and Rewards.
+4. Delete `data/arena-swift.sqlite`, start the app, check Today and Rewards.
 
 ## Case 4: the Mac is lost or broken (new Mac)
 
 1. Sign in to iCloud on the new Mac. Turn on iCloud Drive.
-2. Install the tools: `xcode-select --install`, then Homebrew, then `brew install gh` and `gh auth login`.
+2. Install the tools: Xcode from the App Store, then Homebrew, then `brew install gh xcodegen` and `gh auth login`.
 3. Get the code:
    ```bash
    mkdir -p ~/Developer && cd ~/Developer
@@ -71,8 +71,13 @@ Use Undo and Redo in the app (Today's log, or ⌘Z and ⇧⌘Z). The log never l
    python3 tools/storage.py move --events ~/Library/Application\ Support/HabitArena/events
    ```
    If it says "Already moved", the settings file is already there; go on.
-7. Start the app (`./run.sh`). Check the totals against the last numbers you remember, and run `python3 tools/storage.py drill`.
-8. Turn the daily copy back on: `python3 tools/history.py install`.
+7. Name the Mac app as the writer, then build and install it:
+   ```bash
+   python3 apple/tools/writer.py swift
+   cd apple && ./build.sh install
+   ```
+8. Check the totals against the last numbers you remember, and run `python3 tools/storage.py drill`.
+9. Turn the nightly check back on: `python3 tools/nightly.py install`.
 
 What you lose at most: the old Mac's events since its last daily copy (usually less than a day), unless iCloud had already synced them.
 
@@ -93,14 +98,27 @@ python3 tools/storage.py drill
 
 It restores the daily history and the newest backup into throwaway folders, rebuilds the numbers, and checks them against the live log. It never touches real data. Settings → Data shows when it last passed.
 
-## The daily copy, by hand
+## The nightly check, by hand
+
+Every night at 03:30 (or when the Mac wakes) one job copies the event files to the data repo, runs the restore drill, checks the newest backup, and pushes new code commits. Settings → Data shows what it found.
 
 ```bash
-python3 tools/history.py status     # where it lives, last copy, last push
-python3 tools/history.py run        # copy now
-python3 tools/history.py install    # run every day at 03:30 (again after moving the code folder)
+python3 tools/nightly.py status     # what the last run found
+python3 tools/nightly.py run        # run it now
+python3 tools/nightly.py install    # run every night at 03:30 (again after moving the code folder)
+python3 tools/history.py status     # the data repo only: where it lives, last copy, last push
 ```
 
 If a push fails (no internet, expired login), the copy is still committed locally and the next run pushes it. Check the login with `gh auth status`.
 
 Privacy: the data repo holds your whole event log, including any Trello key you saved in Settings. Keep it private.
+
+## Case 7: the Mac app misbehaves and you need the old web app
+
+The web app is retired, not removed. It reads the same event files.
+
+1. Quit the Mac app.
+2. `cd ~/Developer/habit-arena && python3 apple/tools/writer.py python`
+3. `./run.sh`
+
+Nothing is lost either way: both apps write the same lines. To go forward again: stop the web app, then `python3 apple/tools/writer.py swift`, then open the Mac app.

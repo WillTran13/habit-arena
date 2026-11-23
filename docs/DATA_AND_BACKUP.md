@@ -2,7 +2,7 @@
 
 **In one sentence:** your history is a few small text files (the event log); keep them on your Mac, share them through iCloud Drive, keep dated copies with history somewhere else, and keep the code in Git on GitHub, so any Mac (or phone) can rebuild everything from those files.
 
-Status: D1, D2 and D3 are done (November 21, 2026). The backup schedule changed on November 23, 2026 (section 7). This file is the reference; the build log is in DOCUMENTATION.md, Revision 6. When something breaks, use **docs/RECOVERY.md**.
+Status: D1, D2 and D3 are done (November 21, 2026). The backup schedule changed on November 23, 2026 (section 7). The same day the Mac app became the writer and the nightly check was added (section 8). This file is the reference; the build log is in DOCUMENTATION.md, Revision 6. When something breaks, use **docs/RECOVERY.md**.
 
 ---
 
@@ -40,7 +40,8 @@ Sources: sqlite.org "How To Corrupt An SQLite Database File"; Apple Developer Fo
 ~/Library/Application Support/HabitArena/
     storage.json                                          where each kind of file lives (written by the move)
     events/mac.jsonl, iphone.jsonl                        the event log: primary copy on this Mac
-    data/habit_arena.db                                   database: rebuilt from events any time
+    data/arena-swift.sqlite                               database: rebuilt from events any time (habit_arena.db is the retired web app's)
+    nightly.json                                          what the last nightly check found
 iCloud Drive/HabitArena/                                  the road between devices
     events/mac.jsonl                                      the Mac's file, copied out at each sync
     events/iphone.jsonl                                   the iPhone's file (Shortcuts today, the phone app later)
@@ -48,7 +49,7 @@ iCloud Drive/HabitArena/                                  the road between devic
     backups/backup_*.json                                 checked snapshots, at most one an hour, off the Mac
     history/                                              Git clone of habit-arena-data: the daily copy, every day kept (D3)
     drill.json                                            result of the last restore drill
-habit-arena-data (private GitHub repo)                    the daily copy, pushed at 03:30 (or at wake) and by the app every 20 hours
+habit-arena-data (private GitHub repo)                    the daily copy, pushed by the nightly check at 03:30 (or at wake)
 Time Machine (optional external drive)                    the whole Mac, including Application Support
 ```
 
@@ -104,3 +105,19 @@ How the app finds its folders (core/paths.py): `HABIT_ARENA_HOME` (tests and dem
 
 **One known gap:** the Trello key and token are saved as a `settings_updated` event, so they are inside the event log and every copy of it. If you use the Trello link, treat every copy of the log as a secret. Moving them out of the log is an open task.
 
+## 8. Who does what since November 23, 2026
+
+**In one sentence:** the Mac app writes and backs up while it runs, and one nightly job makes sure every copy is current even when no app is open.
+
+| Job | Who | When |
+| :-- | :-- | :-- |
+| Write events | The Mac app (the writer lock `events/.writer` names it) | When you log something |
+| Share with the iPhone | The Mac app, through iCloud Drive | After every change |
+| Backups to iCloud Drive | The Mac app | A check every 10 minutes; a backup at most once an hour, when the log changed |
+| Event files to the private data repo | The nightly check | 03:30, or when the Mac wakes |
+| Restore drill | The nightly check | Every night, after the copy |
+| Code to GitHub | The nightly check | Every night: commits only, never forced. Work that is not committed is counted, not sent. |
+
+The nightly check is `tools/nightly.py` (`core/nightly.py`), run by one macOS launch agent. Turn it on once: `python3 tools/nightly.py install`. Its numbers are in `config/rules.json` (`backup.nightly`): the time, how far a backup may fall behind (36 hours), and `push_code`. It never shows an alert. It writes `nightly.json` next to the data, and Settings → Data shows the result: "Every copy was current", or what to fix.
+
+**The web app is retired, not removed.** It is frozen at the Git tag `python-final`. Its engine is still the answer key for the tests and the contract, and the tools above are Python. Started with `./run.sh`, it opens read-only. The way back is in docs/RECOVERY.md, case 7.

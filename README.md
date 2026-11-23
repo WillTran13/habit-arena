@@ -2,7 +2,7 @@
 
 **A habit tracker that plays like a ranked game.** Each skill I want to grow is a Champion. Each focus session is a match. Wins earn points, points earn ranks, and a missed day never takes anything away.
 
-It runs on my own devices only: a web app in Python, a native Mac app and an iPhone companion in Swift. No account, no server, no tracking.
+It runs on my own devices only: a native Mac app and an iPhone companion in Swift. The first version, a Python web app, is still here as the reference engine. No account, no server, no tracking.
 
 ![The match screen: a 25-minute focus session for the Deep Learning Champion](docs/images/match.jpg)
 
@@ -44,8 +44,8 @@ These are the choices that shaped the product. Each one has a cost, and I chose 
 | **The event log is the only truth.** Every action is one line in an append-only file. The database is a cache, rebuilt from the log. | Undo, sync, and re-scoring old data with new rules all become simple. A bug in scoring cannot damage history. | Every read model must be rebuildable. No quick in-place fixes. |
 | **Rules are data.** Every number is in `config/rules.json`. Every word is in `locales/en.json`. | I can tune the game without touching code, and two apps in two languages can share one rule set. | More indirection when reading the code. |
 | **Local first.** No account and no server. Devices share plain files through iCloud Drive, one writer per file. | My habit data is personal. One writer per file means the sync service never has to merge. | No web access from other computers, and sync waits for iCloud. |
-| **Two engines, one contract.** Python is the reference. The Swift engine must give the same numbers on every contract case before it may write. | A rewrite is where bugs enter. A number-for-number check turns "looks right" into a test. | The Swift app ran read-only beside Python until it matched. |
-| **Backups are tested, not assumed.** Checked snapshots to iCloud (at most one an hour), a daily copy in a private Git repo, and a restore drill. | A backup that was never restored is a hope. | More moving parts than "it is in iCloud". |
+| **Two engines, one contract.** Python is the reference. The Swift engine had to give the same numbers on every contract case, and on my real log, before it was allowed to write. | A rewrite is where bugs enter. A number-for-number check turns "looks right" into a test. | The Swift app ran read-only beside Python until it matched. |
+| **Backups are tested, not assumed.** Checked snapshots to iCloud (at most one an hour). A nightly job copies the log to a private Git repo, restores every copy into a throwaway folder, and compares the numbers. | A backup that was never restored is a hope. | More moving parts than "it is in iCloud". |
 
 ## How it works
 
@@ -56,7 +56,7 @@ flowchart LR
     RULES["config/rules.json<br/>every number"] --> REPLAY
     REPLAY --> DB["SQLite<br/>a cache, rebuilt any time"]
     DB --> READ["Read models<br/>one JSON shape per page"]
-    READ --> WEB["Web app<br/>Python + plain JavaScript"]
+    READ --> WEB["Web app (retired)<br/>Python + plain JavaScript"]
     READ --> NATIVE["Mac and iPhone apps<br/>SwiftUI"]
     WORDS["locales/en.json<br/>every word"] --> WEB
     WORDS --> NATIVE
@@ -65,11 +65,11 @@ flowchart LR
 
 | Part | Size | Notes |
 | :-- | :-- | :-- |
-| Python engine and web server | about 9,900 lines | Standard library only. No packages to install. |
+| Python engine and web server | about 10,100 lines | Standard library only. No packages to install. Retired as an app; still the answer key and the home of the tools. |
 | Web interface | about 5,600 lines of JavaScript, 1,800 of CSS | No framework and no build step. |
 | Swift engine, Mac app, iPhone app | about 29,600 lines | No outside packages. SwiftUI, a small SQLite wrapper. |
-| Python tests | 237 | Scoring, streaks, seasons, sync, backups, undo, and end-to-end flows. |
-| Swift tests | 82 | Plus parity runs against Python. |
+| Python tests | 262 | Scoring, streaks, seasons, sync, backups, the nightly check, undo, and end-to-end flows. |
+| Swift tests | 89 | Plus parity runs against Python. |
 | Contract cases | 6 event logs with expected numbers | Both engines must match on every one. |
 | Command scripts | 11 | Each script runs through both engines, and the results must be equal. |
 
@@ -85,18 +85,18 @@ What kept the quality up was process, not typing speed:
 1. **Spec first.** One document says what to build, in stages, with guardrails ("never take LP away", "never delete history").
 2. **Tests first for scoring and streaks.** The rules that decide points are pinned by tests before the code exists.
 3. **An answer key for the rewrite.** The Swift engine was checked against Python on every table, on fixed cases and on random command scripts.
-4. **A shadow run before the switch.** The new Mac app read my real data without writing it, until its numbers matched.
+4. **A shadow run before the switch.** The new Mac app read my real data without writing it. A preflight check compared every event in my log through both engines before the Mac app was allowed to write.
 5. **A written record.** [`DOCUMENTATION.md`](DOCUMENTATION.md) logs each revision: what changed, why, and how it was tested.
 
 ## Run it
 
-**Web app** (any computer with Python 3.9 or newer):
+**Web app** (retired, but the quickest way to look around; any computer with Python 3.9 or newer):
 
 ```bash
 git clone https://github.com/WillTran13/habit-arena.git
 cd habit-arena
 ./run.sh            # opens http://localhost:8080
-./run.sh test       # 237 tests; they never touch your data
+./run.sh test       # 262 tests; they never touch your data
 ```
 
 To look around with three months of demo data instead of an empty app:
@@ -138,13 +138,13 @@ cd apple
 - **No personal data is in this repo.** Event logs, the database and backups are in `.gitignore` and were never committed. The event logs under `contract/` and `apple/tools/cases/` are made up for tests.
 - **Nothing leaves the device** except files in the user's own iCloud Drive, the optional daily copy of the log to the user's own private Git repo, and the optional Trello import.
 - **The web server is local.** It listens on `127.0.0.1` and answers only requests addressed to `localhost`. A request from another website gets a 403. `./run.sh --lan` opens it to the local network: use it only on a network you trust.
-- **Backups are checked.** Each backup is read back before it counts, and older ones are removed only after that. See [`docs/DATA_AND_BACKUP.md`](docs/DATA_AND_BACKUP.md).
+- **Backups are checked.** Each backup is read back before it counts, and older ones are removed only after that. A nightly job restores the copies and compares the numbers. See [`docs/DATA_AND_BACKUP.md`](docs/DATA_AND_BACKUP.md).
 - **Sealed is not secret.** Future season content is packed so I do not read it early by accident. Anyone who reads the code can unpack it.
 
 ## Status
 
-- The Python web app is what I use daily.
-- The Swift Mac app is built and in its shadow run: it reads the real log and writes nothing until it has matched Python for 7 days in a row.
+- The Swift Mac app is the app I use. It became the writer of my data on November 23, 2026.
+- The Python web app is retired. It still runs, read-only, as a fallback, and its engine stays the answer key for the tests.
 - The iPhone app builds and runs in the simulator on the same engine.
 
 ## Credits and license

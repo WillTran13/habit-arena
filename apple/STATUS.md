@@ -204,5 +204,9 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       click on Start match started two matches, 20 of 20 tries); and a log written while mac.jsonl
       was being copied to iCloud is no longer left out of the copy (APPEND_LOCK).
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
-- [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
-- [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)
+- [~] P12 shadow run: 1 day on record (November 22) of the 7 planned; Will switched on day 2
+- [x] P12 switch day (November 23, 2026; `python3 apple/tools/writer.py swift`). Preflight the same day:
+      passed after the parity tool learned that a log with Swift-only events (pauses, moods) may fill
+      the Swift-only fields. Backups moved to the new schedule in Swift too; the nightly check
+      (`tools/nightly.py`) replaced the web app's hourly history copy. Python is frozen at the tag
+      `python-final` (DOCUMENTATION.md, "Switch day").
