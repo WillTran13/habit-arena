@@ -472,7 +472,7 @@ struct ChampionSigil: View {
     }
 }
 
-/// The app icon's shield, as a shape.
+/// A shield, as a shape (the outline of the first app icon; Champion sigils use it).
 struct ShieldShape: InsettableShape {
     var inset: CGFloat = 0
     func path(in r0: CGRect) -> Path {

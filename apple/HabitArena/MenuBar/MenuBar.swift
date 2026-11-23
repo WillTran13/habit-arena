@@ -1,5 +1,5 @@
-// The menu bar item (plan section 2): the app's crest (the shield and gem of the app icon) with
-// today's daily streak when idle, the time left during a match, and a hollow gem with the time
+// The menu bar item (plan section 2): the app's mark (the star in the ring, from the app icon)
+// with today's daily streak when idle, the time left during a match, and a petal with the time
 // left during a Recall break. Click it: the panel with status, Now, Up next, Vitality and
 // Capture. Plus the Capture panel (like Spotlight, also from the global shortcut Option+Cmd+K),
 // the Dock ring and the Dock menu.
@@ -27,7 +27,7 @@ struct MenuBarLabel: View {
                     .accessibilityLabel("Habit Arena, \(n.m["champion_name"].str), \(Fmt.clock(max(0, n.left)))")
             }
         } else if let r = model.recall, let s = r.started {
-            // A break shows a petal, not the shield, so it never looks like a match.
+            // A break shows a petal, not the mark, so it never looks like a match.
             let left = Double(r.minutes * 60) - MenuTicker.shared.now.timeIntervalSince(s)
             Image(nsImage: MenuBarIcon.image(text: left > 0 ? Fmt.clock(left) : "✓", petal: true))
                 .accessibilityLabel("Habit Arena, \(model.t("recall.title")), \(Fmt.clock(max(0, left)))")
@@ -43,9 +43,9 @@ struct MenuBarLabel: View {
 
 /// The menu bar picture: the app icon's crest and a short text, drawn black on clear and marked
 /// as a template, so macOS paints it in the menu bar's ink (dark on a light menu bar, light on a
-/// dark one, and white when the panel is open). The crest is the icon's shield outline with
-/// the gem inside it. A paused match adds two pause bars; a Recall break shows a petal instead
-/// of the shield, so a break never looks like a match.
+/// dark one, and white when the panel is open). The crest is the app icon's mark: a four-point
+/// star in a ring broken at the compass points. A paused match adds two pause bars; a Recall
+/// break shows a petal instead of the mark, so a break never looks like a match.
 enum MenuBarIcon {
     static let height: CGFloat = 18
 
@@ -73,36 +73,43 @@ enum MenuBarIcon {
         return image
     }
 
-    /// The app icon's shield with its gem (hollow gem: resting).
+    /// The app icon's mark (apple/Art/logo.py, the "small" drawing): a four-point star in a ring
+    /// broken at the four compass points, with a bead in each break. Resting: the star is hollow.
     private static func drawCrest(hollow: Bool) {
-        // The icon's shapes live in a 512 box: the shield spans x 112...400 and y 70...432.
+        // logo.py draws in a 1000 box around (500, 500); the ring's outer edge spans 840 of it.
         let crest: CGFloat = 14
-        let k: CGFloat = 16 / 362
-        let dx = (crest - 288 * k) / 2 - 112 * k
-        func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: dx + x * k, y: 1 + (432 - y) * k) }
-        let shield = NSBezierPath()
-        shield.move(to: pt(256, 70))
-        shield.line(to: pt(400, 124))
-        shield.line(to: pt(400, 250))
-        shield.curve(to: pt(256, 432), controlPoint1: pt(400, 340), controlPoint2: pt(336, 400))
-        shield.curve(to: pt(112, 250), controlPoint1: pt(176, 400), controlPoint2: pt(112, 340))
-        shield.line(to: pt(112, 124))
-        shield.close()
-        shield.lineWidth = 1.6
-        shield.lineJoinStyle = .round
-        shield.stroke()
-        let gem = NSBezierPath()
-        gem.move(to: pt(256, 168))
-        gem.line(to: pt(314, 262))
-        gem.line(to: pt(256, 356))
-        gem.line(to: pt(198, 262))
-        gem.close()
+        let k = crest / 840
+        let center = NSPoint(x: crest / 2, y: height / 2)
+        func at(_ r: CGFloat, _ degrees: CGFloat) -> NSPoint {
+            let a = degrees * .pi / 180
+            return NSPoint(x: center.x + r * k * cos(a), y: center.y + r * k * sin(a))
+        }
+        let ring: CGFloat = 372, thick: CGFloat = 96, bead: CGFloat = 60, clear: CGFloat = 46
+        let gap = (bead + clear) / ring * 180 / .pi   // half of each break, in degrees
+        for side in 0..<4 {
+            let g = CGFloat(side) * 90
+            let arc = NSBezierPath()
+            arc.appendArc(withCenter: center, radius: ring * k, startAngle: g + gap, endAngle: g + 90 - gap, clockwise: false)
+            arc.lineWidth = thick * k
+            arc.lineCapStyle = .butt
+            arc.stroke()
+            let p = at(ring, g)
+            NSBezierPath(ovalIn: NSRect(x: p.x - bead * k, y: p.y - bead * k, width: 2 * bead * k, height: 2 * bead * k)).fill()
+        }
+        let star = NSBezierPath()
+        for side in 0..<4 {
+            let g = CGFloat(side) * 90
+            let tip = at(296, g)
+            if side == 0 { star.move(to: tip) } else { star.line(to: tip) }
+            star.line(to: at(112, g + 45))
+        }
+        star.close()
         if hollow {
-            gem.lineWidth = 1.2
-            gem.lineJoinStyle = .round
-            gem.stroke()
+            star.lineWidth = 1
+            star.lineJoinStyle = .miter
+            star.stroke()
         } else {
-            gem.fill()
+            star.fill()
         }
     }
 

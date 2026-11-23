@@ -7,6 +7,7 @@
 ---
 
 ## Table of Contents
+- [The new logo](#the-new-logo-november-23-2026)
 - [Switch day: the Mac app writes, the web app is retired](#switch-day-the-mac-app-writes-the-web-app-is-retired-november-23-2026)
 - [The server answers only its own pages](#the-server-answers-only-its-own-pages-november-23-2026)
 - [Backups every hour](#backups-every-hour-november-23-2026)
@@ -29,6 +30,19 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## The new logo (November 23, 2026)
+
+Will picked the design: a four-point star (a compass rose) inside a ring broken at the four compass points, with a bead in each break and small points and dots on the diagonals. It replaces the shield and diamond.
+
+- **One source:** `apple/Art/logo.py` draws it as exact geometry and writes every file. Run `python3 apple/Art/logo.py` after any change (needs `rsvg-convert`).
+- **Two levels of detail.** The full mark is for 64 px and up. The small mark (ring, beads and star only, with a thicker ring and a wider star) is for the menu bar and the 16 and 32 px Mac icons, where the diagonal points and dots would blur.
+- **App icons:** gold metal on navy with faint art deco rays. The star's points are lit half and half, like a classic compass rose, and a teal gem sits at the center. The Mac icon keeps the earlier template: an 824 rounded square on a 1024 canvas with a soft shadow. The iPhone icon is a full square without transparency.
+- **Menu bar:** `MenuBarIcon.drawCrest` draws the small mark in code as a template image, with the same numbers as `logo.py`. The resting picture (used in the screenshots) has a hollow star.
+- **Sidebar:** `LogoMark` (`HabitArena/Art/GameArt.swift`) draws the full mark next to the name, in the season's golds, with the star's points lit half and half. It replaces the shield outline.
+- **iPhone first screen:** the `AppLogo` picture (the icon as a rounded tile) replaces the shield symbol in `SetupView`.
+- **GitHub:** `docs/images/logo.png` at the top of the README, and `docs/images/social-preview.png` (1280 x 640) to upload under the repo's Settings, Social preview.
+- **Not changed:** the retired web app's `static/icon.svg`, and `ShieldShape`, which Champion sigils still use.
 
 ## Switch day: the Mac app writes, the web app is retired (November 23, 2026)
 

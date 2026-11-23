@@ -385,10 +385,7 @@ struct Sidebar: View {
         let _ = BootTrace.once("sidebar body")
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                SVGShape(d: "M15 1 L28 6 V17 C28 25 22 30.5 15 33 C8 30.5 2 25 2 17 V6 Z", viewBox: CGSize(width: 30, height: 34))
-                    .stroke(p.gold.color, lineWidth: 1.4)
-                    .overlay(SVGShape(d: "M15 9 L20 17 L15 25 L10 17 Z", viewBox: CGSize(width: 30, height: 34)).fill(p.gold.color))
-                    .frame(width: 26, height: 30)
+                LogoMark(size: 32)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("HABIT ARENA").font(.display(14, bold: true)).tracking(2.2).foregroundStyle(p.goldHi.color)
                     Text(model.t("tagline")).font(.body(11.5, .medium)).foregroundStyle(p.faint.color)

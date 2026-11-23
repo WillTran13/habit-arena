@@ -102,6 +102,8 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] Mac app screenshots reviewed: 40 shots of every page, sheet and moment (`./build.sh shots`, run b25)
 - [x] P11 system features: iCloud sync and summary.json, backups and restore, Trello, Shortcuts actions,
       the history status, snapshot import; command scripts 11 of 11 equal (sync-and-backups, trello-and-shortcuts)
+- [x] New logo (November 23, 2026): Will's compass-star design, drawn by `apple/Art/logo.py` for the Mac and iPhone icons,
+      the iPhone's first screen, the README and GitHub's social card; the menu bar and the sidebar (`LogoMark`) draw it in code
 - [x] Menu bar redesign: the label is the app's crest and the streak or time, as one template image in the menu bar's own ink; the panel on its own opaque surface
 - [x] Rank crests are Will's ten painted emblems (apple/Art/ranks), cut out and lined up on one ring size by apple/Art/rank_emblems.py; Crest draws the painting with a sheen sweep, breathing gems and glints (still when small, in snapshots and with Reduce Motion)
 - [x] Top bar redesign: no title bar toolbar (hiddenTitleBar); Capture, Undo and Start match sit in a top bar inside the page column, so it looks the same in full screen. One-key shortcuts are off while a text field has the cursor (Codex search, forms, the outcome note). `./build.sh selftest` checks typing and full screen on the demo data

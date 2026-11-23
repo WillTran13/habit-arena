@@ -417,6 +417,78 @@ struct SVGShape: Shape {
     }
 }
 
+/// The app's logo (apple/Art/logo.py; Will's design, November 23, 2026): a four-point star in a
+/// ring broken at the four compass points, with a bead in each break. Full: also the small points
+/// and dots on the diagonals (30 points and up); small: ring, beads and a wider star. Flat theme
+/// golds, so it follows the season; the star's points are lit half and half, like a compass rose.
+struct LogoMark: View {
+    var size: CGFloat = 32
+    var full = true
+    @Environment(\.palette) private var p
+
+    /// logo.py's GEO, in its 1000 box around (500, 500).
+    private struct Geo {
+        var ring, thick, bead, clear, tip, waist: CGFloat
+        var shard: [CGFloat]   // inner radius, middle radius, half width, tip radius (empty: none)
+        var dot: [CGFloat]     // distance from the center, radius (empty: none)
+    }
+    private static let fullGeo = Geo(ring: 380, thick: 60, bead: 40, clear: 30, tip: 302, waist: 78,
+                                     shard: [146, 184, 26, 244], dot: [286, 22])
+    private static let smallGeo = Geo(ring: 372, thick: 96, bead: 60, clear: 46, tip: 296, waist: 112,
+                                      shard: [], dot: [])
+
+    var body: some View {
+        let gold = p.gold.color, hi = p.goldHi.color
+        let g = full ? Self.fullGeo : Self.smallGeo
+        Canvas { ctx, sz in
+            let k = min(sz.width, sz.height) / 1000
+            let c = CGPoint(x: sz.width / 2, y: sz.height / 2)
+            func at(_ r: CGFloat, _ degrees: CGFloat) -> CGPoint {
+                let a = degrees * .pi / 180
+                return CGPoint(x: c.x + r * k * cos(a), y: c.y + r * k * sin(a))
+            }
+            func tri(_ p1: CGPoint, _ p2: CGPoint, _ p3: CGPoint) -> Path {
+                var t = Path()
+                t.move(to: p1); t.addLine(to: p2); t.addLine(to: p3); t.closeSubpath()
+                return t
+            }
+            func disc(_ m: CGPoint, _ r: CGFloat) -> Path {
+                Path(ellipseIn: CGRect(x: m.x - r * k, y: m.y - r * k, width: 2 * r * k, height: 2 * r * k))
+            }
+            let gap = (g.bead + g.clear) / g.ring * 180 / .pi   // half of each break, in degrees
+            for i in 0..<4 {
+                let a = CGFloat(i) * 90
+                var arc = Path()
+                arc.addArc(center: c, radius: g.ring * k, startAngle: .degrees(Double(a + gap)),
+                           endAngle: .degrees(Double(a + 90 - gap)), clockwise: false)
+                ctx.stroke(arc, with: .color(gold), style: StrokeStyle(lineWidth: g.thick * k, lineCap: .butt))
+                ctx.fill(disc(at(g.ring, a), g.bead), with: .color(gold))
+                let d = a + 45   // the diagonal after this compass point
+                if g.dot.count == 2 {
+                    ctx.fill(disc(at(g.dot[0], d), g.dot[1]), with: .color(gold))
+                }
+                if g.shard.count == 4 {
+                    let u = CGPoint(x: cos(d * .pi / 180), y: sin(d * .pi / 180))
+                    let base = at(g.shard[0], d), mid = at(g.shard[1], d), tip = at(g.shard[3], d)
+                    let w = g.shard[2] * k
+                    let left = CGPoint(x: mid.x + u.y * w, y: mid.y - u.x * w)
+                    let right = CGPoint(x: mid.x - u.y * w, y: mid.y + u.x * w)
+                    ctx.fill(tri(base, left, tip), with: .color(hi))
+                    ctx.fill(tri(base, tip, right), with: .color(gold))
+                }
+            }
+            for i in 0..<4 {   // north, east, south, west: seen from the center, the left half is lit
+                let a = CGFloat(i) * 90 - 90
+                let tip = at(g.tip, a)
+                ctx.fill(tri(c, at(g.waist, a - 45), tip), with: .color(hi))
+                ctx.fill(tri(c, tip, at(g.waist, a + 45)), with: .color(gold))
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The Ember: a cut flame-crystal, the reward currency's mark. Fixed colors in every season.
 struct EmberGem: View {
     var size: CGFloat = 16

@@ -11,7 +11,9 @@ struct SetupView: View {
     var body: some View {
         VStack(spacing: 22) {
             Spacer()
-            Image(systemName: "shield.lefthalf.filled").font(.system(size: 56)).foregroundStyle(Lite.gold)
+            Image("AppLogo").resizable().frame(width: 88, height: 88)
+                .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
+                .accessibilityHidden(true)
             Text(model.t("lite.setup_title")).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
             Text(model.t("lite.setup_body")).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button { picking = true } label: {

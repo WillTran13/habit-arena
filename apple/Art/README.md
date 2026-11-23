@@ -23,6 +23,7 @@ the layers).
 | `maskkit.py` | Shared pieces for the masks: curves, metal work, gems, the Ember, face features |
 | `masks.py` | The ten rank masks, each a different abstract idea, simpler at Iron and far more intricate by Challenger: Monolith, Pillars, Stillwater, Kintsugi, Owl, Oracle, Facet, Cathedral, Grim, Sovereign |
 | `ranks.py` | The earlier shield crests (replaced by `masks.py`) |
+| `logo.py` | The app's logo (November 23, 2026): a four-point star in a ring broken at the compass points, drawn as exact geometry in two levels of detail. Writes the Mac icon (`AppIcon.svg` and the AppIcon set, 16 to 1024 px), the iPhone icon, the iPhone's `AppLogo` picture, `docs/images/logo.png`, GitHub's social preview card, and the one-color marks in `logo/`. The menu bar (`MenuBarIcon.drawCrest`) and the sidebar (`LogoMark`) draw it in code with the same numbers |
 
 Render (needs `rsvg-convert` and the Python packages `shapely`, `numpy`, `scipy` and `Pillow`):
 
@@ -33,6 +34,7 @@ python3 apple/Art/sigil.py /tmp/sigil.svg base,rotor,front
 python3 apple/Art/masks.py /tmp/masks Iron Gold     # a PNG still per tier named
 python3 apple/Art/masks.py /tmp/masks --movie       # stills and MP4 loops for all ten (needs ffmpeg)
 python3 apple/Art/head.py /tmp/head 1024           # the foundation head (needs bpy, shapely, triangle)
+python3 apple/Art/logo.py                         # every logo file, in place (needs rsvg-convert)
 ```
 
 `sigil.py` can write one layer at a time (`base`, `rotor`, `front`, `mask`): the app stacks them,
