@@ -16,6 +16,39 @@ final class EventLinesTests: XCTestCase {
         XCTAssertEqual(got.map(\.id), ["a", "b", "c"])
     }
 
+    /// A line cut inside a letter (an app stopped while writing "Đọc sách") is not UTF-8. It spoils
+    /// only its own line: if the whole file failed to read, every line would look missing and be
+    /// sent again on every sync, and the file would grow without end (found November 23, 2026).
+    func testACutLetterSpoilsOnlyItsOwnLine() throws {
+        var data = Data((line("a") + "\n").utf8)
+        let cut = Data(#"{"event_id": "cut", "device": "iphone", "data": {"title": "Đọ"#.utf8)
+        data.append(cut.prefix(cut.count - 1))   // the last letter's bytes, cut in the middle
+        data.append(Data(("\n" + line("b") + "\n").utf8))
+        XCTAssertNil(String(data: data, encoding: .utf8), "the file is not UTF-8 as a whole")
+        XCTAssertEqual(EventLines.parse(data).map(\.id), ["a", "b"])
+    }
+
+    func testASyncWithACutLineSendsNothingTwice() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("cut-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let shared = base.appendingPathComponent("cloud", isDirectory: true), local = base.appendingPathComponent("local", isDirectory: true)
+        try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
+        var cloudData = Data((line("a") + "\n").utf8)
+        let cut = Data(#"{"event_id": "cut", "device": "iphone", "data": {"title": "Đọ"#.utf8)
+        cloudData.append(cut.prefix(cut.count - 1))
+        try cloudData.write(to: shared.appendingPathComponent("iphone.jsonl"))
+        try (line("a") + "\n" + line("b") + "\n").write(to: local.appendingPathComponent("iphone.jsonl"), atomically: true, encoding: .utf8)
+        let sync = DeviceSync(device: "iphone")
+        let files = [shared.appendingPathComponent("iphone.jsonl")]
+        let first = sync.run(shared: shared, files: files, local: local)
+        XCTAssertEqual(first.pushed, 1, "only b was missing")
+        let size = try Data(contentsOf: files[0]).count
+        for _ in 0..<3 { XCTAssertEqual(sync.run(shared: shared, files: files, local: local).pushed, 0) }
+        XCTAssertEqual(try Data(contentsOf: files[0]).count, size, "nothing is sent twice")
+        XCTAssertEqual(EventLines.parse(try Data(contentsOf: local.appendingPathComponent("iphone.jsonl"))).map(\.id), ["a", "b"])
+    }
+
     func testJoinBothWaysThenNothingMore() throws {
         let phone = tmp(), cloud = tmp()
         try (line("a") + "\n" + line("b") + "\n").write(to: phone, atomically: true, encoding: .utf8)

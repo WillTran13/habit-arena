@@ -6,14 +6,16 @@ import Foundation
 
 public enum EventLines {
     /// Each line of an event file with its event id. Lines that do not parse are skipped, and a
-    /// repeated id is kept once (the first).
+    /// repeated id is kept once (the first). Bytes that are not UTF-8 (a line cut inside a letter
+    /// when an app stopped while writing) spoil only their own line, which is skipped whole: if the
+    /// whole file failed, every line would look missing and be sent again at each sync (November
+    /// 23, 2026), and a line with a mangled id must never pass for a new event.
     public static func parse(_ data: Data?) -> [(id: String, line: String)] {
-        guard let data, let text = String(data: data, encoding: .utf8) else { return [] }
+        guard let data else { return [] }
         var out: [(String, String)] = []
         var seen = Set<String>()
-        for raw in text.split(whereSeparator: { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }) {
-            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !line.isEmpty, let j = try? JSON.parse(data: Data(line.utf8)), let id = j["event_id"].string,
+        for line in EventLogReader.lines(data) where !line.unicodeScalars.contains("\u{FFFD}") {
+            guard let j = try? JSON.parse(data: Data(line.utf8)), let id = j["event_id"].string,
                   !id.isEmpty, seen.insert(id).inserted else { continue }
             out.append((id, line))
         }
