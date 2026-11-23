@@ -31,8 +31,9 @@ def log_care_action(action_type: str, events_dir: Optional[str] = None, db_path:
                     device: str = "mac") -> Dict[str, Any]:
     """Record one care action. The ledger decides the CP (daily cap 60)."""
     rules = load_rules()
-    if action_type not in rules["care_points"] and action_type not in rules.get("care_aliases", {}):
-        action_type = "recall_break_finished"
+    if not isinstance(action_type, str) or (action_type not in rules["care_points"]
+                                            and action_type not in rules.get("care_aliases", {})):
+        action_type = "recall_break_finished"  # an unknown care action (as Swift)
     care_id = new_id("care")
     ev = create_event("care_action_logged", {"id": care_id, "action_type": action_type}, device=device)
     append_event(ev, device=device, events_dir=events_dir)

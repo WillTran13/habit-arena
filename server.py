@@ -870,7 +870,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
     # ---------------------------------------------------------- schedule
     def schedule_week(self, body):
         """Save many days at once. Each day: date, type (am, pm, full, off, unset), optional start and end."""
-        days = [clean_day(x) for x in (body.get("days") or []) if isinstance(x, dict)]
+        given = body.get("days")
+        days = [clean_day(x) for x in (given if isinstance(given, list) else []) if isinstance(x, dict)]
         days = [d for d in days if d]
         if not days:
             raise ApiError("Pick a shift for at least one day.", code="schedule_empty")
@@ -918,8 +919,10 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
 
     def schedule_preview(self, body):
         """The same two weeks with unsaved changes on top. Nothing is saved."""
-        changes = [clean_day(x) for x in (body.get("days") or []) if isinstance(x, dict)]
-        data = self._schedule(body.get("week_start"), [c for c in changes if c])
+        given = body.get("days")
+        changes = [clean_day(x) for x in (given if isinstance(given, list) else []) if isinstance(x, dict)]
+        week = body.get("week_start")
+        data = self._schedule(str(week) if week else None, [c for c in changes if c])
         data["state"] = None  # a preview never changes the app state
         return data
 
@@ -929,7 +932,7 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         from core.streaks import week_start_of
         try:
             start = week_start_of(_date.fromisoformat(week) if week else to_logical_day(now_utc()))
-        except ValueError:
+        except (ValueError, TypeError):
             raise ApiError("Unknown week", 400, "bad_request")
         conn = init_db()
         settings = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")}
