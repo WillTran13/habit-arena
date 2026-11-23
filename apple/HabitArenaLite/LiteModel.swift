@@ -80,9 +80,10 @@ final class LiteModel {
         if options.demo { return support.appendingPathComponent("HabitArenaLite-demo", isDirectory: true) }
         let base = support.appendingPathComponent("HabitArenaLite", isDirectory: true)
         guard let f = folder else { return base }
-        // FNV-1a of the folder's path: the same name on every launch (Swift's hashValue is not).
+        // FNV-1a of the folder's path as the bookmark gives it (no file system lookup, so the same
+        // name on every launch; Swift's hashValue changes between launches).
         var h: UInt64 = 0xcbf2_9ce4_8422_2325
-        for b in f.root.resolvingSymlinksInPath().standardizedFileURL.path.utf8 { h = (h ^ UInt64(b)) &* 0x100_0000_01b3 }
+        for b in f.root.standardizedFileURL.path.utf8 { h = (h ^ UInt64(b)) &* 0x100_0000_01b3 }
         return base.appendingPathComponent("folder-" + String(h, radix: 16), isDirectory: true)
     }
 
