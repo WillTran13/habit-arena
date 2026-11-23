@@ -30,9 +30,9 @@ for (const c of COLORS) {
   if (hueGap(p.bright, c) > 25) problems.push(`${c}: bright drifted ${hueGap(p.bright, c).toFixed(0)} degrees from the Champion color`);
   if (!/^\d+, \d+, \d+$/.test(p.rgb)) problems.push(`${c}: rgb triplet is "${p.rgb}"`);
 }
-// The old default gold (never picked) and a missing color fall back to Hextech blue.
+// The old default gold (never picked) and a missing color fall back to teal.
 for (const c of ["#C8AA6E", "#c8aa6e", null, "", "nope"]) {
-  if (magicPalette(c).bright !== "#0AC8B9") problems.push(`${c}: should fall back to Hextech blue`);
+  if (magicPalette(c).bright !== "#0AC8B9") problems.push(`${c}: should fall back to teal`);
 }
 
 // Four stages, one per quarter. Done = filled, charge = the one filling now, lock = later.

@@ -1,47 +1,156 @@
-# Habit Arena — Arcane Hextech Edition
+# Habit Arena
 
-> **A local-first, art deco gamified habit tracker inspired by Strava weekly streaks and League of Legends competitive ranks.**
+**A habit tracker that plays like a ranked game.** Each skill I want to grow is a Champion. Each focus session is a match. Wins earn points, points earn ranks, and a missed day never takes anything away.
 
-- **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`
-- **Documentation:** [`DOCUMENTATION.md`](DOCUMENTATION.md) (architecture, build guide, and section 0: what Revision 2 changed)
-- **Specification:** [`SPEC.md`](SPEC.md) (full build specification)
+It runs on my own devices only: a web app in Python, a native Mac app and an iPhone companion in Swift. No account, no server, no tracking.
 
----
+![The match screen: a 25-minute focus session for the Deep Learning Champion](docs/images/match.jpg)
 
-## Quick Start
+| Today | Champions |
+| :-- | :-- |
+| ![Today page: the Main Quest, quests, Champions, streaks and self-care](docs/images/today.jpg) | ![Champions page: a rank crest and weekly goal for each skill](docs/images/champions.jpg) |
 
-```bash
-cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
-./run.sh
+Screenshots show the demo data that ships with the repo, not my own log.
+
+## Why I built it
+
+Ranked games are easy to start and hard to stop. One button starts a match. Every match ends with progress I can see. A rank tells me where I stand.
+
+My real goals had none of that. So I built the same loop around them: a master's course, my job, reading, and product skills. I use it every day.
+
+## What it does
+
+- **Champions and matches.** A Champion is a skill or project. A match is a timed focus session (10, 25 or 50 minutes, picked by energy). A match ends as Shipped, Progress or Stuck. All three are honest answers, and none loses points.
+- **Ranks.** League Points (LP) fill marks, marks fill divisions, divisions fill tiers: Bronze, Silver, Gold and up.
+- **A weekly streak first.** One bad day does not break it. Meeting the week's goal keeps it. There is a daily streak too, and earned shields cover a missed day.
+- **Vitality.** Sleep, exercise, meals and rest earn Care Points, with a daily cap. The app shows the balance between work and care each week.
+- **Quests and deadlines.** One Main Quest for today, a short list after it, and a pace line for each deadline.
+- **Seasons.** Three seasons a year. Ten years of season story are in the repo as sealed files. Each one opens on its start date.
+- **Undo for everything logged today.** The log is never edited. An undo is a new event, and the points fix themselves.
+- **Mac extras.** A menu bar item with the timer, a global capture shortcut, sound design, and a break timer.
+- **iPhone.** Start and finish matches, log care, and see the timer on the Lock Screen. It syncs through my own iCloud Drive.
+
+| Match found | Season | Menu bar | iPhone |
+| :-- | :-- | :-- | :-- |
+| ![Match found: accept a match and pick the length](docs/images/match-found.jpg) | ![Season page: the campaign, unlock schedule and milestones](docs/images/season.jpg) | ![Menu bar panel: streaks, start a match, quests, care](docs/images/menubar.jpg) | ![iPhone app: the Today tab](docs/images/iphone-today.jpg) |
+
+## Decisions I would defend
+
+These are the choices that shaped the product. Each one has a cost, and I chose it anyway.
+
+| Decision | Why | Cost I accepted |
+| :-- | :-- | :-- |
+| **Nothing is ever taken away.** No LP loss, no red, no guilt words. | A tracker that punishes a bad week gets deleted in that week. | Ranks only go up, so a rank shows total effort, not current form. |
+| **The event log is the only truth.** Every action is one line in an append-only file. The database is a cache, rebuilt from the log. | Undo, sync, and re-scoring old data with new rules all become simple. A bug in scoring cannot damage history. | Every read model must be rebuildable. No quick in-place fixes. |
+| **Rules are data.** Every number is in `config/rules.json`. Every word is in `locales/en.json`. | I can tune the game without touching code, and two apps in two languages can share one rule set. | More indirection when reading the code. |
+| **Local first.** No account and no server. Devices share plain files through iCloud Drive, one writer per file. | My habit data is personal. One writer per file means the sync service never has to merge. | No web access from other computers, and sync waits for iCloud. |
+| **Two engines, one contract.** Python is the reference. The Swift engine must give the same numbers on every contract case before it may write. | A rewrite is where bugs enter. A number-for-number check turns "looks right" into a test. | The Swift app ran read-only beside Python until it matched. |
+| **Backups are tested, not assumed.** Checked snapshots to iCloud (at most one an hour), a daily copy in a private Git repo, and a restore drill. | A backup that was never restored is a hope. | More moving parts than "it is in iCloud". |
+
+## How it works
+
+```mermaid
+flowchart LR
+    MAC["Mac<br/>events/mac.jsonl"] <-->|"iCloud Drive<br/>one writer per file"| PHONE["iPhone<br/>events/iphone.jsonl"]
+    MAC --> REPLAY["Replay<br/>all events in time order"]
+    RULES["config/rules.json<br/>every number"] --> REPLAY
+    REPLAY --> DB["SQLite<br/>a cache, rebuilt any time"]
+    DB --> READ["Read models<br/>one JSON shape per page"]
+    READ --> WEB["Web app<br/>Python + plain JavaScript"]
+    READ --> NATIVE["Mac and iPhone apps<br/>SwiftUI"]
+    WORDS["locales/en.json<br/>every word"] --> WEB
+    WORDS --> NATIVE
+    CONTRACT["contract/cases<br/>events in, expected numbers out"] -.->|"both engines must pass"| REPLAY
 ```
 
-The browser opens **`http://localhost:8080`**. The first start after Revision 2 rebuilds the database from your event log; nothing is lost.
+| Part | Size | Notes |
+| :-- | :-- | :-- |
+| Python engine and web server | about 9,900 lines | Standard library only. No packages to install. |
+| Web interface | about 5,600 lines of JavaScript, 1,800 of CSS | No framework and no build step. |
+| Swift engine, Mac app, iPhone app | about 29,600 lines | No outside packages. SwiftUI, a small SQLite wrapper. |
+| Python tests | 237 | Scoring, streaks, seasons, sync, backups, undo, and end-to-end flows. |
+| Swift tests | 82 | Plus parity runs against Python. |
+| Contract cases | 6 event logs with expected numbers | Both engines must match on every one. |
+| Command scripts | 11 | Each script runs through both engines, and the results must be equal. |
+
+## How I built it
+
+I built this with AI coding agents, and I want to be clear about who did what.
+
+- **My part:** the idea, the product rules, the spec ([`SPEC.md`](SPEC.md)), the scoring and its numbers, the art direction, daily use on my own data, and every decision on what ships.
+- **The agents' part:** most of the code, written against that spec. The guides they follow are in the repo: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md), [`GEMINI.md`](GEMINI.md).
+
+What kept the quality up was process, not typing speed:
+
+1. **Spec first.** One document says what to build, in stages, with guardrails ("never take LP away", "never delete history").
+2. **Tests first for scoring and streaks.** The rules that decide points are pinned by tests before the code exists.
+3. **An answer key for the rewrite.** The Swift engine was checked against Python on every table, on fixed cases and on random command scripts.
+4. **A shadow run before the switch.** The new Mac app read my real data without writing it, until its numbers matched.
+5. **A written record.** [`DOCUMENTATION.md`](DOCUMENTATION.md) logs each revision: what changed, why, and how it was tested.
+
+## Run it
+
+**Web app** (any computer with Python 3.9 or newer):
 
 ```bash
-./run.sh test     # run all 92 automated tests (they never touch your real data)
-./run.sh --lan    # let your iPhone on the same Wi-Fi open the app (NFC tags, browser)
-python3 menubar.py   # terminal quick launcher (start ./run.sh first)
+git clone https://github.com/WillTran13/habit-arena.git
+cd habit-arena
+./run.sh            # opens http://localhost:8080
+./run.sh test       # 237 tests; they never touch your data
 ```
 
----
-
-## Your data
-
-Your history is the event log (`events/*.jsonl`); everything else is rebuilt from it. Where it lives, how it reaches the iPhone, and how it is backed up: **docs/DATA_AND_BACKUP.md**. See where your data is now:
+To look around with three months of demo data instead of an empty app:
 
 ```bash
-python3 tools/storage.py status
+mkdir -p /tmp/arena-demo/events
+cp contract/cases/demo-three-months/events/*.jsonl /tmp/arena-demo/events/
+HABIT_ARENA_HOME=/tmp/arena-demo ./run.sh
 ```
 
-## Highlights
+**Mac app** (macOS 26 or newer, Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen)):
 
-- **Anti-Discouragement Core:** No LP loss, weekly streak primacy (the current week never breaks a streak), 3 automatic shields, neutral copy without guilt words.
-- **Undo anything you logged today:** an Undo button on every message, ⌘Z / ⇧⌘Z, and Today's log. The event log is never edited; points fix themselves.
-- **Work schedule, day by day:** set each day as AM, PM, Full day, or Off on the Schedule page or in the Weekly Checkup. Bedtime, the sleep window, and prime hours follow each day's shift.
-- **Healthy-week check:** 7.5 hours of sleep every night and one rest day. Work sets the shifts, so the app suggests lighter days (a rest day, Busy days after short nights) and changes nothing until you press Apply.
-- **One LP ledger:** every LP and CP point is computed from the event log with the rules as they were at that time, so the Mac and the iPhone always agree.
-- **70/30 Vitality Split:** Progress balanced with self-care; 60 CP daily cap, overload card, and Balanced Week bonuses.
-- **Arcane Hextech interface (Revision 2):** dark art deco, Piltover gold, hextech blue for live energy, bundled Cinzel + Inter fonts, works offline, keyboard-first (Space, N, ⌘K, ?), phone-size layout, reduce motion.
-- **Full Real-Life Integration:** Deadlines with pace lines, busy days, Clash crunch mode, Recovery weeks, and Obsidian vault `Banked.md` export.
-- **Multi-Device iCloud Sync:** Append-only event logs (`mac.jsonl` + `iphone.jsonl`), read-only `summary.json`, 4 Apple Shortcuts; the Mac reads new iPhone events on its own.
-- **Zero Dependencies:** Pure Python 3 standard library + plain HTML, JavaScript modules, and CSS.
+```bash
+cd apple
+./build.sh test     # engine tests
+./build.sh demo     # build, then open the app on the demo data
+```
+
+**iPhone app:** see [`docs/IPHONE.md`](docs/IPHONE.md). It needs your own Apple ID for signing.
+
+## Where things are
+
+| Path | What |
+| :-- | :-- |
+| [`SPEC.md`](SPEC.md) | The build spec: goals, rules, screens, guardrails |
+| [`config/rules.json`](config/rules.json) | Every number: points, caps, tiers, timings |
+| [`locales/en.json`](locales/en.json) | Every word the apps show |
+| `core/`, `server.py` | The Python engine and the local web server |
+| `static/` | The web interface |
+| `apple/HabitArenaKit` | The Swift engine (ArenaCore) and sound (ArenaSound) |
+| `apple/HabitArena`, `apple/HabitArenaLite` | The Mac app and the iPhone app |
+| [`contract/`](contract/README.md) | The engine contract: event logs and the numbers they must give |
+| `tests/` | Python tests |
+| [`docs/`](docs) | Data and backup, recovery, iPhone, sound design, the Swift transition plan |
+| [`DOCUMENTATION.md`](DOCUMENTATION.md) | The build log, revision by revision |
+
+## Privacy and security
+
+- **No personal data is in this repo.** Event logs, the database and backups are in `.gitignore` and were never committed. The event logs under `contract/` and `apple/tools/cases/` are made up for tests.
+- **Nothing leaves the device** except files in the user's own iCloud Drive, the optional daily copy of the log to the user's own private Git repo, and the optional Trello import.
+- **The web server is local.** It listens on `127.0.0.1` and answers only requests addressed to `localhost`. A request from another website gets a 403. `./run.sh --lan` opens it to the local network: use it only on a network you trust.
+- **Backups are checked.** Each backup is read back before it counts, and older ones are removed only after that. See [`docs/DATA_AND_BACKUP.md`](docs/DATA_AND_BACKUP.md).
+- **Sealed is not secret.** Future season content is packed so I do not read it early by accident. Anyone who reads the code can unpack it.
+
+## Status
+
+- The Python web app is what I use daily.
+- The Swift Mac app is built and in its shadow run: it reads the real log and writes nothing until it has matched Python for 7 days in a row.
+- The iPhone app builds and runs in the simulator on the same engine.
+
+## Credits and license
+
+- Fonts: Cinzel, Inter, Cormorant Garamond, Fraunces and Nunito (SIL Open Font License 1.1), Syncopate (Apache License 2.0). Licenses are in `static/fonts/`.
+- The idea borrows from Strava (weekly streaks) and League of Legends (matches and ranks). This project is not affiliated with or endorsed by Strava or Riot Games. All art and sound here are original.
+- © 2026 Will Tran. All rights reserved. You are welcome to read the code and run it for yourself. Please ask before you reuse the code or the art.
+
+More of my work: [willatran.com](https://willatran.com)

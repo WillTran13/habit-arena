@@ -1,5 +1,5 @@
 // Original game art drawn as SVG: rank crests, marks, the streak flame,
-// shields, the match dial, and the art deco rays. No Riot assets.
+// shields, the match dial, and the art deco rays. All art is original.
 
 let uid = 0;
 const nextId = () => `g${++uid}`;
@@ -160,7 +160,7 @@ export function rays(count = 48) {
 // League's rule: gold metal frames the information, magic IS the information.
 // The frame stays gold for every Champion; the magic takes the Champion's color.
 
-const HEXTECH = { deep: "#005A82", mid: "#0397AB", bright: "#0AC8B9", pale: "#CDFAFA" };
+const TEAL = { deep: "#005A82", mid: "#0397AB", bright: "#0AC8B9", pale: "#CDFAFA" };
 const OLD_DEFAULT = "#C8AA6E";   // the gold every Champion had before colors could be picked
 
 // sRGB hex <-> OKLab (perceptual), so every Champion's magic is equally bright.
@@ -197,9 +197,9 @@ const triplet = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 
 // Four steps of one Champion's magic: deep (the channel and the room), mid (the flow),
 // bright (glows, the head), pale (the hottest light). A missing color, or the old
-// default gold, gets Hextech blue.
+// default gold, gets teal.
 export function magicPalette(hex) {
-  let p = HEXTECH;
+  let p = TEAL;
   if (typeof hex === "string" && /^#[0-9a-f]{6}$/i.test(hex) && hex.toUpperCase() !== OLD_DEFAULT) {
     const { C, h } = hexToOklch(hex);
     const c = Math.max(C, 0.1);
@@ -220,7 +220,7 @@ export function stageStates(progress) {
   });
 }
 
-// The 4 stage icons: one Hextech crystal grows into a crowned cluster (UI pass U3b).
+// The 4 stage icons: one crystal grows into a crowned cluster (UI pass U3b).
 // Quartz points stand on a ground line; two-tone facets catch the light. Classes:
 // rn-f1 light facet, rn-f2 shade facet, rn-f3 base, rn-line edges, rn-spark twinkles.
 function shard(cx, top, base, w, lean = 0) {

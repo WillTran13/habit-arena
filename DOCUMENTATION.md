@@ -1,7 +1,6 @@
 # Habit Arena — System Architecture & Complete Build Documentation
 
-> **Project Location:** `/Users/willtran/.gemini/antigravity/scratch/habit-arena`  
-> **Theme:** Option C: The Arcane Hextech (dark art deco: navy, Piltover gold, hextech blue for live energy)  
+> **Theme:** dark art deco: navy, gold, and teal for live energy  
 > **Status:** Swift Mac app (November 22, 2026): `apple/` holds a native Mac app on a Swift engine that matches Python table for table. It builds, and 40 screenshots of every page and moment were reviewed. It opens your data read-only until the switch (decision 14). The web app stays the writer until you switch with `apple/tools/writer.py`. 192/192 Python tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  
 
@@ -20,7 +19,7 @@
 - [Revision 3: Undo and the Day-by-Day Schedule](#revision-3-undo-and-the-day-by-day-schedule)
 0. [Revision 2: What Changed and Why](#0-revision-2-what-changed-and-why)
 1. [Project Overview & Philosophy](#1-project-overview--philosophy)
-2. [Absolute File Paths](#2-absolute-file-paths)
+2. [Key File Paths](#2-key-file-paths)
 3. [Full Summary of What Was Built (Stages 1 – 10)](#3-full-summary-of-what-was-built-stages-1--10)
 4. [Directory & File Map](#4-directory--file-map)
 5. [The Core Mechanics (Scoring, Streaks, Vitality)](#5-the-core-mechanics-scoring-streaks-vitality)
@@ -98,7 +97,7 @@ The plan in `docs/SWIFT_TRANSITION.md` (path C): one shared Swift engine, Python
 
 ### U3b: Will's notes (November 22, 2026)
 
-- **Stage icons:** a Hextech crystal that grows. 1 crystal, 2 crystals, 3 crystals with a spark, then the 4th: a crowned cluster of 5 on a base, with a halo and 3 sparks. Quartz points stand on a ground line, so they read as crystals, not leaves. Two other directions (ember to sun, rank chevrons) were drawn and set aside.
+- **Stage icons:** a crystal that grows. 1 crystal, 2 crystals, 3 crystals with a spark, then the 4th: a crowned cluster of 5 on a base, with a halo and 3 sparks. Quartz points stand on a ground line, so they read as crystals, not leaves. Two other directions (ember to sun, rank chevrons) were drawn and set aside.
 - **No fill inside a slot.** The dial already shows time. Connectors between slots light up only when the stage before is done.
 - **Each stage glows its own way, building up:** stage 1 breathes slowly; stage 2 adds a band of light across the crystal; stage 3 adds a spark circling the slot; the 4th waits with a slow gold pulse, then while charging an aura breathes, a ring of light turns, the halo flows, and sparks twinkle (faster in the last minute). Done stages keep a steady glow, each brighter than the one before. The full match: the 4th grows to 1.5x, a diamond ring flies out, and the aura bursts.
 - **Background:** the hex grid is gone (it looked like League, not like this app). The slow-turning rays stay.
@@ -107,8 +106,8 @@ The plan in `docs/SWIFT_TRANSITION.md` (path C): one shared Swift engine, Python
 
 Will picked a mix of prototype A (the round dial) and C (the ability row), kept as simple as U2, with League type and big moments only at a win and at each step.
 
-- **One rule from Riot's Hextech style:** gold metal frames the information; magic is the information. The frame, ticks, and text stay gold and cream for every Champion. The magic takes the Champion's own color.
-- **Champion color:** `magicPalette(color)` in `art.js` turns the Champion color into 4 steps (deep, mid, bright, pale) at fixed OKLab lightness, so every color glows equally. The arena gets them as `--m-*` CSS variables: the ring, its glow, the head, the trail, the room light, the win pill, the stage row, the banner, and the Finish button. A Champion with no color, or the old default gold, gets Hextech blue. Tested in `tests/arena_check.mjs` (brightness on the dark room, hue stays within 25 degrees).
+- **One rule borrowed from the look of League of Legends' client:** gold metal frames the information; magic is the information. The frame, ticks, and text stay gold and cream for every Champion. The magic takes the Champion's own color.
+- **Champion color:** `magicPalette(color)` in `art.js` turns the Champion color into 4 steps (deep, mid, bright, pale) at fixed OKLab lightness, so every color glows equally. The arena gets them as `--m-*` CSS variables: the ring, its glow, the head, the trail, the room light, the win pill, the stage row, the banner, and the Finish button. A Champion with no color, or the old default gold, gets teal. Tested in `tests/arena_check.mjs` (brightness on the dark room, hue stays within 25 degrees).
 - **The dial:** a gold frame with a dark channel; the magic flows clockwise with a crystal head and a smoky trail (3 trails that grow to 72 degrees). The win diamond sits on the frame at `match.min_win_minutes`; 4 gems at the quarters light up as the magic passes. The arena is always dark (a focus room), whatever the app theme.
 - **Stages (no letters):** 4 slots, one per quarter; the 4th is bigger and double framed. `stageStates(progress)` gives done, charge, or lock (see U3b for the icons and glows).
 - **Moments** (only on a live change; reopening the arena or waking the Mac shows the new state without a replay):
@@ -125,7 +124,7 @@ Will picked a mix of prototype A (the round dial) and C (the ability row), kept 
 
 - The ring sweeps smoothly (drawn every frame from the clock, so it is right after the Mac sleeps) with a glowing head and a short trail.
 - The 60 ticks light up as the match runs; the newest one flares.
-- A diamond on the ring marks where the match starts to count as a win (`match.min_win_minutes`); it turns hextech blue when reached, and a pill under the clock says "Counts as a win at 10 min", then "14 min of focus".
+- A diamond on the ring marks where the match starts to count as a win (`match.min_win_minutes`); it turns teal when reached, and a pill under the clock says "Counts as a win at 10 min", then "14 min of focus".
 - Digits roll in when they change; the colon breathes; a soft ripple runs out from the ring at each quarter and when the match starts to count.
 - The core and the background glow breathe slowly; the rays turn once every 6 minutes. In the last minute the clock warms to bright gold.
 - The sidebar pill shows a thin gold progress line.
@@ -511,7 +510,7 @@ Smaller fixes: prime hours are your own window per shift (spec 4e.6 and 4e "Prim
 
 ### 0.4 The new interface
 
-**Design.** Dark art deco. Navy surfaces with stepped "deco" corners, Piltover gold for actions and ranks, hextech blue only for live things (a running match, shields). Amber means "look at this"; the app never uses red, so nothing reads as failure. Titles and ranks use Cinzel; everything else uses Inter. Both fonts are bundled in `static/fonts` (OFL license), so the app works offline. The first build loaded fonts from Google on every start.
+**Design.** Dark art deco. Navy surfaces with stepped "deco" corners, gold for actions and ranks, teal only for live things (a running match, shields). Amber means "look at this"; the app never uses red, so nothing reads as failure. Titles and ranks use Cinzel; everything else uses Inter. Both fonts are bundled in `static/fonts` (OFL license), so the app works offline. The first build loaded fonts from Google on every start.
 
 **Screens.**
 
@@ -586,39 +585,39 @@ static/
 
 ---
 
-## 2. Absolute File Paths
+## 2. Key File Paths
 
 - **Project Root:**
   ```text
-  /Users/willtran/.gemini/antigravity/scratch/habit-arena
+  habit-arena/   (wherever you cloned it)
   ```
 - **Quick Launch Script:**
   ```text
-  /Users/willtran/.gemini/antigravity/scratch/habit-arena/run.sh
+  run.sh
   ```
 - **Web Server:**
   ```text
-  /Users/willtran/.gemini/antigravity/scratch/habit-arena/server.py
+  server.py
   ```
 - **Menu Bar / Terminal Companion:**
   ```text
-  /Users/willtran/.gemini/antigravity/scratch/habit-arena/menubar.py
+  menubar.py
   ```
 - **Rule Configurations & Numbers:**
   ```text
-  /Users/willtran/.gemini/antigravity/scratch/habit-arena/config/rules.json
+  config/rules.json
   ```
 - **UI Copy & Glossaries (No Guilt Words):**
   ```text
-  /Users/willtran/.gemini/antigravity/scratch/habit-arena/locales/en.json
+  locales/en.json
   ```
 - **Interface (Revision 2):**
   ```text
-  /Users/willtran/.gemini/antigravity/scratch/habit-arena/static/
+  static/
   ```
 - **Apple Shortcuts Guides & Definitions:**
   ```text
-  /Users/willtran/.gemini/antigravity/scratch/habit-arena/shortcuts/README.md
+  shortcuts/README.md
   ```
 
 ---
@@ -644,7 +643,7 @@ static/
 - 04:00 local day boundary and Monday 04:00 week boundary (`core/streaks.py`). **(R2)** Computed in local time (`core/clock.py`).
 - Automatic shield replenishment (1 shield per 7th win day, max 3) and auto-consumption on missed days.
 
-### Stage 3: Home & Style — Option C: The Arcane Hextech
+### Stage 3: Home & Style — dark art deco
 - **(R2)** Rebuilt: `static/app.css` + `static/js/` (section 0.4). The first build's `style.css` relied on Tailwind classes that never loaded.
 - Skill tree hierarchy (`core/tree.py`): branches and nodes with unlock dependencies.
 - WIP limit of 1: only 1 skill-tree node can be In Progress at a time.
@@ -712,7 +711,7 @@ static/
 ## 4. Directory & File Map
 
 ```text
-/Users/willtran/.gemini/antigravity/scratch/habit-arena/
+habit-arena/
 ├── config/
 │   └── rules.json              # All numeric rules, LP curves, caps, prime hours, shifts, unlocks
 ├── locales/
@@ -818,7 +817,7 @@ Iron 0 · Bronze 265 · Silver 660 · Gold 1320 · Platinum 1980 · Emerald 2840
 
 ### Option A: Complete Web App (Recommended)
 ```bash
-cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
+cd habit-arena
 ./run.sh
 ```
 The server starts at **`http://localhost:8080`** and the browser opens. The first start after Revision 2 rebuilds the database from your events (a second or two).
@@ -831,13 +830,13 @@ Other forms:
 
 ### Option B: Python Server Directly
 ```bash
-cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
+cd habit-arena
 python3 server.py 8080
 ```
 
 ### Option C: Menu Bar / Terminal Quick Launch
 ```bash
-cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
+cd habit-arena
 python3 menubar.py
 ```
 Shows the weekly streak, the running match, and lets you start or finish a match or log self-care with one key. It talks to the running app, so start `./run.sh` first.
@@ -849,7 +848,7 @@ Shows the weekly streak, the running match, and lets you start or finish a match
 26 test files cover the formulas, boundaries, the ledger, and end-to-end flows. Every run uses a temporary data folder and UTC time (`tests/_sandbox.py`), so tests never touch your real events.
 
 ```bash
-cd /Users/willtran/.gemini/antigravity/scratch/habit-arena
+cd habit-arena
 ./run.sh test
 ```
 

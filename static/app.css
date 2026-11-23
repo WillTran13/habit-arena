@@ -1,4 +1,4 @@
-/* Habit Arena — dark art deco, Piltover gold, hextech energy.
+/* Habit Arena — dark art deco, gold, teal energy.
    One stylesheet, no build step. Sections:
    1 fonts · 2 tokens · 3 base · 4 shell · 5 components · 6 game marks
    7 today · 8 champions & profile · 9 deadlines · 10 stats · 11 season
@@ -25,11 +25,11 @@
   --lacquer: #111929;        /* surface */
   --raised: #182238;         /* elevated */
   --well: #0C1220;           /* inputs, tracks */
-  --gold: #C8AA6E;           /* Piltover gold, the accent */
+  --gold: #C8AA6E;           /* gold, the accent */
   --gold-hi: #E9D5A4;        /* gilt highlight */
   --gold-lo: #8A6E3F;        /* bronze shadow */
   --gold-ink: #1B1409;       /* text on gold */
-  --hex: #74D7EA;            /* hextech energy: running match, shields */
+  --hex: #74D7EA;            /* teal energy: running match, shields */
   --ivory: #ECE6D8;          /* text */
   --slate: #A7AEBD;          /* secondary text */
   --faint: #8089A0;          /* tertiary text */
@@ -853,7 +853,7 @@ details.recipe summary::-webkit-details-marker { display: none; }
 .arena.final .dial-arc-glow { opacity: .55; }
 .arena.final .dial .head-bloom { animation-duration: 1s; }
 
-/* The 4 stages (U3b): one Hextech crystal grows into a crowned cluster. No fill inside
+/* The 4 stages (U3b): one crystal grows into a crowned cluster. No fill inside
    a slot (the dial already shows time). Each stage has its own glow, and the glow builds
    up stage by stage to the 4th, the finale. */
 .stages { position: relative; display: flex; align-items: center; }
