@@ -102,9 +102,11 @@ public enum SoundMeter {
     }
 }
 
-/// 16-bit stereo WAV bytes (for arena-sounds, and for the iPhone's notification sound).
+/// 16-bit stereo WAV bytes (for arena-sounds, the iPhone's notification sound, and the Mac's
+/// sound effects).
 public enum WAV {
-    public static func data(_ b: StereoBuffer) -> Data {
+    /// `gain` scales every sample (the Mac app writes each sound at the level it plays at).
+    public static func data(_ b: StereoBuffer, gain: Float = 1) -> Data {
         var d = Data()
         func u32(_ v: UInt32) { var x = v.littleEndian; d.append(Data(bytes: &x, count: 4)) }
         func u16(_ v: UInt16) { var x = v.littleEndian; d.append(Data(bytes: &x, count: 2)) }
@@ -114,8 +116,8 @@ public enum WAV {
         d.append(contentsOf: Array("data".utf8)); u32(UInt32(bytes))
         var pcm = [Int16](repeating: 0, count: frames * 2)
         for i in 0..<frames {
-            pcm[2 * i] = Int16(max(-32767, min(32767, (b.left[i] * 32767).rounded())))
-            pcm[2 * i + 1] = Int16(max(-32767, min(32767, (b.right[i] * 32767).rounded())))
+            pcm[2 * i] = Int16(max(-32767, min(32767, (b.left[i] * gain * 32767).rounded())))
+            pcm[2 * i + 1] = Int16(max(-32767, min(32767, (b.right[i] * gain * 32767).rounded())))
         }
         pcm.withUnsafeBufferPointer { d.append(Data(buffer: $0)) }
         return d

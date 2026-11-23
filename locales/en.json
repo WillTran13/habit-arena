@@ -1541,7 +1541,7 @@
     "low_decision_hint": "For hard days: fewer choices.",
     "experience": "Motion, focus and notifications",
     "sound": "Sound effects",
-    "sound_hint": "Stone, bronze and wind for every action; drums and a choir for big moments. A match stays silent except for its start, the last minute and time's up. Your Mac's volume always applies.",
+    "sound_hint": "Stone, bronze and wind for every action; drums and a choir for big moments. A match stays silent except for its start, the last minute and time's up. They play as Mac sound effects: System Settings > Sound picks the speaker (Play sound effects through) and the level (Alert volume).",
     "reduce_motion": "Reduce motion",
     "reduce_motion_hint": "Also follows your Mac setting.",
     "macos_focus": "Focus during matches",

@@ -211,7 +211,8 @@ enum SelfTest {
             }
         }
 
-        // 2e. The sounds (docs/SOUND.md), silent: the engine starts, the sounds are made and play.
+        // 2e. The sounds (docs/SOUND.md), silent: the sounds are made, registered as the Mac's sound
+        //     effects, and play (at level 0).
         let sp = SoundPlayer.shared
         sp.muted = false; sp.silentTest = true
         let soundStart = Date()
@@ -221,8 +222,8 @@ enum SelfTest {
         for c in [SoundCue.tap, .questDone, .care, .rankUp] { sp.play(c, force: true); await wait(0.25) }
         await wait(0.5)
         let st = sp.stats
-        note(String(format: "sounds: %d made at launch in %.2f s, engine running %@, playing %d -> %@", st.cached, warm,
-                    st.running ? "yes" : "no", st.playing, st.cached >= 20 && st.running && st.playing > 0 ? "PASS" : "FAIL"))
+        note(String(format: "sounds: %d made at launch in %.2f s, %d registered as sound effects, playing %d -> %@", st.cached, warm,
+                    st.registered, st.playing, st.cached >= 20 && st.registered > 0 && st.playing > 0 ? "PASS" : "FAIL"))
         // Victory with the LP pips over it: the pips never cut the big sound.
         sp.stopAll()
         sp.play(.win, force: true); await wait(0.3)

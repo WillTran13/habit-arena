@@ -91,14 +91,19 @@ Break -30 (-14). Short sounds get a mix trim (`SoundBook.trim`), so a pip never 
 2. **During a match:** interface sounds are off and action sounds play 6 dB lower. Only the cues play
    at full level.
 3. **No pile-ups:** at most one interface sound every 60 ms; the same sound at most 12 times a second;
-   a new big moment fades out the one before it.
+   a new big moment ends the one before it.
 4. **Variety without surprise:** frequent sounds (tap) rotate through 3 micro-variants (tiny pitch and
    brightness changes), so they never sound mechanical.
 5. **The system comes first:** system volume and mute apply; interface sounds also follow macOS "Play user
    interface sound effects". On the iPhone, sounds use the ambient audio category: the silent switch
-   mutes them and they never stop your music.
+   mutes them and they never stop your music. On the Mac, every sound plays as a system sound effect
+   (System Sound Services, as Apple asks apps to play chimes): it goes to System Settings > Sound > "Play
+   sound effects through", at the Alert volume, and the app opens no audio device of its own, so a sound
+   does not pull AirPods over from the iPhone the way media playback does. The break wind plays the same
+   way: 4-second pieces cut from one endless wind, each fading in over the second the one before fades out.
 6. **Made once, played fast:** the app makes every sound when it starts (in the background, well under a
-   second), keeps them in memory, and plays them with no delay. Snapshots and the self-test never play
+   second), keeps them in memory, writes each one once as a small WAV at the level it plays at, and plays
+   it with no delay. Snapshots and the self-test never play
    sound.
 7. **Iterations:** each sound has 2 or 3 takes. `arena-sounds` renders every take to WAV with its
    measurements (peak, loudness, brightness, length). The app uses the chosen take; the others stay for

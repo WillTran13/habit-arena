@@ -15,6 +15,8 @@
 // snapshots get one still frame.
 
 import AppKit
+import ArenaSound
+import AudioToolbox
 import AVFoundation
 import SwiftUI
 
@@ -515,11 +517,11 @@ final class BreakPanel: NSWindow {
 /// A quiet wind made on the fly: noise through a soft band filter whose pitch and loudness rise
 /// and fall with slow gusts, a little different in each ear. It fades in over two seconds, fades
 /// out when the break ends or the screen hides, and a soft bell marks the end. It has its own
-/// switch on the break screen (on unless you turn it off), apart from the app's chimes.
+/// switch on the break screen (on unless you turn it off), apart from the app's chimes. Like
+/// every sound in the app it plays as the Mac's sound effects (WindLoop, SoundPlayer).
 @MainActor
 enum BreakAmbience {
-    private static var engine: AVAudioEngine?
-    private static var wind: BreakWind?
+    private static var wind: WindLoop?
     private static var endTask: Task<Void, Never>?
 
     static func isOn(_ model: AppModel) -> Bool {
@@ -536,7 +538,11 @@ enum BreakAmbience {
         guard isOn(model), let r = model.recall, let started = r.started else { return }
         let left = Double(r.minutes * 60) - Date().timeIntervalSince(started)
         guard left > 1 else { return }
-        if engine == nil { startWind() }
+        if wind == nil {
+            let w = WindLoop()
+            w.start()
+            wind = w
+        }
         endTask?.cancel()
         endTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(left))
@@ -591,30 +597,11 @@ enum BreakAmbience {
         return "rms \(db(rms)) dBFS, peak \(db(Double(peak))) dBFS, \(bad) bad samples"
     }
 
+    /// The wind stops: no new piece starts, and the one playing ends in its own fade (within
+    /// four seconds).
     private static func fadeOut() {
-        guard let e = engine, let s = wind else { return }
-        s.target = 0
-        engine = nil
+        wind?.stop()
         wind = nil
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(3))
-            e.stop()
-        }
-    }
-
-    private static func startWind() {
-        let e = AVAudioEngine()
-        let out = e.outputNode.outputFormat(forBus: 0).sampleRate
-        let rate = out > 0 ? out : 44_100
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2) else { return }
-        let s = BreakWind(rate: rate)
-        let node = makeNode(s, format: format)
-        e.attach(node)
-        e.connect(node, to: e.mainMixerNode, format: format)
-        guard (try? e.start()) != nil else { return }
-        s.target = 1
-        engine = e
-        wind = s
     }
 
     /// Made outside the main actor: the audio thread calls this block.
@@ -655,25 +642,118 @@ final class BreakWind: @unchecked Sendable {
         return Float(seed) / Float(UInt32.max) * 2 - 1
     }
 
+    /// One moment of the wind, both ears.
+    private func next() -> (Float, Float) {
+        // gusts: three slow waves with unrelated lengths, 0 to 1
+        let g = 0.5 + 0.22 * sin(2 * .pi * t / 13) + 0.16 * sin(2 * .pi * t / 7.7 + 1.3) + 0.12 * sin(2 * .pi * t / 31 + 2.1)
+        let f = Float(2 * sin(.pi * (260 + 440 * g) / rate))
+        gain += (target - gain) * Float(1 / (rate * 0.9))      // about two seconds to fade fully
+        let level = gain * Float(0.3 + 0.7 * g) * 0.32
+        let l = left.run(noise(), f) * level
+        let r = right.run(noise(), f) * level
+        t += 1 / rate
+        return (l, r)
+    }
+
+    /// For an audio engine (the self-test renders the wind offline this way).
     func render(_ frames: Int, _ list: UnsafeMutablePointer<AudioBufferList>) {
         let buffers = UnsafeMutableAudioBufferListPointer(list)
-        let fade = Float(1 / (rate * 0.9))      // about two seconds to fade fully
-        let step = 1 / rate
         for i in 0..<frames {
-            // gusts: three slow waves with unrelated lengths, 0 to 1
-            let g = 0.5 + 0.22 * sin(2 * .pi * t / 13) + 0.16 * sin(2 * .pi * t / 7.7 + 1.3) + 0.12 * sin(2 * .pi * t / 31 + 2.1)
-            let f = Float(2 * sin(.pi * (260 + 440 * g) / rate))
-            gain += (target - gain) * fade
-            let level = gain * Float(0.3 + 0.7 * g) * 0.32
-            let l = left.run(noise(), f) * level
-            let r = right.run(noise(), f) * level
+            let (l, r) = next()
             if buffers.count >= 2 {
                 buffers[0].mData?.assumingMemoryBound(to: Float.self)[i] = l
                 buffers[1].mData?.assumingMemoryBound(to: Float.self)[i] = r
             } else if let b = buffers.first {
                 b.mData?.assumingMemoryBound(to: Float.self)[i] = (l + r) / 2
             }
-            t += step
+        }
+    }
+
+    /// The next `frames` of the wind (the pieces WindLoop plays).
+    func render(_ frames: Int) -> StereoBuffer {
+        var l = [Float](repeating: 0, count: frames), r = l
+        for i in 0..<frames { (l[i], r[i]) = next() }
+        return StereoBuffer(left: l, right: r)
+    }
+}
+
+/// The break wind as the Mac's sound effects, like every sound in the app (SoundPlayer): it
+/// opens no audio device, so it does not pull AirPods over from your iPhone. Pieces of one
+/// endless wind (BreakWind) play one after another: each is four seconds long, starts three
+/// seconds after the one before, and fades in over the second in which the one before fades
+/// out. Both carry the same samples in that second, so the seam cannot be heard.
+@MainActor
+final class WindLoop {
+    static let piece = 3.0, overlap = 1.0
+    private let wind = BreakWind(rate: soundRate)
+    private let folder: URL
+    private var tail: StereoBuffer?
+    private var task: Task<Void, Never>?
+    private var live: [(id: SystemSoundID, url: URL, ends: Date)] = []
+    private var count = 0
+
+    init() { folder = SoundPlayer.shared.folder.appendingPathComponent("wind", isDirectory: true) }
+
+    func start() {
+        wind.target = 1
+        task = Task { @MainActor [weak self] in
+            let clock = ContinuousClock()
+            var due = clock.now
+            while !Task.isCancelled {
+                guard let self else { return }
+                self.playNext()
+                due = due + .seconds(WindLoop.piece)
+                try? await clock.sleep(until: due)
+            }
+        }
+    }
+
+    /// No new piece starts; the ones playing end in their own fade. Their files go once they end.
+    func stop() {
+        task?.cancel()
+        task = nil
+        let gone = live
+        live = []
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(WindLoop.piece + WindLoop.overlap + 1))
+            for p in gone {
+                AudioServicesDisposeSystemSoundID(p.id)
+                try? FileManager.default.removeItem(at: p.url)
+            }
+        }
+    }
+
+    private func playNext() {
+        let n = Int(WindLoop.piece * soundRate), o = Int(WindLoop.overlap * soundRate)
+        let head = tail ?? wind.render(o)
+        let fresh = wind.render(n)
+        var l = head.left + fresh.left, r = head.right + fresh.right
+        tail = StereoBuffer(left: Array(fresh.left.suffix(o)), right: Array(fresh.right.suffix(o)))
+        for i in 0..<o {   // fade in over the first second, out over the last
+            let g = Float(i) / Float(o)
+            l[i] *= g
+            r[i] *= g
+            l[l.count - o + i] *= 1 - g
+            r[r.count - o + i] *= 1 - g
+        }
+        count += 1
+        let url = folder.appendingPathComponent("wind-\(count).wav")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard (try? WAV.data(StereoBuffer(left: l, right: r)).write(to: url)) != nil else { return }
+        var id: SystemSoundID = 0
+        guard AudioServicesCreateSystemSoundID(url as CFURL, &id) == noErr else { return }
+        var ui: UInt32 = 0
+        AudioServicesSetProperty(kAudioServicesPropertyIsUISound, UInt32(MemoryLayout<SystemSoundID>.size), &id,
+                                 UInt32(MemoryLayout<UInt32>.size), &ui)
+        AudioServicesPlaySystemSound(id)
+        let now = Date()
+        live.append((id, url, now.addingTimeInterval(WindLoop.piece + WindLoop.overlap)))
+        // Pieces that ended a while ago: let go of them and their files.
+        live.removeAll { p in
+            guard p.ends.addingTimeInterval(1) < now else { return false }
+            AudioServicesDisposeSystemSoundID(p.id)
+            try? FileManager.default.removeItem(at: p.url)
+            return true
         }
     }
 }
