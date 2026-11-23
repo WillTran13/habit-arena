@@ -39,7 +39,7 @@ IGNORE_SUFFIX = ("rebuild_seconds",)
 # and its plan (rest_plan) exists only in Swift. Paths that match are not compared at all.
 INTENDED = re.compile(r"(^|[.\]])rest_plan($|[.\[])|health(\.\w+|\[\d+\])\.suggestions")
 SWIFT_ONLY = {
-    "tables.match_pauses", "tables.moods", "mood_today",
+    "tables.match_pauses", "tables.moods", "mood_today", "tables.deadline_steps", "step_quests",
     "active_match.paused", "active_match.paused_at", "active_match.pause_seconds",
     "active_match.paused_seconds", "active_match.pauses",
 }

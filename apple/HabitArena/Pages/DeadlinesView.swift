@@ -7,6 +7,12 @@ import SwiftUI
 struct DeadlinesView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
+    /// The forecast and the what-if check (DeadlinePlan.swift), again whenever deadlines,
+    /// Busy days, shifts or the day change.
+    @State private var plan: JSON = .null
+
+    /// Snapshots pass the plan (their views never run tasks).
+    init(plan: JSON = .null) { _plan = State(initialValue: plan) }
 
     var body: some View {
         let s = model.state
@@ -27,8 +33,13 @@ struct DeadlinesView: View {
                 }
                 .padding(.vertical, 26)
             } else {
-                VStack(spacing: 18) { ForEach(open, id: \.self["id"].str) { d in DeadlineCard(d: d) } }
+                VStack(spacing: 18) {
+                    ForEach(open, id: \.self["id"].str) { d in
+                        DeadlineCard(d: d, forecast: plan["deadlines"].list.first { $0["id"].str == d["id"].str })
+                    }
+                }
             }
+            if plan["days"].on { RestWhatIfStrip(plan: plan).padding(.top, 36) }
             BusyStrip().padding(.top, 36)
             if !done.isEmpty {
                 SectionHead(model.t("deadlines.done")).padding(.top, 36)
@@ -48,6 +59,9 @@ struct DeadlinesView: View {
                     }
                 }
             }
+        }
+        .task(id: DeadlinePlanKey(deadlines: s["deadlines"], busy: s["busy_days"], shifts: s["schedule"], day: model.today)) {
+            plan = (try? await model.engine?.deadlinePlan()) ?? .null
         }
     }
 
@@ -127,8 +141,11 @@ struct PaceBar: View {
 
 struct DeadlineCard: View {
     var d: JSON
+    /// This deadline's forecast (DeadlinePlan.swift), when the plan has loaded.
+    var forecast: JSON? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
+    @State private var writingSteps = false
     var body: some View {
         let s = model.state
         let pace = d["pace"]
@@ -139,13 +156,15 @@ struct DeadlineCard: View {
                 HStack(alignment: .top, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 10) {
-                            Text(d["title"].str).font(.display(20)).foregroundStyle(p.ivory.color)
+                            InlineEdit(value: d["title"].str, placeholder: model.t("deadlines.name_hint"), font: .display(20), color: p.ivory.color) { t in
+                                if !t.isEmpty { await update(["title": .string(t)]) }
+                            }
                             PaceChip(pace: pace)
                             if d.at("clash.suggested").on && !s["clash"].on { Chip(model.t("clash.suggest"), tone: .warn) }
                         }
                         HStack(spacing: 14) {
                             if let c { HStack(spacing: 6) { Dot(color: Color(hex: c["color"].str)); Text(c["name"].str) } }
-                            Text(model.t("common.due", ["date": "\(Fmt.weekdayName(d["due_date"].str).prefix(3)), \(Fmt.longDate(d["due_date"].str))"]))
+                            DueDateButton(d: d)
                             Text(daysLeftText(model, pace["days_remaining"].i)).foregroundStyle(pace["days_remaining"].i <= 2 ? p.goldHi.color : p.slate.color)
                         }
                         .font(.body(13)).foregroundStyle(p.slate.color)
@@ -157,6 +176,16 @@ struct DeadlineCard: View {
                             Text("/ \(d["estimate_matches"].i)").font(.body(15)).foregroundStyle(p.faint.color)
                         }
                         Text(model.t("common.matches")).font(.body(12)).foregroundStyle(p.faint.color)
+                        // Change the estimate in place: one match less or more.
+                        HStack(spacing: 4) {
+                            Button { Task { await update(["estimate_matches": .int(max(1, d["estimate_matches"].i - 1))]) } } label: { Image(systemName: "minus") }
+                                .arenaButton(.ghost, .sm).disabled(d["estimate_matches"].i <= 1).help(model.t("deadlines.estimate_less"))
+                                .accessibilityLabel(model.t("deadlines.estimate_less")).writes(model)
+                            Button { Task { await update(["estimate_matches": .int(d["estimate_matches"].i + 1)]) } } label: { Image(systemName: "plus") }
+                                .arenaButton(.ghost, .sm).help(model.t("deadlines.estimate_more"))
+                                .accessibilityLabel(model.t("deadlines.estimate_more")).writes(model)
+                        }
+                        .padding(.top, 4)
                     }
                 }
                 PaceBar(d: d).padding(.top, 16)
@@ -166,13 +195,16 @@ struct DeadlineCard: View {
                     Text(model.t("deadlines.plan_done", ["date": Fmt.shortDate(pace["plan_end"].str)]))
                 }
                 .font(.body(12.5)).foregroundStyle(p.slate.color).padding(.top, 8)
-                if d["next_action"].on {
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "shoeprints.fill").font(.system(size: 12)).foregroundStyle(p.gold.color).padding(.top, 2)
-                        Text.join(Text("\(model.t("deadlines.next_action")): ").fontWeight(.semibold), Text(d["next_action"].str))
+                if let forecast { ForecastLine(f: forecast).padding(.top, 8) }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "shoeprints.fill").font(.system(size: 12)).foregroundStyle(p.gold.color)
+                    Text("\(model.t("deadlines.next_action")):").font(.body(13.5, .semibold)).foregroundStyle(p.ivory.color)
+                    InlineEdit(value: d["next_action"].str, placeholder: model.t("deadlines.next_add"), font: .body(13.5), color: p.ivory.color) { t in
+                        await update(["next_action": .string(t)])
                     }
-                    .font(.body(13.5)).foregroundStyle(p.ivory.color).padding(.top, 12)
                 }
+                .padding(.top, 12)
+                StepsBox(d: d, writing: $writingSteps).padding(.top, d["step_quests"].list.isEmpty && !writingSteps ? 0 : 12)
                 HStack(spacing: 10) {
                     Button { model.startMatch(champion: d["champion_id"].str, deadline: d["id"].str) } label: { HStack { Image(systemName: "play.fill"); Text(model.t("deadlines.start")) } }
                         .arenaButton(.gold, .sm).writes(model)
@@ -185,13 +217,28 @@ struct DeadlineCard: View {
                         }
                     } label: { HStack { Image(systemName: "checkmark"); Text(model.t("deadlines.complete")) } }
                         .arenaButton(.plain, .sm).writes(model)
+                    if !writingSteps {
+                        Button { writingSteps = true } label: { HStack { Image(systemName: "list.bullet.indent"); Text(model.t("deadlines.steps.split")) } }
+                            .arenaButton(.ghost, .sm).writes(model)
+                    }
                     if clashBtn {
                         Button { startClash() } label: { HStack { Image(systemName: "bolt.shield"); Text(model.t("clash.start")) } }
                             .arenaButton(.hex, .sm).help(model.t("clash.what")).writes(model)
                     }
+                    Spacer(minLength: 0)
+                    IconButton(symbol: "square.and.pencil", label: model.t("common.edit")) { model.sheet = .deadline(id: d["id"].str) }
                 }
                 .padding(.top, 16)
             }
+        }
+    }
+
+    /// Saves one change to the deadline (edit in place); the pace and the forecast follow.
+    private func update(_ fields: JSON) async {
+        var body = fields
+        body["id"] = d["id"]
+        if let r = await model.post("/api/deadlines/update", body) {
+            model.toast(model.t("deadlines.updated"), undo: r["action"]["id"].string)
         }
     }
 

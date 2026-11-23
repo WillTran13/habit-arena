@@ -180,6 +180,13 @@ CREATE TABLE IF NOT EXISTS deadlines (
     FOREIGN KEY (champion_id) REFERENCES champions(id)
 );
 
+-- Quests made as steps of a deadline (DeadlinePlan.swift). Swift only.
+CREATE TABLE IF NOT EXISTS deadline_steps (
+    task_id TEXT PRIMARY KEY,
+    deadline_id TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS clashes (
     id TEXT PRIMARY KEY,
     champion_id TEXT NOT NULL,
@@ -326,7 +333,7 @@ CREATE TABLE IF NOT EXISTS year_snapshots (
 );
 """
 
-    static let allTables = ["meta", "processed_events", "champions", "champion_history", "matches", "active_matches", "match_pauses", "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants", "busy_days", "moods", "deadlines", "clashes", "checkups", "changelog", "lp_ledger", "weeks", "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history", "wishes", "project_funds", "backup_checks"]
+    static let allTables = ["meta", "processed_events", "champions", "champion_history", "matches", "active_matches", "match_pauses", "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants", "busy_days", "moods", "deadlines", "deadline_steps", "clashes", "checkups", "changelog", "lp_ledger", "weeks", "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history", "wishes", "project_funds", "backup_checks"]
 
     /// Written outside the event log, so a replay keeps them.
     static let keepOnReplay: Set<String> = ["meta", "season_snapshots", "year_snapshots"]

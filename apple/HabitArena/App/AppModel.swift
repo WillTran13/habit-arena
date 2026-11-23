@@ -85,6 +85,7 @@ actor Engine {
     func recap() throws -> JSON { try arena.weeklyRecap() }
     func schedule(_ week: String?) throws -> JSON { try arena.schedule(week) }
     func wellbeing(_ week: String?) throws -> JSON { try arena.wellbeing(week) }
+    func deadlinePlan(rest: [String] = [], due: [String: String] = [:]) throws -> JSON { try arena.deadlinePlan(rest: rest, due: due) }
     func profile(_ id: String) throws -> JSON { try arena.championProfile(id) ?? .null }
     func seasonHistory() throws -> JSON { try arena.seasonHistory() }
     func unlocks() throws -> JSON { try arena.unlocksStatus() }

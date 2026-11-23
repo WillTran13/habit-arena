@@ -39,7 +39,7 @@ let ACTION_KINDS: [String: String] = [
     "/api/deadlines/complete": "deadline_done", "/api/busy-days/toggle": "busy_day", "/api/clash/start": "clash_started",
     "/api/clash/finish": "clash_finished", "/api/codex/propose": "rule_proposed", "/api/trello/import": "trello_import",
     "/api/schedule/week": "schedule_week", "/api/schedule/day": "schedule_day", "/api/schedule/apply": "schedule_apply",
-    "/api/rest-day/set": "rest_day_set", "/api/rest-day/clear": "rest_day_cleared", "/api/mood": "mood_logged",
+    "/api/rest-day/set": "rest_day_set", "/api/rest-day/clear": "rest_day_cleared", "/api/mood": "mood_logged", "/api/deadlines/steps": "deadline_steps",
     "/api/backup/confirm": "backup_done", "/api/shop/wish": "wish_added", "/api/shop/wish/update": "wish_edited",
     "/api/shop/wish/remove": "wish_removed", "/api/shop/claim": "wish_claimed", "/api/shop/fund": "project_funded",
 ]
@@ -212,6 +212,7 @@ extension Arena {
         case "/api/rest-day/set": return setRestDay
         case "/api/rest-day/clear": return clearRestDay
         case "/api/mood": return logMood
+        case "/api/deadlines/steps": return deadlineSteps
         case "/api/schedule/preview": return { b in
             let changes = b["days"].arrayValue.filter { $0.object != nil }.compactMap(cleanDay)
             var data = try self.schedule(b["week_start"].truthy ? pyStr(b["week_start"]) : nil, overrides: changes)
@@ -325,6 +326,8 @@ extension Arena {
             set("date", result["date"]); set("type", result["type"])
         } else if kind == "rest_day_set" || kind == "rest_day_cleared" {
             set("date", result["date"])
+        } else if kind == "deadline_steps" {
+            set("title", result["title"]); set("n", .int(result["tasks"].arrayValue.count))
         } else if kind == "mood_logged" {
             set("date", result["date"]); set("value", result["value"])
         } else if kind == "schedule_apply" {

@@ -215,6 +215,11 @@ extension Arena {
             if boolInt(data["is_main_quest"]) == 1 {
                 try db.run("UPDATE tasks SET is_main_quest = 0 WHERE id != ?", [tid])
             }
+            // A step of a deadline (DeadlinePlan.swift). Swift only: Python ignores the field.
+            if g("deadline_id").truthy {
+                try db.run("INSERT OR REPLACE INTO deadline_steps (task_id, deadline_id, position) VALUES (?, ?, ?)",
+                           [tid, g("deadline_id"), .int(g("step").int ?? 0)])
+            }
 
         case "task_updated":
             let tid = g("id")

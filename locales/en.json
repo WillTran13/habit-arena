@@ -763,7 +763,43 @@
     "plan_done": "Plan: done by {date}",
     "week_done": "This week's planned matches are done.",
     "week_one": "1 match this week keeps you on pace.",
-    "week_n": "{n} matches this week keep you on pace."
+    "week_n": "{n} matches this week keep you on pace.",
+    "forecast": {
+      "ok": "On track. Latest start: {date}.",
+      "tight": "Tight: done by {date}, with no day to spare.",
+      "late": "Late at this pace: {n} matches short by {due}.",
+      "note": "The forecast gives deadline matches the free hours of each day first, up to your daily focus limit. The latest start is the last day you could begin at that limit and still finish on plan.",
+      "ok_today": "On track if you start today."
+    },
+    "whatif": {
+      "title": "What if I rest?",
+      "hint": "Days you can take off and still make every deadline.",
+      "none": "No open deadlines: every day is safe to rest.",
+      "safe": "Safe to rest: every deadline still makes it.",
+      "tight": "Resting here makes {title} tight.",
+      "late": "Resting here makes {title} late: {n} matches short.",
+      "busy": "Busy: {reason}",
+      "played": "You played matches today.",
+      "rest_here": "Rest on {day}"
+    },
+    "due_preview": {
+      "ok": "With this date: on track.",
+      "tight": "With this date: tight, no day to spare.",
+      "late": "With this date: {n} matches short."
+    },
+    "steps": {
+      "title": "Steps",
+      "progress": "{done} of {total} done",
+      "split": "Split into steps",
+      "hint": "One step per line. Each one becomes a quest, due before the deadline.",
+      "create": "Make the steps",
+      "made": "Steps made: {n}."
+    },
+    "edit_due": "Change the due date",
+    "estimate_less": "One match less",
+    "estimate_more": "One match more",
+    "next_add": "Add a next step",
+    "updated": "Deadline updated."
   },
   "clash": {
     "title": "Clash",
@@ -1646,7 +1682,9 @@
     "read_only": "Read-only: the other app writes your data now. Nothing was changed.",
     "played_that_day": "That day already has matches, so it cannot be a rest day.",
     "not_rest": "That day is not a rest day.",
-    "bad_mood": "Pick a face from 1 to 5."
+    "bad_mood": "Pick a face from 1 to 5.",
+    "too_many": "Too many steps at once.",
+    "done": "This deadline is done already."
   },
   "recaps": {
     "season_1_title": "Season Summary",
@@ -1750,7 +1788,8 @@
       "backup_done": "Time Machine backup noted (+{n} Embers)",
       "rest_day_set": "Rest day: {date}",
       "rest_day_cleared": "Rest day removed: {date}",
-      "mood_logged": "Mood: {date}"
+      "mood_logged": "Mood: {date}",
+      "deadline_steps": "Steps for {title}: {n}"
     }
   },
   "log": {

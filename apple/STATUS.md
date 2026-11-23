@@ -138,6 +138,13 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       start). Each part Good, Watch or Strained (rules.json "wellbeing", with the research). Today shows
       at most one calm note a day; the Schedule page shows the week and the recent weeks as dots; the
       Checkup shows how the week went. Codex chapter Wellbeing. Tests: WellbeingTests (13).
+- [x] Deadlines page, dynamic (November 23, 2026; Planning/DeadlinePlan.swift, Pages/DeadlinePlanViews.swift):
+      edit in place (rename, the due date in a calendar that previews the forecast first, one match
+      more or less, the next step), a forecast on each card (on track with the latest start, tight,
+      or late by some matches: earliest deadline first on each day's free hours up to the focus
+      limit), "What if I rest?" for the next 14 days (safe, tight or late; rest there in one click),
+      and Split into steps (quests due before the plan end, one undo; Swift-only table deadline_steps).
+      Tests: DeadlinePlanTests (5).
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)

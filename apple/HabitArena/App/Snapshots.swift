@@ -185,6 +185,19 @@ enum Snapshots {
                 shot("story-year-calendar", StoryView(kind: "year", title: model.t("season.wrapped"), cards: [sample, sample], index: 0), width: 1200, height: 800)
             }
         }
+        // 5. Deadlines: the forecast, the what-if strip and a deadline split into steps. Last, because
+        //    the steps are new quests (in the throwaway demo folder) that other shots would show.
+        if let first = model.state["deadlines"].list.first(where: { !$0["is_done"].on }) {
+            let made = await model.post("/api/deadlines/steps", ["id": first["id"], "steps": ["Read the brief", "Draft the outline", "Write it", "Check and submit"]], quiet: true)
+            if let step = made?["tasks"].list.first { await model.completeQuest(step["id"].str) }
+            note("deadline steps: \(made?["tasks"].list.count ?? 0)")
+        }
+        let deadlinePlan = (try? await model.engine?.deadlinePlan()) ?? .null
+        note("deadline plan: \(deadlinePlan["deadlines"].list.map { "\($0["title"].str) \($0["status"].str)" }), days \(deadlinePlan["days"].list.map { $0["rating"].str })")
+        shot("page-deadlines-plan", DeadlinesView(plan: deadlinePlan), width: 1240)
+        if let d = model.state["deadlines"].list.first(where: { !$0["is_done"].on }) {
+            shot("deadline-due-editor", DueDateEditorSnapshot(d: d, plan: deadlinePlan).padding(20), width: 360)
+        }
         note("done: \(saved) images")
     }
 

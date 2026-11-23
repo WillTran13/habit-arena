@@ -156,6 +156,16 @@ extension Arena {
             ])
         }
         for i in out.indices { out[i]["clash"] = try clashEligibility(out[i]) }
+        // The deadline's steps (DeadlinePlan.swift), in order. Swift only.
+        for i in out.indices {
+            let steps = try db.rows("""
+            SELECT t.id, t.title, t.is_done, t.due_date FROM deadline_steps s JOIN tasks t ON t.id = s.task_id
+            WHERE s.deadline_id = ? AND t.is_archived = 0 ORDER BY s.position, t.created_at
+            """, [out[i]["id"]])
+            out[i]["step_quests"] = .array(steps.map { r in
+                ["id": r.v("id"), "title": r.v("title"), "is_done": .bool(r.v("is_done").truthy), "due_date": r.v("due_date")]
+            })
+        }
         return out
     }
 
