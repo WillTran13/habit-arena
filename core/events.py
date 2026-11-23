@@ -646,6 +646,8 @@ def _record_action(conn: sqlite3.Connection, ev: Dict[str, Any]) -> None:
     data = ev.get("data") or {}
     if ev_type == "action_logged":
         aid, kind, variables = data.get("id"), data.get("kind"), data.get("vars") or {}
+        if not isinstance(variables, dict):
+            raise ValueError("vars is not an object")  # as Swift: the line is kept, marked as an error
     elif not ev.get("action_id") and ev_type in FALLBACK_ACTION_KINDS:
         aid, kind = ev["event_id"], FALLBACK_ACTION_KINDS[ev_type]
         variables = {k: data[k] for k in ("action_type", "champion_id", "outcome", "title", "date", "id")

@@ -147,6 +147,8 @@ class TestEventRebuilder(unittest.TestCase):
             [{"event_id": "q1", "event_type": "champion_created", "timestamp": "2026-11-02T15:00:00Z", "data": {"id": "c1", "name": "Essay", "weekly_goal": 3}},
              {"event_id": "q2", "event_type": "champion_updated", "timestamp": "2026-11-03T15:00:00Z", "data": {"id": "c1", "weekly_goal": "2026-13-45"}}],
             {"event_id": "r", "event_type": "checkup_completed", "timestamp": "2026-11-18T18:04:00Z", "data": {"id": "ck1", "week_start": "x", "change_note": "start at 8"}},
+            {"event_id": "s", "event_type": "action_logged", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "act_x", "kind": "care", "vars": 9 * 10**18, "at": -5}},
+            {"event_id": "t", "event_type": "action_logged", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "act_y", "kind": "wish_added", "vars": ["a"]}},
         ]
         for i, bad in enumerate(cases):
             folder = Path(self.test_dir) / f"bad{i}" / "events"

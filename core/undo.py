@@ -29,6 +29,8 @@ def _today() -> str:
 
 def _row_to_action(row, names: Dict[str, str]) -> Dict[str, Any]:
     variables = json.loads(row["vars"] or "{}")
+    if not isinstance(variables, dict):
+        variables = {}  # never stored by the rebuild; a hand-made database could hold one
     cid = variables.get("champion_id")
     if cid and "champion" not in variables and cid in names:
         variables["champion"] = names[cid]

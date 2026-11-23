@@ -28,6 +28,8 @@ final class MalformedLinesTests: XCTestCase {
          #"{"event_id": "s1", "device": "mac", "event_type": "champion_created", "timestamp": "2026-11-02T15:00:00Z", "data": {"id": "c1", "name": "Essay", "weekly_goal": 3}}"#
          + "\n" + #"{"event_id": "s2", "device": "mac", "event_type": "champion_updated", "timestamp": "2026-11-03T15:00:00Z", "data": {"id": "c1", "weekly_goal": "2026-13-45"}}"#),
         ("a checkup week that is words", #"{"event_id": "t", "device": "mac", "event_type": "checkup_completed", "timestamp": "2026-11-18T18:04:00Z", "data": {"id": "ck1", "week_start": "x", "change_note": "start at 8"}}"#),
+        ("an action whose words are a number", #"{"event_id": "u", "device": "mac", "event_type": "action_logged", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "act_x", "kind": "care", "vars": 9000000000000000000, "at": -5}}"#),
+        ("an action whose words are a list", #"{"event_id": "v", "device": "mac", "event_type": "action_logged", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "act_y", "kind": "wish_added", "vars": ["a"]}}"#),
     ]
 
     func testARebuildNeverStopsAtAMalformedLine() throws {
