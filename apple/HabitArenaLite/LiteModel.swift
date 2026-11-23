@@ -117,13 +117,15 @@ final class LiteModel {
         guard let e = engine else { return }
         if let f = folder, !options.demo {
             let r = await e.sync(f)
+            guard engine === e else { return }
             lastSync = Date()
             syncProblem = r.problem
         }
         do {
-            apply(try await e.state())
+            let s = try await e.state()
+            if engine === e { apply(s) }
         } catch {
-            loadError = "\(error)"
+            if engine === e { loadError = "\(error)" }
         }
     }
 
@@ -160,6 +162,7 @@ final class LiteModel {
         busy = true
         let res = await e.perform(path, body)
         busy = false
+        guard engine === e else { return nil }   // another folder was picked meanwhile
         if res.status != 200 || res.body["success"] == .bool(false) {
             let code = res.body["code"].str
             let text = (!code.isEmpty && words.t("errors.\(code)", [:]) != "errors.\(code)") ? words.t("errors.\(code)", [:]) : (res.body["error"].string ?? t("common.error"))
@@ -181,9 +184,11 @@ final class LiteModel {
         guard let e = engine, let f = folder, !options.demo else { return }
         Task {
             let r = await e.sync(f)
+            // A folder picked in the meantime has its own engine: this one's news is old.
+            guard engine === e else { return }
             lastSync = Date()
             syncProblem = r.problem
-            if r.changed, let s = try? await e.state() { apply(s) }
+            if r.changed, let s = try? await e.state(), engine === e { apply(s) }
         }
     }
 
