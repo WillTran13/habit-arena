@@ -44,6 +44,14 @@ the shape, the light and the animation.
 | Hugging Face MCP (`hf-mcp-server` in `/.mcp.json`; sign in on first use) | Hugging Face's servers | Fast concept images to choose a direction (Z-Image Turbo and Qwen-Image, both Apache 2.0); finding models; background removal | Free account: limited GPU time per day. Images go in as base64 text, so it is not practical for editing our renders. |
 | ComfyUI MCP (set up in the Claude app on the Mac) | The Mac (Apple GPU, 32 GB) | Finishing Blender renders: ControlNet keeps the exact shape (depth or edges taken from the render) while a diffusion model paints richer surface detail; img2img; upscaling | No models installed yet. Needs about 10 GB: an SDXL checkpoint (for example Juggernaut XL v9, CreativeML OpenRAIL-M), ControlNet Union SDXL (xinsir, Apache 2.0) and a 4x upscaler. |
 
+The foundation: `reference/foundation-face.png` (approved; prompt in
+`prompts/foundation-face.md`). Every mask is designed on this face.
+
+The rule for the final art: the emblem is the mask alone. Once a mask is made, the
+foundation face comes out, and nothing of it may show. So a mask has to stand on its
+own: its eye holes and cracks show darkness, never eyes or skin, and its edges show
+the thickness of the shell.
+
 Pipeline:
 1. Concepts from Hugging Face; pick one.
 2. Build it in 3D (`forge.py`, `head.py`, the mask files): stills and the light-sweep loop.
