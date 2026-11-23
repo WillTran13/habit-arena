@@ -22,6 +22,12 @@ final class MalformedLinesTests: XCTestCase {
         ("a match of 9e18 minutes", #"{"event_id": "n", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "m8", "champion_id": "vitality", "start_time": "2026-11-20T09:00:00Z", "end_time": "2026-11-20T10:00:00Z", "duration_minutes": 9000000000000000000, "planned_minutes": 9000000000000000000, "outcome": "shipped"}}"#),
         ("a match of minus 9e18 minutes", #"{"event_id": "o", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "m7", "champion_id": "vitality", "end_time": "2026-11-20T10:00:00Z", "duration_minutes": -9000000000000000000, "outcome": "stuck"}}"#),
         ("a huge wish price", #"{"event_id": "p", "device": "mac", "event_type": "wish_added", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "w1", "name": "Tea", "price": 9000000000000000000}}"#),
+        ("a backup with a number time and a true date", #"{"event_id": "q", "device": "mac", "event_type": "backup_confirmed", "timestamp": -5, "data": {"id": "bk1", "backup_date": true, "detected": false}}"#),
+        ("a backup date that is a list", #"{"event_id": "r", "device": "mac", "event_type": "backup_confirmed", "timestamp": "2026-11-19T18:00:00Z", "data": {"id": "bk2", "backup_date": ["a"]}}"#),
+        ("a weekly goal that is a bad date",
+         #"{"event_id": "s1", "device": "mac", "event_type": "champion_created", "timestamp": "2026-11-02T15:00:00Z", "data": {"id": "c1", "name": "Essay", "weekly_goal": 3}}"#
+         + "\n" + #"{"event_id": "s2", "device": "mac", "event_type": "champion_updated", "timestamp": "2026-11-03T15:00:00Z", "data": {"id": "c1", "weekly_goal": "2026-13-45"}}"#),
+        ("a checkup week that is words", #"{"event_id": "t", "device": "mac", "event_type": "checkup_completed", "timestamp": "2026-11-18T18:04:00Z", "data": {"id": "ck1", "week_start": "x", "change_note": "start at 8"}}"#),
     ]
 
     func testARebuildNeverStopsAtAMalformedLine() throws {

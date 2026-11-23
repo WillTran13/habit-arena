@@ -227,7 +227,10 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                 or h.any_between("is_retired", ws, we, _truthy)
                 or frozen_by_clash(cid, week)
             )
-            base_goal = int(h.value_at("weekly_goal", max(ws, c["_created"]), c["weekly_goal"]) or 0)
+            try:
+                base_goal = int(h.value_at("weekly_goal", max(ws, c["_created"]), c["weekly_goal"]) or 0)
+            except (TypeError, ValueError):
+                base_goal = 0  # a goal that is not a number counts as none (as Swift)
             free_days = sum(1 for i in range(7) if week + timedelta(days=i) not in busy)
             goal = 0 if frozen else calculate_effective_weekly_goal(
                 base_goal, free_days=free_days, is_clash_recovery=is_recovery_week(week))

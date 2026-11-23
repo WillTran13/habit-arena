@@ -88,7 +88,10 @@ def reminder(conn, settings: Dict[str, str], today: date, rules: Dict[str, Any],
     candidates = [d for d in (detected.get("date"), noted) if d]
     last = max(candidates) if candidates else None
     source = "mac" if last and last == detected.get("date") else ("you" if last else None)
-    days_since = (today - date.fromisoformat(last)).days if last else None
+    try:
+        days_since = (today - date.fromisoformat(last)).days if last else None
+    except (TypeError, ValueError):
+        days_since = None  # a date that cannot be read counts as none noted (as Swift)
 
     snooze = str(settings.get("tm_reminder_snooze_until", "") or "")[:10]
     snoozed = bool(snooze) and today.isoformat() < snooze

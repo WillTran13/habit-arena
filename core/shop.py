@@ -57,7 +57,10 @@ def backup_bonus(conn: sqlite3.Connection, rules: Optional[Dict[str, Any]] = Non
     except sqlite3.OperationalError:
         rows = []
     for r in rows:
-        day = to_logical_day(parse_ts(r["confirmed_at"]))
+        stamp = parse_ts(r["confirmed_at"])
+        if stamp is None:
+            continue  # a time that cannot be read (an odd line) is skipped, as in Swift
+        day = to_logical_day(stamp)
         if last_day is None or (day - last_day).days >= every:
             total += reward
             last_day = day

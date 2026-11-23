@@ -467,22 +467,27 @@ def checkup_status(conn: sqlite3.Connection, today: date, week: date) -> Dict[st
     rows = conn.execute("SELECT * FROM checkups ORDER BY created_at DESC LIMIT 2").fetchall()
     if rows:
         latest = rows[0]
-        plan_week = date.fromisoformat(latest["week_start"]) + timedelta(days=7)
-        if plan_week >= week:
-            plans = json.loads(latest["plan_json"] or "[]")
-            names = {r["id"]: r["name"] for r in conn.execute("SELECT id, name FROM champions")}
-            mq = latest["main_quest_title"] or None
-            if latest["main_quest_id"]:
-                t = conn.execute("SELECT title FROM tasks WHERE id = ?", (latest["main_quest_id"],)).fetchone()
-                mq = t["title"] if t else mq
-            pinned = {
-                "plan_week": plan_week.isoformat(),
-                "is_next_week": plan_week > week,
-                "change_note": latest["change_note"] or "",
-                "main_quest_title": mq,
-                "goals": [{"champion_id": p.get("champion_id"), "name": names.get(p.get("champion_id"), ""),
-                           "weekly_goal": p.get("weekly_goal"), "mode": p.get("mode", "ranked")} for p in plans],
-            }
+        try:
+            latest_week = date.fromisoformat(latest["week_start"])
+        except (TypeError, ValueError):
+            latest_week = None  # a week that cannot be read pins nothing (as Swift)
+        if latest_week is not None:
+            plan_week = latest_week + timedelta(days=7)
+            if plan_week >= week:
+                plans = json.loads(latest["plan_json"] or "[]")
+                names = {r["id"]: r["name"] for r in conn.execute("SELECT id, name FROM champions")}
+                mq = latest["main_quest_title"] or None
+                if latest["main_quest_id"]:
+                    t = conn.execute("SELECT title FROM tasks WHERE id = ?", (latest["main_quest_id"],)).fetchone()
+                    mq = t["title"] if t else mq
+                pinned = {
+                    "plan_week": plan_week.isoformat(),
+                    "is_next_week": plan_week > week,
+                    "change_note": latest["change_note"] or "",
+                    "main_quest_title": mq,
+                    "goals": [{"champion_id": p.get("champion_id"), "name": names.get(p.get("champion_id"), ""),
+                               "weekly_goal": p.get("weekly_goal"), "mode": p.get("mode", "ranked")} for p in plans],
+                }
         # "Did last week's change help?" asks about the checkup before this one.
         source = latest if not done else (rows[1] if len(rows) > 1 else None)
         if source is not None and (source["change_note"] or "").strip():

@@ -142,11 +142,17 @@ class TestEventRebuilder(unittest.TestCase):
             {"event_id": "m", "event_type": "deadline_created", "timestamp": "2026-11-20T10:00:00Z",
              "data": {"id": "d1", "champion_id": "vitality", "title": "Essay", "due_date": "", "estimate_matches": 6}},
             {"event_id": "n", "event_type": "settings_updated", "timestamp": "2026-11-20T10:00:00Z", "data": {"capacity": 3.7}},
+            {"event_id": "o", "event_type": "backup_confirmed", "timestamp": -5, "data": {"id": "bk1", "backup_date": True, "detected": False}},
+            {"event_id": "p", "event_type": "backup_confirmed", "timestamp": "2026-11-19T18:00:00Z", "data": {"id": "bk2", "backup_date": ["a"]}},
+            [{"event_id": "q1", "event_type": "champion_created", "timestamp": "2026-11-02T15:00:00Z", "data": {"id": "c1", "name": "Essay", "weekly_goal": 3}},
+             {"event_id": "q2", "event_type": "champion_updated", "timestamp": "2026-11-03T15:00:00Z", "data": {"id": "c1", "weekly_goal": "2026-13-45"}}],
+            {"event_id": "r", "event_type": "checkup_completed", "timestamp": "2026-11-18T18:04:00Z", "data": {"id": "ck1", "week_start": "x", "change_note": "start at 8"}},
         ]
         for i, bad in enumerate(cases):
             folder = Path(self.test_dir) / f"bad{i}" / "events"
             folder.mkdir(parents=True)
-            (folder / "iphone.jsonl").write_text(json.dumps(good) + "\n" + json.dumps(bad) + "\n", encoding="utf-8")
+            lines = [good] + (bad if isinstance(bad, list) else [bad])   # a list is a few lines together
+            (folder / "iphone.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
             db = str(Path(self.test_dir) / f"bad{i}" / "x.db")
             init_db(db).close()
             rebuild_database(events_dir=str(folder), db_path=db)
