@@ -577,8 +577,16 @@ def _read_events(e_dir: Path, skip_ids: set) -> List[Dict[str, Any]]:
                         ev = json.loads(line)
                     except json.JSONDecodeError:
                         continue  # a half-written line from a sync; the next sync completes it
-                    if isinstance(ev, dict) and ev.get("event_id") and ev.get("event_id") not in skip_ids:
-                        events.append(ev)
+                    if not isinstance(ev, dict):
+                        continue
+                    # A line a Shortcut or a hand edit got wrong never stops the rebuild: an id must
+                    # be text or a number, and data that is not an object reads as empty (as Swift).
+                    eid = ev.get("event_id")
+                    if isinstance(eid, bool) or not isinstance(eid, (str, int, float)) or not eid or eid in skip_ids:
+                        continue
+                    if not isinstance(ev.get("data"), dict):
+                        ev["data"] = {}
+                    events.append(ev)
         except OSError:
             continue
     return events
@@ -594,7 +602,7 @@ def compute_voided(events: List[Dict[str, Any]]):
     for ev in events:  # already in time order
         if ev.get("event_type") in ("action_undone", "action_restored"):
             aid = (ev.get("data") or {}).get("action_id")
-            if aid:
+            if aid and isinstance(aid, (str, int)) and not isinstance(aid, bool):   # never a list or an object
                 state[aid] = (ev["event_type"] == "action_undone", ev.get("timestamp"))
     undone = {aid for aid, (flag, _) in state.items() if flag}
     voided = set()

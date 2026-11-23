@@ -45,7 +45,12 @@ public struct EventLogReader {
             guard let data = fm.contents(atPath: dir.appendingPathComponent(name).path) else { continue }
             for line in lines(data) {
                 guard let ev = try? JSON.parse(line), ev.object != nil else { continue }
-                if (ev.get("event_id") ?? .null).truthy { out.append(ev) }
+                // An id must be text or a number (a list or true/false is a line a Shortcut or a
+                // hand edit got wrong, and it stopped the rebuild; Python skips it the same way).
+                switch ev.get("event_id") ?? .null {
+                case .string, .int, .double: if (ev.get("event_id") ?? .null).truthy { out.append(ev) }
+                default: continue
+                }
             }
         }
         return out

@@ -118,6 +118,40 @@ class TestEventRebuilder(unittest.TestCase):
         saved = json.loads(Path(out["file_path"]).read_text(encoding="utf-8"))
         self.assertEqual([e["event_id"] for e in saved["events"]], ["kept"])
 
+    def test_a_rebuild_never_stops_at_a_malformed_line(self):
+        """
+        November 23, 2026: lines a Shortcut or a hand edit could get wrong (an id that is a list,
+        data that is text, an undo of a list, odd times and types). The rebuild goes on, and the
+        good event beside each still counts (Swift: MalformedLinesTests).
+        """
+        good = {"event_id": "ok", "device": "mac", "event_type": "care_action_logged",
+                "timestamp": "2026-11-20T09:00:00Z", "data": {"id": "c0", "action_type": "workout_or_run"}}
+        cases = [
+            {"event_id": "a", "event_type": "care_action_logged", "timestamp": 12345, "data": {"id": "c1", "action_type": "workout_or_run"}},
+            {"event_id": "b", "event_type": "care_action_logged", "timestamp": None, "data": {"id": "c2"}},
+            {"event_id": "c", "event_type": "care_action_logged", "timestamp": "not a time", "data": {"id": "c3"}},
+            {"event_id": "d", "event_type": "care_action_logged", "timestamp": "2026-11-20T10:00:00Z", "data": "oops"},
+            {"event_id": "e", "event_type": "care_action_logged", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": 5, "action_type": ["x"]}},
+            {"event_id": ["weird"], "event_type": "care_action_logged", "timestamp": "2026-11-20T10:00:00Z", "data": {}},
+            {"event_id": 42, "event_type": "care_action_logged", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "c9"}},
+            {"event_id": "g", "device": 7, "event_type": 9, "timestamp": "2026-11-20T10:00:00Z", "data": {}},
+            {"event_id": "i", "event_type": "action_undone", "timestamp": "2026-11-20T10:00:00Z", "data": {"action_id": ["x"]}},
+            {"event_id": "j", "event_type": "match_finished", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "m1", "duration_minutes": "abc", "start_time": 5}},
+        ]
+        for i, bad in enumerate(cases):
+            folder = Path(self.test_dir) / f"bad{i}" / "events"
+            folder.mkdir(parents=True)
+            (folder / "iphone.jsonl").write_text(json.dumps(good) + "\n" + json.dumps(bad) + "\n", encoding="utf-8")
+            db = str(Path(self.test_dir) / f"bad{i}" / "x.db")
+            init_db(db).close()
+            rebuild_database(events_dir=str(folder), db_path=db)
+            rebuild_database(events_dir=str(folder), db_path=db, force_ledger=True)
+            conn = sqlite3.connect(db)
+            try:
+                self.assertIsNotNone(conn.execute("SELECT id FROM care_actions WHERE id = 'c0'").fetchone(), f"case {i}")
+            finally:
+                conn.close()
+
     def test_multi_device_sync_and_idempotence(self):
         """
         Section 4n: Offline events on Mac and iPhone merged cleanly with no duplicate counting.
