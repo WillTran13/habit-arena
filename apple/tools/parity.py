@@ -157,6 +157,13 @@ def cases(only=None):
         if meta.exists():
             m = json.loads(meta.read_text())
             found.append((c.name, str(c / "events"), m["now"], m["tz"]))
+    # Stress cases that have no expected.json: Python and Swift are compared directly.
+    extra = APPLE / "tools" / "cases"
+    for c in sorted(extra.iterdir()) if extra.exists() else []:
+        meta = c / "case.json"
+        if meta.exists():
+            m = json.loads(meta.read_text())
+            found.append((c.name, str(c / "events"), m["now"], m["tz"]))
     real = APPLE / "build-output" / "real-events"
     if real.exists() and any(real.glob("*.jsonl")):
         now = (real / "NOW").read_text().strip() if (real / "NOW").exists() else "2026-11-22T12:00:00Z"

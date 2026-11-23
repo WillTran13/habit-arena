@@ -23,6 +23,18 @@ func actionKey(_ ev: JSON) -> String {
 }
 
 public struct EventLogReader {
+    /// The non-empty lines of an event file, trimmed. Lines end at "\n", "\r\n" or "\r", as in
+    /// Python's text mode. The split is on scalars, not Characters: Swift reads "\r\n" as one
+    /// Character, so a split on "\n" finds no line ends in a file with Windows line ends and
+    /// every event in it is skipped. Bytes that are not UTF-8 (a file cut inside a letter by
+    /// a half-finished sync) become U+FFFD and spoil only their own line.
+    static func lines(_ data: Data) -> [String] {
+        String(decoding: data, as: UTF8.self).unicodeScalars
+            .split(whereSeparator: { $0 == "\n" || $0 == "\r" })
+            .map { String(Substring($0)).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
     /// Every event in every *.jsonl file, files in name order, lines in file order.
     /// Broken lines (a half-synced line) are skipped, as Python does (trap 12).
     public static func read(_ dir: URL) -> [JSON] {
@@ -31,10 +43,7 @@ public struct EventLogReader {
         var out: [JSON] = []
         for name in names.filter({ $0.hasSuffix(".jsonl") }).sorted(by: { Array($0.unicodeScalars.map(\.value)).lexicographicallyPrecedes($1.unicodeScalars.map(\.value)) }) {
             guard let data = fm.contents(atPath: dir.appendingPathComponent(name).path) else { continue }
-            let text = String(decoding: data, as: UTF8.self)
-            for raw in text.split(separator: "\n", omittingEmptySubsequences: true) {
-                let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-                if line.isEmpty { continue }
+            for line in lines(data) {
                 guard let ev = try? JSON.parse(line), ev.object != nil else { continue }
                 if (ev.get("event_id") ?? .null).truthy { out.append(ev) }
             }

@@ -1,0 +1,2 @@
+﻿{"event_id": "messy-0010", "device": "ipad", "event_type": "care_action_logged", "timestamp": "2026-11-20T15:00:00+00:00", "data": {"id": "bom-1", "action_type": "sleep_7h"}}
+{"event_id": "messy-0011", "device": "ipad", "event_type": "care_action_logged", "timestamp": "2026-11-20T16:00:00+00:00", "data": {"id": "bom-2", "action_type": "workout_or_run"}}

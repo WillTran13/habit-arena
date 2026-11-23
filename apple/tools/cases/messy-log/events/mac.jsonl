@@ -1,0 +1,32 @@
+{"event_id": "busy-days-and-streaks-0001", "device": "mac", "event_type": "champion_created", "timestamp": "2026-10-26T15:00:00+00:00", "data": {"id": "c1", "name": "Product Sense", "role": "School", "weekly_goal": 3, "color": "#3987E5", "icon": "book", "default_duration": 25}}
+{"event_id": "busy-days-and-streaks-0002", "device": "mac", "event_type": "match_finished", "timestamp": "2026-10-26T17:25:00+00:00", "data": {"id": "m2", "champion_id": "c1", "start_time": "2026-10-26T17:00:00+00:00", "end_time": "2026-10-26T17:25:00+00:00", "duration_minutes": 25, "planned_minutes": 25, "outcome": "progress"}}
+{"event_id": "busy-days-and-streaks-0003", "device": "mac", "event_type": "match_finished", "timestamp": "2026-10-27T17:25:00+00:00", "data": {"id": "m3", "champion_id": "c1", "start_time": "2026-10-27T17:00:00+00:00", "end_time": "2026-10-27T17:25:00+00:00", "duration_minutes": 25, "planned_minutes": 25, "outcome": "progress"}}
+{"event_id": "messy-cut-in-the-middle", "device": "mac", "event_ty
+
+   
+[1, 2, 3]
+"just text"
+null
+42
+true
+{"device": "mac", "event_type": "care_action_logged", "timestamp": "2026-11-17T18:00:00+00:00", "data": {"id": "no-id", "action_type": "sleep_7h"}}
+{"event_id": "", "device": "mac", "event_type": "care_action_logged", "timestamp": "2026-11-17T18:00:00+00:00", "data": {"id": "empty-id", "action_type": "sleep_7h"}}
+{"event_id": "messy-0001", "device": "mac", "event_type": "event_type_from_the_future", "timestamp": "2026-11-17T18:05:00+00:00", "data": {"anything": [1, {"a": null}]}}
+{"event_id": "messy-0003", "device": "mac", "event_type": "care_action_logged", "timestamp": "not a time", "data": {"id": "bad-time", "action_type": "sleep_7h"}}
+{"event_id": "messy-0004", "device": "mac", "event_type": "care_action_logged", "timestamp": "2026-11-18T03:00:00+00:00"}
+{"event_id": "messy-0005", "device": "mac", "event_type": "care_action_logged", "timestamp": "2026-11-18T03:01:00+00:00", "data": null}
+{"event_id": "busy-days-and-streaks-0004", "device": "mac", "event_type": "match_finished", "timestamp": "2026-10-28T17:25:00+00:00", "data": {"id": "m4", "champion_id": "c1", "start_time": "2026-10-28T17:00:00+00:00", "end_time": "2026-10-28T17:25:00+00:00", "duration_minutes": 25, "planned_minutes": 25, "outcome": "progress"}}
+{"event_id": "busy-days-and-streaks-0005", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-02T17:25:00+00:00", "data": {"id": "m5", "champion_id": "c1", "start_time": "2026-11-02T17:00:00+00:00", "end_time": "2026-11-02T17:25:00+00:00", "duration_minutes": 25, "planned_minutes": 25, "outcome": "progress"}}
+{"event_id": "busy-days-and-streaks-0006", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-03T17:25:00+00:00", "data": {"id": "m6", "champion_id": "c1", "start_time": "2026-11-03T17:00:00+00:00", "end_time": "2026-11-03T17:25:00+00:00", "duration_minutes": 25, "planned_minutes": 25, "outcome": "progress"}}
+{"event_id": "busy-days-and-streaks-0007", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-04T17:25:00+00:00", "data": {"id": "m7", "champion_id": "c1", "start_time": "2026-11-04T17:00:00+00:00", "end_time": "2026-11-04T17:25:00+00:00", "duration_minutes": 25, "planned_minutes": 25, "outcome": "progress"}}
+{"event_id": "busy-days-and-streaks-0008", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-09T17:25:00+00:00", "data": {"id": "m8", "champion_id": "c1", "start_time": "2026-11-09T17:00:00+00:00", "end_time": "2026-11-09T17:25:00+00:00", "duration_minutes": 25, "planned_minutes": 25, "outcome": "progress"}}
+{"event_id": "busy-days-and-streaks-0002", "device": "mac", "event_type": "match_finished", "timestamp": "2026-10-26T17:25:00+00:00", "data": {"id": "m2", "champion_id": "c1", "start_time": "2026-10-26T17:00:00+00:00", "end_time": "2026-10-26T17:25:00+00:00", "duration_minutes": 25, "planned_minutes": 25, "outcome": "progress"}}
+{"event_id": "messy-0006", "device": "mac", "event_type": "champion_created", "timestamp": "2026-11-18T16:00:00Z", "data": {"id": "c-viet", "name": "Đọc sách 📚", "role": "Học tập", "weekly_goal": "2", "color": "#3987E5", "icon": "book", "default_duration": "25"}}
+{"event_id": "messy-0007", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-18T17:30:00.123456+00:00", "data": {"id": "m-text", "champion_id": "c-viet", "start_time": "2026-11-18T09:00:00-08:00", "end_time": "2026-11-18T09:30:00-08:00", "duration_minutes": "30", "planned_minutes": "30", "outcome": "progress"}}
+{"event_id": "busy-days-and-streaks-0009", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-16T17:25:00+00:00", "data": {"id": "m9", "champion_id": "c1", "start_time": "2026-11-16T17:00:00+00:00", "end_time": "2026-11-16T17:25:00+00:00", "duration_minutes": 25, "planned_minutes": 25, "outcome": "progress"}}
+{"event_id": "busy-days-and-streaks-0010", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-17T17:25:00+00:00", "data": {"id": "m10", "champion_id": "c1", "start_time": "2026-11-17T17:00:00+00:00", "end_time": "2026-11-17T17:25:00+00:00", "duration_minutes": 25, "planned_minutes": 25, "outcome": "progress"}}
+{"event_id": "busy-days-and-streaks-0011", "device": "mac", "event_type": "busy_day_marked", "timestamp": "2026-11-18T18:00:00+00:00", "data": {"date": "2026-11-19", "reason": "Long shift"}}
+{"event_id": "busy-days-and-streaks-0012", "device": "mac", "event_type": "busy_day_marked", "timestamp": "2026-11-18T18:00:00+00:00", "data": {"date": "2026-11-20", "reason": "Long shift"}}
+{"event_id": "busy-days-and-streaks-0013", "device": "mac", "event_type": "busy_day_marked", "timestamp": "2026-11-18T18:00:00+00:00", "data": {"date": "2026-11-21", "reason": "Long shift"}}
+{"event_id": "busy-days-and-streaks-0014", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-23T17:25:00+00:00", "data": {"id": "m14", "champion_id": "c1", "start_time": "2026-11-23T17:00:00+00:00", "end_time": "2026-11-23T17:25:00+00:00", "duration_minutes": 25, "planned_minutes": 25, "outcome": "progress"}}
+{"event_id": "messy-cut-at-the-end", "device": "mac", "event_type": "care_ac

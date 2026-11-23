@@ -13,9 +13,8 @@ extension Arena {
         var out: [JSON] = []
         for name in jsonlNames(folders.events) {
             guard let data = FileManager.default.contents(atPath: folders.events.appendingPathComponent(name).path) else { continue }
-            for raw in String(decoding: data, as: UTF8.self).split(separator: "\n") {
-                let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !line.isEmpty, let ev = try? JSON.parse(line) { out.append(ev) }
+            for line in EventLogReader.lines(data) {
+                if let ev = try? JSON.parse(line) { out.append(ev) }
             }
         }
         return out

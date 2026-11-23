@@ -41,6 +41,19 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
   database (they are not events). Done: the first time the Mac app is the writer on your data, it
   copies Python's snapshot rows once (`importPythonSnapshots`, opening `habit_arena.db` read-only).
 
+## Log safety (November 22, 2026)
+- The writer never joins a new event to a cut-off line, and syncs to disk (EventWriterTests).
+- The reader splits lines on scalars: a file with Windows line ends used to lose every event in
+  Swift ("\r\n" is one Character). Backups read the same way (EventReaderTests).
+- `apple/tools/cases/messy-log` (made by `apple/tools/messy.py`) runs in every parity: cut lines,
+  repeated events, a conflict copy, odd times, text numbers. Both engines agree.
+- Python gaps, left for Will (Python is the answer key): an event file cut inside a non-English
+  letter stops Python's rebuild (UnicodeDecodeError; Swift skips only that line); `append_event`
+  can join a new event to a cut-off line; a file that starts with a byte-order mark loses its
+  first event in both engines.
+- Plan section 10 still open: the DST cases and 8 more contract cases (layer 2) were never added.
+- `./build.sh shadow` runs the daily check and counts the days in a row (TESTPLAN part 2).
+
 ## Mac app (plan P7 and P8)
 - `apple/HabitArena`: SwiftUI, macOS 26, XcodeGen (`project.yml`), on ArenaCore. `./build.sh app` builds
   it; `./build.sh shots` draws every page and moment to `build-output/shots/`.
