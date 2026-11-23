@@ -25,6 +25,9 @@ struct HabitArenaApp: App {
                 .frame(minWidth: 980, minHeight: 680)
         }
         .defaultSize(width: 1320, height: 880)
+        // No title bar band: the page's own top bar (TopBar in Shell.swift) holds the buttons,
+        // so the window looks the same in full screen.
+        .windowStyle(.hiddenTitleBar)
         .commands { ArenaCommands(model: model) }
 
         MenuBarExtra {
@@ -71,6 +74,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // A shots run always ends: this soon after launch, AppKit sometimes ignores the
                 // quit (runs b27 and b30 never asked the delegate).
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { BootTrace.note("quit held up: exit"); exit(0) }
+                return
+            }
+            if let dir = model.options.selftest {
+                // a test copy leaves the global Capture key and the Dock to your own app
+                await SelfTest.run(model, dir: dir)
                 return
             }
             HotKey.shared.register { CapturePanel.shared.toggle(model) }

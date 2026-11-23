@@ -15,6 +15,8 @@
 #   ./build.sh shots    build, then render every page to PNG in build-output/shots/
 #   ./build.sh all      test + parity + app + shots
 #   ./build.sh run      build and open the app
+#   ./build.sh demo     build and open a second copy on the demo data (the dev folder)
+#   ./build.sh selftest a demo copy that checks typing, shortcuts and full screen (SelfTest.swift)
 #   ./build.sh preflight  the last check before the Mac app writes your data (read-only)
 #   ./build.sh release  build the app in Release into build-output/Release
 #   ./build.sh install  release, then put it in /Applications and open it
@@ -167,7 +169,7 @@ EOF
     command -v xcodegen >/dev/null || { echo "XcodeGen is missing: brew install xcodegen"; exit 1; }
     xcodegen generate --spec project.yml --project . 2>&1 | tail -20
     ;;
-  app|shots|run|all|uitest|perf)
+  app|shots|run|all|uitest|perf|demo|selftest)
     if [ "$mode" = all ]; then
       (cd HabitArenaKit && swift test 2>&1 | grep -E "error:|failed|Executed" | tail -40)
     fi
@@ -193,6 +195,10 @@ EOF
       ls "$OUT/shots" | head -80
     fi
     if [ "$mode" = run ]; then open "$OUT/HabitArena.app"; fi
+    # demo: a second copy of the app on the demo data in the dev folder, never your data
+    if [ "$mode" = demo ]; then open -n "$OUT/HabitArena.app" --args --demo --repo "$ROOT"; fi
+    # selftest: the same, running SelfTest.swift (typing, shortcuts, full screen); results in selftest/
+    if [ "$mode" = selftest ]; then mkdir -p "$OUT/selftest"; open -n "$OUT/HabitArena.app" --args -ApplePersistenceIgnoreState YES --demo --repo "$ROOT" --selftest "$OUT/selftest"; fi
     ;;
   clean)
     rm -rf HabitArenaKit/.build "$OUT/DerivedData"; echo cleaned

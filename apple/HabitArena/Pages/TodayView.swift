@@ -16,11 +16,8 @@ struct TodayView: View {
     var body: some View {
         let today = model.today
         VStack(alignment: .leading, spacing: 0) {
-            PageHead(title: model.t("home.title"), sub: model.t("home.date_line", ["weekday": Fmt.weekdayName(today), "date": Fmt.longDate(today)])) {
-                Button { CapturePanel.shared.show(model) } label: {
-                    HStack(spacing: 8) { Image(systemName: "plus"); Text(model.t("nav.capture")); Kbd(key: "⌘K") }
-                }.arenaButton()
-            }
+            // Capture is in the top bar of every page (TopBar in Shell.swift).
+            PageHead(title: model.t("home.title"), sub: model.t("home.date_line", ["weekday": Fmt.weekdayName(today), "date": Fmt.longDate(today)])) { EmptyView() }
             .overlay(alignment: .bottomLeading) { EmptyView() }
             VStack(alignment: .leading, spacing: 6) {
                 DayLine()

@@ -486,6 +486,8 @@ struct ArenaField: View {
     var placeholder: String
     @Binding var text: String
     var onSubmit: () -> Void = {}
+    /// Called when the field gets or loses the cursor (a form turns its one-key shortcuts off).
+    var onFocus: ((Bool) -> Void)? = nil
     @Environment(\.palette) private var p
     @Environment(\.snapshotting) private var snap
     @FocusState private var focused: Bool
@@ -502,6 +504,7 @@ struct ArenaField: View {
             .background(p.well.color, in: RoundedRectangle(cornerRadius: 3))
             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(focused ? p.gold.color : p.ivory.color(0.1), lineWidth: 1))
             .focused($focused)
+            .onChange(of: focused) { _, now in onFocus?(now) }
             .onSubmit(onSubmit)
     }
 }

@@ -1,0 +1,126 @@
+// A self-test of the real window, for checks that snapshots cannot do (./build.sh selftest).
+// It runs only on the demo data (--demo, the dev folder), never on your data.
+//
+// 1. Typing: opens the Codex, puts the cursor in its search field and types "ngt? 1" as key
+//    presses. Each of those keys is a one-key shortcut elsewhere (N adds a quest, G then T opens
+//    Today, ? opens the Codex, Space starts a match, 1 starts a Champion), so the field must
+//    get all six characters and nothing else may happen.
+// 2. Shortcuts: with the cursor out of the field, G then T must still open Today.
+// 3. Full screen: the window goes full screen and back, so the top bar can be looked at in both.
+//
+// Results go to <dir>/selftest.txt. Between steps it waits for a file named "next" in <dir>
+// (written by the person or the session checking it), so the window can be looked at.
+//
+// Known limit: the test copy shares saved window state with your installed app (same app ID),
+// and after a run that ended in full screen it sometimes starts with no main window. It then
+// writes "FAIL: no main window" and quits; that is the test setup, not the app.
+
+import AppKit
+import SwiftUI
+
+@MainActor
+enum SelfTest {
+    static func run(_ model: AppModel, dir: URL) async {
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let log = dir.appendingPathComponent("selftest.txt")
+        try? Data().write(to: log)
+        func note(_ s: String) {
+            if let h = try? FileHandle(forWritingTo: log) { h.seekToEndOfFile(); h.write(Data((s + "\n").utf8)); try? h.close() }
+        }
+        func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+        /// Waits for <dir>/next (then removes it), at most `limit` seconds.
+        func step(_ name: String, limit: Double = 240) async {
+            note("waiting: \(name)")
+            let next = dir.appendingPathComponent("next")
+            var waited = 0.0
+            while !FileManager.default.fileExists(atPath: next.path), waited < limit { await wait(0.5); waited += 0.5 }
+            try? FileManager.default.removeItem(at: next)
+        }
+        guard model.mode != .real else { note("refused: this is your real data"); return }
+        // a test copy never stays behind, even if its main thread hangs
+        DispatchQueue.global().asyncAfter(deadline: .now() + 300) { exit(0) }
+
+        // Older dev copies of this same app (never the installed one) are closed first.
+        let me = ProcessInfo.processInfo.processIdentifier
+        for app in NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+        where app.processIdentifier != me && app.bundleURL?.standardizedFileURL == Bundle.main.bundleURL.standardizedFileURL {
+            note("closing an older dev copy, pid \(app.processIdentifier)")
+            app.terminate()
+            await wait(2)
+            if !app.isTerminated { app.forceTerminate() }
+        }
+
+        var found: NSWindow?
+        for _ in 0..<40 {
+            await wait(0.5)
+            found = NSApp.windows.first { $0.canBecomeMain && $0.contentView != nil && !($0 is NSPanel) && $0.frame.width > 600 }
+            if found != nil { break }
+        }
+        guard let w = found else {
+            for x in NSApp.windows { note("  window \(type(of: x)) visible \(x.isVisible) main \(x.canBecomeMain) \(Int(x.frame.width))x\(Int(x.frame.height)) \(x.title)") }
+            note("FAIL: no main window"); NSApp.terminate(nil); return
+        }
+        if w.styleMask.contains(.fullScreen) { note("the window opened in full screen; leaving it first"); w.toggleFullScreen(nil); await wait(2.5) }
+        NSApp.activate()
+        w.makeKeyAndOrderFront(nil)
+        note("pid \(me), window \(w.windowNumber), frame \(Int(w.frame.width))x\(Int(w.frame.height))")
+        note("window chrome: \(chrome(w))")
+
+        // 1. Typing in the Codex search
+        model.show(.codex)
+        await wait(1.5)
+        guard let field = textFields(in: w.contentView).first(where: { $0.isEditable }) else { note("FAIL: no search field on the Codex page"); NSApp.terminate(nil); return }
+        w.makeFirstResponder(field)
+        await wait(0.3)
+        let keys: [(String, UInt16, NSEvent.ModifierFlags)] = [("n", 45, []), ("g", 5, []), ("t", 17, []), ("?", 44, .shift), (" ", 49, []), ("1", 18, [])]
+        for (c, code, mods) in keys { press(w, c, code, mods); await wait(0.15) }
+        await wait(0.6)
+        let typed = (field.currentEditor()?.string ?? field.stringValue)
+        let pass1 = typed == "ngt? 1" && model.page == .codex && model.sheet == nil && model.matchFound == nil && !model.state["active_match"].on
+        note("typing: field has \"\(typed)\", page \(model.page.rawValue), sheet \(model.sheet == nil ? "none" : "open"), match found \(model.matchFound == nil ? "no" : "yes") -> \(pass1 ? "PASS" : "FAIL")")
+        await step("look at the window with the Codex search typed in")
+
+        // 2. Out of the field (Esc leaves it), G then T still opens Today
+        press(w, "\u{1b}", 53, [])
+        await wait(0.4)
+        note("after Esc: first responder \(String(describing: type(of: w.firstResponder as Any)))")
+        press(w, "g", 5, []); await wait(0.15); press(w, "t", 17, [])
+        await wait(0.8)
+        note("shortcut G T outside the field: page \(model.page.rawValue) -> \(model.page == .today ? "PASS" : "FAIL")")
+
+        // 3. Full screen
+        w.toggleFullScreen(nil)
+        await wait(3)
+        note("full screen: \(w.styleMask.contains(.fullScreen)), frame \(Int(w.frame.width))x\(Int(w.frame.height)), window \(w.windowNumber)")
+        note("full screen chrome: \(chrome(w))")
+        await step("look at the window in full screen")
+        model.show(.champions)
+        await wait(1)
+        await step("look at Champions in full screen")
+        if w.styleMask.contains(.fullScreen) { w.toggleFullScreen(nil); await wait(2.5) }
+        note("done")
+        NSApp.terminate(nil)
+    }
+
+    /// The window's toolbar and how much of its top the title bar or toolbar takes.
+    private static func chrome(_ w: NSWindow) -> String {
+        let top = Int(w.frame.height - w.contentLayoutRect.maxY)
+        let items = w.toolbar.map { "\($0.items.count) items, \($0.isVisible ? "shown" : "hidden")" } ?? "none"
+        return "toolbar \(items), title bar and toolbar take the top \(top) points"
+    }
+
+    private static func press(_ w: NSWindow, _ c: String, _ code: UInt16, _ mods: NSEvent.ModifierFlags) {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
+                                        windowNumber: w.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c,
+                                        isARepeat: false, keyCode: code) {
+                NSApp.sendEvent(e)
+            }
+        }
+    }
+
+    private static func textFields(in view: NSView?) -> [NSTextField] {
+        guard let view else { return [] }
+        return (view as? NSTextField).map { [$0] } ?? [] + view.subviews.flatMap { textFields(in: $0) }
+    }
+}

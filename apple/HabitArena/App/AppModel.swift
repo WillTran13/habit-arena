@@ -17,6 +17,7 @@ struct LaunchOptions {
     var now: Instant?          // --now ISO: a fixed clock (dev, snapshots)
     var tz: TimeZone?          // --tz NAME
     var snapshots: URL?        // --snapshots DIR: draw every page to PNG, then quit
+    var selftest: URL?         // --selftest DIR: check the real window on the demo data (SelfTest.swift)
 
     static func parse(_ args: [String] = CommandLine.arguments) -> LaunchOptions {
         var o = LaunchOptions()
@@ -30,6 +31,7 @@ struct LaunchOptions {
             case "--now": if let n = next(), case let .aware(t)? = Timestamps.parse(n) { o.now = t }
             case "--tz": o.tz = next().flatMap(TimeZone.init(identifier:))
             case "--snapshots": o.snapshots = next().map { URL(fileURLWithPath: $0, isDirectory: true) }
+            case "--selftest": o.selftest = next().map { URL(fileURLWithPath: $0, isDirectory: true) }
             default: break
             }
             i += 1

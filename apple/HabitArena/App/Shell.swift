@@ -1,6 +1,10 @@
 // The window: a glass sidebar with the 9 pages, the season card, Embers and level; the page
-// fills the rest; a slim toolbar holds Capture, Start match and Undo. A running match floats
+// fills the rest, under a top bar with Capture, Undo and Start match. A running match floats
 // as a glass pill at the bottom and grows into the full-window Arena (plan section 2).
+//
+// The window has no title bar toolbar (hiddenTitleBar in HabitArenaApp). The top bar is part
+// of the page column instead, so it lines up with the page the same way in a window and in
+// full screen.
 
 import ArenaCore
 import SwiftUI
@@ -8,7 +12,6 @@ import SwiftUI
 struct ShellView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
-    @State var logOpen = false
     @FocusState private var rootFocus: Bool
     @State var gPressed = Date.distantPast
 
@@ -19,6 +22,9 @@ struct ShellView: View {
             NavigationSplitView {
                 Sidebar()
                     .navigationSplitViewColumnWidth(min: 220, ideal: 236, max: 280)
+                    // the sidebar button is the only toolbar item; without it the window has
+                    // no toolbar band, in a window or in full screen
+                    .toolbar(removing: .sidebarToggle)
             } detail: {
                 detail
             }
@@ -27,7 +33,7 @@ struct ShellView: View {
             // title: macOS 26 puts a toolbar title in a glass capsule, and the page heads itself.
             .navigationTitle(model.t("nav.\(model.page.rawValue)"))
             .toolbar(removing: .title)
-            .toolbar { toolbar }
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
 
             if let f = model.matchFound {
                 MatchFoundView(found: f)
@@ -82,7 +88,7 @@ struct ShellView: View {
                     page
                 }
                 .padding(.horizontal, 40)
-                .padding(.top, 30)
+                .padding(.top, 14)
                 .padding(.bottom, 90)
                 .frame(maxWidth: 1240, alignment: .leading)
                 .frame(maxWidth: .infinity)
@@ -90,6 +96,8 @@ struct ShellView: View {
                 .transition(.opacity.combined(with: .offset(y: 8)))
             }
             .scrollContentBackground(.hidden)
+            .safeAreaInset(edge: .top, spacing: 0) { TopBar() }
+            .scrollEdgeEffectStyle(.soft, for: .top)
             if model.state["active_match"].on && !model.arenaOpen {
                 TimerPill().padding(.bottom, 22)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -119,29 +127,11 @@ struct ShellView: View {
         }
     }
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button { CapturePanel.shared.show(model) } label: { Label(model.t("nav.capture"), systemImage: "plus") }
-                .help("\(model.t("nav.capture")) (⌘K)")
-            Button { logOpen.toggle() } label: { Label(model.t("common.undo"), systemImage: "arrow.uturn.backward") }
-                .help("\(model.t("log.title")) (⌘Z)")
-                .popover(isPresented: $logOpen, arrowEdge: .bottom) {
-                    ActionLog(limit: 50).frame(width: 380).padding(16)
-                        .environment(model).environment(\.palette, model.palette)
-                }
-            Button { model.startMatch() } label: {
-                Label(model.state["active_match"].on ? model.t("match.resume") : model.t("home.start_match"), systemImage: "play.fill")
-                    .labelStyle(.titleAndIcon)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(p.gold.color)
-            .help("\(model.t("home.start_match")) (Space)")
-        }
-    }
-
     /// Today's keys (main.js onKey): Space starts, 1 to 5 start a Champion, N adds a quest,
     /// ? opens the Codex, G then T, C, D or S goes to a page.
     private func keyboard(_ press: KeyPress) -> KeyPress.Result {
+        // While a text field has the cursor, every key is text, not a shortcut.
+        if TextEntry.active { return .ignored }
         // Match found has its own keys (buttons with shortcuts): Enter, Esc, 1 2 3, the arrows.
         guard model.sheet == nil, model.victory == nil, model.matchFound == nil, press.modifiers.isEmpty || press.modifiers == .shift else { return .ignored }
         // A story steps with the arrows (keys.arrows); Esc closes any full-window moment.
@@ -176,6 +166,68 @@ struct ShellView: View {
             }
             return .ignored
         }
+    }
+}
+
+/// True while the user types in a text field or text box (the Codex search, a form, a note).
+/// Then a plain key is text: the one-key shortcuts must leave it alone.
+enum TextEntry {
+    @MainActor static var active: Bool {
+        guard let text = NSApp.keyWindow?.firstResponder as? NSTextView else { return false }
+        return text.isEditable
+    }
+}
+
+/// The bar on top of every page: Capture on the left; Undo and Start match on the right.
+/// It is part of the page column (same 1240-point width and 40-point sides as the page), so
+/// in a window and in full screen it sits right above the page, never at the far screen edge.
+/// The page scrolls under it with a soft edge. Its empty parts drag the window.
+struct TopBar: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    @State private var logOpen = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button { CapturePanel.shared.show(model) } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.gold.color)
+                    Text(model.t("nav.capture")).font(.body(13.5, .semibold)).foregroundStyle(p.ivory.color)
+                    Text(model.t("capture.placeholder")).font(.body(13.5)).foregroundStyle(p.placeholder.color).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Kbd(key: "⌘K")
+                }
+                .padding(.leading, 12).padding(.trailing, 8)
+                .frame(maxWidth: 430, minHeight: 36)
+                .background(p.well.color, in: RoundedRectangle(cornerRadius: 3))
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(p.ivory.color(0.1), lineWidth: 1))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle(depth: 0.985))
+            .help("\(model.t("nav.capture")) (⌘K)")
+
+            Spacer(minLength: 16)
+
+            IconButton(symbol: "arrow.uturn.backward", label: model.t("common.undo")) { logOpen.toggle() }
+                .help("\(model.t("log.title")) (⌘Z)")
+                .popover(isPresented: $logOpen, arrowEdge: .bottom) {
+                    ActionLog(limit: 50).frame(width: 380).padding(16)
+                        .environment(model).environment(\.palette, model.palette)
+                }
+            Button { model.startMatch() } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "play.fill").font(.system(size: 11))
+                    Text(model.state["active_match"].on ? model.t("match.resume") : model.t("home.start_match"))
+                }
+            }
+            .arenaButton(.gold)
+            .help("\(model.t("home.start_match")) (Space)")
+        }
+        .padding(.horizontal, 40)
+        .padding(.top, 12).padding(.bottom, 8)
+        .frame(maxWidth: 1240)
+        .frame(maxWidth: .infinity)
+        .background { Color.clear.contentShape(Rectangle()).gesture(WindowDragGesture()) }
     }
 }
 

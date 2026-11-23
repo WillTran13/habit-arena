@@ -127,11 +127,14 @@ struct OutcomeSheet: View {
     @State var blocker = ""
     @State var complete = false
     @State var busy = false
+    @State var typingNote = false
+    @State var typingBlocker = false
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
 
     var body: some View {
         let m = model.state["active_match"]
+        let typing = typingNote || typingBlocker
         let lp = model.rules.at("scoring.outcome_lp")
         VStack(alignment: .leading, spacing: 0) {
             Text(fromTimer ? model.t("match.time_up") : model.t("outcome.title")).font(.display(21)).foregroundStyle(p.ivory.color).padding(.bottom, 18)
@@ -141,15 +144,16 @@ struct OutcomeSheet: View {
                         outcome = k
                         if k != "shipped" { complete = false }
                     }
-                    .keyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])
+                    // a digit typed into the note is text, not a choice
+                    .keyboardShortcut(typing ? nil : KeyboardShortcut(KeyEquivalent(Character(key)), modifiers: []))
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 16) {
                 if outcome == "stuck" {
-                    FieldBox(label: model.t("outcome.stuck_prompt")) { ArenaField(placeholder: model.t("outcome.stuck_hint"), text: $blocker) }
+                    FieldBox(label: model.t("outcome.stuck_prompt")) { ArenaField(placeholder: model.t("outcome.stuck_hint"), text: $blocker, onFocus: { typingBlocker = $0 }) }
                 }
-                FieldBox(label: model.t("outcome.note")) { ArenaField(placeholder: model.t("outcome.note_hint"), text: $note) { save() } }
+                FieldBox(label: model.t("outcome.note")) { ArenaField(placeholder: model.t("outcome.note_hint"), text: $note, onSubmit: { save() }, onFocus: { typingNote = $0 }) }
                 if m["task_id"].on {
                     Toggle(isOn: Binding(get: { complete }, set: { complete = $0; if $0 { outcome = "shipped" } })) {
                         Text.join(Text(model.t("outcome.complete_quest")), Text("  (\(model.t("outcome.complete_hint")))").foregroundStyle(p.faint.color)).font(.body(14))

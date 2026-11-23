@@ -232,16 +232,7 @@ private struct SnapshotWindow: View {
                 .background(p.rail.color)
             Rectangle().fill(p.lineSoft).frame(width: 1)
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 14) {
-                    Spacer()
-                    Image(systemName: "plus").foregroundStyle(p.slate.color)
-                    Image(systemName: "arrow.uturn.backward").foregroundStyle(p.slate.color)
-                    HStack(spacing: 6) { Image(systemName: "play.fill"); Text(model.state["active_match"].on ? model.t("match.resume") : model.t("home.start_match")) }
-                        .font(.body(13, .semibold)).foregroundStyle(p.goldInk.color)
-                        .padding(.horizontal, 14).frame(height: 30)
-                        .background(p.gold.color, in: Capsule())
-                }
-                .padding(.horizontal, 20).frame(height: 52)
+                TopBar().frame(height: 52)
                 // A fixed height, so a long page runs off the bottom like the scrolled window,
                 // instead of pushing the title row off the top.
                 ZStack(alignment: .bottom) {
