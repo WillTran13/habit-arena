@@ -167,6 +167,21 @@ class TestEventRebuilder(unittest.TestCase):
             finally:
                 conn.close()
 
+    def test_an_append_after_a_cut_line_starts_a_new_line(self):
+        """A crash mid-write leaves a last line with no newline. The next event starts on a new
+        line, so it is never glued onto the broken one and lost with it (Swift: EventWriterTests).
+        Normal appends add no blank lines."""
+        folder = Path(self.test_dir) / "cut" / "events"
+        folder.mkdir(parents=True)
+        (folder / "mac.jsonl").write_text('{"event_id": "a", "device": "mac", "event_type": "care_ac', encoding="utf-8")
+        first = append_event(create_event("care_action_logged", {"id": "c1", "action_type": "workout_or_run"}), events_dir=str(folder))
+        second = append_event(create_event("care_action_logged", {"id": "c2", "action_type": "workout_or_run"}), events_dir=str(folder))
+        lines = (folder / "mac.jsonl").read_text(encoding="utf-8").split("\n")
+        self.assertEqual(len(lines), 4)                       # cut line, two events, "" after the last newline
+        self.assertEqual(json.loads(lines[1])["event_id"], first["event_id"])
+        self.assertEqual(json.loads(lines[2])["event_id"], second["event_id"])
+        self.assertEqual(lines[3], "")
+
     def test_multi_device_sync_and_idempotence(self):
         """
         Section 4n: Offline events on Mac and iPhone merged cleanly with no duplicate counting.

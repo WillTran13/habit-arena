@@ -8,6 +8,7 @@ never trusted: core/ledger.py computes every point from the facts.
 """
 
 import json
+import os
 import threading
 import uuid
 from contextlib import contextmanager
@@ -157,8 +158,22 @@ def append_event(
     Refused (WriteRefused) when the writer lock names another app."""
     require_writer(events_dir)
     file_path = get_events_dir(events_dir) / f"{device}.jsonl"
-    with open(file_path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(event, ensure_ascii=False) + "\n")
+    line = (json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")
+    # A line cut short (a crash mid-write, a half-synced copy) has no newline at the end.
+    # Start on a fresh line, or the new event joins the broken one and both are lost (as Swift).
+    try:
+        with open(file_path, "rb") as r:
+            r.seek(0, os.SEEK_END)
+            if r.tell() > 0:
+                r.seek(-1, os.SEEK_END)
+                if r.read(1) != b"\n":
+                    line = b"\n" + line
+    except FileNotFoundError:
+        pass
+    with open(file_path, "ab") as f:
+        f.write(line)
+        f.flush()
+        os.fsync(f.fileno())   # on disk before the action counts as done (as Swift)
     return event
 
 
