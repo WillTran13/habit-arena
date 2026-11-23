@@ -121,6 +121,12 @@ def _focus(enabled: bool):
         threading.Thread(target=set_macos_focus_mode, args=(enabled,), daemon=True).start()
 
 
+# The server answers requests on several threads. Two commands at once (a double click) both
+# passed checks like "a match is already running" and both wrote: two matches ran. Commands now
+# run one at a time, as in the Swift engine (an actor); state reads do not wait (November 23, 2026).
+_COMMAND_LOCK = threading.Lock()
+
+
 # Request keys that name a thing by its id. A list or a number there would be written into a
 # line first, then refused by the database with a 500 (November 23, 2026), so every command
 # refuses it before it starts. Swift: ID_KEYS in Commands.swift.
@@ -441,19 +447,20 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             odd = _odd_id_key(body)
             if odd:
                 raise ApiError(f"{odd} must be text.", 400, "bad_request")
-            kind = ACTION_KINDS.get(path)
-            if kind:
-                with user_action(kind) as ctx:
+            with _COMMAND_LOCK:  # one command at a time: its checks and its lines go together
+                kind = ACTION_KINDS.get(path)
+                if kind:
+                    with user_action(kind) as ctx:
+                        result = handler(body) or {}
+                        _describe_action(ctx, path, body, result)
+                    if ctx.events:
+                        result["action"] = ctx.info()
+                        result["state"] = get_current_app_state()  # includes the new action
+                else:
                     result = handler(body) or {}
-                    _describe_action(ctx, path, body, result)
-                if ctx.events:
-                    result["action"] = ctx.info()
-                    result["state"] = get_current_app_state()  # includes the new action
-            else:
-                result = handler(body) or {}
-            result.setdefault("success", True)
-            if "state" not in result:
-                result["state"] = get_current_app_state()
+                result.setdefault("success", True)
+                if "state" not in result:
+                    result["state"] = get_current_app_state()
             return self.send_json(result)
         except ApiError as err:
             return self.send_json({"success": False, "error": str(err), "code": err.code}, err.status)

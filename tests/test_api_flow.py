@@ -376,6 +376,33 @@ class TestRewardsOverHttp(TestApiFlow):
                 self.get(path)
             self.assertEqual(caught.exception.code, 400, path)
 
+    def test_two_starts_at_once_make_one_match(self):
+        """A double click sends two "start match" requests at once. The server answers requests on
+        several threads, and both passed the "a match is already running" check: two matches ran,
+        one of them never ended. Commands now run one at a time, as in the Swift engine (November 23, 2026)."""
+        import threading
+        from core import paths
+        state = self.get("/api/state")
+        if state.get("active_match"):
+            self.post("/api/matches/cancel", {}, expect_ok=False)
+        champs = [c for c in state["champions"] if not c.get("is_vitality") and not c.get("is_benched")]
+        cid = champs[0]["id"] if champs else self.post("/api/champions", {"name": "Race"})["champion"]["id"]
+        events = Path(paths.layout()["events"])
+        def starts():
+            return sum(f.read_text(encoding="utf-8").count('"match_started"') for f in events.glob("*.jsonl"))
+        before = starts()
+        answers = []
+        def go():
+            answers.append(self.post("/api/matches/start", {"champion_id": cid, "planned_minutes": 25}, expect_ok=False))
+        threads = [threading.Thread(target=go) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(sorted(bool(a.get("success")) for a in answers), [False, True], answers)
+        self.assertEqual(starts() - before, 1, "one match_started line")
+        self.post("/api/matches/cancel", {})
+
     def test_world_projects(self):
         """E2: before the climb nothing is open; in the first season the first region's projects are."""
         shop = self.get("/api/shop")
