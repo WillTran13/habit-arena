@@ -174,6 +174,32 @@ class TestSyncEngine(unittest.TestCase):
         self.assertTrue(push_own_log(cloud, self.events_dir), "a new log on the Mac goes to iCloud")
         self.assertEqual((cloud / "mac.jsonl").read_bytes(), (Path(self.events_dir) / "mac.jsonl").read_bytes())
 
+    def test_a_copy_that_fails_half_way_leaves_no_half_file(self):
+        """
+        November 23, 2026: shutil.copy2 wrote straight into the target. A copy that failed
+        half-way (a full disk) left half of mac.jsonl in iCloud, newer than the Mac's file, so it
+        was not sent again until the next log. The bytes now go to a temporary file beside the
+        target first, which then takes its place (as Swift's atomic write).
+        """
+        import core.sync as sync
+        cloud = Path(self.icloud_dir) / "events"
+        cloud.mkdir(parents=True, exist_ok=True)
+        real_copy = sync.shutil.copy2
+
+        def half_copy(src, dst, *a, **k):
+            Path(dst).write_bytes(Path(src).read_bytes()[:10])
+            raise OSError("the disk is full")
+        sync.shutil.copy2 = half_copy
+        try:
+            with self.assertRaises(OSError):
+                push_own_log(cloud, self.events_dir)
+        finally:
+            sync.shutil.copy2 = real_copy
+        self.assertFalse((cloud / "mac.jsonl").exists(), "no half file left behind")
+        self.assertEqual([p.name for p in cloud.iterdir()], [], "no temporary file either")
+        self.assertTrue(push_own_log(cloud, self.events_dir), "the next request sends it")
+        self.assertEqual((cloud / "mac.jsonl").read_bytes(), (Path(self.events_dir) / "mac.jsonl").read_bytes())
+
     def test_a_failed_pull_is_tried_again(self):
         """
         November 23, 2026: pull_if_changed remembered the phone file's size and time before the

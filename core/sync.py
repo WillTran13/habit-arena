@@ -11,6 +11,7 @@ import os
 import json
 import uuid
 import shutil
+import threading
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
@@ -255,7 +256,7 @@ def sync_device_events(
         # If it's another device (not mac), copy it locally
         if device_name != "mac":
             if not local_dest.exists() or remote_file.stat().st_mtime > local_dest.stat().st_mtime:
-                shutil.copy2(remote_file, local_dest)
+                _copy_whole(remote_file, local_dest)
                 synced_files.append(remote_file.name)
 
     # 2. Push local mac.jsonl to cloud events if newer
@@ -263,7 +264,7 @@ def sync_device_events(
     cloud_mac = cloud_dir / "mac.jsonl"
     if local_mac.exists():
         if not cloud_mac.exists() or local_mac.stat().st_mtime > cloud_mac.stat().st_mtime:
-            shutil.copy2(local_mac, cloud_mac)
+            _copy_whole(local_mac, cloud_mac)
 
     # 3. Rebuild database
     new_events = rebuild_database(events_dir=str(loc_dir), db_path=db_path)
@@ -298,6 +299,23 @@ def sync_device_events(
 _last_remote_signature = None
 
 
+def _copy_whole(src: Path, dest: Path) -> None:
+    """shutil.copy2 (the bytes, then the source's time), but a copy that fails half-way never
+    leaves half a file: the bytes go to a temporary file beside the target, which then takes
+    its place in one step (as Swift's atomic write in copyKeepingTime)."""
+    # One name per thread (requests run in threads), and no uuid4: ids stay the same in every run.
+    tmp = dest.with_name(f".{dest.name}.{os.getpid()}-{threading.get_ident()}.tmp")
+    try:
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dest)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+
 def push_own_log(cloud_dir: Path, local_events_dir: Optional[str] = None) -> bool:
     """
     Sends this Mac's own file (mac.jsonl) to the iCloud folder when it changed, so the iPhone
@@ -310,7 +328,7 @@ def push_own_log(cloud_dir: Path, local_events_dir: Optional[str] = None) -> boo
         return False
     if dest.exists() and loc.stat().st_mtime <= dest.stat().st_mtime + 0.001:
         return False
-    shutil.copy2(loc, dest)
+    _copy_whole(loc, dest)
     return True
 
 
