@@ -83,6 +83,10 @@ def new_id(prefix: str) -> str:
 # action_id, and one "action_logged" event describes the action. Undo writes
 # "action_undone"; the replay then skips every event of that action.
 _ACTION = threading.local()
+
+# Appends to a device's file and copies of that file to iCloud take turns (core/sync.py), so a log
+# written during a copy is never left out of the copy while the copy takes the file's new time.
+APPEND_LOCK = threading.Lock()
 META_EVENT_TYPES = {"action_logged", "action_undone", "action_restored"}
 
 
@@ -159,21 +163,22 @@ def append_event(
     require_writer(events_dir)
     file_path = get_events_dir(events_dir) / f"{device}.jsonl"
     line = (json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")
-    # A line cut short (a crash mid-write, a half-synced copy) has no newline at the end.
-    # Start on a fresh line, or the new event joins the broken one and both are lost (as Swift).
-    try:
-        with open(file_path, "rb") as r:
-            r.seek(0, os.SEEK_END)
-            if r.tell() > 0:
-                r.seek(-1, os.SEEK_END)
-                if r.read(1) != b"\n":
-                    line = b"\n" + line
-    except FileNotFoundError:
-        pass
-    with open(file_path, "ab") as f:
-        f.write(line)
-        f.flush()
-        os.fsync(f.fileno())   # on disk before the action counts as done (as Swift)
+    with APPEND_LOCK:
+        # A line cut short (a crash mid-write, a half-synced copy) has no newline at the end.
+        # Start on a fresh line, or the new event joins the broken one and both are lost (as Swift).
+        try:
+            with open(file_path, "rb") as r:
+                r.seek(0, os.SEEK_END)
+                if r.tell() > 0:
+                    r.seek(-1, os.SEEK_END)
+                    if r.read(1) != b"\n":
+                        line = b"\n" + line
+        except FileNotFoundError:
+            pass
+        with open(file_path, "ab") as f:
+            f.write(line)
+            f.flush()
+            os.fsync(f.fileno())   # on disk before the action counts as done (as Swift)
     return event
 
 

@@ -174,6 +174,42 @@ class TestSyncEngine(unittest.TestCase):
         self.assertTrue(push_own_log(cloud, self.events_dir), "a new log on the Mac goes to iCloud")
         self.assertEqual((cloud / "mac.jsonl").read_bytes(), (Path(self.events_dir) / "mac.jsonl").read_bytes())
 
+    def test_a_log_written_during_a_push_still_reaches_icloud(self):
+        """
+        November 23, 2026: a log written while the Mac's file was being copied to iCloud got the
+        copy's time but not its line, so the iPhone missed it until the next log. Appends and pushes
+        of that file now take turns.
+        """
+        import threading
+        import core.sync as sync
+        cloud = Path(self.icloud_dir) / "events"
+        cloud.mkdir(parents=True, exist_ok=True)
+        started, go_on = threading.Event(), threading.Event()
+        real_copy = sync.shutil.copy2
+
+        def slow_copy(src, dst, *a, **k):
+            shutil.copyfile(src, dst)          # the bytes as they are now
+            started.set()
+            go_on.wait(2)                      # a log comes in now, if it can
+            shutil.copystat(src, dst)          # then the file's time, as copy2 does
+        sync.shutil.copy2 = slow_copy
+        try:
+            push = threading.Thread(target=push_own_log, args=(cloud, self.events_dir))
+            push.start()
+            self.assertTrue(started.wait(2))
+            log = threading.Thread(target=lambda: append_event(
+                create_event("care_action_logged", {"id": "c_mid_push", "action_type": "workout_or_run"}, device="mac"),
+                device="mac", events_dir=self.events_dir))
+            log.start()
+            log.join(0.3)
+            go_on.set()
+            push.join(5)
+            log.join(5)
+        finally:
+            sync.shutil.copy2 = real_copy
+        push_own_log(cloud, self.events_dir)
+        self.assertEqual((cloud / "mac.jsonl").read_bytes(), (Path(self.events_dir) / "mac.jsonl").read_bytes())
+
     def test_a_copy_that_fails_half_way_leaves_no_half_file(self):
         """
         November 23, 2026: shutil.copy2 wrote straight into the target. A copy that failed

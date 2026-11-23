@@ -19,7 +19,7 @@ import sqlite3
 
 from core import paths
 from core.database import init_db, get_db_path
-from core.events import rebuild_database, get_events_dir, require_writer, can_write
+from core.events import rebuild_database, get_events_dir, require_writer, can_write, APPEND_LOCK
 from core.queries import get_current_app_state
 from core.scoring import load_rules
 from core.clock import now_utc
@@ -262,9 +262,10 @@ def sync_device_events(
     # 2. Push local mac.jsonl to cloud events if newer
     local_mac = loc_dir / "mac.jsonl"
     cloud_mac = cloud_dir / "mac.jsonl"
-    if local_mac.exists():
-        if not cloud_mac.exists() or local_mac.stat().st_mtime > cloud_mac.stat().st_mtime:
-            _copy_whole(local_mac, cloud_mac)
+    with APPEND_LOCK:  # a log written during the copy waits, so it is never left out of it
+        if local_mac.exists():
+            if not cloud_mac.exists() or local_mac.stat().st_mtime > cloud_mac.stat().st_mtime:
+                _copy_whole(local_mac, cloud_mac)
 
     # 3. Rebuild database
     new_events = rebuild_database(events_dir=str(loc_dir), db_path=db_path)
@@ -326,9 +327,10 @@ def push_own_log(cloud_dir: Path, local_events_dir: Optional[str] = None) -> boo
     dest = cloud_dir / "mac.jsonl"
     if not loc.exists() or not cloud_dir.is_dir():
         return False
-    if dest.exists() and loc.stat().st_mtime <= dest.stat().st_mtime + 0.001:
-        return False
-    _copy_whole(loc, dest)
+    with APPEND_LOCK:  # a log written during the copy waits, so it is never left out of it
+        if dest.exists() and loc.stat().st_mtime <= dest.stat().st_mtime + 0.001:
+            return False
+        _copy_whole(loc, dest)
     return True
 
 
