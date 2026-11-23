@@ -485,10 +485,14 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
 
     elif ev_type == "wish_claimed":
         if data.get("id"):
+            if abs(_int(data.get("price"), 0)) > 5_000_000_000:
+                raise ValueError("number out of range")  # two such prices would overflow the Embers sum (as Swift)
             conn.execute("UPDATE wishes SET claimed_at = ?, claimed_price = ? WHERE id = ? AND claimed_at IS NULL",
                          (ts, _int(data.get("price"), 0), data["id"]))
 
     elif ev_type == "project_funded":
+        if abs(_int(data.get("amount"), 0)) > 5_000_000_000:
+            raise ValueError("number out of range")  # two such amounts would overflow the Embers sum (as Swift)
         if data.get("project_id") and _int(data.get("amount"), 0) > 0:
             conn.execute("INSERT OR REPLACE INTO project_funds (id, project_id, amount, created_at) VALUES (?, ?, ?, ?)",
                          (data.get("id", ev_id), data["project_id"], _int(data["amount"], 0), ts))

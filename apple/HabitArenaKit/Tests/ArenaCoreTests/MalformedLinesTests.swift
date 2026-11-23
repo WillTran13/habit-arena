@@ -33,6 +33,14 @@ final class MalformedLinesTests: XCTestCase {
         ("two matches of 9e18 minutes, with a start",
          #"{"event_id": "w1", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "m_w1", "champion_id": "vitality", "start_time": "2026-11-20T09:00:00Z", "end_time": "2026-11-20T10:00:00Z", "duration_minutes": 9000000000000000000, "outcome": "progress"}}"#
          + "\n" + #"{"event_id": "w2", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-20T11:00:00Z", "data": {"id": "m_w2", "champion_id": "vitality", "start_time": "2026-11-20T10:30:00Z", "end_time": "2026-11-20T11:00:00Z", "duration_minutes": 9000000000000000000, "outcome": "progress"}}"#),
+        ("two claims and two funds of 9e18 Embers", [
+            #"{"event_id": "x1", "device": "mac", "event_type": "wish_added", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "w_x1", "name": "Tea", "price": 20}}"#,
+            #"{"event_id": "x2", "device": "mac", "event_type": "wish_added", "timestamp": "2026-11-20T10:00:01Z", "data": {"id": "w_x2", "name": "Book", "price": 30}}"#,
+            #"{"event_id": "x3", "device": "mac", "event_type": "wish_claimed", "timestamp": "2026-11-20T11:00:00Z", "data": {"id": "w_x1", "price": 9000000000000000000}}"#,
+            #"{"event_id": "x4", "device": "mac", "event_type": "wish_claimed", "timestamp": "2026-11-20T11:00:01Z", "data": {"id": "w_x2", "price": 9000000000000000000}}"#,
+            #"{"event_id": "x5", "device": "mac", "event_type": "project_funded", "timestamp": "2026-11-20T12:00:00Z", "data": {"id": "f1", "project_id": "p1", "amount": 9000000000000000000}}"#,
+            #"{"event_id": "x6", "device": "mac", "event_type": "project_funded", "timestamp": "2026-11-20T12:00:01Z", "data": {"id": "f2", "project_id": "p1", "amount": 9000000000000000000}}"#,
+        ].joined(separator: "\n")),
     ]
 
     func testARebuildNeverStopsAtAMalformedLine() throws {

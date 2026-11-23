@@ -345,11 +345,15 @@ extension Arena {
 
         case "wish_claimed":
             if g("id").truthy {
+                // Two such prices would overflow the Embers sum (as Python).
+                guard abs(looseInt(data["price"], 0)) <= 5_000_000_000 else { throw PyValueError("number out of range") }
                 try db.run("UPDATE wishes SET claimed_at = ?, claimed_price = ? WHERE id = ? AND claimed_at IS NULL",
                            [ts, .int(looseInt(data["price"], 0)), g("id")])
             }
 
         case "project_funded":
+            // Two such amounts would overflow the Embers sum (as Python).
+            guard abs(looseInt(data["amount"], 0)) <= 5_000_000_000 else { throw PyValueError("number out of range") }
             if g("project_id").truthy, looseInt(data["amount"], 0) > 0 {
                 try db.run("INSERT OR REPLACE INTO project_funds (id, project_id, amount, created_at) VALUES (?, ?, ?, ?)",
                            [g("id", evID), g("project_id"), .int(looseInt(data["amount"], 0)), ts])

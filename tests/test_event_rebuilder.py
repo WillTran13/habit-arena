@@ -153,6 +153,12 @@ class TestEventRebuilder(unittest.TestCase):
               "start_time": "2026-11-20T09:00:00Z", "end_time": "2026-11-20T10:00:00Z", "duration_minutes": 9 * 10**18, "outcome": "progress"}},
              {"event_id": "u2", "event_type": "match_finished", "timestamp": "2026-11-20T11:00:00Z", "data": {"id": "m_u2", "champion_id": "vitality",
               "start_time": "2026-11-20T10:30:00Z", "end_time": "2026-11-20T11:00:00Z", "duration_minutes": 9 * 10**18, "outcome": "progress"}}],
+            [{"event_id": "v1", "event_type": "wish_added", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "w_v1", "name": "Tea", "price": 20}},
+             {"event_id": "v2", "event_type": "wish_added", "timestamp": "2026-11-20T10:00:01Z", "data": {"id": "w_v2", "name": "Book", "price": 30}},
+             {"event_id": "v3", "event_type": "wish_claimed", "timestamp": "2026-11-20T11:00:00Z", "data": {"id": "w_v1", "price": 9 * 10**18}},
+             {"event_id": "v4", "event_type": "wish_claimed", "timestamp": "2026-11-20T11:00:01Z", "data": {"id": "w_v2", "price": 9 * 10**18}},
+             {"event_id": "v5", "event_type": "project_funded", "timestamp": "2026-11-20T12:00:00Z", "data": {"id": "f1", "project_id": "p1", "amount": 9 * 10**18}},
+             {"event_id": "v6", "event_type": "project_funded", "timestamp": "2026-11-20T12:00:01Z", "data": {"id": "f2", "project_id": "p1", "amount": 9 * 10**18}}],
         ]
         for i, bad in enumerate(cases):
             folder = Path(self.test_dir) / f"bad{i}" / "events"
