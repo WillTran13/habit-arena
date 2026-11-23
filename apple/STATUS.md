@@ -180,6 +180,12 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] Engine speed (November 23, 2026): a rebuild with the same event files on the same day returns
       at once, each event's time is read once, and ArenaCore is always optimized. A year of events
       (2,200): state read 47 -> 6 ms, one log 189 -> 89 ms (debug build).
+- [x] Odd lines and odd commands (November 23, 2026; MalformedLinesTests, CommandFuzzTests): a line a
+      Shortcut or a hand edit got wrong never stops a rebuild or a page, in Swift or Python (13
+      kinds, plus fuzzing: 1,800 odd lines and 1,500 odd commands, 0 stops, no crash). Fixed on the
+      way: a number too big for Int crashed the Swift app (wholeNumber now), strict UTF-8 reading
+      stopped Python at a line cut inside a letter, an id or device that was a list stopped both,
+      and a deadline with no readable due date stopped every page (now left out of the list).
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)
