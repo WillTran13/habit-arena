@@ -60,6 +60,7 @@ final class MalformedLinesTests: XCTestCase {
             }
         }
         XCTAssertGreaterThan(seeds.count, 100)
+        seeds += try Self.sessionEvents()
         let odd: [JSON] = [.null, .bool(true), .int(0), .int(-5), .double(3.7), .string(""), .string("x"), .string("2026-13-45"),
                            .array([]), .array([.string("a")]), .object(JSONObject()), .int(1_000_000_000_000), .string(String(repeating: "9", count: 40)),
                            .int(9_000_000_000_000_000_000), .string("9000000000000000000"), .int(-9_000_000_000_000_000_000), .double(8.9e18)]
@@ -90,5 +91,51 @@ final class MalformedLinesTests: XCTestCase {
         }
         print("SIM fuzzed lines: \(runs) odd lines, \(stops.count) stops")
         XCTAssertTrue(stops.isEmpty, "\(stops.prefix(5))")
+    }
+
+    /// The events of a short session through the real commands, for the kinds of line the contract
+    /// cases do not hold (a match started and canceled, deadlines edited and done, quests edited
+    /// and reopened, a Clash, wishes, a week of shifts, busy days, the Checkup).
+    static func sessionEvents() throws -> [JSON] {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("seed-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let zone = TimeZone(identifier: "America/Los_Angeles")!
+        var now = Instant(date: ISO8601DateFormatter().date(from: "2026-11-23T17:00:00Z")!)
+        let a = try Arena(folders: .sandbox(home: home), resources: .repo(SwitchTests.repo), clock: EngineClock(timeZone: zone, fixedNow: now, dayStartHour: 4))
+        func at(_ minutes: Int) { now = now.adding(seconds: minutes * 60); a.clock = EngineClock(timeZone: zone, fixedNow: now, dayStartHour: 4) }
+        let cid = a.performResponse("/api/champions", ["name": "Deep Learning", "default_duration": 25]).body["champion"]["id"]
+        _ = a.performResponse("/api/champions/update", ["id": cid, "weekly_goal": 5, "name": "Deep Learning 2"])
+        _ = a.performResponse("/api/matches/start", ["champion_id": cid, "planned_minutes": 25]); at(3)
+        _ = a.performResponse("/api/matches/cancel"); at(5)
+        _ = a.performResponse("/api/matches/start", ["champion_id": cid, "planned_minutes": 25]); at(10)
+        _ = a.performResponse("/api/matches/pause"); at(5)
+        _ = a.performResponse("/api/matches/resume"); at(20)
+        _ = a.performResponse("/api/matches/finish", ["outcome": "shipped", "note": "done"]); at(5)
+        let t = a.performResponse("/api/tasks", ["title": "Read", "champion_id": cid]).body["task"]["id"]
+        _ = a.performResponse("/api/tasks/update", ["id": t, "title": "Read the paper"])
+        _ = a.performResponse("/api/tasks/complete", ["id": t])
+        _ = a.performResponse("/api/tasks/reopen", ["id": t])
+        let d = a.performResponse("/api/deadlines", ["title": "Essay", "champion_id": cid, "due_date": "2026-11-30", "estimate_matches": 4]).body["deadline_id"]
+        _ = a.performResponse("/api/deadlines/update", ["id": d, "due_date": "2026-12-02"])
+        _ = a.performResponse("/api/deadlines/steps", ["id": d, "steps": ["Outline", "Draft"]])
+        _ = a.performResponse("/api/clash/start", ["deadline_id": d])
+        _ = a.performResponse("/api/clash/finish", ["is_victorious": true])
+        _ = a.performResponse("/api/deadlines/complete", ["id": d])
+        let w = a.performResponse("/api/shop/wish", ["name": "Tea", "price": 20]).body
+        _ = a.performResponse("/api/shop/wish/update", ["id": w["wish"]["id"], "price": 25])
+        _ = a.performResponse("/api/busy-days/toggle", ["date": "2026-11-25", "reason": "Exam"])
+        _ = a.performResponse("/api/busy-days/toggle", ["date": "2026-11-25"])
+        _ = a.performResponse("/api/rest-day/set", ["date": "2026-11-26"])
+        _ = a.performResponse("/api/schedule/week", ["week": "2026-11-23", "days": [["date": "2026-11-23", "type": "am"], ["date": "2026-11-24", "type": "pm"]]])
+        _ = a.performResponse("/api/mood", ["value": 4])
+        _ = a.performResponse("/api/checkup/submit", ["plans": []])
+        _ = a.performResponse("/api/backup/confirm")
+        var out: [JSON] = []
+        for n in ((try? FileManager.default.contentsOfDirectory(atPath: a.folders.events.path)) ?? []) where n.hasSuffix(".jsonl") {
+            if let data = try? Data(contentsOf: a.folders.events.appendingPathComponent(n)) {
+                out += EventLogReader.lines(data).compactMap { try? JSON.parse($0) }.filter { $0.object != nil }
+            }
+        }
+        return out
     }
 }
