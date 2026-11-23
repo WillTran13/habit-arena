@@ -73,6 +73,10 @@
     "codex": {
       "term": "Codex",
       "tooltip": "The rulebook"
+    },
+    "frozen": {
+      "term": "Frozen",
+      "tooltip": "Kept safe during a Clash: no goal, nothing lost"
     }
   },
   "nav": {
@@ -261,7 +265,8 @@
     "no_matches": "No matches yet",
     "streak": "{n}-week streak",
     "clash": "Clash",
-    "cp_to_mark": "{cp} CP to the next mark"
+    "cp_to_mark": "{cp} CP to the next mark",
+    "frozen_help": "Frozen for Clash: no weekly goal while your Clash runs. Streaks, rank and LP are kept. Click to read more."
   },
   "champions": {
     "title": "Champions",
@@ -445,7 +450,7 @@
     "end": "End match",
     "finish": "Finish now",
     "next_step": "First step",
-    "pause_note": "The timer uses the clock, so it stays right if your Mac sleeps.",
+    "pause_note": "Space or ⌥⌘P pauses. The timer uses the clock, so it stays right if your Mac sleeps.",
     "end_confirm": "End this match? Under 10 minutes it does not count. No penalty.",
     "ended": "Match ended. Under 10 minutes, so it does not count. No penalty.",
     "counts": "10 minutes done. This match already counts. Pick an outcome to finish.",
@@ -477,7 +482,19 @@
     "decline": "Decline",
     "prev_champion": "Previous Champion",
     "next_champion": "Next Champion",
-    "no_rush": "No rush. The match waits for you."
+    "no_rush": "No rush. The match waits for you.",
+    "pause": "Pause",
+    "resume_play": "Resume",
+    "paused": "Paused",
+    "paused_for": "Paused for {time}. Paused time does not count.",
+    "pause_menu": "Pause match",
+    "resume_menu": "Resume match",
+    "paused_toast": "Match paused. Paused time does not count.",
+    "pause_check_title": "Still paused",
+    "pause_check_body": "This match has been paused for {time}. You played {min} min so far.",
+    "pause_check_finish": "Finish with {min} min",
+    "pause_check_cancel": "Cancel match",
+    "pause_check_resume": "Resume"
   },
   "outcome": {
     "title": "Match done. How did it go?",
@@ -529,7 +546,8 @@
     "early": "{left} left. Finish the break to earn CP.",
     "ready": "Done",
     "title_tag": "{time} · Recall break",
-    "title_done": "Break done · Habit Arena"
+    "title_done": "Break done · Habit Arena",
+    "menu_ready": "Break ready"
   },
   "deadlines": {
     "title": "Deadlines",
@@ -699,7 +717,9 @@
     "save_shifts": "Save shifts",
     "shifts_saved": "Shifts saved.",
     "shifts_hint": "Pick the shift work gave you for each day. To give a day its own times, use the Schedule page.",
-    "shifts_summary": "{n} of 7 days set. {status}."
+    "shifts_summary": "{n} of 7 days set. {status}.",
+    "new_main_placeholder": "Or type a new quest",
+    "new_main_add": "Add as Main Quest"
   },
   "season": {
     "title": "Season",
@@ -1137,6 +1157,7 @@
           "Mark Busy days (long shift, travel, exam, sick, family, rest day, short night). Weekly goals shrink: goal × free days ÷ 7, rounded up.",
           "Clash is a sprint of up to {clash_days} days for one deadline that is {clash_trigger} days away or less.",
           "In Clash, other Champions freeze (no goal, nothing lost) and the focus limit rises to {focus_limit_clash} hours.",
+          "Frozen for Clash (a snowflake on the Champion) means: no weekly goal while the Clash runs. Its streaks, rank, marks and LP are kept, and frozen weeks never count against the season reset. It comes back when the Clash ends, with a {recovery_goal}% goal in the Recovery week.",
           "On time or early: Clash Victory and +{clash_bonus} LP. Late: no badge, nothing lost.",
           "A Recovery week always follows: CP counts {recovery_cp}x and goals are {recovery_goal}%. A new Clash can start {clash_cooldown} days after it ends."
         ],
@@ -1834,6 +1855,8 @@
     "care_hover": "{action}: +{cp} CP",
     "story_hint": "Click or press → for the next card. ← goes back. Space pauses.",
     "story_pause": "Pause",
-    "story_play": "Play"
+    "story_play": "Play",
+    "key_pause": "Pause or resume a match from any app",
+    "status_paused": "{name} match paused, {time} left"
   }
 }

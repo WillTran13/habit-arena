@@ -29,6 +29,15 @@ IGNORE = {
 }
 IGNORE_SUFFIX = ("rebuild_seconds",)
 
+# Added after the switch (November 2026), so only the Swift engine has them. Python never
+# writes these events, so in every case these must be empty or absent; they are not compared.
+# Each is matched as the end of a path (the command tool puts "step N ..." in front).
+SWIFT_ONLY = {
+    "tables.match_pauses",
+    "active_match.paused", "active_match.paused_at", "active_match.pause_seconds",
+    "active_match.paused_seconds", "active_match.pauses",
+}
+
 
 def python_one(events: str, now: str, tz: str) -> dict:
     """Run the Python engine on a private copy (in this process; called in a child)."""
@@ -129,6 +138,8 @@ def diff(a, b, path, out, limit=60):
     if isinstance(a, dict) and isinstance(b, dict):
         for k in sorted(set(a) | set(b)):
             if k not in a:
+                if any(f"{path}.{k}".endswith(x) for x in SWIFT_ONLY) and not b[k]:
+                    continue   # a Swift-only field, empty here as it must be
                 out.append(f"{path}.{k}: only in Swift = {json.dumps(b[k])[:160]}")
             elif k not in b:
                 out.append(f"{path}.{k}: only in Python = {json.dumps(a[k])[:160]}")

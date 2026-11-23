@@ -42,12 +42,17 @@ struct ArenaView: View {
                 Spacer(minLength: 10)
                 top(m, champ)
                 dial(magic)
+                    .opacity(model.matchPaused ? 0.45 : 1)
+                    .animation(.easeInOut(duration: 0.4), value: model.matchPaused)
                 stages(magic)
                 quest(m)
                     .opacity(banner != nil || stageToast != nil ? 0 : 1)
                     .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.35), value: stageToast?.stage)
                 actions(magic)
-                Text(model.t("match.pause_note")).font(.body(12)).foregroundStyle(Color(hex: "#5B5A56"))
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    Text(model.matchPaused ? model.t("match.paused_for", ["time": Fmt.clock(model.pauseSeconds(at: ctx.date))]) : model.t("match.pause_note"))
+                        .font(.body(12)).foregroundStyle(model.matchPaused ? A_CREAM.color : Color(hex: "#5B5A56"))
+                }
                 Spacer(minLength: 10)
             }
             .padding(24)
@@ -170,12 +175,23 @@ struct ArenaView: View {
     private func actions(_ magic: Magic) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let counts = (model.matchNumbers(at: ctx.date)?.elapsed ?? 0) >= model.minWinSeconds
+            let paused = model.matchPaused
             HStack(spacing: 12) {
+                Button { Task { await model.togglePause() } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: paused ? "play.fill" : "pause.fill")
+                        Text(paused ? model.t("match.resume_play") : model.t("match.pause"))
+                    }
+                    .frame(minWidth: 120)
+                }
+                .buttonStyle(ArenaActionStyle(gold: paused, magic: magic))
+                .help("\(paused ? model.t("match.resume_menu") : model.t("match.pause_menu")) (Space, \u{2325}\u{2318}P)")
+                .writes(model)
                 if counts {
                     Button { model.sheet = .outcome(fromTimer: false) } label: {
                         HStack(spacing: 8) { Image(systemName: "checkmark"); Text(model.t("match.finish")) }.frame(minWidth: 148)
                     }
-                    .buttonStyle(ArenaActionStyle(gold: true, magic: magic))
+                    .buttonStyle(ArenaActionStyle(gold: !paused, magic: magic))   // while paused, Resume leads
                     .keyboardShortcut(.return, modifiers: .command)
                     .writes(model)
                 } else {

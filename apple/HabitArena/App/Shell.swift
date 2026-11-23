@@ -78,6 +78,7 @@ struct ShellView: View {
         .focused($rootFocus)
         .onKeyPress(phases: .down) { press in keyboard(press) }
         .onAppear { rootFocus = true }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.checkLongPause() }
         .overlay(alignment: .center) {
             if let err = model.loadError { LoadErrorView(text: err) }
         }
@@ -149,6 +150,7 @@ struct ShellView: View {
         }
         if model.arenaOpen {
             if press.key == .escape { withAnimation { model.arenaOpen = false }; return .handled }
+            if press.key == .space || press.characters == " " { Task { await model.togglePause() }; return .handled }
             return .ignored
         }
         let k = press.characters
@@ -418,7 +420,8 @@ struct TimerPill: View {
             if let n = model.matchNumbers(at: ctx.date) {
                 Button { withAnimation(.spring(duration: 0.5, bounce: 0.2)) { model.arenaOpen = true } } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "timer").foregroundStyle(p.hex.color)
+                        Image(systemName: model.matchPaused ? "pause.fill" : "timer").foregroundStyle(p.hex.color)
+                        if model.matchPaused { Text(model.t("match.paused")).font(.body(13, .semibold)).foregroundStyle(p.hex.color) }
                         Text(Fmt.clock(n.left)).font(.body(15, .semibold)).monospacedDigit().foregroundStyle(p.hex.color)
                             .contentTransition(.numericText(countsDown: true))
                         Text(n.m["champion_name"].str).font(.body(13)).foregroundStyle(p.slate.color).lineLimit(1)

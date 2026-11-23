@@ -86,6 +86,15 @@ CREATE TABLE IF NOT EXISTS active_matches (
     created_at TEXT NOT NULL
 );
 
+-- Pauses of a match (match_paused / match_resumed, Swift only). Paused time is not match time.
+-- The row stays after the match ends, so stats can count pauses.
+CREATE TABLE IF NOT EXISTS match_pauses (
+    match_id TEXT PRIMARY KEY,
+    paused_at TEXT,                              -- set while the match is paused
+    paused_seconds INTEGER NOT NULL DEFAULT 0,   -- pauses that ended, in seconds
+    pauses INTEGER NOT NULL DEFAULT 0            -- how many times it was paused
+);
+
 CREATE TABLE IF NOT EXISTS tree_nodes (
     id TEXT PRIMARY KEY,
     champion_id TEXT NOT NULL,
@@ -310,7 +319,7 @@ CREATE TABLE IF NOT EXISTS year_snapshots (
 );
 """
 
-    static let allTables = ["meta", "processed_events", "champions", "champion_history", "matches", "active_matches", "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants", "busy_days", "deadlines", "clashes", "checkups", "changelog", "lp_ledger", "weeks", "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history", "wishes", "project_funds", "backup_checks"]
+    static let allTables = ["meta", "processed_events", "champions", "champion_history", "matches", "active_matches", "match_pauses", "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants", "busy_days", "deadlines", "clashes", "checkups", "changelog", "lp_ledger", "weeks", "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history", "wishes", "project_funds", "backup_checks"]
 
     /// Written outside the event log, so a replay keeps them.
     static let keepOnReplay: Set<String> = ["meta", "season_snapshots", "year_snapshots"]

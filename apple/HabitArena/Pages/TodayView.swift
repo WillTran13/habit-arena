@@ -606,7 +606,7 @@ struct RosterRow: View {
                     Dot(color: Color(hex: c["color"].str))
                     Button(c["name"].str) { model.showProfile(c["id"].str) }.buttonStyle(.plain).font(.body(14.5, .semibold)).foregroundStyle(p.ivory.color)
                     if c["is_clash"].on { Chip(tone: .gold) { Image(systemName: "bolt.shield"); Text(model.t("champion_card.clash")) } }
-                    if frozen { Chip(tone: .hex) { Image(systemName: "snowflake"); Text(model.t("champion_card.frozen")) } }
+                    if frozen { FrozenChip() }
                     if c["placements_left"].i > 0 { Chip("2x", tone: .gold).help(model.t("home.placements", ["n": c["placements_left"].i])) }
                 }
                 HStack(spacing: 8) {

@@ -96,6 +96,8 @@ extension Arena {
         case "/api/matches/start": return startMatch
         case "/api/matches/finish": return finishMatch
         case "/api/matches/cancel": return cancelMatch
+        case "/api/matches/pause": return pauseMatch
+        case "/api/matches/resume": return resumeMatch
         case "/api/tasks": return createTask
         case "/api/tasks/update": return { b in
             guard b["id"].truthy else { throw APIError("Missing task id") }
@@ -414,6 +416,25 @@ extension Arena {
         return ["canceled": true, "elapsed_minutes": .int(elapsedMin)]
     }
 
+    /// Pause the running match: its clock stops until resume. Paused time is never match time.
+    func pauseMatch(_ b: JSON) throws -> JSON {
+        let active = try currentAppState()["active_match"]
+        guard active.truthy else { throw APIError("No match is running.", code: "no_match") }
+        if active["paused"].truthy { return ["paused": true] }
+        try event("match_paused", ["id": active["id"], "at": .string(nowUTC().iso)])
+        try focus(false)   // the Mac's Focus mode is for play, not for the thing you stepped away for
+        return ["paused": true]
+    }
+
+    func resumeMatch(_ b: JSON) throws -> JSON {
+        let active = try currentAppState()["active_match"]
+        guard active.truthy else { throw APIError("No match is running.", code: "no_match") }
+        if !active["paused"].truthy { return ["paused": false] }
+        try event("match_resumed", ["id": active["id"], "at": .string(nowUTC().iso)])
+        try focus(true)
+        return ["paused": false]
+    }
+
     func finishMatch(_ b: JSON) throws -> JSON {
         let before = try currentAppState()
         let active = before["active_match"]
@@ -432,6 +453,9 @@ extension Arena {
                     "end_time": .string(nowUTC().iso), "duration_minutes": .int(duration),
                     "planned_minutes": active["planned_minutes"], "task_id": active["task_id"],
                     "deadline_id": active["deadline_id"], "is_warmup": active["is_warmup"]]
+            // Only a paused match writes this, so a match without a pause reads exactly as before.
+            let pausedSeconds = max(0, active["paused_seconds"].int ?? 0)
+            if pausedSeconds > 0 { data["paused_minutes"] = .int(floorDiv(pausedSeconds, 60)) }
         } else {
             // Direct log (older clients and the menu bar): a finished match with a length.
             cid = b["champion_id"]

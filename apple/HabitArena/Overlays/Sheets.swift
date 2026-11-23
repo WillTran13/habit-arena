@@ -40,6 +40,7 @@ struct SheetHost: View {
         case let .claim(wish): ClaimSheet(wish: wish)
         case let .chapter(key, n): ChapterSheet(key: key, n: n)
         case let .legend(id): LegendSheet(id: id)
+        case .pauseCheck: PauseCheckSheet()
         }
     }
 }
@@ -578,6 +579,37 @@ struct ConfirmSheet: View {
         } foot: {
             Button(model.t("common.cancel")) { model.sheet = nil }.arenaButton()
             Button(confirm) { Task { await model.runConfirm(token) } }.arenaButton(.gold).keyboardShortcut(.defaultAction)
+        }
+    }
+}
+
+/// After a long pause: resume, finish with the time played so far, or cancel (a match under the
+/// win line can still be canceled; a longer one already counts).
+struct PauseCheckSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    var body: some View {
+        let played = Int(((model.matchNumbers()?.elapsed ?? 0) / 60).rounded(.down))
+        let counts = (model.matchNumbers()?.elapsed ?? 0) >= model.minWinSeconds
+        SheetFrame(title: model.t("match.pause_check_title"), width: 460) {
+            Text(model.t("match.pause_check_body", ["time": Fmt.clock(model.pauseSeconds()), "min": played]))
+                .font(.body(14)).foregroundStyle(p.slate.color).fixedSize(horizontal: false, vertical: true)
+        } foot: {
+            if counts {
+                Button(model.t("match.pause_check_finish", ["min": played])) { model.sheet = .outcome(fromTimer: false) }
+                    .arenaButton().writes(model)
+            } else {
+                Button(model.t("match.pause_check_cancel")) {
+                    Task {
+                        if await model.post("/api/matches/cancel") != nil {
+                            model.sheet = nil; model.arenaOpen = false; Notifier.matchEnded(); model.toast(model.t("match.ended"))
+                        }
+                    }
+                }
+                .arenaButton().writes(model)
+            }
+            Button(model.t("match.pause_check_resume")) { Task { model.sheet = nil; await model.resumeMatch() } }
+                .arenaButton(.gold).keyboardShortcut(.defaultAction).writes(model)
         }
     }
 }

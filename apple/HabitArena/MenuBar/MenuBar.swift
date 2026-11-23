@@ -19,12 +19,21 @@ struct MenuBarLabel: View {
         let _ = BootTrace.once("menu bar label")
         let streak = model.state.at("daily_streak.current").i
         if model.state["active_match"].on, let n = model.matchNumbers(at: MenuTicker.shared.now) {
-            Image(nsImage: MenuBarIcon.image(text: n.left > 0 ? Fmt.clock(n.left) : "00:00"))
-                .accessibilityLabel("Habit Arena, \(n.m["champion_name"].str), \(Fmt.clock(max(0, n.left)))")
+            if model.matchPaused {
+                Image(nsImage: MenuBarIcon.image(text: Fmt.clock(n.left), paused: true))
+                    .accessibilityLabel("Habit Arena, \(model.t("mac.status_paused", ["name": n.m["champion_name"].str, "time": Fmt.clock(max(0, n.left))]))")
+            } else {
+                Image(nsImage: MenuBarIcon.image(text: n.left > 0 ? Fmt.clock(n.left) : "00:00"))
+                    .accessibilityLabel("Habit Arena, \(n.m["champion_name"].str), \(Fmt.clock(max(0, n.left)))")
+            }
         } else if let r = model.recall, let s = r.started {
+            // A break shows a petal, not the shield, so it never looks like a match.
             let left = Double(r.minutes * 60) - MenuTicker.shared.now.timeIntervalSince(s)
-            Image(nsImage: MenuBarIcon.image(text: left > 0 ? Fmt.clock(left) : "✓", resting: true))
+            Image(nsImage: MenuBarIcon.image(text: left > 0 ? Fmt.clock(left) : "✓", petal: true))
                 .accessibilityLabel("Habit Arena, \(model.t("recall.title")), \(Fmt.clock(max(0, left)))")
+        } else if model.recall != nil {
+            Image(nsImage: MenuBarIcon.image(text: model.t("recall.menu_ready"), petal: true))
+                .accessibilityLabel("Habit Arena, \(model.t("recall.menu_ready"))")
         } else {
             Image(nsImage: MenuBarIcon.image(text: "\(streak)"))
                 .accessibilityLabel("Habit Arena, \(model.t("mac.status_streak", ["n": streak]))")
@@ -35,53 +44,96 @@ struct MenuBarLabel: View {
 /// The menu bar picture: the app icon's crest and a short text, drawn black on clear and marked
 /// as a template, so macOS paints it in the menu bar's ink (dark on a light menu bar, light on a
 /// dark one, and white when the panel is open). The crest is the icon's shield outline with
-/// the gem inside it; during a Recall break the gem is hollow.
+/// the gem inside it. A paused match adds two pause bars; a Recall break shows a petal instead
+/// of the shield, so a break never looks like a match.
 enum MenuBarIcon {
     static let height: CGFloat = 18
 
-    static func image(text: String, resting: Bool = false) -> NSImage {
+    static func image(text: String, resting: Bool = false, paused: Bool = false, petal: Bool = false) -> NSImage {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
         let words = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.black])
         let size = text.isEmpty ? .zero : words.size()
         let crest: CGFloat = 14, gap: CGFloat = text.isEmpty ? 0 : 5
-        let width = ceil(crest + gap + size.width)
+        let bars: CGFloat = paused ? 9 : 0
+        let width = ceil(crest + bars + gap + size.width)
         let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
-            // The icon's shapes live in a 512 box: the shield spans x 112...400 and y 70...432.
-            let k: CGFloat = 16 / 362
-            let dx = (crest - 288 * k) / 2 - 112 * k
-            func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: dx + x * k, y: 1 + (432 - y) * k) }
             NSColor.black.set()
-            let shield = NSBezierPath()
-            shield.move(to: pt(256, 70))
-            shield.line(to: pt(400, 124))
-            shield.line(to: pt(400, 250))
-            shield.curve(to: pt(256, 432), controlPoint1: pt(400, 340), controlPoint2: pt(336, 400))
-            shield.curve(to: pt(112, 250), controlPoint1: pt(176, 400), controlPoint2: pt(112, 340))
-            shield.line(to: pt(112, 124))
-            shield.close()
-            shield.lineWidth = 1.6
-            shield.lineJoinStyle = .round
-            shield.stroke()
-            let gem = NSBezierPath()
-            gem.move(to: pt(256, 168))
-            gem.line(to: pt(314, 262))
-            gem.line(to: pt(256, 356))
-            gem.line(to: pt(198, 262))
-            gem.close()
-            if resting {
-                gem.lineWidth = 1.2
-                gem.lineJoinStyle = .round
-                gem.stroke()
-            } else {
-                gem.fill()
+            if petal { drawPetal() } else { drawCrest(hollow: resting) }
+            if paused {
+                for x in [crest + 3, crest + 7] {
+                    NSBezierPath(roundedRect: NSRect(x: x, y: 4.5, width: 2.2, height: 9), xRadius: 0.8, yRadius: 0.8).fill()
+                }
             }
             if !text.isEmpty {
-                words.draw(at: NSPoint(x: crest + gap, y: ((height - size.height) / 2).rounded()))
+                words.draw(at: NSPoint(x: crest + bars + gap, y: ((height - size.height) / 2).rounded()))
             }
             return true
         }
         image.isTemplate = true
         return image
+    }
+
+    /// The app icon's shield with its gem (hollow gem: resting).
+    private static func drawCrest(hollow: Bool) {
+        // The icon's shapes live in a 512 box: the shield spans x 112...400 and y 70...432.
+        let crest: CGFloat = 14
+        let k: CGFloat = 16 / 362
+        let dx = (crest - 288 * k) / 2 - 112 * k
+        func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: dx + x * k, y: 1 + (432 - y) * k) }
+        let shield = NSBezierPath()
+        shield.move(to: pt(256, 70))
+        shield.line(to: pt(400, 124))
+        shield.line(to: pt(400, 250))
+        shield.curve(to: pt(256, 432), controlPoint1: pt(400, 340), controlPoint2: pt(336, 400))
+        shield.curve(to: pt(112, 250), controlPoint1: pt(176, 400), controlPoint2: pt(112, 340))
+        shield.line(to: pt(112, 124))
+        shield.close()
+        shield.lineWidth = 1.6
+        shield.lineJoinStyle = .round
+        shield.stroke()
+        let gem = NSBezierPath()
+        gem.move(to: pt(256, 168))
+        gem.line(to: pt(314, 262))
+        gem.line(to: pt(256, 356))
+        gem.line(to: pt(198, 262))
+        gem.close()
+        if hollow {
+            gem.lineWidth = 1.2
+            gem.lineJoinStyle = .round
+            gem.stroke()
+        } else {
+            gem.fill()
+        }
+    }
+
+    /// One cherry blossom petal, tilted as if it is drifting: a soft teardrop with a small
+    /// notch at its round end.
+    private static func drawPetal() {
+        let petal = NSBezierPath()
+        func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: x, y: y) }
+        petal.move(to: pt(7, 1.4))
+        petal.curve(to: pt(11.9, 11.2), controlPoint1: pt(10.6, 3.6), controlPoint2: pt(12.6, 7.6))
+        petal.curve(to: pt(8.3, 15.4), controlPoint1: pt(11.5, 13.9), controlPoint2: pt(9.9, 15.6))
+        petal.line(to: pt(7, 13.5))
+        petal.line(to: pt(5.7, 15.4))
+        petal.curve(to: pt(2.1, 11.2), controlPoint1: pt(4.1, 15.6), controlPoint2: pt(2.5, 13.9))
+        petal.curve(to: pt(7, 1.4), controlPoint1: pt(1.4, 7.6), controlPoint2: pt(3.4, 3.6))
+        petal.close()
+        var t = AffineTransform(translationByX: 7, byY: 8.6)
+        t.rotate(byDegrees: -24)
+        t.translate(x: -7, y: -8.6)
+        petal.transform(using: t)
+        petal.fill()
+        // the petal's middle vein, cut out of the fill, so it reads as a petal and not a drop
+        NSGraphicsContext.current?.compositingOperation = .clear
+        let vein = NSBezierPath()
+        vein.move(to: pt(7, 4.2))
+        vein.curve(to: pt(7, 11.4), controlPoint1: pt(7.4, 6.6), controlPoint2: pt(7.3, 9.2))
+        vein.transform(using: t)
+        vein.lineWidth = 0.9
+        vein.lineCapStyle = .round
+        vein.stroke()
+        NSGraphicsContext.current?.compositingOperation = .sourceOver
     }
 }
 
@@ -198,6 +250,14 @@ struct MenuBarPanel: View {
                         }
                         HStack(spacing: 8) {
                             Button(model.t("match.resume")) { open(); model.arenaOpen = true }.arenaButton(.plain, .sm)
+                            // Icon only: the panel is narrow, and the symbol says it.
+                            Button { Task { await model.togglePause() } } label: {
+                                Image(systemName: model.matchPaused ? "play.fill" : "pause.fill").font(.system(size: 11))
+                            }
+                            .arenaButton(model.matchPaused ? .gold : .plain, .sm)
+                            .help("\(model.matchPaused ? model.t("match.resume_menu") : model.t("match.pause_menu")) (\u{2325}\u{2318}P)")
+                            .accessibilityLabel(model.matchPaused ? model.t("match.resume_menu") : model.t("match.pause_menu"))
+                            .writes(model)
                             if n.elapsed >= model.minWinSeconds {
                                 Button(model.t("match.finish")) { open(); model.sheet = .outcome(fromTimer: false) }.arenaButton(.gold, .sm).writes(model)
                             }
@@ -649,18 +709,34 @@ struct CaptureView: View {
 
 final class HotKey {
     static let shared = HotKey()
-    private var ref: EventHotKeyRef?
-    private var handler: (() -> Void)?
+    private var refs: [UInt32: EventHotKeyRef] = [:]
+    private var handlers: [UInt32: () -> Void] = [:]
+    private var installed = false
 
-    func register(_ action: @escaping () -> Void) {
-        handler = action
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ -> OSStatus in
-            DispatchQueue.main.async { HotKey.shared.handler?() }
-            return noErr
-        }, 1, &spec, nil, nil)
-        let id = EventHotKeyID(signature: OSType(0x48414B31), id: 1)   // "HAK1"
-        RegisterEventHotKey(UInt32(kVK_ANSI_K), UInt32(cmdKey | optionKey), id, GetApplicationEventTarget(), 0, &ref)
+    /// Option-Command-K: Capture from any app.
+    func register(_ action: @escaping () -> Void) { register(id: 1, key: kVK_ANSI_K, action) }
+
+    /// Option-Command-P: pause or resume the running match from any app.
+    func registerPause(_ action: @escaping () -> Void) { register(id: 2, key: kVK_ANSI_P, action) }
+
+    private func register(id: UInt32, key: Int, _ action: @escaping () -> Void) {
+        handlers[id] = action
+        if !installed {
+            installed = true
+            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            InstallEventHandler(GetApplicationEventTarget(), { _, event, _ -> OSStatus in
+                var hk = EventHotKeyID()
+                let got = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                            nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
+                let which = got == noErr ? hk.id : 1
+                DispatchQueue.main.async { HotKey.shared.handlers[which]?() }
+                return noErr
+            }, 1, &spec, nil, nil)
+        }
+        var ref: EventHotKeyRef?
+        let hid = EventHotKeyID(signature: OSType(0x48414B31), id: id)   // "HAK1"
+        RegisterEventHotKey(UInt32(key), UInt32(cmdKey | optionKey), hid, GetApplicationEventTarget(), 0, &ref)
+        if let ref { refs[id] = ref }
     }
 }
 
@@ -681,7 +757,10 @@ enum DockRing {
         let tile = NSApp.dockTile
         var fraction: Double? = nil
         var color = NSColor(red: 0.78, green: 0.67, blue: 0.43, alpha: 1)
-        if let n = model.matchNumbers() { fraction = n.progress }
+        if let n = model.matchNumbers() {
+            fraction = n.progress
+            if model.matchPaused { color = NSColor(white: 0.55, alpha: 1) }   // a paused match: grey
+        }
         else if let r = model.recall, let s = r.started {
             fraction = min(1, Date().timeIntervalSince(s) / Double(r.minutes * 60))
             color = NSColor(red: 0.56, green: 0.72, blue: 0.60, alpha: 1)

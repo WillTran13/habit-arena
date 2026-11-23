@@ -154,6 +154,7 @@ enum Sheet: Identifiable, Equatable {
     case claim(wish: JSON)
     case chapter(key: String, n: Int)
     case legend(id: String)
+    case pauseCheck
 
     var id: String {
         switch self {
@@ -171,6 +172,7 @@ enum Sheet: Identifiable, Equatable {
         case let .claim(w): "claim-\(w["id"].str)"
         case let .chapter(k, n): "chapter-\(k)-\(n)"
         case let .legend(id): "legend-\(id)"
+        case .pauseCheck: "pause-check"
         }
     }
 }
@@ -197,6 +199,9 @@ struct Recall: Equatable, Codable {
     var kind: String          // "recall" or "long"
     var minutes: Int
     var started: Date?
+    /// When the match that earned it ended. A break never started is dropped after
+    /// rules match.break_ready_hours, so "Break ready" does not stay in the menu bar for days.
+    var created: Date? = nil
 }
 
 // MARK: - The store
@@ -385,7 +390,11 @@ final class AppModel {
         })
         // The day can change with no new event (04:00): a full refresh now and then.
         timers.append(Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            Task { @MainActor in await self?.refresh(force: true) }
+            Task { @MainActor in
+                await self?.refresh(force: true)
+                self?.checkLongPause()
+                self?.expireStaleBreak()
+            }
         })
         // Every hour, like server.py _housekeeping: the weekly backup when it is due.
         timers.append(Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
@@ -520,10 +529,59 @@ final class AppModel {
         let m = state["active_match"]
         guard m.on else { return nil }
         let total = max(60, m["planned_minutes"].n * 60)
-        let elapsed = max(0, m["elapsed_seconds"].n + date.timeIntervalSince(stateAt))
+        // A paused match's clock stands still: paused time is never match time.
+        let running = m["paused"].on ? 0 : date.timeIntervalSince(stateAt)
+        let elapsed = max(0, m["elapsed_seconds"].n + running)
         return (m, total, elapsed, max(0, total - elapsed), min(1, elapsed / total))
     }
     var minWinSeconds: Double { (rules.at("match.min_win_minutes").int ?? 10).asDouble * 60 }
+
+    /// True while the running match is paused.
+    var matchPaused: Bool { state["active_match"].on && state["active_match"]["paused"].on }
+
+    /// How long the current pause has lasted, in seconds (0 while the match plays).
+    func pauseSeconds(at date: Date = Date()) -> Double {
+        let m = state["active_match"]
+        guard m.on, m["paused"].on else { return 0 }
+        return max(0, m["pause_seconds"].n + date.timeIntervalSince(stateAt))
+    }
+
+    // MARK: Intents: pause
+
+    func togglePause() async {
+        guard state["active_match"].on else { return }
+        if matchPaused { await resumeMatch() } else { await pauseMatch() }
+    }
+
+    func pauseMatch() async {
+        guard state["active_match"].on, !matchPaused else { return }
+        if await post("/api/matches/pause") != nil {
+            Notifier.matchEnded()   // no "time's up" while paused; resume plans it again
+            toast(t("match.paused_toast"))
+        }
+    }
+
+    func resumeMatch() async {
+        guard matchPaused else { return }
+        if await post("/api/matches/resume") != nil {
+            Notifier.matchStarted(state, body: t("mac.notify_match_body"))
+        }
+    }
+
+    /// The pause already asked about (its start time), so the question comes once per pause.
+    private var pauseAskedFor: String?
+
+    /// After a long pause (rules: match.pause_check_minutes), ask once: resume, finish with the
+    /// time played so far, or cancel. Runs when the app comes to the front and once a minute.
+    func checkLongPause() {
+        let m = state["active_match"]
+        guard m.on, m["paused"].on, sheet == nil, victory == nil, matchFound == nil, layer == nil else { return }
+        let limit = Double(rules.at("match.pause_check_minutes").int ?? 30) * 60
+        let key = m["paused_at"].str
+        guard pauseSeconds() >= limit, pauseAskedFor != key else { return }
+        pauseAskedFor = key
+        sheet = .pauseCheck
+    }
 
     // MARK: Intents: the match loop
 
@@ -586,7 +644,7 @@ final class AppModel {
         guard let v = victory else { return }
         victory = nil
         if v["is_win"].on {
-            recall = Recall(kind: v["suggest_long_break"].on ? "long" : "recall", minutes: breakMinutes(v["suggest_long_break"].on ? "long" : "recall"), started: nil)
+            recall = Recall(kind: v["suggest_long_break"].on ? "long" : "recall", minutes: breakMinutes(v["suggest_long_break"].on ? "long" : "recall"), started: nil, created: Date())
             recallOpen = true
         }
     }
@@ -613,6 +671,13 @@ final class AppModel {
     }
 
     func skipRecall() { recall = nil; recallOpen = false; Notifier.recallEnded() }
+
+    /// A break that was offered but never started goes away after a while.
+    func expireStaleBreak(now: Date = Date()) {
+        guard let r = recall, r.started == nil, let made = r.created else { return }
+        let hours = Double(rules.at("match.break_ready_hours").int ?? 2)
+        if now.timeIntervalSince(made) > hours * 3600, !recallOpen { recall = nil }
+    }
 
     private func saveRecall() {
         if let r = recall, let d = try? JSONEncoder().encode(r) { UserDefaults.standard.set(d, forKey: "ha.recall") }

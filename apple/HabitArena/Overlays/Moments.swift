@@ -240,6 +240,9 @@ struct CheckupSheet: View {
     @State var modes: [String: String] = [:]
     @State var capacity = 10
     @State var mainQuest = ""
+    /// A new quest typed in the plan step: made on Commit, and it becomes the Main Quest.
+    @State var newMain = ""
+    @State var newMainChampion = ""
     @State var hintDone: Set<Int> = []
     // Next week's shifts: a draft here, previewed by the engine, saved as one action.
     @State var schedWeek = ""
@@ -462,13 +465,32 @@ struct CheckupSheet: View {
             }
             FieldBox(label: model.t("checkup.plan_main")) {
                 if snap {
-                    SnapField(text: model.state["open_tasks"].list.first { $0["id"].str == mainQuest }?["title"].str ?? model.t("checkup.no_main"), chevron: true)
-                } else {
-                    Picker("", selection: $mainQuest) {
-                        Text(model.t("checkup.no_main")).tag("")
-                        ForEach(model.state["open_tasks"].list, id: \.self["id"].str) { q in Text(q["title"].str).tag(q["id"].str) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        SnapField(text: model.state["open_tasks"].list.first { $0["id"].str == mainQuest }?["title"].str ?? model.t("checkup.no_main"), chevron: true)
+                        SnapField(text: model.t("checkup.new_main_placeholder"), dim: true, height: 40)
                     }
-                    .labelsHidden()
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Picker("", selection: $mainQuest) {
+                            Text(model.t("checkup.no_main")).tag("")
+                            ForEach(model.state["open_tasks"].list, id: \.self["id"].str) { q in Text(q["title"].str).tag(q["id"].str) }
+                        }
+                        .labelsHidden()
+                        .disabled(!typedMain.isEmpty)
+                        .opacity(typedMain.isEmpty ? 1 : 0.5)
+                        HStack(spacing: 8) {
+                            ArenaField(placeholder: model.t("checkup.new_main_placeholder"), text: $newMain)
+                            if !typedMain.isEmpty {
+                                Picker("", selection: Binding(get: { newMainChampion.isEmpty ? defaultMainChampion : newMainChampion },
+                                                              set: { newMainChampion = $0 })) {
+                                    ForEach(model.activeChampions, id: \.self["id"].str) { c in Text(c["name"].str).tag(c["id"].str) }
+                                }
+                                .labelsHidden()
+                                .frame(width: 180)
+                                .help(model.t("checkup.new_main_add"))
+                            }
+                        }
+                    }
                 }
             }
             .padding(.top, 6)
@@ -595,6 +617,15 @@ struct CheckupSheet: View {
 
     // MARK: Commit
 
+    /// The new quest's text, trimmed ("" when nothing was typed).
+    private var typedMain: String { newMain.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// A typed quest goes to the Champion of the quest picked above, or the first active one.
+    private var defaultMainChampion: String {
+        let picked = model.state["open_tasks"].list.first { $0["id"].str == mainQuest }?["champion_id"].str
+        return picked ?? model.activeChampions.first?["id"].str ?? ""
+    }
+
     private func commit(_ champs: [JSON]) -> some View {
         let mq = model.state["open_tasks"].list.first { $0["id"].str == mainQuest }
         return DecoFrame(tone: .quiet) {
@@ -602,7 +633,7 @@ struct CheckupSheet: View {
                 Text(model.t("checkup.commit_title")).font(.body(13, .semibold)).foregroundStyle(p.gold.color)
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
                     GridRow { Text(model.t("checkup_card.change")).foregroundStyle(p.faint.color); Text(change.isEmpty ? "—" : change) }
-                    GridRow { Text(model.t("checkup_card.main")).foregroundStyle(p.faint.color); Text(mq?["title"].str ?? model.t("checkup.no_main")) }
+                    GridRow { Text(model.t("checkup_card.main")).foregroundStyle(p.faint.color); Text(!typedMain.isEmpty ? typedMain : mq?["title"].str ?? model.t("checkup.no_main")) }
                     GridRow { Text(model.t("checkup.plan_schedule")).foregroundStyle(p.faint.color); Text(shiftsSummary()) }
                     GridRow {
                         Text(model.t("checkup_card.goals")).foregroundStyle(p.faint.color)
@@ -624,11 +655,22 @@ struct CheckupSheet: View {
         let plans: [JSON] = champs.map { c in
             ["champion_id": c["id"], "weekly_goal": .int(goals[c["id"].str] ?? c["weekly_goal"].i), "mode": .string(modes[c["id"].str] ?? "ranked")]
         }
-        let mq = model.state["open_tasks"].list.first { $0["id"].str == mainQuest }
+        var mainID = mainQuest
+        var mainTitle = model.state["open_tasks"].list.first { $0["id"].str == mainQuest }?["title"].str ?? ""
+        if !typedMain.isEmpty {
+            // The typed quest is made now, so the Checkup can name it as the Main Quest.
+            let cid = newMainChampion.isEmpty ? defaultMainChampion : newMainChampion
+            guard let made = await model.post("/api/tasks", ["title": .string(typedMain), "champion_id": cid.isEmpty ? .null : .string(cid)]),
+                  made["task"]["id"].on else { return }
+            mainID = made["task"]["id"].str
+            mainTitle = typedMain
+            mainQuest = mainID
+            newMain = ""
+        }
         let body: JSON = [
             "week_start": recap["week_start"], "worked_note": .string(worked), "blocked_note": .string(blocked),
             "change_note": .string(change), "prev_change_helped": .string(prevHelped),
-            "main_quest_id": mainQuest.isEmpty ? .null : .string(mainQuest), "main_quest_title": .string(mq?["title"].str ?? ""),
+            "main_quest_id": mainID.isEmpty ? .null : .string(mainID), "main_quest_title": .string(mainTitle),
             "champion_plans": .array(plans), "capacity": .int(capacity),
         ]
         if let r = await model.post("/api/checkup/submit", body) {

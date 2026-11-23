@@ -139,7 +139,19 @@ extension Arena {
                   .int(boolInt(data["is_warmup"])), g("energy"), device, ts])
 
         case "match_canceled":
+            try endPause(g("id"), at: ts)
             try db.run("DELETE FROM active_matches WHERE id = ?", [g("id")])
+
+        case "match_paused":
+            // A second pause while paused changes nothing: the first pause keeps its start.
+            if g("id").truthy {
+                try db.run("INSERT OR IGNORE INTO match_pauses (match_id) VALUES (?)", [g("id")])
+                try db.run("UPDATE match_pauses SET paused_at = ?, pauses = pauses + 1 WHERE match_id = ? AND paused_at IS NULL",
+                           [g("at", ts), g("id")])
+            }
+
+        case "match_resumed":
+            try endPause(g("id"), at: g("at", ts))
 
         case "match_finished":
             let mid = g("id", evID)
@@ -172,6 +184,7 @@ extension Arena {
             """, [mid, g("champion_id"), start, end, .int(dur), g("planned_minutes"), .string(outcome),
                   g("note", ""), g("blocker_note", ""), g("task_id"), g("deadline_id"),
                   .int(boolInt(data["is_warmup"])), g("energy"), device, ts])
+            try endPause(mid, at: end)
             try db.run("DELETE FROM active_matches WHERE id = ? OR id = ?", [mid, g("start_id")])
 
         case "task_created":
@@ -411,6 +424,18 @@ extension Arena {
 
         try db.run("INSERT INTO processed_events (event_id, device, event_type, timestamp) VALUES (?, ?, ?, ?)",
                    [evID, device, evType.truthy ? evType : "unknown", ts])
+    }
+
+    /// Ends a match's open pause at `at`: its length joins the paused time.
+    func endPause(_ matchID: JSON, at: JSON) throws {
+        guard matchID.truthy, let row = try db.row("SELECT paused_at FROM match_pauses WHERE match_id = ?", [matchID]),
+              row.v("paused_at").truthy else { return }
+        var seconds = 0
+        if let a = Timestamps.parse(row.v("paused_at")), let b = Timestamps.parse(at), let d = try? stampDiff(b, a) {
+            seconds = max(0, Int(d.rounded(.down)))
+        }
+        try db.run("UPDATE match_pauses SET paused_seconds = paused_seconds + ?, paused_at = NULL WHERE match_id = ?",
+                   [.int(seconds), matchID])
     }
 
     /// (e - s).total_seconds() for two parsed timestamps; aware minus naive fails like Python.

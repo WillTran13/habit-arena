@@ -99,7 +99,7 @@ enum Snapshots {
         shot("panel-menubar", MenuBarPanel(), width: 340)
         // The same panel on a white desk in light mode: no part of it may let the desk through.
         shot("panel-menubar-light", MenuBarPanel().padding(24).background(Color.white).environment(\.colorScheme, .light), width: 388)
-        shot("menubar-icon", MenuBarIconStrips(), width: 420)
+        shot("menubar-icon", MenuBarIconStrips(), width: 760)
         // Every rank emblem at the sizes the pages use, on the page and on a white desk.
         shot("crest-ladder", CrestLadder(), width: 2400)
         // The forms as they open for something new (an edit form fills itself when it appears,
@@ -127,6 +127,15 @@ enum Snapshots {
             shot("arena-late", ArenaView(), width: 1440, height: 900)
             shot("window-timer", SnapshotWindow(page: .today), width: 1440, height: 900)
             shot("panel-menubar-match", MenuBarPanel(), width: 340)
+            // The same match, paused: the dial dims, the pill and the panel say Paused.
+            await model.pauseMatch()
+            note("paused: \(model.matchPaused)")
+            shot("arena-paused", ArenaView(), width: 1440, height: 900)
+            shot("panel-menubar-paused", MenuBarPanel(), width: 340)
+            shot("window-paused", SnapshotWindow(page: .today), width: 1440, height: 900)
+            shot("sheet-pause-check", PauseCheckSheet(), width: 460)
+            await model.resumeMatch()
+            note("resumed: \(!model.matchPaused)")
             shot("sheet-outcome", OutcomeSheet(fromTimer: true), width: 600)
             await model.finishMatch(outcome: "shipped", note: "", blocker: "", complete: false)
             if let v = model.victory {
@@ -293,6 +302,9 @@ private struct MenuBarIconStrips: View {
             Image(nsImage: MenuBarIcon.image(text: "12")).renderingMode(.template).foregroundStyle(ink)
             Image(nsImage: MenuBarIcon.image(text: "18:42")).renderingMode(.template).foregroundStyle(ink)
             Image(nsImage: MenuBarIcon.image(text: "03:25", resting: true)).renderingMode(.template).foregroundStyle(ink)
+            Image(nsImage: MenuBarIcon.image(text: "12:40", paused: true)).renderingMode(.template).foregroundStyle(ink)
+            Image(nsImage: MenuBarIcon.image(text: "03:25", petal: true)).renderingMode(.template).foregroundStyle(ink)
+            Image(nsImage: MenuBarIcon.image(text: "Break ready", petal: true)).renderingMode(.template).foregroundStyle(ink)
             Text("10:03").font(.system(size: 13, weight: .medium)).foregroundStyle(ink)
         }
         .frame(maxWidth: .infinity).frame(height: 30)

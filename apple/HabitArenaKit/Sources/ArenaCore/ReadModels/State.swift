@@ -329,15 +329,20 @@ extension Arena {
         if let row = try db.row("""
             SELECT a.*, c.name AS champion_name, c.color AS champion_color, c.icon AS champion_icon,
                    t.title AS task_title, t.physical_action AS task_action, d.title AS deadline_title,
-                   d.next_action AS deadline_action
+                   d.next_action AS deadline_action,
+                   p.paused_at AS paused_at, p.paused_seconds AS pause_done_seconds, p.pauses AS pauses
             FROM active_matches a
             JOIN champions c ON c.id = a.champion_id
             LEFT JOIN tasks t ON t.id = a.task_id
             LEFT JOIN deadlines d ON d.id = a.deadline_id
+            LEFT JOIN match_pauses p ON p.match_id = a.id
             ORDER BY a.start_time DESC LIMIT 1
             """) {
             let st = parseLocal(row.v("start_time"))
-            let elapsed = st.map { Int(localNow - $0) } ?? 0
+            // Paused time is not match time: finished pauses, plus the one still open.
+            let pauseNow = parseLocal(row.v("paused_at")).map { max(0, Int(localNow - $0)) }
+            let pausedTotal = (row.v("pause_done_seconds").int ?? 0) + (pauseNow ?? 0)
+            let elapsed = (st.map { Int(localNow - $0) } ?? 0) - pausedTotal
             active = [
                 "id": row.v("id"), "champion_id": row.v("champion_id"), "champion_name": row.v("champion_name"),
                 "champion_color": row.v("champion_color"), "champion_icon": row.v("champion_icon"),
@@ -346,6 +351,8 @@ extension Arena {
                 "next_action": row.v("task_action").or(row.v("deadline_action").or(settings["last_shutdown_note"] ?? "")),
                 "start_time": row.v("start_time"), "planned_minutes": row.v("planned_minutes"),
                 "elapsed_seconds": .int(max(0, elapsed)), "is_warmup": .bool(row.v("is_warmup").truthy), "device": row.v("device"),
+                "paused": .bool(pauseNow != nil), "paused_at": row.v("paused_at"), "pause_seconds": .int(pauseNow ?? 0),
+                "paused_seconds": .int(pausedTotal), "pauses": .int(row.v("pauses").int ?? 0),
             ]
         }
 

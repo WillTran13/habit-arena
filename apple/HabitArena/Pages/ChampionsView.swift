@@ -99,7 +99,7 @@ struct Medallion: View {
             VStack(spacing: 10) {
                 HStack {
                     if c["is_clash"].on { Chip(tone: .gold) { Image(systemName: "bolt.shield"); Text(model.t("champion_card.clash")) } }
-                    if frozen { Chip(tone: .hex) { Image(systemName: "snowflake"); Text(model.t("champion_card.frozen")) } }
+                    if frozen { FrozenChip() }
                     Spacer()
                     Image(systemName: championSymbol(c["icon"].str)).foregroundStyle(color.opacity(0.9))
                 }
@@ -579,5 +579,18 @@ struct NodeChip: View {
                 await model.reloadPageData()
             }
         }
+    }
+}
+
+/// "Frozen for Clash": what it means on hover, the Codex chapter on click.
+struct FrozenChip: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        Button { model.pageData["codex_chapter"] = "deadlines-busy-clash"; model.show(.codex) } label: {
+            Chip(tone: .hex) { Image(systemName: "snowflake"); Text(model.t("champion_card.frozen")) }
+        }
+        .buttonStyle(.plain)
+        .help(model.t("champion_card.frozen_help"))
+        .accessibilityHint(model.t("champion_card.frozen_help"))
     }
 }

@@ -82,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
             HotKey.shared.register { CapturePanel.shared.toggle(model) }
+            HotKey.shared.registerPause { Task { @MainActor in await model.togglePause() } }
             DockRing.start(model)
             MenuTicker.shared.start()
         }
@@ -146,6 +147,9 @@ struct ArenaCommands: Commands {
         CommandMenu(model.t("mac.match_menu")) {
             Button(model.state["active_match"].on ? model.t("match.resume") : model.t("home.start_match")) { model.startMatch() }
                 .keyboardShortcut(.return, modifiers: [.command, .shift])
+            Button(model.matchPaused ? model.t("match.resume_menu") : model.t("match.pause_menu")) { Task { await model.togglePause() } }
+                .keyboardShortcut("p", modifiers: [.command, .option])
+                .disabled(!model.state["active_match"].on)
             Button(model.t("match.finish")) { if model.state["active_match"].on { model.sheet = .outcome(fromTimer: false) } }
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!model.state["active_match"].on)
