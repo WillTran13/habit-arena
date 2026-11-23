@@ -100,6 +100,8 @@ enum Snapshots {
         // The same panel on a white desk in light mode: no part of it may let the desk through.
         shot("panel-menubar-light", MenuBarPanel().padding(24).background(Color.white).environment(\.colorScheme, .light), width: 388)
         shot("menubar-icon", MenuBarIconStrips(), width: 420)
+        // Every rank emblem at the sizes the pages use, on the page and on a white desk.
+        shot("crest-ladder", CrestLadder(), width: 2400)
         // The forms as they open for something new (an edit form fills itself when it appears,
         // which a drawing never does).
         shot("sheet-quest", QuestForm(id: nil, champion: first), width: 520)
@@ -255,6 +257,32 @@ private struct SnapshotWindow: View {
             }
         }
         .frame(width: 1440, height: 900)
+    }
+}
+
+/// Every rank emblem at the sizes the pages use: the rings must line up and a small one
+/// must stay readable.
+private struct CrestLadder: View {
+    var body: some View {
+        VStack(spacing: 0) { rows.padding(20); rows.padding(20).background(Color(white: 0.95)) }
+    }
+
+    private var rows: some View {
+        VStack(spacing: 14) {
+            // the lights caught at three moments of the sweep
+            ForEach([0.5, 1.0, 1.5], id: \.self) { moment in
+                row { Crest(tier: $0, size: 170, at: moment) }
+            }
+            ForEach([170, 78, 44, 22], id: \.self) { size in
+                row { Crest(tier: $0, size: CGFloat(size)) }
+            }
+        }
+    }
+
+    private func row(_ crest: @escaping (String) -> Crest) -> some View {
+        HStack(spacing: 0) {
+            ForEach(TIER_ORDER, id: \.self) { tier in crest(tier).frame(maxWidth: .infinity) }
+        }
     }
 }
 

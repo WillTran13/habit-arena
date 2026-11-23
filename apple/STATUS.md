@@ -103,6 +103,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] P11 system features: iCloud sync and summary.json, backups and restore, Trello, Shortcuts actions,
       the history status, snapshot import; command scripts 11 of 11 equal (sync-and-backups, trello-and-shortcuts)
 - [x] Menu bar redesign: the label is the app's crest and the streak or time, as one template image in the menu bar's own ink; the panel on its own opaque surface
+- [x] Rank crests are Will's ten painted emblems (apple/Art/ranks), cut out and lined up on one ring size by apple/Art/rank_emblems.py; Crest draws the painting with a sheen sweep, breathing gems and glints (still when small, in snapshots and with Reduce Motion)
       (status on top, Now, Up next, Vitality tiles, Capture, footer); shots of idle, match, break, and on a white desk
 - [x] Match found replaces the start sheet (November 22, 2026): a League-style moment with a calm ring
       (12 seconds, then it refills and says there is no rush), Accept!, Decline, the energy check with

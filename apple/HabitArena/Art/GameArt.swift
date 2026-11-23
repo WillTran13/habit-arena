@@ -1,6 +1,7 @@
-// The game art of static/js/art.js and gem.js, drawn with the same paths: rank crests,
-// marks, the streak flame, shield pips, the Ember gem and the art deco rays.
-// No Riot assets: every shape is the app's own.
+// The game art. Rank crests are Will's own paintings (apple/Art/ranks, cut out and lined up
+// by apple/Art/rank_emblems.py). Marks, the streak flame, shield pips, the Ember gem and the
+// art deco rays are drawn with the paths of static/js/art.js and gem.js.
+// No Riot assets: every picture and shape is the app's own.
 
 import SwiftUI
 
@@ -26,102 +27,103 @@ let TIER_METAL: [String: TierMetal] = {
     ]
 }()
 
-private let SHAPES = [
-    "hex": "M60 18 L104 43 L104 97 L60 122 L16 97 L16 43 Z",
-    "shield": "M60 16 L100 28 L98 72 C96 97 82 112 60 124 C38 112 24 97 22 72 L20 28 Z",
-    "oct": "M40 22 L80 22 L106 48 L106 92 L80 118 L40 118 L14 92 L14 48 Z",
-    "emerald": "M44 14 L76 14 L94 32 L94 108 L76 126 L44 126 L26 108 L26 32 Z",
-    "diamond": "M60 10 L106 70 L60 130 L14 70 Z",
-]
-private let TIER_SHAPE = ["Iron": "hex", "Bronze": "hex", "Silver": "shield", "Gold": "shield", "Platinum": "oct", "Emerald": "emerald",
-                          "Diamond": "diamond", "Master": "shield", "Grandmaster": "shield", "Challenger": "shield"]
+/// One glint on a rank emblem. The table RANK_GLINTS is in RankEmblemData.swift.
+struct RankGlint { let x: Double, y: Double, phase: Double, amp: Double }
 
-func crestShape(_ tier: String) -> String { SHAPES[TIER_SHAPE[tier] ?? "hex"] ?? SHAPES["hex"]! }
-
-/// A rank crest. size is the width in points; the height follows (120:140).
+/// A rank crest: the painted emblem of the tier, with light moving over it. size is the
+/// width in points; the height follows (120:140).
+///
+/// Every emblem picture has the same ring in the same place (apple/Art/rank_emblems.py), so
+/// all ranks line up. Wings, horns and crowns reach past the ring: a high rank looks larger
+/// and may draw a little outside its frame.
+///
+/// A small crest, a snapshot and Reduce Motion get the still emblem. The rest get three
+/// lights: a sheen that sweeps across, gems that breathe, and glints that twinkle.
 struct Crest: View {
     var tier: String
     var size: CGFloat = 72
     var simple: Bool? = nil
+    /// A fixed moment of the lights, in seconds: for a still picture of the shine.
+    var at: Double? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.snapshotting) private var snap
+    @Environment(\.palette) private var palette
+
+    /// The ring's share of the emblem picture (RING in apple/Art/rank_emblems.py).
+    private static let ringInPicture: CGFloat = 0.56
+    private static let sweepEvery = 5.0, sweepTakes = 2.0, breathEvery = 3.0
+    /// Added light turns a light page white around the emblem, so the glow is weaker there.
+    private var glowGain: Double { palette.isLight ? 0.4 : 1 }
 
     var body: some View {
-        Canvas { ctx, sz in Crest.draw(&ctx, sz, tier: tier, small: simple ?? (size < 46)) }
-            .frame(width: size, height: (size * 140 / 120).rounded())
-            .accessibilityLabel(tier)
-    }
-
-    static func draw(_ ctx: inout GraphicsContext, _ sz: CGSize, tier tierIn: String, small: Bool) {
-        let t = TIER_METAL[tierIn] != nil ? tierIn : "Iron"
-        let m = TIER_METAL[t]!
-        let idx = TIER_ORDER.firstIndex(of: t) ?? 0
-        let s = min(sz.width / 132, sz.height / 152)
-        ctx.translateBy(x: (sz.width - 132 * s) / 2, y: (sz.height - 152 * s) / 2)
-        ctx.scaleBy(x: s, y: s)
-        ctx.translateBy(x: 6, y: 6)
-        let metalStops: [Gradient.Stop] = [.init(color: m.hi.color, location: 0), .init(color: m.mid.color, location: 0.45), .init(color: m.lo.color, location: 1)]
-        func metal(_ p: Path) -> GraphicsContext.Shading { boxLinear(metalStops, p, x2: 0.35, y2: 1) }
-        func fill(_ d: String, _ transform: CGAffineTransform = .identity) {
-            let p = SVGPath.path(d).applying(transform)
-            ctx.fill(p, with: metal(p))
-        }
-        let c = CGPoint(x: 60, y: 70)
-        if t == "Challenger" && !small {
-            for i in 0..<20 {
-                let a = Double(i) / 20 * .pi * 2, w = i % 2 == 1 ? 0.07 : 0.11
-                let r1 = 44.0, r2 = i % 2 == 1 ? 64.0 : 72.0
-                func pt(_ ang: Double, _ r: Double) -> CGPoint { CGPoint(x: 60 + sin(ang) * r, y: 70 - cos(ang) * r) }
-                var p = Path(); p.move(to: pt(a - w, r1)); p.addLine(to: pt(a, r2)); p.addLine(to: pt(a + w, r1)); p.closeSubpath()
-                var g = ctx; g.opacity = 0.9; g.fill(p, with: metal(p))
+        let t = TIER_METAL[tier] != nil ? tier : "Iron"
+        let small = simple ?? (size < 46)
+        // The ring takes more of a small crest, so the mask stays readable.
+        let side = (size * (small ? 0.80 : 0.70) / Crest.ringInPicture).rounded()
+        let picture = side <= 100 ? "Rank\(t)Small" : "Rank\(t)"
+        Group {
+            if let at {
+                lit(t, picture, at)
+            } else if small || reduce || snap {
+                ZStack { Crest.image(picture); Crest.image("Rank\(t)Glow").blendMode(.plusLighter).opacity(0.38 * glowGain) }
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
+                    // each rank starts a little later, so a row of crests does not flash as one
+                    lit(t, picture, tl.date.timeIntervalSinceReferenceDate + Double(TIER_ORDER.firstIndex(of: t) ?? 0) * 0.6)
+                }
             }
         }
-        if idx >= 3 && !small {
-            let wingPaths = idx >= 6
-                ? ["M18 46 L0 40 L6 50 L18 52 Z", "M18 58 L-2 56 L5 66 L18 66 Z", "M19 70 L4 72 L10 80 L21 79 Z"]
-                : ["M19 50 L4 47 L9 55 L19 56 Z", "M19 62 L2 62 L8 70 L20 69 Z"]
-            let mirror = CGAffineTransform(translationX: 120, y: 0).scaledBy(x: -1, y: 1)
-            for d in wingPaths { fill(d); fill(d, mirror) }
-        }
-        if t == "Diamond" && !small { fill("M60 0 L66 12 L54 12 Z M60 140 L66 128 L54 128 Z") }
-        if t == "Emerald" && !small { fill("M60 2 L70 14 L50 14 Z") }
-        if t == "Bronze" && !small { fill("M50 14 L60 6 L70 14 Z") }
-        if t == "Grandmaster" && !small { fill("M23 44 L-4 26 L18 60 Z"); fill("M97 44 L124 26 L102 60 Z") }
+        .frame(width: side, height: side)
+        .frame(width: size, height: (size * 140 / 120).rounded())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tier)
+    }
 
-        let shape = SVGPath.path(crestShape(t))
-        ctx.fill(shape, with: metal(shape))
-        ctx.stroke(shape, with: .color(m.lo.color), lineWidth: 1.2)
-        var rim = ctx; rim.opacity = 0.7
-        rim.stroke(shape.scaled(0.92, about: c), with: .color(m.hi.color), lineWidth: 1 * 0.92)
-        let panel = shape.scaled(0.74, about: c)
-        ctx.fill(panel, with: boxLinear([.init(color: Color(hex: "#1D2944"), location: 0), .init(color: Color(hex: "#0B111F"), location: 1)], panel))
-        ctx.stroke(panel, with: .color(m.lo.color), lineWidth: 1.6 * 0.74)
-        if !small && idx >= 2 {
-            var g = ctx; g.opacity = 0.35
-            g.stroke(SVGPath.path("M60 34 V54 M60 86 V106 M48 40 L56 52 M72 40 L64 52 M48 100 L56 88 M72 100 L64 88"), with: .color(m.mid.color), lineWidth: 1)
+    private static func image(_ name: String) -> some View { Image(name).resizable().interpolation(.high) }
+
+    /// The emblem with its three lights, at the moment now (in seconds).
+    private func lit(_ t: String, _ picture: String, _ now: Double) -> some View {
+        let sweep = now.truncatingRemainder(dividingBy: Crest.sweepEvery) / Crest.sweepTakes
+        let at = -0.35 + 2.1 * sweep
+        return ZStack {
+            Crest.image(picture)
+            Crest.image("Rank\(t)Glow").blendMode(.plusLighter).opacity((0.38 + 0.30 * sin(2 * .pi * now / Crest.breathEvery)) * glowGain)
+            if sweep < 1 {
+                Crest.image("Rank\(t)Gloss")
+                    .mask { ZStack { Crest.band(at, 0.16, 0.22); Crest.band(at - 0.07, 0.035, 0.46) } }
+                    .blendMode(.plusLighter)
+            }
+            Canvas { ctx, sz in Crest.glints(&ctx, sz, tier: t, beat: now / Crest.breathEvery) }
+                .blendMode(.plusLighter)
         }
-        if t == "Platinum" && !small {
-            var g = ctx; g.opacity = 0.55
-            g.stroke(SVGPath.path("M60 38 L65 60 L88 54 L68 70 L88 86 L65 80 L60 102 L55 80 L32 86 L52 70 L32 54 L55 60 Z"), with: .color(m.hi.color), lineWidth: 1)
-        }
-        if idx >= 7 {
-            let d = t == "Master" ? "M38 26 L40 6 L50 16 L60 0 L70 16 L80 6 L82 26 Z"
-                : "M32 27 L30 8 L41 18 L46 3 L54 15 L60 -2 L66 15 L74 3 L79 18 L90 8 L88 27 Z"
-            let p = SVGPath.path(d)
-            ctx.fill(p, with: metal(p))
-            ctx.stroke(p, with: .color(m.lo.color), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
-        }
-        let gem = SVGPath.path(t == "Emerald" ? "M52 52 L68 52 L74 58 L74 82 L68 88 L52 88 L46 82 L46 58 Z" : "M60 48 L75 70 L60 92 L45 70 Z")
-        ctx.fill(gem, with: boxRadial([.init(color: .white.opacity(0.95), location: 0), .init(color: m.gem0.color, location: 0.25),
-                                       .init(color: m.gem1.color, location: 1)], gem, cx: 0.38, cy: 0.3, r: 0.9))
-        ctx.stroke(gem, with: .color(m.hi.color), lineWidth: 1)
-        if !small {
-            var g = ctx; g.opacity = t == "Emerald" ? 0.35 : 0.38
-            g.stroke(SVGPath.path(t == "Emerald" ? "M52 58 L68 58 M52 82 L68 82 M46 70 L74 70" : "M45 70 L75 70 M60 48 L54 70 L60 92 L66 70 Z"),
-                     with: .color(.white), lineWidth: 0.8)
-        }
-        if t == "Challenger" {
-            let core = Path(ellipseIn: CGRect(x: 53, y: 63, width: 14, height: 14))
-            ctx.fill(core, with: .radialGradient(Gradient(stops: [.init(color: Color(hex: "#F2FEFF"), location: 0), .init(color: Color(hex: "#74D7EA"), location: 0.5),
-                                                                 .init(color: Color(hex: "#74D7EA", 0), location: 1)]), center: c, startRadius: 0, endRadius: 7))
+    }
+
+    /// One band of the sheen, as a mask. The sheen travels down and to the right. centre runs
+    /// from before the picture (below 0) to after it (above 1.4); width is the band's softness.
+    private static func band(_ centre: Double, _ width: Double, _ power: Double) -> LinearGradient {
+        // The gradient line is twice as long as the picture's diagonal run, so a band that
+        // is half outside the picture still has room for all its stops.
+        let c = (centre / 1.4 + 0.5) / 2, w = width / 1.4 / 2
+        let bell: [(Double, Double)] = [(-2, 0), (-1.5, 0.105), (-1, 0.37), (-0.5, 0.78), (0, 1), (0.5, 0.78), (1, 0.37), (1.5, 0.105), (2, 0)]
+        return LinearGradient(stops: bell.map { .init(color: .white.opacity($0.1 * power), location: min(1, max(0, c + $0.0 * w))) },
+                              startPoint: UnitPoint(x: -0.437, y: -0.550), endPoint: UnitPoint(x: 1.311, y: 1.650))
+    }
+
+    /// The four-point glints. beat counts loops; each glint peaks once per loop at its own phase.
+    private static func glints(_ ctx: inout GraphicsContext, _ sz: CGSize, tier: String, beat: Double) {
+        let r = sz.width * 0.05
+        let light = Color(red: 1, green: 0.97, blue: 0.9)
+        for glint in RANK_GLINTS[tier] ?? [] {
+            let k = pow(max(0, sin(2 * .pi * (beat + glint.phase))), 6) * glint.amp
+            if k < 0.02 { continue }
+            func blob(_ sx: CGFloat, _ sy: CGFloat, _ alpha: Double) {
+                var g = ctx
+                g.translateBy(x: glint.x * sz.width, y: glint.y * sz.height)
+                g.scaleBy(x: sx, y: sy)
+                g.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r)),
+                       with: .radialGradient(Gradient(colors: [light.opacity(alpha), light.opacity(0)]), center: .zero, startRadius: 0, endRadius: r))
+            }
+            blob(0.4, 0.4, k); blob(1.1, 0.1, 0.8 * k); blob(0.1, 1.1, 0.8 * k)
         }
     }
 }
