@@ -1219,7 +1219,8 @@ def run_server(port: int = 8080, host: str = "127.0.0.1"):
     global LAN_MODE
     LAN_MODE = host not in ("127.0.0.1", "localhost", "::1")
     if not can_write():
-        print("Read-only: the writer lock (events/.writer) names the other app. This server only reads.")
+        print("Retired: the Mac app writes your data now (events/.writer names it). This web app only reads.\n"
+              "The way back, if you ever need it: quit the Mac app, then python3 apple/tools/writer.py python")
     try:
         check_and_apply_season_transition()
     except Exception as err:

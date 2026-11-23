@@ -531,6 +531,13 @@
     "weekly_every_days": 7,
     "weekly_keep": 12,
     "history_every_hours": 20,
+    "nightly": {
+      "_note": "The nightly check (core/nightly.py; November 23, 2026): at hour:minute local time (a missed run happens when the Mac wakes) it copies the event files to the private data repo, runs the restore drill, checks that the newest backup is not more than backup_stale_hours behind a log that changed, and pushes code commits to GitHub when push_code is true (never forced; nothing is committed for you).",
+      "hour": 3,
+      "minute": 30,
+      "backup_stale_hours": 36,
+      "push_code": true
+    },
     "time_machine": {
       "remind_after_days": 90,
       "snooze_days": 7,

@@ -232,12 +232,13 @@ def agent_plist(python: str, code_root: Path) -> Dict[str, Any]:
     }
 
 
-def install_agent(python: str, code_root: Path) -> Dict[str, Any]:
+def install_agent(python: str, code_root: Path, plist: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """plist: the nightly check (core/nightly.py) installs itself under this same label."""
     import plistlib
     p = agent_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     with open(p, "wb") as f:
-        plistlib.dump(agent_plist(python, code_root), f)
+        plistlib.dump(plist or agent_plist(python, code_root), f)
     uid = str(os.getuid())
     subprocess.run(["launchctl", "bootout", f"gui/{uid}", str(p)], capture_output=True)
     r = subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(p)], capture_output=True, text=True)

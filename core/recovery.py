@@ -5,7 +5,7 @@ A backup you never restored is a hope, not a backup. The drill restores each kin
 copy into a throwaway folder, rebuilds the app's numbers from it, and checks them:
 
 1. The daily history copy (GitHub): must give exactly the same totals as the live log.
-2. The newest weekly backup (iCloud Drive): must rebuild cleanly, and every event in it
+2. The newest backup (iCloud Drive): must rebuild cleanly, and every event in it
    must still be in the live log (an older backup may simply be a few days behind).
 
 Nothing real is touched. The result is saved next to the data, and Settings shows it.
@@ -73,7 +73,7 @@ def run_drill(push_history: bool = True) -> Dict[str, Any]:
         else:
             checks.append({"copy": "history", "ok": None, "detail": "not set up (tools/history.py setup)"})
 
-        # 2. The newest weekly backup
+        # 2. The newest backup
         backups = list_backups()
         if backups:
             newest = backups[0]
@@ -90,13 +90,13 @@ def run_drill(push_history: bool = True) -> Dict[str, Any]:
             snapshot_of(folder, now)  # must rebuild without an error
             missing = backup_ids - live_ids
             behind = len(live_ids - backup_ids)
-            checks.append({"copy": "weekly", "file": newest["file_name"], "events": len(backup_ids),
+            checks.append({"copy": "backup", "file": newest["file_name"], "events": len(backup_ids),
                            "ok": not missing,
                            "detail": (f"rebuilds cleanly; {behind} newer event(s) are only in the live log"
                                       if not missing else
                                       f"{len(missing)} event(s) in the backup are missing from the live log")})
         else:
-            checks.append({"copy": "weekly", "ok": None, "detail": "no weekly backup yet"})
+            checks.append({"copy": "backup", "ok": None, "detail": "no backup yet"})
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

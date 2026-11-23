@@ -134,7 +134,7 @@ def drill() -> int:
         print("Note: HABIT_ARENA_HOME is set, so this drills the test folder, not your real data.")
     res = run_drill()
     print(f"Live log: {res['live_events']} events · totals {json.dumps(res['live_totals'])}")
-    names = {"history": "Daily history copy (GitHub)", "weekly": "Newest weekly backup (iCloud Drive)"}
+    names = {"history": "Daily history copy (GitHub)", "backup": "Newest backup (iCloud Drive)"}
     for c in res["checks"]:
         mark = {True: "PASS", False: "FAIL", None: "SKIP"}[c["ok"]]
         print(f"  {mark}  {names[c['copy']]}: {c['detail']}")
