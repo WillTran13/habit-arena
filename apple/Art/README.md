@@ -33,3 +33,23 @@ python3 apple/Art/head.py /tmp/head 1024           # the foundation head (needs 
 
 `sigil.py` can write one layer at a time (`base`, `rotor`, `front`, `mask`): the app stacks them,
 turns the rotor slowly, and sweeps light over the `mask`.
+
+## AI tools
+
+Two MCP tools help with the art. Neither replaces the 3D: Blender stays the source of
+the shape, the light and the animation.
+
+| Tool | Runs on | Use it for | Limits |
+|---|---|---|---|
+| Hugging Face MCP (`hf-mcp-server` in `/.mcp.json`; sign in on first use) | Hugging Face's servers | Fast concept images to choose a direction (Z-Image Turbo and Qwen-Image, both Apache 2.0); finding models; background removal | Free account: limited GPU time per day. Images go in as base64 text, so it is not practical for editing our renders. |
+| ComfyUI MCP (set up in the Claude app on the Mac) | The Mac (Apple GPU, 32 GB) | Finishing Blender renders: ControlNet keeps the exact shape (depth or edges taken from the render) while a diffusion model paints richer surface detail; img2img; upscaling | No models installed yet. Needs about 10 GB: an SDXL checkpoint (for example Juggernaut XL v9, CreativeML OpenRAIL-M), ControlNet Union SDXL (xinsir, Apache 2.0) and a 4x upscaler. |
+
+Pipeline:
+1. Concepts from Hugging Face; pick one.
+2. Build it in 3D (`forge.py`, `head.py`, the mask files): stills and the light-sweep loop.
+3. Finish the stills in ComfyUI (ControlNet plus a light img2img pass), then upscale.
+4. Keep animation in Blender: AI frames change from frame to frame and flicker.
+
+Rules: prompts never name existing characters, games or brands; check each result for
+likeness to existing work; note the model and its license for anything that ships.
+
