@@ -54,10 +54,19 @@ extension Arena {
         if !FileManager.default.fileExists(atPath: file.path) {
             FileManager.default.createFile(atPath: file.path, contents: nil)
         }
-        let h = try FileHandle(forWritingTo: file)
+        let h = try FileHandle(forUpdating: file)
         defer { try? h.close() }
-        try h.seekToEnd()
-        try h.write(contentsOf: Data(line.utf8))
+        let end = try h.seekToEnd()
+        var bytes = Data(line.utf8)
+        // A line cut short (a crash mid-write, a half-synced copy) has no newline at the end.
+        // Start on a fresh line, or the new event joins the broken one and both are lost.
+        if end > 0 {
+            try h.seek(toOffset: end - 1)
+            if try h.read(upToCount: 1) != Data([0x0A]) { bytes.insert(0x0A, at: 0) }
+            try h.seekToEnd()
+        }
+        try h.write(contentsOf: bytes)
+        try h.synchronize()   // on disk before the action counts as done
         return ev
     }
 
