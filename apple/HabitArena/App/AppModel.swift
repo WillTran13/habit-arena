@@ -224,6 +224,9 @@ final class AppModel {
     var profileID: String? = nil
     var sheet: Sheet? = nil
     var arenaOpen = false
+    /// The sidebar with the pages. It always opens shown; the top bar's sidebar button and
+    /// View > Hide Sidebar (Control-Command-S) hide and show it.
+    var sidebarShown = true
     var matchFound: MatchFound? = nil   // the Match found moment before a match starts
     var victory: JSON? = nil
     var victoryActionID: String? = nil

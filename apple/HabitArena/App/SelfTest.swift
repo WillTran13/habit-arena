@@ -6,7 +6,8 @@
 //    Today, ? opens the Codex, Space starts a match, 1 starts a Champion), so the field must
 //    get all six characters and nothing else may happen.
 // 2. Shortcuts: with the cursor out of the field, G then T must still open Today.
-// 3. Full screen: the window goes full screen and back, so the top bar can be looked at in both.
+// 3. Sidebar: Control-Command-S hides and shows it; the window can be looked at without it.
+// 4. Full screen: the window goes full screen and back, so the top bar can be looked at in both.
 //
 // Results go to <dir>/selftest.txt. Between steps it waits for a file named "next" in <dir>
 // (written by the person or the session checking it), so the window can be looked at.
@@ -50,6 +51,18 @@ enum SelfTest {
             if !app.isTerminated { app.forceTerminate() }
         }
 
+        // 0. The sidebar key: Control-Command-S through the menu hides the sidebar, again shows it
+        func menuKey() {
+            if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command, .control], timestamp: ProcessInfo.processInfo.systemUptime,
+                                        windowNumber: 0, context: nil, characters: "s", charactersIgnoringModifiers: "s", isARepeat: false, keyCode: 1) {
+                _ = NSApp.mainMenu?.performKeyEquivalent(with: e)
+            }
+        }
+        let before = model.sidebarShown
+        menuKey(); await wait(0.5); let hidden = !model.sidebarShown
+        menuKey(); await wait(0.5); let back = model.sidebarShown
+        note("sidebar key: shown at start \(before), hidden after one press \(hidden), shown after two \(back) -> \(before && hidden && back ? "PASS" : "FAIL")")
+
         var found: NSWindow?
         for _ in 0..<40 {
             await wait(0.5)
@@ -88,7 +101,15 @@ enum SelfTest {
         await wait(0.8)
         note("shortcut G T outside the field: page \(model.page.rawValue) -> \(model.page == .today ? "PASS" : "FAIL")")
 
-        // 3. Full screen
+        // 3. The sidebar hidden, then full screen
+        model.sidebarShown = false
+        await wait(1)
+        note("sidebar hidden: chrome \(chrome(w))")
+        await step("look at the window with the sidebar hidden")
+        model.sidebarShown = true
+        await wait(0.6)
+
+        // 4. Full screen
         w.toggleFullScreen(nil)
         await wait(3)
         note("full screen: \(w.styleMask.contains(.fullScreen)), frame \(Int(w.frame.width))x\(Int(w.frame.height)), window \(w.windowNumber)")

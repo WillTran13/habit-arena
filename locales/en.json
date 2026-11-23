@@ -86,7 +86,9 @@
     "capture": "Capture",
     "more": "More",
     "schedule": "Schedule",
-    "rewards": "Rewards"
+    "rewards": "Rewards",
+    "show_sidebar": "Show sidebar",
+    "hide_sidebar": "Hide sidebar"
   },
   "common": {
     "save": "Save",

@@ -19,11 +19,14 @@ struct ShellView: View {
         @Bindable var model = model
         let _ = BootTrace.once("shell body")
         ZStack {
-            NavigationSplitView {
+            NavigationSplitView(columnVisibility: Binding(
+                get: { model.sidebarShown ? .all : .detailOnly },
+                set: { model.sidebarShown = $0 != .detailOnly }
+            )) {
                 Sidebar()
                     .navigationSplitViewColumnWidth(min: 220, ideal: 236, max: 280)
-                    // the sidebar button is the only toolbar item; without it the window has
-                    // no toolbar band, in a window or in full screen
+                    // The system sidebar button would bring back the toolbar band (it looks
+                    // wrong in full screen). The top bar has its own sidebar button instead.
                     .toolbar(removing: .sidebarToggle)
             } detail: {
                 detail
@@ -178,7 +181,8 @@ enum TextEntry {
     }
 }
 
-/// The bar on top of every page: Capture on the left; Undo and Start match on the right.
+/// The bar on top of every page: the sidebar button and Capture on the left; Undo and Start
+/// match on the right.
 /// It is part of the page column (same 1240-point width and 40-point sides as the page), so
 /// in a window and in full screen it sits right above the page, never at the far screen edge.
 /// The page scrolls under it with a soft edge. Its empty parts drag the window.
@@ -189,6 +193,11 @@ struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
+            IconButton(symbol: "sidebar.left", label: model.t(model.sidebarShown ? "nav.hide_sidebar" : "nav.show_sidebar"),
+                       tint: model.sidebarShown ? nil : p.gold.color) {
+                withAnimation(.easeInOut(duration: 0.25)) { model.sidebarShown.toggle() }
+            }
+            .help("\(model.t(model.sidebarShown ? "nav.hide_sidebar" : "nav.show_sidebar")) (⌃⌘S)")
             Button { CapturePanel.shared.show(model) } label: {
                 HStack(spacing: 9) {
                     Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.gold.color)

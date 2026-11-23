@@ -156,6 +156,11 @@ struct ArenaCommands: Commands {
             }
         }
         CommandGroup(after: .sidebar) {
+            Button(model.t(model.sidebarShown ? "nav.hide_sidebar" : "nav.show_sidebar")) {
+                withAnimation(.easeInOut(duration: 0.25)) { model.sidebarShown.toggle() }
+            }
+            .keyboardShortcut("s", modifiers: [.command, .control])
+            Divider()
             ForEach(Array(Page.allCases.enumerated()), id: \.offset) { i, p in
                 Button(model.t("nav.\(p.rawValue)")) { model.show(p) }
                     .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: .command)
