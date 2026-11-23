@@ -22,7 +22,7 @@ final class SoundPlayer {
     var silentTest = false { didSet { engine.mainMixerNode.outputVolume = silentTest ? 0 : Float(volume) } }
 
     /// For the self-test: sounds kept, and players playing right now.
-    func isPlaying(_ cue: SoundCue) -> Bool { playing.values.contains { $0.cue == cue } }
+    func isPlaying(_ cue: SoundCue) -> Bool { playing.values.contains { $0.cue == cue && $0.ends > Date() } }
 
     var stats: (cached: Int, playing: Int, running: Bool) {
         (cache.count, playing.count, engine.isRunning)
@@ -118,8 +118,9 @@ final class SoundPlayer {
     private let engine = AVAudioEngine()
     private let format = AVAudioFormat(standardFormatWithSampleRate: soundRate, channels: 2)!
     private var players: [SoundKind: [AVAudioPlayerNode]] = [:]
-    /// What each voice plays, and since when; and a count per voice, so an old callback is ignored.
-    private var playing: [ObjectIdentifier: (cue: SoundCue, at: Date)] = [:]
+    /// What each voice plays, since when and until when; and a count per voice, so an old
+    /// callback is ignored.
+    private var playing: [ObjectIdentifier: (cue: SoundCue, at: Date, ends: Date)] = [:]
     private var generation: [ObjectIdentifier: Int] = [:]
     private var built = false
     private var cache: [String: AVAudioPCMBuffer] = [:]
@@ -154,7 +155,13 @@ final class SoundPlayer {
         engine.mainMixerNode.outputVolume = silentTest ? 0 : Float(volume)
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { _ in
             // The output changed (headphones, a display's speakers): start again on the next sound.
-            MainActor.assumeIsolated { self.engine.stop() }
+            // Every voice stopped with the engine, and an end-of-sound call may never come: free
+            // them all, or the engine would never sleep again.
+            MainActor.assumeIsolated {
+                self.engine.stop()
+                for id in self.playing.keys { self.generation[id, default: 0] += 1 }
+                self.playing.removeAll()
+            }
         }
     }
 
@@ -179,7 +186,8 @@ final class SoundPlayer {
         let gen = (generation[id] ?? 0) + 1
         generation[id] = gen
         p.stop()
-        playing[id] = (cue, Date())
+        let start = Date()
+        playing[id] = (cue, start, start.addingTimeInterval(Double(buf.frameLength) / buf.format.sampleRate))
         p.volume = gain
         p.scheduleBuffer(buf, at: nil, options: [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
             DispatchQueue.main.async {
@@ -190,11 +198,21 @@ final class SoundPlayer {
             }
         }
         p.play()
+        sleepLater()
+    }
+
+    /// The engine sleeps after a quiet minute (no CPU, no audio device held). A sound still
+    /// playing then (a long one) moves the check a minute on; one that should have ended long
+    /// ago (its end-of-sound call never came) does not keep the engine awake.
+    private func sleepLater() {
         idle?.invalidate()
-        // The engine sleeps after a quiet minute (no CPU, no audio device held).
         idle = Timer.scheduledTimer(withTimeInterval: 60, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.playing.isEmpty else { return }
+                guard let self else { return }
+                let now = Date()
+                if self.playing.values.contains(where: { $0.ends.addingTimeInterval(1) > now }) { self.sleepLater(); return }
+                for id in self.playing.keys { self.generation[id, default: 0] += 1 }
+                self.playing.removeAll()
                 self.engine.pause()
             }
         }
