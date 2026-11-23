@@ -21,17 +21,17 @@ import face
 import forge as F
 
 # ---------------------------------------------------------------- silhouette (front view)
-RIGHT = [(0.0, 1.24), (0.33, 1.19), (0.60, 1.04), (0.77, 0.80), (0.85, 0.53), (0.84, 0.36),
-         (0.82, 0.22), (0.81, 0.08), (0.785, -0.08), (0.745, -0.25), (0.700, -0.40),
-         (0.55, -0.58), (0.37, -0.74), (0.20, -0.855), (0.085, -0.897), (0.0, -0.90)]
-GONION = RIGHT.index((0.700, -0.40))
+RIGHT = [(0.0, 1.24), (0.33, 1.19), (0.60, 1.04), (0.77, 0.80), (0.83, 0.55), (0.80, 0.36),
+         (0.76, 0.20), (0.70, 0.06), (0.63, -0.10), (0.565, -0.27), (0.520, -0.42),
+         (0.40, -0.60), (0.27, -0.75), (0.15, -0.86), (0.06, -0.90), (0.0, -0.905)]
+GONION = RIGHT.index((0.520, -0.42))
 SY = 0.90                                       # the real face, a little shorter
 OUTLINE = F.mirror_cornered(RIGHT, corners=(GONION,), n=10)
 JAW = RIGHT[GONION:GONION + 4]                 # jaw corner -> chin
 
 
 # ---------------------------------------------------------------- reshaping the real face
-_W = CubicSpline([-1.1, -0.6, -0.3, 0.0, 0.35, 0.7, 1.1], [0.90, 0.92, 0.95, 0.97, 1.0, 1.0, 1.0],
+_W = CubicSpline([-1.1, -0.6, -0.3, 0.0, 0.35, 0.7, 1.1], [0.62, 0.64, 0.68, 0.80, 0.95, 1.0, 1.0],
                  bc_type="clamped")
 
 
@@ -45,17 +45,24 @@ def side(ax):
     return F.smoothstep(0.12, 0.58, ax)
 
 
+def narrow(y):
+    """Below the nose the whole lower face, mouth included, is a little narrower."""
+    return 1 + 0.136 * F.smoothstep(-0.02, -0.32, y)
+
+
 def to_canon(P):
     x, y = P[:, 0], P[:, 1] / SY
-    k = 1 + (1 / wfac(y) - 1) * side(np.abs(x))
+    m = narrow(y)
+    k = m * (1 + (1 / (wfac(y) * m) - 1) * side(np.abs(x)))
     return np.column_stack([x * k, y])
 
 
 def from_canon(P):
     xc, yc = P[:, 0], P[:, 1]
+    m = narrow(yc)
     x = xc.copy()
-    for _ in range(12):
-        x = xc / (1 + (1 / wfac(yc) - 1) * side(np.abs(x)))
+    for _ in range(16):
+        x = xc / (m * (1 + (1 / (wfac(yc) * m) - 1) * side(np.abs(x))))
     return np.column_stack([x, yc * SY])
 
 
@@ -112,19 +119,19 @@ class Head:
         t = F.smoothstep(0.56, 0.88, y + 0.25 * (x / 0.85) ** 2)    # face below, dome above, along a
         z = (1 - t) * zf + t * zs                                  # hairline curve: no seam
 
-        d = F.dist(Q, F.LineString([(0.46, 0.08), (0.76, 0.21)]))
-        taper = F.smoothstep(0.34, 0.55, ax)
+        d = F.dist(Q, F.LineString([(0.44, 0.10), (0.72, 0.24)]))
+        taper = F.smoothstep(0.32, 0.52, ax)
         z += 0.035 * taper * np.exp(-(d / 0.065) ** 2)             # high cheekbones, rising to the temples
-        a0, a1 = np.array([0.66, -0.02]), np.array([0.40, -0.44])     # under the cheekbone -> mouth corner
+        a0, a1 = np.array([0.56, 0.0]), np.array([0.34, -0.40])       # under the cheekbone -> mouth corner
         u = np.clip(((Q - a0) @ (a1 - a0)) / ((a1 - a0) @ (a1 - a0)), 0, 1)
         d = np.linalg.norm(Q - (a0 + u[:, None] * (a1 - a0)), axis=1)
         ends = np.sin(np.pi * np.clip(u * 0.85 + 0.12, 0, 1)) ** 0.7
-        z -= 0.16 * ends * np.exp(-(d / 0.13) ** 2)                 # sunken cheeks: a slanting trough
+        z -= 0.10 * ends * np.exp(-(d / 0.10) ** 2)                 # sunken cheeks: a slanting trough
         dx, dy = ax - 0.71, y - 0.45
         z -= 0.03 * np.exp(-((dx / 0.10) ** 2 + (dy / 0.15) ** 2))     # temples
         dj = F.dist(Q, F.LineString(JAW))
-        z -= 0.9 * np.maximum(F.ramp(0.07 - dj, 0.015), 0)          # the jaw turns back on a firm edge
-        z += 0.010 * np.exp(-((dj - 0.075) / 0.02) ** 2)            # with a ridge along the bone
+        z -= 0.9 * np.maximum(F.ramp(0.06 - dj, 0.015), 0)          # the jaw turns back on a firm edge
+        z += 0.010 * np.exp(-((dj - 0.065) / 0.02) ** 2)            # with a ridge along the bone
         z += 0.025 * np.exp(-((x / 0.13) ** 2 + ((y + 0.775) / 0.09) ** 2))  # a firm chin
         de = F.dist(P, OUTLINE.exterior)
         z -= 0.18 * (1 - F.smoothstep(0.0, 0.07, de)) ** 2           # the shell rolls away at its rim
