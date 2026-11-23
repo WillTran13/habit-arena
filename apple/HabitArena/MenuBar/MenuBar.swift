@@ -267,25 +267,46 @@ struct MenuBarPanel: View {
             } else if let r = model.recall, let st = r.started {
                 let total = Double(max(1, r.minutes) * 60)
                 let left = max(0, total - ctx.date.timeIntervalSince(st))
-                DecoFrame(tone: .custom(p.sage.color(0.45)), padding: EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)) {
+                DecoFrame(tone: .custom(Color(red: 1, green: 0.76, blue: 0.85).opacity(0.4)), padding: EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)) {
                     HStack(spacing: 14) {
-                        PanelRing(progress: 1 - left / total, color: p.sage.color, text: left > 0 ? Fmt.clock(left) : model.t("recall.ready"), done: left <= 0)
+                        PanelRing(progress: 1 - left / total, color: Color(red: 1, green: 0.76, blue: 0.85), text: left > 0 ? Fmt.clock(left) : model.t("recall.ready"), done: left <= 0)
                         VStack(alignment: .leading, spacing: 8) {
                             Text(model.t(r.kind == "long" ? "recall.long_title" : "recall.title")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
-                            if left <= 0 {
-                                Button(model.t("recall.done")) { Task { await model.finishRecall() } }.arenaButton(.gold, .sm).writes(model)
+                            HStack(spacing: 8) {
+                                if left <= 0 {
+                                    Button(model.t("recall.done")) { Task { await model.finishRecall() } }.arenaButton(.gold, .sm).writes(model)
+                                }
+                                Button(model.t("recall.show")) { NSApp.activate(); model.recallOpen = true }.arenaButton(.plain, .sm)
                             }
                         }
                         Spacer(minLength: 0)
                     }
                 }
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    sectionLabel(model.t("home.start_match"))
-                    VStack(spacing: 2) {
-                        ForEach(Array(model.activeChampions.prefix(5)), id: \.self["id"].str) { c in
-                            PanelChampionRow(champion: c) { open(); model.startMatch(champion: c["id"].str) }
-                                .writes(model)
+                VStack(alignment: .leading, spacing: 14) {
+                    if let r = model.recall {
+                        // A break earned but not started: start it from here, or let it go.
+                        DecoFrame(tone: .custom(Color(red: 1, green: 0.76, blue: 0.85).opacity(0.4)), padding: EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)) {
+                            HStack(spacing: 12) {
+                                PetalShape().fill(Color(red: 1, green: 0.76, blue: 0.85)).frame(width: 13, height: 16).rotationEffect(.degrees(-24))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(model.t("recall.menu_ready")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
+                                    Text(model.t("recall.minutes", ["min": r.minutes])).font(.body(12)).foregroundStyle(p.slate.color)
+                                }
+                                Spacer(minLength: 0)
+                                Button(model.t("recall.start_short")) { NSApp.activate(); model.startRecall(); model.recallOpen = true }.arenaButton(.gold, .sm)
+                                Button { model.skipRecall() } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)) }
+                                    .arenaButton(.ghost, .sm).help(model.t("recall.skip")).accessibilityLabel(model.t("recall.skip"))
+                            }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        sectionLabel(model.t("home.start_match"))
+                        VStack(spacing: 2) {
+                            ForEach(Array(model.activeChampions.prefix(5)), id: \.self["id"].str) { c in
+                                PanelChampionRow(champion: c) { open(); model.startMatch(champion: c["id"].str) }
+                                    .writes(model)
+                            }
                         }
                     }
                 }
@@ -763,7 +784,7 @@ enum DockRing {
         }
         else if let r = model.recall, let s = r.started {
             fraction = min(1, Date().timeIntervalSince(s) / Double(r.minutes * 60))
-            color = NSColor(red: 0.56, green: 0.72, blue: 0.60, alpha: 1)
+            color = NSColor(red: 1, green: 0.76, blue: 0.85, alpha: 1)   // a break: the petal pink
         }
         if let f = fraction {
             let view = NSHostingView(rootView: DockRingView(fraction: f, color: Color(nsColor: color)))
@@ -804,7 +825,14 @@ enum DockMenu {
         for (key, _) in CARE_ACTIONS { sub.addItem(ClosureMenuItem(title: model.t("care_actions.\(key)")) { Task { await model.logCare(key) } }) }
         care.submenu = sub
         menu.addItem(care)
-        if model.recall != nil { menu.addItem(ClosureMenuItem(title: model.t("recall.title")) { NSApp.activate(); model.recallOpen = true }) }
+        if let r = model.recall {
+            let started = r.started != nil
+            menu.addItem(ClosureMenuItem(title: model.t(started ? "recall.show" : "recall.start_short")) {
+                NSApp.activate()
+                if !started { model.startRecall() }
+                model.recallOpen = true
+            })
+        }
         return menu
     }
 }

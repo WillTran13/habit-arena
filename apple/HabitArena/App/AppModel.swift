@@ -236,8 +236,8 @@ final class AppModel {
     var victory: JSON? = nil
     var victoryActionID: String? = nil
     var layer: Layer? = nil
-    var recall: Recall? = nil { didSet { saveRecall() } }
-    var recallOpen = false
+    var recall: Recall? = nil { didSet { saveRecall(); syncBreakWindow() } }
+    var recallOpen = false { didSet { if recallOpen != oldValue { syncBreakWindow() } } }
     var captureOpen = false
     var toasts: [Toast] = []
     var showAllQuests = false
@@ -252,7 +252,7 @@ final class AppModel {
     private var timers: [Timer] = []
 
     init() {
-        if let d = UserDefaults.standard.data(forKey: "ha.recall"), let r = try? JSONDecoder().decode(Recall.self, from: d) { recall = r }
+        if let d = UserDefaults.standard.data(forKey: stateKey("recall")), let r = try? JSONDecoder().decode(Recall.self, from: d) { recall = r }
     }
 
     // MARK: Start
@@ -680,8 +680,27 @@ final class AppModel {
     }
 
     private func saveRecall() {
-        if let r = recall, let d = try? JSONEncoder().encode(r) { UserDefaults.standard.set(d, forKey: "ha.recall") }
-        else { UserDefaults.standard.removeObject(forKey: "ha.recall") }
+        if let r = recall, let d = try? JSONEncoder().encode(r) { UserDefaults.standard.set(d, forKey: stateKey("recall")) }
+        else { UserDefaults.standard.removeObject(forKey: stateKey("recall")) }
+    }
+
+    /// The name a piece of the app's own state is saved under. The demo copy, sandboxes,
+    /// snapshots and the self-test share your installed app's ID, so they share its saved
+    /// settings: they keep theirs apart ("ha.dev."), and never touch your break or its lines.
+    func stateKey(_ name: String) -> String {
+        let dev = options.demo || options.sandbox != nil || options.snapshots != nil || options.selftest != nil
+        return (dev ? "ha.dev." : "ha.") + name
+    }
+
+    /// The full-screen break (BreakScene.swift) shows while a started break is open. Never
+    /// while drawing snapshots.
+    private func syncBreakWindow() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let want = self.recallOpen && self.recall?.started != nil && self.options.snapshots == nil
+            if want, !BreakWindow.isShown { BreakWindow.show(self) }
+            if !want, BreakWindow.isShown { BreakWindow.hide() }
+        }
     }
 
     // MARK: Intents: quests, care, undo

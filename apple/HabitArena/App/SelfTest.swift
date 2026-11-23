@@ -8,6 +8,10 @@
 // 2. Shortcuts: with the cursor out of the field, G then T must still open Today.
 // 3. Sidebar: Control-Command-S hides and shows it; the window can be looked at without it.
 // 4. Full screen: the window goes full screen and back, so the top bar can be looked at in both.
+// 5. The break (BreakScene.swift): the calm scene covers every screen, Esc hides it while the break
+//    goes on, it opens again, another app in front hides it, and at the end Return finishes it.
+//    No sound plays: the wind is rendered offline and measured, and the test copy's break sound
+//    is switched off (it may run at night).
 //
 // Results go to <dir>/selftest.txt. Between steps it waits for a file named "next" in <dir>
 // (written by the person or the session checking it), so the window can be looked at.
@@ -63,6 +67,46 @@ enum SelfTest {
         menuKey(); await wait(0.5); let back = model.sidebarShown
         note("sidebar key: shown at start \(before), hidden after one press \(hidden), shown after two \(back) -> \(before && hidden && back ? "PASS" : "FAIL")")
 
+        // 5. The break, as a function: it needs no main window, so it runs even when that is missing.
+        func breakSteps() async {
+            UserDefaults.standard.set(false, forKey: model.stateKey("break.sound"))
+            note("break wind, rendered offline and not played: \(BreakAmbience.offlineCheck())")
+            let minutes = model.breakMinutes("recall")
+            model.recall = Recall(kind: "recall", minutes: minutes, started: Date().addingTimeInterval(24 - Double(minutes * 60)), created: Date())
+            model.recallOpen = true
+            await wait(2)
+            let covered = BreakWindow.count == NSScreen.screens.count && BreakWindow.summary.contains(" key")
+            note("break screen: \(BreakWindow.summary) for \(NSScreen.screens.count) screen(s) -> \(covered ? "PASS" : "FAIL")")
+            let cpu0 = cpuSeconds(), t0 = Date()
+            await wait(4)
+            note(String(format: "cpu while the scene moves: %.0f%% of one core", 100 * (cpuSeconds() - cpu0) / Date().timeIntervalSince(t0)))
+            await step("look at the break screen", limit: 8)
+            if let k = NSApp.keyWindow { press(k, "\u{1b}", 53, []) }
+            await wait(1.5)
+            let hid = !BreakWindow.isShown && !model.recallOpen && model.recall?.started != nil
+            note("Esc: screen shown \(BreakWindow.isShown), break still running \(model.recall?.started != nil) -> \(hid ? "PASS" : "FAIL")")
+            model.recallOpen = true
+            await wait(2)
+            note("open again: shown \(BreakWindow.isShown) -> \(BreakWindow.isShown ? "PASS" : "FAIL")")
+            NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
+            await wait(1.5)
+            let stepped = !BreakWindow.isShown && model.recall?.started != nil
+            note("another app in front: shown \(BreakWindow.isShown), break still running \(model.recall?.started != nil) -> \(stepped ? "PASS" : "FAIL")")
+            model.recallOpen = true
+            while let r = model.recall, let st = r.started, Date().timeIntervalSince(st) < Double(r.minutes * 60) + 1.5 { await wait(0.5) }
+            await wait(1)
+            if model.state["settings"]["sound"].on {
+                note("the test copy has Sound on: Skip instead of Return, so no chime plays")
+                model.skipRecall()
+            } else if let k = NSApp.keyWindow {
+                note("at the end the keyboard is on a break window: \(k is BreakPanel)")
+                press(k, "\r", 36, [])
+            }
+            await wait(2.5)
+            let finished = model.recall == nil && !BreakWindow.isShown
+            note("Return at the end: break \(model.recall == nil ? "finished" : "still open"), screen shown \(BreakWindow.isShown) -> \(finished ? "PASS" : "FAIL")")
+        }
+
         var found: NSWindow?
         for _ in 0..<40 {
             await wait(0.5)
@@ -71,7 +115,10 @@ enum SelfTest {
         }
         guard let w = found else {
             for x in NSApp.windows { note("  window \(type(of: x)) visible \(x.isVisible) main \(x.canBecomeMain) \(Int(x.frame.width))x\(Int(x.frame.height)) \(x.title)") }
-            note("FAIL: no main window"); NSApp.terminate(nil); return
+            note("FAIL: no main window (steps 1 to 4 skipped)")
+            await breakSteps()
+            note("done")
+            NSApp.terminate(nil); return
         }
         if w.styleMask.contains(.fullScreen) { note("the window opened in full screen; leaving it first"); w.toggleFullScreen(nil); await wait(2.5) }
         NSApp.activate()
@@ -119,8 +166,16 @@ enum SelfTest {
         await wait(1)
         await step("look at Champions in full screen")
         if w.styleMask.contains(.fullScreen) { w.toggleFullScreen(nil); await wait(2.5) }
+        await breakSteps()
         note("done")
         NSApp.terminate(nil)
+    }
+
+    /// Seconds of processor time this app has used so far.
+    private static func cpuSeconds() -> Double {
+        var u = rusage()
+        getrusage(RUSAGE_SELF, &u)
+        return Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1_000_000
     }
 
     /// The window's toolbar and how much of its top the title bar or toolbar takes.

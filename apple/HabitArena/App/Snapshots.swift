@@ -146,13 +146,19 @@ enum Snapshots {
             } else {
                 note("no victory")
             }
+            // The break: the full-screen calm scene while it runs (and when it is over), the card
+            // that offers one, and the menu bar panel and window pill for each state.
             model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-95))
-            shot("recall", RecallView(), width: 900, height: 640)
+            shot("recall", BreakOverlay(), width: 1440, height: 900)
+            shot("recall-small-screen", BreakOverlay(), width: 1024, height: 640)
             shot("panel-menubar-recall", MenuBarPanel(), width: 340)
-            model.recall = Recall(kind: "long", minutes: 15, started: nil)
+            shot("pill-recall", RecallPill().padding(20), width: 320)
+            model.recall = Recall(kind: "long", minutes: 15, started: nil, created: Date())
             shot("recall-ready", RecallView(), width: 900, height: 640)
+            shot("panel-menubar-break-ready", MenuBarPanel(), width: 340)
+            shot("pill-break-ready", RecallPill().padding(20), width: 320)
             model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-3600))
-            shot("recall-over", RecallView(), width: 900, height: 640)
+            shot("recall-over", BreakOverlay(), width: 1440, height: 900)
             model.recall = nil
         }
 

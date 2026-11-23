@@ -54,7 +54,7 @@ struct ShellView: View {
                     .transition(.opacity)
                     .zIndex(6)
             }
-            if model.recallOpen, model.recall != nil {
+            if model.recallOpen, let r = model.recall, r.started == nil {
                 RecallView()
                     .transition(.opacity.combined(with: .scale(scale: 0.98)))
                     .zIndex(4)
@@ -105,7 +105,7 @@ struct ShellView: View {
             if model.state["active_match"].on && !model.arenaOpen {
                 TimerPill().padding(.bottom, 22)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if let r = model.recall, r.started != nil, !model.recallOpen {
+            } else if model.recall != nil, !model.recallOpen {
                 RecallPill().padding(.bottom, 22)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -138,6 +138,11 @@ struct ShellView: View {
         if TextEntry.active { return .ignored }
         // Match found has its own keys (buttons with shortcuts): Enter, Esc, 1 2 3, the arrows.
         guard model.sheet == nil, model.victory == nil, model.matchFound == nil, press.modifiers.isEmpty || press.modifiers == .shift else { return .ignored }
+        // The card that offers a break has its own keys (Return starts it, Esc is Later).
+        if model.recallOpen, model.recall != nil {
+            if press.key == .escape { model.recallOpen = false; return .handled }
+            return .ignored
+        }
         // A story steps with the arrows (keys.arrows); Esc closes any full-window moment.
         if let l = model.layer {
             if press.key == .escape { withAnimation(.easeOut(duration: 0.2)) { model.layer = nil }; return .handled }
@@ -438,24 +443,33 @@ struct TimerPill: View {
     }
 }
 
+/// The break at the bottom of the window while its screen is hidden: a petal and the time left
+/// (or Done), or "Break ready" for a break not started yet. A click opens it again.
 struct RecallPill: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            if let r = model.recall, let started = r.started {
-                let left = Double(r.minutes * 60) - ctx.date.timeIntervalSince(started)
+            if let r = model.recall {
+                let left = r.started.map { Double(r.minutes * 60) - ctx.date.timeIntervalSince($0) }
+                let over = (left ?? 1) <= 0
                 Button { model.recallOpen = true } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: "cup.and.saucer").foregroundStyle(left > 0 ? p.sage.color : p.gold.color)
-                        Text(left > 0 ? Fmt.clock(left) : model.t("recall.ready")).font(.body(15, .semibold)).monospacedDigit()
-                            .foregroundStyle(left > 0 ? p.sage.color : p.goldHi.color)
-                        Text(r.kind == "long" ? model.t("recall.long_title") : model.t("recall.title")).font(.body(13)).foregroundStyle(p.slate.color)
+                        PetalShape().fill(Color(red: 1, green: 0.76, blue: 0.85).opacity(over ? 1 : 0.85))
+                            .frame(width: 12, height: 15).rotationEffect(.degrees(-24))
+                        if let left {
+                            Text(left > 0 ? Fmt.clock(left) : model.t("recall.ready")).font(.body(15, .semibold)).monospacedDigit()
+                                .foregroundStyle(over ? p.goldHi.color : p.ivory.color)
+                            Text(r.kind == "long" ? model.t("recall.long_title") : model.t("recall.title")).font(.body(13)).foregroundStyle(p.slate.color)
+                        } else {
+                            Text(model.t("recall.menu_ready")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
+                            Text(model.t("recall.minutes", ["min": r.minutes])).font(.body(13)).foregroundStyle(p.slate.color)
+                        }
                     }
                     .padding(.horizontal, 18).frame(height: 44).contentShape(Capsule())
                 }
                 .buttonStyle(PressStyle(depth: 0.97))
-                .glassEffect(.regular.tint(p.sage.color(0.12)).interactive(), in: .capsule)
+                .glassEffect(.regular.tint(Color(red: 1, green: 0.7, blue: 0.82).opacity(0.10)).interactive(), in: .capsule)
             }
         }
     }

@@ -109,8 +109,14 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] Match found replaces the start sheet (November 22, 2026): a League-style moment with a calm ring
       (12 seconds, then it refills and says there is no rush), Accept!, Decline, the energy check with
       Medium picked, Left and Right to change the Champion. Shots match-found and match-found-low.
-- [x] Recall break clock rebuilt: an hourglass between two Greek columns, sand that falls over the break,
-      a sage glow that breathes (4 s in, 6 s out), gold glow when it is over. Shots recall, recall-ready, recall-over.
+- [x] Calm break screen (November 23, 2026; it replaces the hourglass): a started break covers every
+      screen with an opaque calm scene (pink petals on a slow wind, dusk glows, ribbons of wind, a faint
+      light that breathes 6 times a minute), a small timer, and one calm line at a time from 151
+      (recall.tips; shuffled, none repeats until all are shown). A quiet wind with its own switch, and a
+      soft bell at the end. Esc hides it and the break goes on (menu bar, pill); switching apps hides it
+      too. A break not started is a small card (Return starts, Esc is Later) and "Break ready" in the menu
+      bar panel. Shots recall, recall-small-screen, recall-ready, recall-over, pill-recall,
+      pill-break-ready, panel-menubar-break-ready; `./build.sh selftest` step 5 checks it live.
 - [x] Story recap rebuilt (presentation only; the engine's cards are unchanged): it plays by itself (about
       7 s a card, Space pauses, click or arrows to move, cards that ask for input wait, no auto-play with
       VoiceOver), each card reveals in order with the number counting up, and each kind of card has its own
