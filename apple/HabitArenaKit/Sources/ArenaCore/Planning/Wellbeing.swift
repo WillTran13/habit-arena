@@ -45,6 +45,7 @@ struct WellbeingSettings {
     var energyLowShareWatch = 0.5, energyMinMatches = 4
     var supportDays = 14, supportLowDays = 8, supportMinLogs = 7, supportLowShare = 0.7
     var historyWeeks = 8
+    var projectMinDays = 3       // with no usual pace yet, this week's own pace counts from this many days
 }
 
 /// What happened, or is planned, on one day.
@@ -119,7 +120,9 @@ enum Wellbeing {
         let work = days.reduce(0) { $0 + $1.workHours }
         let travel = days.reduce(0) { $0 + $1.travelHours }
         let played = done.reduce(0) { $0 + $1.focusHours }
-        let pace = w.usualFocusPerDay ?? (done.isEmpty ? 0 : played / Double(done.count))
+        // With no usual pace yet (the first weeks), this week's own pace stands in for it, but only
+        // once a few days are known: one heavy Monday is not the whole week (simulated November 23).
+        let pace = w.usualFocusPerDay ?? (done.count >= s.projectMinDays ? played / Double(done.count) : 0)
         let focus = r1(played + Double(ahead.count) * pace)
         let hours = r1(work + focus)
         let soFar = r1(done.reduce(0) { $0 + $1.workHours + $1.focusHours })
@@ -273,6 +276,7 @@ extension Arena {
         s.supportMinLogs = i("support_min_logs", s.supportMinLogs)
         s.supportLowShare = d("support_low_share", s.supportLowShare)
         s.historyWeeks = max(0, i("history_weeks", s.historyWeeks))
+        s.projectMinDays = max(1, i("projection_min_days", s.projectMinDays))
         return s
     }
 

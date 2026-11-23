@@ -279,8 +279,9 @@ extension Arena {
         let busy = try busyMap(lo, hi)
         let played = try matchDays(lo, min(hi, today))
         let deadlines = try deadlinesSummary()
+        let check = try deadlineCheck(deadlines, through: hi, prefs, today: today)
         return try weeks.map { w in
-            let plan = try restPlan(w, entries, prefs, busy: busy, deadlines: deadlines, today: today)
+            let plan = try restPlan(w, entries, prefs, busy: busy, deadlines: deadlines, today: today, check: check)
             return checkWeek(w, entries, prefs, busy: busy, matchDays: played, today: today, restPlan: plan)
         }
     }

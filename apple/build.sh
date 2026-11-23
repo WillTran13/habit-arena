@@ -2,6 +2,7 @@
 # Build, test and check the Swift app. One command for every Swift session.
 #   ./build.sh check    show the toolchain
 #   ./build.sh test     build the engine and run its tests (HabitArenaKit)
+#   ./build.sh sim      only the simulations of the planning algorithms (SimulationTests.swift)
 #   ./build.sh parity   compare the Swift engine with Python on every contract case
 #                       (and on build-output/real-events when it exists)
 #   ./build.sh commands run every command script through both engines (apple/tools/scripts)
@@ -45,7 +46,7 @@ release_arena() {
 }
 run_tests() {
   (cd HabitArenaKit && swift build 2>&1 | grep -E "error:|warning:|Build complete" | head -150)
-  (cd HabitArenaKit && swift test 2>&1 | grep -E "error:|failed|passed|Executed|Test Suite .* (passed|failed)" | tail -120)
+  (cd HabitArenaKit && swift test 2>&1 | grep -E "error:|failed|passed|Executed|Test Suite .* (passed|failed)|^SIM " | tail -140)
 }
 
 case "$mode" in
@@ -111,6 +112,10 @@ case "$mode" in
     ;;
   test)
     run_tests
+    ;;
+  sim)
+    # Only the simulations of the planning algorithms (Tests/ArenaCoreTests/SimulationTests.swift).
+    (cd HabitArenaKit && swift test --filter SimulationTests 2>&1 | grep -E "error:|failed|passed|Executed|^SIM " | tail -80)
     ;;
   commands)
     release_arena || exit 1

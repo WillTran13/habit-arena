@@ -18,7 +18,10 @@
 //  4. Each day is scored as the rest day: the highest fatigue left in the week, plus the time
 //     above the comfort line, plus any work that no longer fits. Spikes in load matter more than
 //     steady load (Gabbett 2016), so the score watches the peak. The lowest score wins.
-//  5. A day is blocked when resting there leaves too little time before a deadline is due.
+//  5. A day is blocked when resting there puts a deadline out of reach. The check is the deadline
+//     forecast's own (DeadlinePlan.swift: every open deadline, earliest due first, the due day
+//     counts), so the rest day picker and the what-if check always agree (fixed November 23,
+//     2026: the picker counted only the days before the due date, one deadline at a time).
 
 import Foundation
 
@@ -53,10 +56,10 @@ struct RestDayInput {
     var plannedRest: Bool { busy?.lowercased() == "rest" }
 }
 
-struct RestDeadlineInput {
-    var title: String
-    var due: LocalDay
-    var hours: Double         // the work it still needs
+/// The open deadlines and the room for them each day (the deadline forecast's numbers).
+struct DeadlineCheck {
+    var loads: [DeadlineLoad]
+    var room: [LocalDay: Double]
 }
 
 struct RestOption {
@@ -140,7 +143,9 @@ enum RestPlanner {
         return (peak + s.excessWeight * excess + s.shortfallWeight * shortfall, peak)
     }
 
-    static func plan(_ days: [RestDayInput], need: Double, deadlines: [RestDeadlineInput], carryIn: Double,
+    /// `blocks`: the days a rest day would put a deadline out of reach, with that deadline's title
+    /// (DeadlinePlanner.restBlocks).
+    static func plan(_ days: [RestDayInput], need: Double, blocks: [LocalDay: String] = [:], carryIn: Double,
                      _ s: RestSettings) -> RestPlanResult {
         let base = simulate(days, rest: nil, need: need, carryIn: carryIn, s)
         var strain: [LocalDay: Double] = [:]
@@ -150,11 +155,6 @@ enum RestPlanner {
         }
         let basePeak = score(base.fatigue, from: start, shortfall: base.shortfall, s).peak
 
-        // Time for matches before a due date, with an optional extra rest day.
-        func room(before due: LocalDay, resting: LocalDay?) -> Double {
-            days.filter { !$0.fixed && $0.date < due && $0.date != resting && $0.busy == nil }
-                .reduce(0.0) { $0 + min(s.focusLimit, freeHours($1, s)) }
-        }
         let openStrain = days.filter { !$0.fixed }.map { strain[$0.date] ?? 0 }
         let heaviest = openStrain.max() ?? 0
 
@@ -162,13 +162,7 @@ enum RestPlanner {
         for (i, d) in days.enumerated() where !d.fixed {
             let sim = simulate(days, rest: d.date, need: need, carryIn: carryIn, s)
             let (sc, pk) = score(sim.fatigue, from: start, shortfall: sim.shortfall, s)
-            var blocked: String?
-            for dl in deadlines where d.date < dl.due {
-                if room(before: dl.due, resting: nil) >= dl.hours - 1e-9 && room(before: dl.due, resting: d.date) < dl.hours - 1e-9 {
-                    blocked = dl.title
-                    break
-                }
-            }
+            let blocked = blocks[d.date]
             // Why this day: the strongest reasons first, at most two.
             var why: [JSON] = []
             if let b = blocked { why.append(["code": "deadline", "title": .string(b)]) }
@@ -283,9 +277,19 @@ extension Arena {
         return hours
     }
 
-    /// The rest plan of one week: each day rated as the rest day, and the best one.
+    /// The open deadlines and the room for them each day from today, as the deadline forecast
+    /// sees them (DeadlinePlan.swift), up to `end` or the last due date.
+    func deadlineCheck(_ deadlines: [JSON], through end: LocalDay, _ prefs: SchedulePrefs, today: LocalDay) throws -> DeadlineCheck {
+        let loads = try deadlineLoads(deadlines, due: [:])
+        guard !loads.isEmpty else { return DeadlineCheck(loads: [], room: [:]) }
+        let last = max(end, loads.map(\.due).max() ?? today, today)
+        return DeadlineCheck(loads: loads, room: try deadlineRoom(today, last, prefs, busy: try busyMap(today, last), rest: []))
+    }
+
+    /// The rest plan of one week: each day rated as the rest day, and the best one. `check`: the
+    /// deadlines and their room, when the caller has them already (checkWeeks does, for two weeks).
     func restPlan(_ weekStart: LocalDay, _ entries: [LocalDay: JSON], _ prefs: SchedulePrefs, busy: [LocalDay: String],
-                  deadlines: [JSON], today: LocalDay) throws -> JSON {
+                  deadlines: [JSON], today: LocalDay, check: DeadlineCheck? = nil) throws -> JSON {
         let s = restSettings(prefs)
         var all = entries
         for (d, e) in try loadEntries(weekStart - 8, weekStart - 1) where all[d] == nil { all[d] = e }
@@ -303,15 +307,16 @@ extension Arena {
         let before = (1...7).reversed().map { input(weekStart - $0) }.map { d -> RestDayInput in var x = d; x.fixed = true; return x }
         let carryIn = RestPlanner.simulate(before, rest: nil, need: 0, carryIn: 0, s).fatigue.last ?? 0
         let days = (0..<7).map { input(weekStart + $0) }
-        var dls: [RestDeadlineInput] = []
-        for d in deadlines where !d["is_done"].truthy {
-            // Only a deadline due inside this week can be checked: the plan sees only these 7 days.
-            guard let due = LocalDay(iso: String(d["due_date"].stringValue.prefix(10))), due >= today, due <= weekStart + 6 else { continue }
-            let length = Double(try db.row("SELECT default_duration FROM champions WHERE id = ?", [d["champion_id"]])?.v("default_duration").int ?? 25) / 60
-            dls.append(RestDeadlineInput(title: d["title"].stringValue, due: due, hours: Double(d["pace"]["matches_needed"].int ?? 0) * length))
+        // The days a rest day would put a deadline out of reach: the deadline forecast's own check,
+        // over every open deadline (also those due after this week) and the same room each day.
+        var blocks: [LocalDay: String] = [:]
+        let open = days.filter { !$0.fixed }.map(\.date)
+        if !open.isEmpty {
+            let c = try check ?? deadlineCheck(deadlines, through: weekStart + 6, prefs, today: today)
+            if !c.loads.isEmpty { blocks = DeadlinePlanner.restBlocks(c.loads, room: c.room, from: today, days: open) }
         }
         let need = try restNeed(weekStart, deadlines: deadlines, today: today)
-        let r = RestPlanner.plan(days, need: need, deadlines: dls, carryIn: carryIn, s)
+        let r = RestPlanner.plan(days, need: need, blocks: blocks, carryIn: carryIn, s)
         let byDate = Dictionary(r.options.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
         let out: [JSON] = days.map { d in
             let o = byDate[d.date]

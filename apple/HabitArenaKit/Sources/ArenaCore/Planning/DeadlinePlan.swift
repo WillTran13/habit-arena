@@ -93,6 +93,22 @@ enum DeadlinePlanner {
     }
 
     static func rank(_ status: String) -> Int { ["ok": 0, "tight": 1, "late": 2][status] ?? 0 }
+
+    /// The days where a rest day puts a deadline out of reach: with no room that day, a deadline
+    /// that can be done by its due date no longer can (the what-if check rates the day late).
+    /// The deadline named is the one due soonest. Used by the rest day planner (Rest.swift).
+    static func restBlocks(_ loads: [DeadlineLoad], room: [LocalDay: Double], from start: LocalDay, days: [LocalDay]) -> [LocalDay: String] {
+        let now = allocate(loads, room: room, from: start)
+        let order = loads.sorted { ($0.due, $0.id) < ($1.due, $1.id) }
+        var out: [LocalDay: String] = [:]
+        for d in days where d >= start && (room[d] ?? 0) > 1e-9 {
+            var r = room
+            r[d] = 0
+            let alt = allocate(loads, room: r, from: start)
+            if let l = order.first(where: { now[$0.id]?.status != "late" && alt[$0.id]?.status == "late" }) { out[d] = l.title }
+        }
+        return out
+    }
 }
 
 extension Arena {
