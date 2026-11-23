@@ -25,6 +25,10 @@ struct HabitArenaApp: App {
                 .frame(minWidth: 980, minHeight: 680)
         }
         .defaultSize(width: 1320, height: 880)
+        // A shots run draws offscreen and never opens the window: switching its page ten times a
+        // second, the live window could fall into an AppKit resize loop and end the run (b313,
+        // b314, b318).
+        .defaultLaunchBehavior(model.options.snapshots != nil ? .suppressed : .automatic)
         // No title bar band: the page's own top bar (TopBar in Shell.swift) holds the buttons,
         // so the window looks the same in full screen.
         .windowStyle(.hiddenTitleBar)

@@ -51,10 +51,10 @@ enum Snapshots {
         }
 
         note("mode \(model.mode == .real ? "real" : "sandbox"), today \(model.today), season \(model.state.at("season.key").str)")
-        // The drawings are made offscreen (ImageRenderer), so the live window plays no part. It is
-        // hidden: switching its page ten times a second, at whatever size the screen allows, it
-        // could fall into an AppKit layout loop and end the run (b313 and b314).
-        for w in NSApp.windows where w.isVisible { w.orderOut(nil) }
+        // The drawings are made offscreen (ImageRenderer). The window does not open in a shots run
+        // (HabitArenaApp); one restored anyway is closed, since switching its page ten times a
+        // second it could fall into an AppKit resize loop and end the run (b313, b314, b318).
+        for w in NSApp.windows where w.isVisible && w.styleMask.contains(.titled) && !(w is NSPanel) { w.close() }
         guard model.mode != .real, model.state["champions"].array != nil else { note("refused: not the demo sandbox"); return }
 
         // 1. The window as it opens, and every page at full length.

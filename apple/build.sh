@@ -170,11 +170,41 @@ case "$mode" in
         osascript -e 'tell application id "com.habitarena.app" to quit' >/dev/null 2>&1
         for _ in $(seq 1 20); do pgrep -x HabitArena >/dev/null || break; sleep 0.5; done
         pkill -x HabitArena 2>/dev/null || true
+        # Until it has really gone: macOS will not open the new copy while the old one closes.
+        for _ in $(seq 1 20); do pgrep -x HabitArena >/dev/null || break; sleep 0.5; done
+        sleep 1
       fi
       rm -rf "$DEST/HabitArena.app"
       ditto "$OUT/Release/HabitArena.app" "$DEST/HabitArena.app"
+      # Tell Launch Services about the new copy now, not at its next scan.
+      LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+      [ -x "$LSREG" ] && "$LSREG" -f "$DEST/HabitArena.app" >/dev/null 2>&1
       echo "== installed: $DEST/HabitArena.app"
-      open "$DEST/HabitArena.app"
+      # Open it. Just after the old copy quits, macOS can still count it as open and answer
+      # error -600 (no such process): wait a moment and try again.
+      marker=$(mktemp)
+      opened=no
+      for _ in 1 2 3 4 5; do
+        if open "$DEST/HabitArena.app" 2>/dev/null; then opened=yes; break; fi
+        sleep 1
+      done
+      # Still running a few seconds later: it started well. Gone: it stopped at launch.
+      sleep 4
+      if pgrep -x HabitArena >/dev/null; then
+        echo "== running"
+        rm -f "$marker"
+      else
+        if [ "$opened" = yes ]; then echo "== it opened, then stopped"; else echo "== macOS would not open it"; fi
+        crash=$(find "$HOME/Library/Logs/DiagnosticReports" -name 'HabitArena*' -newer "$marker" 2>/dev/null | head -1)
+        rm -f "$marker"
+        if [ -n "$crash" ]; then
+          echo "== crash report: $crash"
+          grep -o 'Terminating app due to[^"]*' "$crash" | head -1
+          grep -o '"type" *: *"[^"]*"' "$crash" | head -1
+        fi
+        echo "== to try again: open $DEST/HabitArena.app"
+        exit 1
+      fi
     fi
     ;;
   releaseshots)
@@ -182,7 +212,7 @@ case "$mode" in
     APP="$OUT/Release/HabitArena.app/Contents/MacOS/HabitArena"
     [ -x "$APP" ] || { echo "== no Release app: ./build.sh release first"; exit 1; }
     rm -rf "$OUT/release-shots"; mkdir -p "$OUT/release-shots"
-    "$APP" --snapshots "$OUT/release-shots" --repo "$ROOT" > "$OUT/release-shots-run.txt" 2>&1 &
+    "$APP" -ApplePersistenceIgnoreState YES --snapshots "$OUT/release-shots" --repo "$ROOT" > "$OUT/release-shots-run.txt" 2>&1 &
     pid=$!
     for _ in $(seq 1 400); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
     if kill -0 "$pid" 2>/dev/null; then echo "== release shots: still running after 400 s, stopped"; kill -9 "$pid"; fi
@@ -249,7 +279,7 @@ EOF
     if [ "$mode" = shots ] || [ "$mode" = all ]; then
       rm -rf "$OUT/shots"; mkdir -p "$OUT/shots"
       # The app stops itself (a watchdog); this is the second guard, so the helper never waits forever.
-      "$OUT/HabitArena.app/Contents/MacOS/HabitArena" --snapshots "$OUT/shots" --repo "$ROOT" > "$OUT/shots-run.txt" 2>&1 &
+      "$OUT/HabitArena.app/Contents/MacOS/HabitArena" -ApplePersistenceIgnoreState YES --snapshots "$OUT/shots" --repo "$ROOT" > "$OUT/shots-run.txt" 2>&1 &
       pid=$!
       for _ in $(seq 1 400); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
       if kill -0 "$pid" 2>/dev/null; then echo "== shots: still running after 400 s, stopped"; kill -9 "$pid"; fi
