@@ -123,9 +123,18 @@ final class LiteModel {
         }
         do {
             let s = try await e.state()
-            if engine === e { apply(s) }
+            guard engine === e else { return }
+            loadError = nil   // a read that failed before works again: back to the app
+            apply(s)
         } catch {
-            if engine === e { loadError = "\(error)" }
+            guard engine === e else { return }
+            // Keep the last good screen when there is one: one failed read (a full disk, a file
+            // iCloud holds back) must not hide the app behind an error until the next launch.
+            if state["champions"].array != nil {
+                show(Banner(text: t("errors.generic"), error: true))
+            } else {
+                loadError = "\(error)"
+            }
         }
     }
 
