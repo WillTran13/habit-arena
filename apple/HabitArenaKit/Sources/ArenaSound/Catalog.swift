@@ -60,6 +60,8 @@ public enum SoundBook {
     /// (arena-sounds); see docs/SOUND.md section 5.
     public static let chosen: [Cue: Int] = [
         .matchFound: 1,   // the bright bell: clearly not the low start bell that follows it
+        // Will's picks in the Sound lab (November 23, 2026): take 2 of each.
+        .questDone: 1, .care: 1, .mood1: 1, .mood2: 1, .mood3: 1, .mood5: 1, .timesUp: 1,
     ]
 
     /// How many takes a sound has.
