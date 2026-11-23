@@ -225,7 +225,8 @@
     "clash_recovery_cooldown_days": 7,
     "recovery_goal_factor": 0.5,
     "recovery_cp_multiplier": 2.0,
-    "max_steps": 12
+    "max_steps": 12,
+    "wind_down_hours": 0.5
   },
   "play_styles": [
     {

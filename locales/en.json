@@ -1684,7 +1684,9 @@
     "not_rest": "That day is not a rest day.",
     "bad_mood": "Pick a face from 1 to 5.",
     "too_many": "Too many steps at once.",
-    "done": "This deadline is done already."
+    "done": "This deadline is done already.",
+    "bad_date": "Pick a day for this.",
+    "no_due_date": "Give this deadline a due date first."
   },
   "recaps": {
     "season_1_title": "Season Summary",

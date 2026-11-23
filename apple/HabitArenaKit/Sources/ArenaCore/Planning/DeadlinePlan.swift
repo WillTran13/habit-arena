@@ -112,11 +112,12 @@ extension Arena {
             }
             d = d + 1
         }
-        // Today: only the hours left before bedtime (and half an hour to wind down).
+        // Today: only the hours left before bedtime, less the wind-down (rules: deadlines.wind_down_hours).
         if let r = room[start], r > 0, let (bh, bm) = parseHHMM(planDay(start, entries, prefs)["bedtime"]) {
             var bed = WallTime(day: start, hour: bh, minute: bm)
             if bh < 12 { bed = bed.adding(days: 1) }
-            room[start] = min(r, max(0, (bed - nowLocal()) / 3600 - 0.5))
+            let windDown = rules.get("deadlines", [:]).get("wind_down_hours", 0.5).double ?? 0.5
+            room[start] = min(r, max(0, (bed - nowLocal()) / 3600 - windDown))
         }
         return room
     }
@@ -207,7 +208,7 @@ extension Arena {
         let most = rules.get("deadlines", [:]).get("max_steps", 12).int ?? 12
         if titles.isEmpty { throw APIError("Write at least one step.", code: "empty") }
         if titles.count > most { throw APIError("At most \(most) steps at a time.", code: "too_many") }
-        guard let due = LocalDay(iso: String(row.v("due_date").stringValue.prefix(10))) else { throw APIError("This deadline has no due date.", code: "bad_date") }
+        guard let due = LocalDay(iso: String(row.v("due_date").stringValue.prefix(10))) else { throw APIError("This deadline has no due date.", code: "no_due_date") }
         let t = today
         let buffer = rules.get("deadlines", [:]).get("buffer_days", 1).int ?? 1
         let end = max(t, due - buffer)
