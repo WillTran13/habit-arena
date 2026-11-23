@@ -13,6 +13,7 @@ apple/build-output.
   4. Every event in your log is applied by both engines, and both give the same numbers.
   5. Engine tests, every command script, and 20 new random scripts.
   6. The Mac app builds in Release (the copy you install).
+  7. The Mac app has the web app's backup schedule (core/backup.py).
 
 The last line is PREFLIGHT PASSED or PREFLIGHT FAILED. A WARN line needs a look, not a fix.
 """
@@ -216,6 +217,21 @@ def release():
         say("FAIL", "the Release build (build-output/preflight-release.txt and xcodebuild-release.log)")
 
 
+def backup_schedule():
+    """The backup schedule changed in Python on November 23, 2026 (core/backup.py). With the
+    old schedule the Mac app, as the writer, would make one backup a week and keep 12."""
+    src = APPLE / "HabitArenaKit" / "Sources" / "ArenaCore" / "Commands" / "Backups.swift"
+    try:
+        text = src.read_text(encoding="utf-8")
+    except OSError:
+        return say("FAIL", f"Cannot read {src.name}")
+    if "keep_daily_days" in text and "every_minutes" in text:
+        say("OK", "The Mac app has the same backup schedule as the web app")
+    else:
+        say("FAIL", "The Mac app still has the old weekly backup schedule (Backups.swift). "
+                    "Port core/backup.py first: as the writer it would keep only the newest 12 backups.")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--arena", required=True)
@@ -224,6 +240,7 @@ def main():
     if sw is not None:
         writer(sw)
     web_app()
+    backup_schedule()
     every_event()
     tests(a.arena)
     release()
