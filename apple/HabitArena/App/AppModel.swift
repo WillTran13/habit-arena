@@ -261,6 +261,7 @@ final class AppModel {
 
     func boot() async {
         let o = options
+        Notifier.muted = o.snapshots != nil || o.selftest != nil
         // Snapshots always draw the demo case in a throwaway folder, never your data.
         if o.snapshots != nil {
             var so = o
@@ -357,6 +358,9 @@ final class AppModel {
         }
         await reloadWellbeing()
     }
+
+    /// Opens the main window from code (set by the app's menu commands, which always exist).
+    @ObservationIgnored var openMainWindow: (() -> Void)?
 
     // MARK: Wellbeing (Planning/Wellbeing.swift; the views are in Pages/WellbeingViews.swift)
 

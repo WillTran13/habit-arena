@@ -145,6 +145,14 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       limit), "What if I rest?" for the next 14 days (safe, tight or late; rest there in one click),
       and Split into steps (quests due before the plan end, one undo; Swift-only table deadline_steps).
       Tests: DeadlinePlanTests (5).
+- [x] Keyboard after a text field (November 23, 2026; App/Shell.swift): the one-key shortcuts have their
+      own small focus spot, so focus never lands in the first text field of a page (it used to land
+      in the Codex search, and then no shortcut worked). Esc leaves the Codex search, the shutdown
+      note and the deadline edits; a field that goes away while it has the cursor (the page changes,
+      a prompt is saved) gives the keys back at once. Snapshots and the self-test never add or clear
+      a notification. `./build.sh selftest` checks typing, Esc, G then T, ?, Space (Match found and
+      Esc), Space on the match screen (pause and resume, dev data), and a sheet opened with N and
+      closed with Esc.
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)

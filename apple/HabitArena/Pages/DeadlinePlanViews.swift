@@ -214,7 +214,7 @@ struct InlineEdit: View {
                     .textFieldStyle(.plain).font(font).foregroundStyle(p.ivory.color)
                     .focused($focused)
                     .onSubmit { Task { await commit() } }
-                    .onExitCommand { editing = false }
+                    .onExitCommand { editing = false; FieldExit.leave() }
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(p.well.color, in: RoundedRectangle(cornerRadius: 3))
                     .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(p.lineStrong, lineWidth: 1))

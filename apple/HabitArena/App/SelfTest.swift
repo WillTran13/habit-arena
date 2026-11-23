@@ -17,8 +17,8 @@
 // (written by the person or the session checking it), so the window can be looked at.
 //
 // Known limit: the test copy shares saved window state with your installed app (same app ID),
-// and after a run that ended in full screen it sometimes starts with no main window. It then
-// writes "FAIL: no main window" and quits; that is the test setup, not the app.
+// and sometimes starts with no main window. It then opens one through the app's menu commands; if
+// even that fails it writes "FAIL: no main window", runs only the break steps, and quits.
 
 import AppKit
 import SwiftUI
@@ -108,10 +108,15 @@ enum SelfTest {
         }
 
         var found: NSWindow?
-        for _ in 0..<40 {
+        for i in 0..<40 {
             await wait(0.5)
             found = NSApp.windows.first { $0.canBecomeMain && $0.contentView != nil && !($0 is NSPanel) && $0.frame.width > 600 }
             if found != nil { break }
+            // A copy that starts with no window (saved state shared with your app): open it.
+            if i == 9 {
+                note("no main window after 5 s; opening it (\(model.openMainWindow == nil ? "no way to" : "through the menu commands"))")
+                model.openMainWindow?()
+            }
         }
         guard let w = found else {
             for x in NSApp.windows { note("  window \(type(of: x)) visible \(x.isVisible) main \(x.canBecomeMain) \(Int(x.frame.width))x\(Int(x.frame.height)) \(x.title)") }
@@ -141,12 +146,70 @@ enum SelfTest {
         await step("look at the window with the Codex search typed in")
 
         // 2. Out of the field (Esc leaves it), G then T still opens Today
-        press(w, "\u{1b}", 53, [])
-        await wait(0.4)
-        note("after Esc: first responder \(String(describing: type(of: w.firstResponder as Any)))")
-        press(w, "g", 5, []); await wait(0.15); press(w, "t", 17, [])
+        press(w, "\u{1b}", 53, [], queued: true)
+        await wait(0.6)
+        note("after Esc: still typing \(TextEntry.active), fields left with Esc \(FieldExit.count) -> \(TextEntry.active ? "FAIL" : "PASS")")
+        press(w, "g", 5, [], queued: true); await wait(0.15); press(w, "t", 17, [], queued: true)
         await wait(0.8)
         note("shortcut G T outside the field: page \(model.page.rawValue) -> \(model.page == .today ? "PASS" : "FAIL")")
+
+        // 2c. A field that goes away while it has the cursor (here the page changes): the keys
+        // must still work after.
+        model.show(.codex); await wait(1.2)
+        if let f2 = textFields(in: w.contentView).first(where: { $0.isEditable }) { w.makeFirstResponder(f2); await wait(0.3) }
+        let typingBefore = TextEntry.active
+        model.show(.today); await wait(1.2)
+        let fr2 = w.firstResponder.map { String(describing: type(of: $0)).prefix(40) } ?? "none"
+        press(w, "?", 44, .shift, queued: true); await wait(0.8)
+        note("field gone while typing (typing before \(typingBefore), first responder after \(fr2), window id \(w.identifier?.rawValue ?? "none")): ? opens \(model.page.rawValue) -> \(model.page == .codex ? "PASS" : "FAIL")")
+        model.show(.today); await wait(0.8)
+
+        // 2d. A sheet with a text field: N opens it, typing goes into it, Esc closes it (nothing
+        // saved), and the keys work again after.
+        press(w, "n", 45, [], queued: true); await wait(1.2)
+        let sheetOpen = model.sheet != nil
+        var sheetTyped = ""
+        if let sw = w.attachedSheet {
+            if let f3 = textFields(in: sw.contentView).first(where: { $0.isEditable }) {
+                sw.makeFirstResponder(f3); await wait(0.3)
+                press(sw, "x", 7, [], queued: true); await wait(0.4)
+                sheetTyped = f3.currentEditor()?.string ?? f3.stringValue
+            }
+            press(sw, "\u{1b}", 53, [], queued: true); await wait(1.2)
+        }
+        let sheetClosed = model.sheet == nil
+        press(w, "?", 44, .shift, queued: true); await wait(0.8)
+        let sheetPass = sheetOpen && sheetTyped == "x" && sheetClosed && model.page == .codex
+        note("sheet: N opened it \(sheetOpen), typed \"\(sheetTyped)\", Esc closed it \(sheetClosed), then ? opens \(model.page.rawValue) -> \(sheetPass ? "PASS" : "FAIL")")
+        model.show(.today); await wait(0.8)
+
+        // 2b. More of Today's keys: ? opens the Codex; Space offers a match and Esc closes the
+        // offer; on the match screen Space pauses and resumes. The test match is cancelled after.
+        press(w, "?", 44, .shift, queued: true); await wait(0.8)
+        note("? on Today: page \(model.page.rawValue) -> \(model.page == .codex ? "PASS" : "FAIL")")
+        press(w, "g", 5, [], queued: true); await wait(0.15); press(w, "t", 17, [], queued: true); await wait(0.8)
+        if model.state["active_match"].on {
+            note("a match is already running in the demo data: the Space checks are skipped")
+        } else {
+            press(w, " ", 49, [], queued: true); await wait(1.2)
+            let offered = model.matchFound != nil
+            press(w, "\u{1b}", 53, [], queued: true); await wait(1.0)
+            let closed = model.matchFound == nil
+            note("Space on Today: match found shown \(offered), Esc closed it \(closed) -> \(offered && closed ? "PASS" : "FAIL")")
+            if let c = model.activeChampions.first?["id"].str {
+                await model.beginMatch(champion: c, task: nil, deadline: nil, warmup: false, energy: "medium")
+                await wait(1.2)
+                press(w, " ", 49, [], queued: true); await wait(1.2)
+                let paused = model.matchPaused
+                press(w, " ", 49, [], queued: true); await wait(1.2)
+                let resumed = model.state["active_match"].on && !model.matchPaused
+                note("Space on the match screen: screen open \(model.arenaOpen), paused \(paused), resumed \(resumed) -> \(paused && resumed ? "PASS" : "FAIL")")
+                if model.state["active_match"].on { _ = await model.post("/api/matches/cancel", quiet: true) }
+                model.arenaOpen = false
+                await wait(0.8)
+                note("test match cancelled: \(!model.state["active_match"].on)")
+            }
+        }
 
         // 3. The sidebar hidden, then full screen
         model.sidebarShown = false
@@ -166,6 +229,12 @@ enum SelfTest {
         await wait(1)
         await step("look at Champions in full screen")
         if w.styleMask.contains(.fullScreen) { w.toggleFullScreen(nil); await wait(2.5) }
+        // How much the window itself costs while it is open on Today (its animations).
+        model.show(.today)
+        await wait(1.5)
+        let c0 = cpuSeconds(), t0 = Date()
+        await wait(4)
+        note(String(format: "cpu with the window open on Today: %.0f%% of one core", 100 * (cpuSeconds() - c0) / Date().timeIntervalSince(t0)))
         await breakSteps()
         note("done")
         NSApp.terminate(nil)
@@ -185,12 +254,14 @@ enum SelfTest {
         return "toolbar \(items), title bar and toolbar take the top \(top) points"
     }
 
-    private static func press(_ w: NSWindow, _ c: String, _ code: UInt16, _ mods: NSEvent.ModifierFlags) {
+    /// A key press. `queued`: through the event queue like a real key (event monitors see it);
+    /// otherwise handed straight to the app.
+    private static func press(_ w: NSWindow, _ c: String, _ code: UInt16, _ mods: NSEvent.ModifierFlags, queued: Bool = false) {
         for type in [NSEvent.EventType.keyDown, .keyUp] {
             if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
                                         windowNumber: w.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c,
                                         isARepeat: false, keyCode: code) {
-                NSApp.sendEvent(e)
+                if queued { NSApp.postEvent(e, atStart: false) } else { NSApp.sendEvent(e) }
             }
         }
     }

@@ -127,8 +127,12 @@ extension AppModel {
 
 struct ArenaCommands: Commands {
     let model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // Lends the app a way to open the main window from code (the self-test, when a test
+        // copy starts with no window).
+        let _ = (model.openMainWindow = { [openWindow] in openWindow(id: "main") })
         CommandGroup(replacing: .newItem) {
             Button(model.t("nav.capture")) { CapturePanel.shared.show(model) }.keyboardShortcut("k", modifiers: .command)
             Button(model.t("home.add_quest")) { model.sheet = .quest(id: nil, champion: nil) }.keyboardShortcut("n", modifiers: .command)

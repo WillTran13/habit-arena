@@ -525,7 +525,7 @@ struct ShutdownPrompt: View {
                 Image(systemName: "moon").font(.system(size: 19)).foregroundStyle(p.gold.color)
                 VStack(alignment: .leading, spacing: 8) {
                     Text.join(Text(model.t("home.shutdown_prompt")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color), Text("  " + model.t("home.shutdown_cp", ["cp": model.rules.at("care_points.shutdown_note").i, "time": s["bedtime"].str])).font(.body(12.5)).foregroundStyle(p.faint.color))
-                    ArenaField(placeholder: model.t("quests.first_step_hint"), text: $note) { save() }
+                    ArenaField(placeholder: model.t("quests.first_step_hint"), text: $note, onSubmit: { save() }, leaveOnEscape: true)
                 }
                 Button(model.t("common.save")) { save() }.arenaButton().writes(model)
             }

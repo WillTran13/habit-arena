@@ -73,11 +73,33 @@ struct ShellView: View {
                 .environment(\.palette, model.palette)
                 .preferredColorScheme(model.palette.scheme)
         }
-        .focusable()
-        .focusEffectDisabled()
-        .focused($rootFocus)
+        // The keyboard's home when no field has the cursor: a tiny focusable spot with nothing
+        // inside. Focus on the whole window would pass on to the first text field on the page
+        // (the Codex search), and then the one-key shortcuts stop working.
+        .background {
+            ZStack {
+                FocusKeeper().frame(width: 0, height: 0)
+                Color.clear.frame(width: 1, height: 1)
+                    .focusable()
+                    .focusEffectDisabled()
+                    .focused($rootFocus)
+                    .allowsHitTesting(false)
+            }
+        }
         .onKeyPress(phases: .down) { press in keyboard(press) }
-        .onAppear { rootFocus = true }
+        .onAppear {
+            rootFocus = true
+            FieldExit.refocus = {
+                // SwiftUI may still think the spot has focus after AppKit moved it: set it again.
+                if rootFocus {
+                    rootFocus = false
+                    DispatchQueue.main.async { MainActor.assumeIsolated { rootFocus = true } }
+                } else {
+                    rootFocus = true
+                }
+            }
+        }
+        .onChange(of: model.sheet == nil) { _, closed in if closed { FieldExit.regain() } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.checkLongPause() }
         .overlay(alignment: .center) {
             if let err = model.loadError { LoadErrorView(text: err) }
@@ -176,6 +198,73 @@ struct ShellView: View {
             }
             return .ignored
         }
+    }
+}
+
+/// Esc in a text field on a page leaves the field (SwiftUI keeps the cursor there by itself), so
+/// the one-key shortcuts work again at once. Page fields use .leavesOnEscape(); fields in sheets
+/// do not, so Esc there still closes the sheet.
+@MainActor
+enum FieldExit {
+    static var refocus: (() -> Void)?
+    /// The main window (FocusKeeper sets it).
+    static weak var window: NSWindow?
+    /// For the self-test: how many times a field was left with Esc.
+    static var count = 0
+    static func leave() {
+        count += 1
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                // AppKit's field editor keeps the cursor unless the window lets it go.
+                if let w = NSApp.keyWindow, w.firstResponder is NSTextView { _ = w.makeFirstResponder(nil) }
+                refocus?()
+            }
+        }
+    }
+
+    /// When the window itself has the keyboard (a field with the cursor went away, or a sheet
+    /// closed), no shortcut works: give the keyboard back to the shortcuts' spot.
+    static func regain() {
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                guard let w = window, w.firstResponder === w, w.attachedSheet == nil else { return }
+                refocus?()
+            }
+        }
+    }
+}
+
+/// Watches who has the keyboard in the main window. A text field that goes away while it has
+/// the cursor (the page changes, a prompt closes) leaves the keyboard with the window itself;
+/// then FieldExit.regain() gives it back to the shortcuts.
+private struct FocusKeeper: NSViewRepresentable {
+    func makeNSView(context: Context) -> KeeperView { KeeperView() }
+    func updateNSView(_ v: KeeperView, context: Context) {}
+
+    final class KeeperView: NSView {
+        private var watch: NSKeyValueObservation?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            watch = nil
+            guard let w = window else { return }
+            FieldExit.window = w
+            watch = w.observe(\.firstResponder, options: [.new]) { w, _ in
+                guard w.firstResponder === w else { return }
+                DispatchQueue.main.async { MainActor.assumeIsolated { FieldExit.regain() } }
+            }
+        }
+    }
+}
+
+extension View {
+    /// Esc leaves this field and gives the keyboard back to the window's shortcuts.
+    func leavesOnEscape(_ on: Bool = true) -> some View { modifier(LeaveOnEscape(on: on)) }
+}
+
+private struct LeaveOnEscape: ViewModifier {
+    var on: Bool
+    func body(content: Content) -> some View {
+        if on { content.onExitCommand { FieldExit.leave() } } else { content }
     }
 }
 

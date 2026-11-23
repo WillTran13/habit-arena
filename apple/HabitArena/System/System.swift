@@ -64,6 +64,10 @@ enum SystemHooks {
 enum Notifier {
     enum Kind: String, CaseIterable { case matchDone = "notify_match", recallDone = "notify_recall", checkupOpen = "notify_checkup" }
 
+    /// Snapshots and the self-test share this Mac's notification list with your app, so they
+    /// never add or clear a notification.
+    static var muted = false
+
     static func isOn(_ k: Kind) -> Bool { UserDefaults.standard.bool(forKey: "ha.\(k.rawValue)") }
     static func set(_ k: Kind, _ on: Bool) {
         UserDefaults.standard.set(on, forKey: "ha.\(k.rawValue)")
@@ -77,14 +81,21 @@ enum Notifier {
         let left = max(1, m["planned_minutes"].n * 60 - m["elapsed_seconds"].n)
         schedule(id: "match", title: m["champion_name"].str, body: body, after: left)
     }
-    static func matchEnded() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["match"]) }
+    static func matchEnded() {
+        guard !muted else { return }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["match"])
+    }
     static func recallStarted(_ r: Recall, title: String, body: String) {
         guard isOn(.recallDone) else { return }
         schedule(id: "recall", title: title, body: body, after: Double(r.minutes * 60))
     }
-    static func recallEnded() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["recall"]) }
+    static func recallEnded() {
+        guard !muted else { return }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["recall"])
+    }
 
     private static func schedule(id: String, title: String, body: String, after seconds: Double) {
+        guard !muted else { return }
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = body

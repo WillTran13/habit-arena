@@ -488,6 +488,8 @@ struct ArenaField: View {
     var onSubmit: () -> Void = {}
     /// Called when the field gets or loses the cursor (a form turns its one-key shortcuts off).
     var onFocus: ((Bool) -> Void)? = nil
+    /// On a page (not in a sheet): Esc leaves the field (FieldExit in Shell.swift).
+    var leaveOnEscape = false
     @Environment(\.palette) private var p
     @Environment(\.snapshotting) private var snap
     @FocusState private var focused: Bool
@@ -506,6 +508,7 @@ struct ArenaField: View {
             .focused($focused)
             .onChange(of: focused) { _, now in onFocus?(now) }
             .onSubmit(onSubmit)
+            .leavesOnEscape(leaveOnEscape)
     }
 }
 

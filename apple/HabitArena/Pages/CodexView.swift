@@ -55,6 +55,7 @@ struct CodexView: View {
                     TextField("", text: $query, prompt: Text(model.t("codex.search")).foregroundStyle(p.placeholder.color))
                         .textFieldStyle(.plain).font(.body(13.5)).foregroundStyle(p.ivory.color)
                         .focused($searching)
+                        .onExitCommand { searching = false; FieldExit.leave() }
                 }
                 if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(p.faint.color) }
             }
