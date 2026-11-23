@@ -523,13 +523,11 @@
     ]
   },
   "backup": {
-    "_note": "Backups (Revision 6, D3; schedule changed November 23, 2026). The JSON backups in iCloud Drive: a backup is due when the newest is every_minutes old and the event log changed. Kept: every backup from the last keep_all_hours, then the newest of each day for keep_daily_days, then the newest of each week for keep_weekly_weeks. weekly_*: the old schedule, read only by the Swift app until its port of the new schedule is built; remove them then. history_every_hours: how often the daily copy of the event files goes to the private habit-arena-data repo. time_machine: the reminder you turn on in Settings; reward_embers are Embers only (never LP), at most once per reward_every_days.",
+    "_note": "Backups (Revision 6, D3; schedule changed November 23, 2026). The JSON backups in iCloud Drive: a backup is due when the newest is every_minutes old and the event log changed. Kept: every backup from the last keep_all_hours, then the newest of each day for keep_daily_days, then the newest of each week for keep_weekly_weeks. history_every_hours: how often the daily copy of the event files goes to the private habit-arena-data repo. time_machine: the reminder you turn on in Settings; reward_embers are Embers only (never LP), at most once per reward_every_days.",
     "every_minutes": 60,
     "keep_all_hours": 24,
     "keep_daily_days": 30,
     "keep_weekly_weeks": 12,
-    "weekly_every_days": 7,
-    "weekly_keep": 12,
     "history_every_hours": 20,
     "nightly": {
       "_note": "The nightly check (core/nightly.py; November 23, 2026): at hour:minute local time (a missed run happens when the Mac wakes) it copies the event files to the private data repo, runs the restore drill, checks that the newest backup is not more than backup_stale_hours behind a log that changed, and pushes code commits to GitHub when push_code is true (never forced; nothing is committed for you).",

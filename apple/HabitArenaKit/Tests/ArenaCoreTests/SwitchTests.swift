@@ -49,7 +49,7 @@ final class SwitchTests: XCTestCase {
         let arena = try Arena(folders: f, resources: .repo(Self.repo))
         XCTAssertFalse(arena.canWrite, "no lock: Python writes, this app reads")
         XCTAssertNil(arena.pullIfChanged())
-        XCTAssertNil(arena.ensureWeeklyBackup())
+        XCTAssertNil(arena.ensureBackup())
         XCTAssertThrowsError(try arena.createBackup())
         XCTAssertThrowsError(try arena.exportSummary())
         try Data(#"{"app": "python"}"#.utf8).write(to: f.writerLock)

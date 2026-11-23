@@ -101,7 +101,7 @@ actor Engine {
     func pushOwnLog() -> Bool { arena.pushOwnLog() }
     func syncStatus() -> JSON { (try? arena.syncStatus()) ?? .null }
     func backups() -> JSON { arena.listBackups() }
-    func ensureWeeklyBackup() { arena.ensureWeeklyBackup() }
+    func ensureBackup() { arena.ensureBackup() }
     func importPythonSnapshots() -> Int { (try? arena.importPythonSnapshots()) ?? 0 }
     func trelloCredentials() -> (key: String, token: String, list: String) { (try? arena.trelloCredentials()) ?? ("", "", "") }
     func shortcutRecipes() -> JSON { arena.shortcutRecipes() }
@@ -476,8 +476,9 @@ final class AppModel {
         timers.append(Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkMatchCues() }
         })
-        // Every hour, like server.py _housekeeping: the weekly backup when it is due.
-        timers.append(Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+        // Every 10 minutes: a backup when one is due. ensureBackup() itself waits for
+        // backup.every_minutes and for a change in the event log, so most checks do nothing.
+        timers.append(Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.housekeeping() }
         })
     }
@@ -507,10 +508,10 @@ final class AppModel {
         await engine?.trelloCredentials() ?? ("", "", "")
     }
 
-    /// The weekly backup when due. Only the writer backs up; the other app does it otherwise.
+    /// A backup when one is due (core/backup.py ensure_backup). Only the writer backs up; the other app does it otherwise.
     func housekeeping() async {
         guard let e = engine, await e.canWrite else { return }
-        await e.ensureWeeklyBackup()
+        await e.ensureBackup()
     }
 
     private func loadUnlocks() async {

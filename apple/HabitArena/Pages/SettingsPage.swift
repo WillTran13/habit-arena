@@ -489,6 +489,10 @@ private struct DataGroup: View {
                 SettingRow(label: model.t("settings.drill"), hint: model.t("settings.drill_hint"),
                            status: drill.on ? model.t(drill["ok"].on ? "settings.drill_ok" : "settings.drill_fail", ["date": when(drill["at"].str)]) : model.t("settings.drill_never"),
                            statusTone: drill.on ? (drill["ok"].on ? .sage : .amber) : .plain) { EmptyView() }
+                let night = f.map { SafetyFiles.nightly($0) } ?? .null
+                SettingRow(label: model.t("settings.nightly"), hint: nightlyHint(),
+                           status: nightlyLine(night),
+                           statusTone: night.on ? (night["ok"].on ? .sage : .amber) : .plain) { EmptyView() }
                 SettingRow(label: model.t("settings.tm"), hint: "\(tmHint) \(tmLine(tm))") {
                     HStack(spacing: 10) {
                         Button(model.t("backup.open_tm")) { SystemHooks.openTimeMachine() }.arenaButton(.ghost, .sm)
@@ -521,6 +525,19 @@ private struct DataGroup: View {
         iso.isEmpty ? "" : "\(Fmt.shortDate(String(iso.prefix(10)))) \(iso.dropFirst(11).prefix(5))"
     }
 
+    /// The nightly check (core/nightly.py): the time comes from rules.json.
+    private func nightlyHint() -> String {
+        let time = String(format: "%02d:%02d", model.rules.at("backup.nightly.hour").i, model.rules.at("backup.nightly.minute").i)
+        return model.t("settings.nightly_hint", ["time": time])
+    }
+
+    private func nightlyLine(_ n: JSON) -> String {
+        if !n.on { return model.t("settings.nightly_never") }
+        if n["ok"].on { return model.t("settings.nightly_ok", ["date": when(n["at"].str)]) }
+        let problems = n["problems"].list
+        return model.t("settings.nightly_fix", ["n": problems.count, "date": when(n["at"].str), "first": problems.first?.str ?? ""])
+    }
+
     private func historyLine(_ h: JSON) -> String {
         if !h["configured"].on { return model.t("settings.history_none") }
         if h["last_error"].on { return model.t("settings.history_error", ["time": when(h["last_run"].str), "error": h["last_error"].str]) }
@@ -550,11 +567,11 @@ private struct DataGroup: View {
     /// Backups (settings.js dataSection): how many, the newest, Back up now, and the list to restore from.
     @ViewBuilder private func backupsRow() -> some View {
         let list = (model.pageData["backups"] ?? .null).list
-        let days = model.rules.at("backup.weekly_every_days")
-        let keep = model.rules.at("backup.weekly_keep")
+        let schedule: [String: Any] = ["minutes": model.rules.at("backup.every_minutes"), "hours": model.rules.at("backup.keep_all_hours"),
+                                       "days": model.rules.at("backup.keep_daily_days"), "weeks": model.rules.at("backup.keep_weekly_weeks")]
         SettingRow(label: model.t("settings.backups"),
-                   hint: model.canWrite ? model.t("settings.backups_hint2", ["days": days]) : model.t("mac.backups_hint"),
-                   status: list.isEmpty ? nil : model.t("settings.backups_meta", ["n": list.count, "keep": keep, "date": when(list[0]["modified"].str)]),
+                   hint: model.canWrite ? model.t("settings.backups_hint2", schedule) : model.t("mac.backups_hint"),
+                   status: list.isEmpty ? nil : model.t("settings.backups_meta", ["n": list.count, "date": when(list[0]["modified"].str)]),
                    statusTone: .sage) {
             HStack(spacing: 10) {
                 if let f = model.folders { showButton(f.backups) }
@@ -574,7 +591,7 @@ private struct DataGroup: View {
                 .buttonStyle(.plain)
                 .padding(.bottom, 8)
                 if showBackups {
-                    ForEach(Array(list.prefix(12).enumerated()), id: \.offset) { _, b in
+                    ForEach(Array(list.enumerated()), id: \.offset) { _, b in
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(b["modified"].str.replacingOccurrences(of: "T", with: " ")).font(.body(13.5)).monospacedDigit().foregroundStyle(p.ivory.color)

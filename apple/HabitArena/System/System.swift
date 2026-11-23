@@ -144,6 +144,13 @@ enum SafetyFiles {
         return j
     }
 
+    /// nightly.last_run(): what the last nightly check found (core/nightly.py), or null.
+    static func nightly(_ f: Folders) -> JSON {
+        let u = f.events.deletingLastPathComponent().appendingPathComponent("nightly.json")
+        guard let d = FileManager.default.contents(atPath: u.path), let j = try? JSON.parse(data: d), j.object != nil else { return .null }
+        return j
+    }
+
     /// Ask launchd to run the history agent now (a copy that is already running goes on).
     static func kickHistoryAgent() {
         let p = Process()
