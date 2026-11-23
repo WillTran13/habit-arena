@@ -8,6 +8,8 @@
 #   ./build.sh fuzz     random command scripts through both engines (apple/tools/fuzz.py)
 #   ./build.sh verify   test + parity + commands, one report
 #   ./build.sh events   copy your event log, read-only, into build-output/real-events
+#   ./build.sh shadow   one day of the 7-day shadow run: events + parity, a dated line in
+#                       build-output/shadow-log.txt, and the days in a row that passed
 #   ./build.sh gen      generate HabitArena.xcodeproj with XcodeGen
 #   ./build.sh app      build HabitArena.app into build-output/
 #   ./build.sh shots    build, then render every page to PNG in build-output/shots/
@@ -73,6 +75,39 @@ case "$mode" in
     rm -rf "$OUT/real-events"; mkdir -p "$OUT/real-events"
     cp "$SRC"/*.jsonl "$OUT/real-events/" && ls -la "$OUT/real-events"
     date -u +%Y-%m-%dT%H:%M:%SZ > "$OUT/real-events/NOW"
+    ;;
+  shadow)
+    # One day of the 7-day shadow run (TESTPLAN.md part 2). Copies the real log read-only,
+    # compares both engines, and keeps a dated log. Never writes your data.
+    /bin/bash "$APPLE/build.sh" events > "$OUT/shadow-events.txt" 2>&1
+    /bin/bash "$APPLE/build.sh" parity > "$OUT/shadow-parity.txt" 2>&1
+    tail -15 "$OUT/shadow-parity.txt"
+    if grep -q "PARITY PASSED" "$OUT/shadow-parity.txt"; then result=PASSED; else result=FAILED; fi
+    events=$(cat "$OUT"/real-events/*.jsonl 2>/dev/null | grep -c '"event_id"')
+    # The app's day starts at 04:00: a run at 01:00 belongs to the day before.
+    echo "$(date -v-4H '+%Y-%m-%d') $(date '+%a %H:%M') $result events=$events" >> "$OUT/shadow-log.txt"
+    $PY - "$OUT/shadow-log.txt" <<'EOF'
+import sys, datetime as dt
+days = {}
+for line in open(sys.argv[1]):
+    p = line.split()
+    if len(p) >= 4:
+        day, weekday, clock, result = p[0], p[1], p[2], p[3]
+        ok = result == "PASSED"
+        prev = days.get(day, (True, False))
+        monday = weekday == "Mon" and clock >= "04:00"
+        # a day passes only if every run that day passed
+        days[day] = (prev[0] and ok, prev[1] or (monday and ok))
+run, monday = 0, False
+d = max(dt.date.fromisoformat(k) for k in days) if days else None
+while d and d.isoformat() in days and days[d.isoformat()][0]:
+    run += 1
+    monday = monday or days[d.isoformat()][1]
+    d -= dt.timedelta(days=1)
+print(f"== shadow run: {run} day(s) in a row passed; a Monday after 04:00 among them: {'yes' if monday else 'no'}")
+print("== ready to switch (TESTPLAN part 4)" if run >= 7 and monday else "== not ready yet: 7 days in a row, one of them a Monday after 04:00")
+EOF
+    [ "$result" = PASSED ]
     ;;
   parity)
     release_arena || exit 1

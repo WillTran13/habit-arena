@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Runs one day of the shadow run on its own: every night at 23:40, and on Monday at 04:30
+     (the week boundary). A Mac that was asleep runs it when it wakes. Read-only on your data.
+     Install:  cp apple/tools/com.habitarena.shadow.plist ~/Library/LaunchAgents/ &&
+               launchctl load ~/Library/LaunchAgents/com.habitarena.shadow.plist
+     Remove:   launchctl unload ~/Library/LaunchAgents/com.habitarena.shadow.plist
+     Results:  apple/build-output/shadow-log.txt -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.habitarena.shadow</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-lc</string>
+    <string>cd "$HOME/Developer/habit-arena/apple" &amp;&amp; ./build.sh shadow</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>23</integer><key>Minute</key><integer>40</integer></dict>
+    <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>4</integer><key>Minute</key><integer>30</integer></dict>
+  </array>
+  <key>StandardOutPath</key><string>/tmp/habitarena-shadow.txt</string>
+  <key>StandardErrorPath</key><string>/tmp/habitarena-shadow.txt</string>
+</dict>
+</plist>

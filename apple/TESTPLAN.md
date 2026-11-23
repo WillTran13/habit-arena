@@ -47,6 +47,14 @@ Then switch with a safe way back.
 
 ## Part 2. Every day for 7 days (about 5 minutes)
 
+**The engine check can run by itself.** `./build.sh shadow` does step 3 for you: it copies the
+log, runs parity, adds a dated line to `apple/build-output/shadow-log.txt`, and says how many
+days in a row have passed. To run it every night at 23:40 (and Monday at 04:30) with no Terminal:
+```
+cp apple/tools/com.habitarena.shadow.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/com.habitarena.shadow.plist
+```
+You still do step 2 (the 6 numbers in both apps) by eye.
+
 Do this at the end of your day, after your last match or care action.
 
 1. Use the web app normally during the day. Try to use many kinds of actions over the week:
