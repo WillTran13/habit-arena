@@ -158,6 +158,13 @@ extension Arena {
     /// rebuild_database(): replay new events, then refresh the ledger. Returns how many were applied.
     @discardableResult
     public func rebuildDatabase(forceLedger force: Bool = false) throws -> Int {
+        // The same files on the same day as at the last rebuild: nothing to do. Every state read
+        // starts here, and reading and sorting the whole log is most of its time (2,200 events:
+        // 33 of 47 ms; SimulationTests.testEngineSpeedWithAYearOfEvents).
+        let signature = eventFilesSignature()
+        let dayNow = today.iso
+        if !force, signature == rebuildSignature, dayNow == rebuildDay { return 0 }
+        rebuildSignature = nil
         var forceLedger = force
         let timed = sortedTimed(EventLogReader.read(folders.events))
         let all = timed.map(\.e)
@@ -240,6 +247,21 @@ extension Arena {
             // Python's real app writes the iPhone summary after each rebuild with new events.
             _ = try? exportSummary()
         }
+        rebuildSignature = signature
+        rebuildDay = dayNow
         return newCount
+    }
+
+    /// Each event file's name, size and time: changes whenever an event is written or copied in.
+    func eventFilesSignature() -> String {
+        let fm = FileManager.default
+        let dir = folders.events
+        let names = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".jsonl") }.sorted()
+        return names.map { n -> String in
+            let a = try? fm.attributesOfItem(atPath: dir.appendingPathComponent(n).path)
+            let size = (a?[.size] as? NSNumber)?.intValue ?? -1
+            let t = (a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+            return "\(n):\(size):\(Int(t * 1_000_000))"
+        }.joined(separator: "|")
     }
 }

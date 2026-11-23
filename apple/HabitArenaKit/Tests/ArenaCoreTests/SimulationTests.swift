@@ -370,6 +370,70 @@ final class SimulationTests: XCTestCase {
         XCTAssertEqual(wrong, 0)
     }
 
+    // MARK: Speed
+
+    /// A year of use (about 2,500 events: matches, Vitality, quests) and how long the engine takes
+    /// to read the state: the first time, again with nothing new, after one new log, and after an
+    /// older event from the phone comes in late (a replay of the whole year).
+    func testEngineSpeedWithAYearOfEvents() throws {
+        let zone = TimeZone(identifier: "America/Los_Angeles")!
+        let now = Instant(date: ISO8601DateFormatter().date(from: "2026-11-23T18:00:00Z")!)
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("ha-speed-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let arena = try Arena(folders: .sandbox(home: home), resources: .repo(SwitchTests.repo),
+                              clock: EngineClock(timeZone: zone, fixedNow: now, dayStartHour: 4))
+        var lines: [String] = [], phone: [String] = []
+        var n = 0
+        func add(_ type: String, _ data: JSON, _ t: Instant, phoneFile: Bool = false) {
+            n += 1
+            let ev: JSON = ["event_id": .string("e\(n)"), "device": .string(phoneFile ? "iphone" : "mac"), "event_type": .string(type),
+                            "timestamp": .string(t.iso), "data": data]
+            if phoneFile { phone.append(ev.dumps()) } else { lines.append(ev.dumps()) }
+        }
+        let start = now.adding(seconds: -365 * 86400)
+        let champs = ["c1", "c2", "c3"]
+        for (i, c) in champs.enumerated() {
+            add("champion_created", ["id": .string(c), "name": .string("Champion \(i)"), "role": "Engineer", "mode": "ranked",
+                                     "weekly_goal": 4, "default_duration": 50, "banked_section": "data", "color": "#4A90E2", "icon": "brain"], start)
+        }
+        var r = RNG(9)
+        for day in 0..<365 {
+            let base = start.adding(seconds: day * 86400 + 9 * 3600)
+            for k in 0..<2 {
+                let s0 = base.adding(seconds: k * 4 * 3600)
+                add("match_finished", ["id": .string("m\(day)-\(k)"), "champion_id": .string(champs[r.int(0, 2)]), "start_time": .string(s0.iso),
+                                       "end_time": .string(s0.adding(seconds: 3000).iso), "duration_minutes": 50, "planned_minutes": 50,
+                                       "outcome": .string(["shipped", "progress", "stuck"][r.int(0, 2)])], s0.adding(seconds: 3000), phoneFile: k == 1)
+            }
+            add("care_action_logged", ["id": .string("care\(day)"), "action_type": "workout_or_run"], base.adding(seconds: 3600 * 10))
+            add("care_action_logged", ["id": .string("sleep\(day)"), "action_type": "sleep_in_window"], base.adding(seconds: 3600 * 13), phoneFile: true)
+            add("task_created", ["id": .string("t\(day)"), "champion_id": .string(champs[day % 3]), "title": .string("Quest \(day)"), "size": "small"],
+                base.adding(seconds: 600))
+            add("task_completed", ["id": .string("t\(day)")], base.adding(seconds: 3600 * 11))
+        }
+        let dir = try arena.folders.ensure(arena.folders.events)
+        try (lines.joined(separator: "\n") + "\n").write(to: dir.appendingPathComponent("mac.jsonl"), atomically: true, encoding: .utf8)
+        try (phone.joined(separator: "\n") + "\n").write(to: dir.appendingPathComponent("iphone.jsonl"), atomically: true, encoding: .utf8)
+        func ms(_ f: () throws -> Void) rethrows -> Int { let t = Date(); try f(); return Int(Date().timeIntervalSince(t) * 1000) }
+        let first = try ms { _ = try arena.currentAppState() }
+        let again = try ms { _ = try arena.currentAppState() }
+        let oneLog = try ms { _ = try arena.perform("/api/care/log", ["action_type": "meal_outside_people"]) }
+        // An older event from the phone, late: the whole year replays.
+        let late: JSON = ["event_id": "late-1", "device": "iphone", "event_type": "care_action_logged",
+                          "timestamp": .string(now.adding(seconds: -2 * 86400).iso), "data": ["id": "late-1", "action_type": "workout_or_run"]]
+        try EventLines.append([late.dumps()], to: dir.appendingPathComponent("iphone.jsonl"))
+        let replay = try ms { _ = try arena.currentAppState() }
+        let readParse = ms { _ = EventLogReader.read(dir) }
+        let sorted = ms { _ = arena.sortedEvents(EventLogReader.read(dir)) }
+        let voids = ms { _ = arena.computeVoided(arena.sortedEvents(EventLogReader.read(dir))) }
+        let rebuild = try ms { _ = try arena.rebuildDatabase() }
+        let ledger = try ms { _ = try arena.recomputeLedger() }
+        let state = try ms { _ = try arena.currentAppState() }
+        print("SIM speed: \(n + 2) events; first read \(first) ms, again \(again) ms, one log \(oneLog) ms, late event (replay) \(replay) ms")
+        print("SIM speed: read and parse \(readParse) ms, + sort \(sorted) ms, + undo check \(voids) ms, rebuild with nothing new \(rebuild) ms, ledger \(ledger) ms, state \(state) ms")
+        XCTAssertEqual(try arena.db.row("SELECT COUNT(*) AS c FROM matches")?.v("c").int, 730)
+    }
+
     // MARK: Pause
 
     func testRandomPausesCountOnlyPlay() throws {

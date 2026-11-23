@@ -45,6 +45,10 @@ public final class Arena {
     public var hooks = ArenaHooks()
     /// The other devices' files at the last look (pull_if_changed).
     var lastRemoteSignature: [String]?
+    /// The event files and the day at the last rebuild: the same files on the same day need no
+    /// new read of the log (rebuildDatabase).
+    var rebuildSignature: String?
+    var rebuildDay: String?
     /// Write summary.json after each rebuild that applied new events, as Python's real app
     /// does (rebuild_database with no test folders). The app and the command scripts set it.
     public var exportsSummary = false

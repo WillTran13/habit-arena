@@ -114,6 +114,7 @@ extension Arena {
             // A new database file also counts its row ids from 1 again.
             if try db.tableExists("sqlite_sequence") { try db.run("DELETE FROM sqlite_sequence") }
         }
+        rebuildSignature = nil   // the database is empty now, whatever the files look like
         try rebuildDatabase()
         return ["success": true, "restored_events": .int(events.count), "safety_backup": safety["file_name"]]
     }

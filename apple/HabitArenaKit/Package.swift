@@ -15,8 +15,10 @@ let package = Package(
     targets: [
         .systemLibrary(name: "CSQLite", path: "Sources/CSQLite"),
         .systemLibrary(name: "CZlib", path: "Sources/CZlib"),
+        // Always optimized too: the phone app is installed from Xcode as a debug build, and the
+        // engine reads the whole log on each change (a year of events: about 5 times faster).
         .target(name: "ArenaCore", dependencies: ["CSQLite", "CZlib"],
-                swiftSettings: [.swiftLanguageMode(.v6)]),
+                swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-O"])]),
         .executableTarget(name: "arena", dependencies: ["ArenaCore"],
                           swiftSettings: [.swiftLanguageMode(.v6)]),
         .testTarget(name: "ArenaCoreTests", dependencies: ["ArenaCore"],
