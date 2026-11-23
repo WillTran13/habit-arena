@@ -95,6 +95,67 @@ class TestSyncEngine(unittest.TestCase):
         self.assertEqual(numbers(self.db_path), numbers(fresh_db))
         self.assertEqual(numbers(self.db_path)[0], "progress", "the finish logged last counts, as in a fresh rebuild")
 
+    def test_any_arrival_order_gives_the_fresh_numbers(self):
+        """
+        November 23, 2026: two devices' events (quests, Vitality, matches, a match finished on
+        both) arrive in a random order, with rebuilds in between. However they arrive, the numbers
+        are those of a fresh rebuild of the same files.
+        """
+        import random
+        t0 = datetime(2026, 11, 16, 17, 0, tzinfo=timezone.utc)
+        for seed in range(6):
+            rng = random.Random(seed)
+            events = []
+            for k in range(60):
+                at = (t0 + timedelta(minutes=37 * k + rng.randint(0, 30))).isoformat()
+                dev = rng.choice(["mac", "iphone"])
+                kind = rng.choice(["task", "done", "care", "match", "match"])
+                if kind == "task":
+                    data = {"id": f"t{k}", "champion_id": "c_deep_learning", "title": f"Quest {k}", "size": "small"}
+                    events.append((dev, create_event("task_created", data, device=dev, timestamp=at)))
+                elif kind == "done" and k > 3:
+                    tid = f"t{rng.randint(0, k - 1)}"
+                    events.append((dev, create_event("task_completed", {"id": tid}, device=dev, timestamp=at)))
+                elif kind == "care":
+                    data = {"id": f"care{k}", "action_type": rng.choice(["workout_or_run", "sleep_in_window", "meal_outside_people"])}
+                    events.append((dev, create_event("care_action_logged", data, device=dev, timestamp=at)))
+                else:
+                    mid = f"m{rng.randint(0, 20)}"   # the same match can be finished on both devices
+                    minutes = rng.choice([12, 25, 50])
+                    start = (t0 + timedelta(minutes=37 * k - minutes)).isoformat()
+                    data = {"id": mid, "champion_id": "c_deep_learning", "start_time": start, "end_time": at,
+                            "duration_minutes": minutes, "planned_minutes": 50,
+                            "outcome": rng.choice(["shipped", "progress", "stuck"])}
+                    events.append((dev, create_event("match_finished", data, device=dev, timestamp=at)))
+            case = Path(self.test_dir) / f"order{seed}"
+            ev_dir = case / "events"
+            ev_dir.mkdir(parents=True)
+            shutil.copy(Path(self.events_dir) / "mac.jsonl", ev_dir / "mac.jsonl")   # the Champion
+            db = str(case / "inc.db")
+            init_db(db).close()
+            rng.shuffle(events)   # the order they arrive in
+            for i, (dev, ev) in enumerate(events):
+                append_event(ev, device=dev, events_dir=str(ev_dir))
+                if rng.random() < 0.3 or i == len(events) - 1:
+                    rebuild_database(events_dir=str(ev_dir), db_path=db)
+            fresh = str(case / "fresh.db")
+            init_db(fresh).close()
+            rebuild_database(events_dir=str(ev_dir), db_path=fresh)
+
+            def numbers(path):
+                c = init_db(path)
+                try:
+                    return (
+                        [tuple(r) for r in c.execute("SELECT id, outcome, duration_minutes, lp_earned, is_win FROM matches ORDER BY id")],
+                        [tuple(r) for r in c.execute("SELECT id, is_done FROM tasks ORDER BY id")],
+                        [tuple(r) for r in c.execute("SELECT id, cp_earned FROM care_actions ORDER BY id")],
+                        c.execute("SELECT COALESCE(SUM(points), 0) FROM lp_ledger").fetchone()[0],
+                        [tuple(r) for r in c.execute("SELECT champion_id, week_start, wins, goal_met FROM weeks ORDER BY champion_id, week_start")],
+                    )
+                finally:
+                    c.close()
+            self.assertEqual(numbers(db), numbers(fresh), f"seed {seed}")
+
     def test_multi_device_offline_logging_and_merging(self):
         """
         Section 4n: Test events created on two devices while offline,
