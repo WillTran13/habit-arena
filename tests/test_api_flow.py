@@ -331,6 +331,30 @@ class TestRewardsOverHttp(TestApiFlow):
         self.post("/api/shop/wish/remove", {"id": coffee["id"]})
         self.assertEqual([w["name"] for w in self.get("/api/shop")["wishes"]], ["Ski day"])
 
+    def test_an_id_that_is_not_text_writes_nothing(self):
+        """A list, an object, a number or true as an id: refused before any line is written
+        (Swift: CommandFuzzTests). Before November 23, 2026 the line was written first, then the
+        database refused the id with a 500, and the odd line stayed in the log."""
+        from core import paths
+        events = Path(paths.layout()["events"])
+
+        def lines():
+            return sum(len(f.read_text(encoding="utf-8").splitlines()) for f in events.glob("*.jsonl"))
+
+        for path, body in [("/api/tasks/complete", {"id": ["a", 2]}), ("/api/tasks/archive", {"id": {"a": 1}}),
+                           ("/api/tasks/main", {"id": 5}), ("/api/tasks/update", {"id": ["a", 2], "title": "x"}),
+                           ("/api/deadlines/complete", {"id": True}), ("/api/deadlines/update", {"id": ["a"]}),
+                           ("/api/actions/undo", {"action_id": ["x"]}), ("/api/clash/start", {"deadline_id": []}),
+                           ("/api/matches/start", {"champion_id": [1]})]:
+            before = lines()
+            res = self.post(path, body, expect_ok=False)
+            self.assertFalse(res.get("success"), path)
+            self.assertEqual(res.get("code"), "bad_request", f"{path}: {res}")
+            self.assertEqual(lines(), before, f"nothing written for {path}")
+        # null and text still pass to the command as before.
+        res = self.post("/api/tasks/complete", {"id": None}, expect_ok=False)
+        self.assertIn("task id", res.get("error", ""))
+
     def test_world_projects(self):
         """E2: before the climb nothing is open; in the first season the first region's projects are."""
         shop = self.get("/api/shop")

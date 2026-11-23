@@ -121,6 +121,20 @@ def _focus(enabled: bool):
         threading.Thread(target=set_macos_focus_mode, args=(enabled,), daemon=True).start()
 
 
+# Request keys that name a thing by its id. A list or a number there would be written into a
+# line first, then refused by the database with a 500 (November 23, 2026), so every command
+# refuses it before it starts. Swift: ID_KEYS in Commands.swift.
+ID_KEYS = ("id", "champion_id", "deadline_id", "task_id", "main_quest_id", "start_id", "node_id",
+           "clash_id", "action_id", "project_id", "parent_id", "list_id")
+
+
+def _odd_id_key(body: Any) -> Optional[str]:
+    """The first id key whose value is given but is not text (null is fine: it means none)."""
+    if not isinstance(body, dict):
+        return None
+    return next((k for k in ID_KEYS if body.get(k) is not None and not isinstance(body.get(k), str)), None)
+
+
 # Requests that log something become one undoable action (core/undo.py).
 # Settings, match start, and Champion creation are not in the list: they are
 # changed directly, ended with "End match", or retired.
@@ -413,6 +427,9 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         try:
             if handler is None:
                 raise ApiError("Endpoint not found", 404, "not_found")
+            odd = _odd_id_key(body)
+            if odd:
+                raise ApiError(f"{odd} must be text.", 400, "bad_request")
             kind = ACTION_KINDS.get(path)
             if kind:
                 with user_action(kind) as ctx:

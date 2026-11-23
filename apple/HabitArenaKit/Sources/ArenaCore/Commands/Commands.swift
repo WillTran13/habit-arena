@@ -47,6 +47,21 @@ let ACTION_KINDS: [String: String] = [
 /// Commands that never write the log, so they also work in shadow mode.
 let READ_ONLY_COMMANDS: Set<String> = ["/api/schedule/preview"]
 
+/// Request keys that name a thing by its id. A list or a number there would be written into a
+/// line first, then refused by the database with a 500 (November 23, 2026), so every command
+/// refuses it before it starts. Python: ID_KEYS in server.py.
+let ID_KEYS = ["id", "champion_id", "deadline_id", "task_id", "main_quest_id", "start_id", "node_id",
+               "clash_id", "action_id", "project_id", "parent_id", "list_id"]
+
+/// The first id key whose value is given but is not text (null is fine: it means none).
+func oddIDKey(_ body: JSON) -> String? {
+    guard let o = body.object else { return nil }
+    return ID_KEYS.first { k in
+        guard let v = o[k], !v.isNull else { return false }
+        return v.string == nil
+    }
+}
+
 extension Arena {
     // MARK: - Entry points
 
@@ -54,6 +69,7 @@ extension Arena {
     /// Errors are thrown: APIError for the ones the screens show, anything else is a bug.
     public func perform(_ path: String, _ body: JSON = [:]) throws -> JSON {
         guard let handler = route(path) else { throw APIError("Endpoint not found", status: 404, code: "not_found") }
+        if let odd = oddIDKey(body) { throw APIError("\(odd) must be text.", status: 400, code: "bad_request") }
         if !canWrite && !READ_ONLY_COMMANDS.contains(path) {
             throw APIError("Read-only: the other app is active.", status: 409, code: "read_only")
         }

@@ -37,6 +37,11 @@ final class CommandFuzzTests: XCTestCase {
         _ = try arena.perform("/api/quick-capture", ["text": "Read the paper"])
         var counts: [Int: Int] = [:], unreadable = 0
         var internalErrors: [String] = []
+        var halfWrites: [String] = []   // a command that failed but wrote a line
+        func lines() -> Int {
+            let files = (try? FileManager.default.contentsOfDirectory(at: arena.folders.events, includingPropertiesForKeys: nil)) ?? []
+            return files.filter { $0.pathExtension == "jsonl" }.reduce(0) { n, f in n + ((try? Data(contentsOf: f)).map { EventLogReader.lines($0).count } ?? 0) }
+        }
         let runs = 600
         for _ in 0..<runs {
             var body = JSONObject()
@@ -45,8 +50,12 @@ final class CommandFuzzTests: XCTestCase {
                 body[k] = r.int(0, 5) == 0 ? (k == "champion_id" ? cid : odd[r.int(0, odd.count - 1)]) : odd[r.int(0, odd.count - 1)]
             }
             let path = Self.paths[r.int(0, Self.paths.count - 1)]
+            let before = lines()
             let res = arena.performResponse(path, .object(body))
             counts[res.status, default: 0] += 1
+            if res.status != 200, lines() != before, halfWrites.count < 12 {
+                halfWrites.append("\(path) \(JSON.object(body).dumps().prefix(160)) -> \(res.status) \(res.body["error"].stringValue.prefix(100))")
+            }
             if res.status == 500, internalErrors.count < 6 { internalErrors.append("\(path) \(JSON.object(body).dumps()) -> \(res.body["error"].stringValue)") }
             if r.int(0, 9) == 0 {
                 now = now.adding(seconds: 60 * r.int(1, 600))
@@ -56,6 +65,43 @@ final class CommandFuzzTests: XCTestCase {
         }
         print("SIM command fuzz: \(runs) odd commands; answers \(counts.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: ", ")); state unreadable after \(unreadable)")
         for e in internalErrors { print("SIM command fuzz 500: \(e.prefix(300))") }
+        print("SIM command fuzz: \(halfWrites.count) failed commands that wrote a line")
+        for h in halfWrites { print("SIM command fuzz half write: \(h)") }
+        XCTAssertTrue(halfWrites.isEmpty, "a command that fails must write nothing")
         XCTAssertEqual(unreadable, 0, "the state must stay readable")
+    }
+
+    /// A list, an object, a number or true as an id: refused before any line is written (Python:
+    /// test_an_id_that_is_not_text_writes_nothing). Before November 23, 2026 /api/tasks/update and
+    /// /api/deadlines/update wrote the line first, then the database refused the id with a 500.
+    func testAnIDThatIsNotTextWritesNothing() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("ids-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let a = try Arena(folders: .sandbox(home: home), resources: .repo(SwitchTests.repo),
+                          clock: EngineClock(timeZone: TimeZone(identifier: "America/Los_Angeles")!,
+                                             fixedNow: Instant(date: ISO8601DateFormatter().date(from: "2026-11-20T18:00:00Z")!), dayStartHour: 4))
+        _ = try a.perform("/api/champions", ["name": "Deep Learning", "default_duration": 25])
+        func lines() throws -> Int {
+            var n = 0
+            for f in try FileManager.default.contentsOfDirectory(at: a.folders.events, includingPropertiesForKeys: nil) where f.pathExtension == "jsonl" {
+                let d = try Data(contentsOf: f)
+                n += EventLogReader.lines(d).count
+            }
+            return n
+        }
+        let cases: [(String, JSON)] = [("/api/tasks/complete", ["id": ["a", 2]]), ("/api/tasks/archive", ["id": ["a": 1]]),
+                                       ("/api/tasks/main", ["id": 5]), ("/api/tasks/update", ["id": ["a", 2], "title": "x"]),
+                                       ("/api/deadlines/complete", ["id": true]), ("/api/deadlines/update", ["id": ["a"]]),
+                                       ("/api/actions/undo", ["action_id": ["x"]]), ("/api/clash/start", ["deadline_id": []]),
+                                       ("/api/matches/start", ["champion_id": [1]])]
+        for (path, body) in cases {
+            let before = try lines()
+            let res = a.performResponse(path, body)
+            XCTAssertEqual(res.status, 400, "\(path): \(res.body.dumps())")
+            XCTAssertEqual(res.body["code"], "bad_request", path)
+            XCTAssertEqual(try lines(), before, "nothing written for \(path)")
+        }
+        // null still passes to the command as before.
+        XCTAssertTrue(a.performResponse("/api/tasks/complete", ["id": .null]).body["error"].stringValue.contains("task id"))
     }
 }
