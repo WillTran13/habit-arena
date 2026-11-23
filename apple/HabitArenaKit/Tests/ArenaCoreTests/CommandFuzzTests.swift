@@ -18,7 +18,8 @@ final class CommandFuzzTests: XCTestCase {
     static let keys = ["id", "champion_id", "title", "text", "action_type", "value", "date", "due_date", "outcome", "note", "planned_minutes",
                        "duration_minutes", "estimate_matches", "name", "default_duration", "weekly_goal", "mode", "steps", "action_id",
                        "energy", "is_warmup", "task_id", "deadline_id", "state", "price", "amount", "days", "reason", "type", "start", "end",
-                       "week", "plans", "size", "complete_task", "blocker_note", "is_victorious", "minutes", "goal"]
+                       "week", "plans", "size", "complete_task", "blocker_note", "is_victorious", "minutes", "goal",
+                       "champion_plans", "week_start", "capacity", "main_quest_id"]
 
     func testOddBodiesNeverCrash() throws {
         let odd: [JSON] = [.null, .bool(true), .bool(false), .int(0), .int(-7), .int(1_000_000_000_000), .double(3.7), .double(-1e300),

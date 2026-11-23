@@ -691,6 +691,16 @@ extension Arena {
         let weekStart: JSON = data["week_start"].truthy ? data["week_start"] : .string(reviewWeekFor(today).iso)
         let checkupID = newID("checkup")
         let plans: JSON = data.get("champion_plans", []).truthy ? data.get("champion_plans", []) : []
+        // Read everything before the first line is written: a request that fails must save nothing
+        // (no half-saved Checkup with its +10 CP). Each check fails exactly where the writes below would.
+        guard LocalDay(iso: pyStr(weekStart)) != nil else { throw PyValueError("Invalid isoformat string: '\(pyStr(weekStart))'") }
+        guard let planList = plans.array, planList.allSatisfy({ $0.object != nil }) else {
+            throw PyValueError("champion_plans must be a list of plans")
+        }
+        for plan in planList where plan["champion_id"].truthy && plan["champion_id"] != "vitality" {
+            _ = try pyInt(plan.get("weekly_goal", 4))
+        }
+        if data["capacity"].truthy { _ = try pyInt(data["capacity"]) }
         try event("checkup_completed", [
             "id": .string(checkupID), "week_start": weekStart,
             "worked_note": data.get("worked_note", ""), "blocked_note": data.get("blocked_note", ""),

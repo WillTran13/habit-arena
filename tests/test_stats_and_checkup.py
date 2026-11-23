@@ -194,5 +194,56 @@ class TestStatsAndCheckup(unittest.TestCase):
         conn.close()
 
 
+    def test_a_bad_checkup_writes_nothing(self):
+        """A Checkup with plans or a goal that cannot be read stops before the first line
+        (Swift: CheckupTests). Before November 23, 2026 it wrote the Checkup and its +10 CP,
+        then failed, and the odd plans broke every state read."""
+        cur_week = to_logical_week_start(now_utc()).isoformat()
+        bad_bodies = [
+            {"champion_plans": ["a", 5]},
+            {"champion_plans": "x"},
+            {"champion_plans": {"c1": 5}},
+            {"champion_plans": [{"champion_id": "c1", "weekly_goal": "abc"}]},
+            {"champion_plans": [{"champion_id": "c1", "weekly_goal": [3]}]},
+            {"week_start": "next monday"},
+            {"week_start": cur_week, "capacity": "lots"},
+        ]
+        log = Path(self.events_dir)
+
+        def lines():
+            return sum(len(f.read_text(encoding="utf-8").splitlines()) for f in log.glob("*.jsonl"))
+
+        for body in bad_bodies:
+            before = lines()
+            with self.assertRaises((ValueError, TypeError), msg=str(body)):
+                submit_checkup(body, events_dir=self.events_dir, db_path=self.db_path)
+            self.assertEqual(lines(), before, f"nothing written for {body}")
+        # A plan for Vitality or with no Champion is skipped, as before, and the rest still saves.
+        res = submit_checkup({"week_start": cur_week, "champion_plans": [
+            {"champion_id": "vitality", "weekly_goal": "abc"}, {"weekly_goal": "abc"},
+            {"champion_id": "c1", "weekly_goal": "4"}]}, events_dir=self.events_dir, db_path=self.db_path)
+        self.assertTrue(res["success"])
+
+
+    def test_odd_plans_in_the_log_still_read(self):
+        """A hand-edited Checkup line whose plans are not a list of objects: the pinned card shows
+        no goal for them, and the state still reads (as Swift's checkupStatus)."""
+        from core.stats import checkup_status
+        today = to_logical_day(now_utc())
+        week = to_logical_week_start(now_utc())
+        review = (week - timedelta(days=7)).isoformat()
+        for i, plans in enumerate((["a", 5, None], "x", {"c1": 5}, 7, [{"champion_id": ["x"], "weekly_goal": {}}])):
+            append_event(create_event("checkup_completed", {"id": f"ck_odd{i}", "week_start": review, "champion_plans": plans}),
+                         events_dir=self.events_dir)
+            rebuild_database(events_dir=self.events_dir, db_path=self.db_path)
+            conn = init_db(self.db_path)
+            try:
+                pinned = checkup_status(conn, today, week)["pinned"]
+            finally:
+                conn.close()
+            self.assertIsNotNone(pinned, str(plans))
+            self.assertTrue(all(g["name"] == "" for g in pinned["goals"]), str(plans))
+
+
 if __name__ == "__main__":
     unittest.main()

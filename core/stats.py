@@ -475,6 +475,9 @@ def checkup_status(conn: sqlite3.Connection, today: date, week: date) -> Dict[st
             plan_week = latest_week + timedelta(days=7)
             if plan_week >= week:
                 plans = json.loads(latest["plan_json"] or "[]")
+                if not isinstance(plans, list):
+                    plans = []  # a hand-edited line: no goals (as Swift)
+                plans = [p if isinstance(p, dict) else {} for p in plans]
                 names = {r["id"]: r["name"] for r in conn.execute("SELECT id, name FROM champions")}
                 mq = latest["main_quest_title"] or None
                 if latest["main_quest_id"]:
@@ -485,7 +488,8 @@ def checkup_status(conn: sqlite3.Connection, today: date, week: date) -> Dict[st
                     "is_next_week": plan_week > week,
                     "change_note": latest["change_note"] or "",
                     "main_quest_title": mq,
-                    "goals": [{"champion_id": p.get("champion_id"), "name": names.get(p.get("champion_id"), ""),
+                    "goals": [{"champion_id": p.get("champion_id"),
+                               "name": names.get(p.get("champion_id"), "") if isinstance(p.get("champion_id"), str) else "",
                                "weekly_goal": p.get("weekly_goal"), "mode": p.get("mode", "ranked")} for p in plans],
                 }
         # "Did last week's change help?" asks about the checkup before this one.
@@ -513,6 +517,16 @@ def submit_checkup(data: Dict[str, Any], events_dir: Optional[str] = None,
         append_event(create_event(ev_type, payload), events_dir=events_dir)
 
     plans = data.get("champion_plans", []) or []
+    # Read everything before the first line is written: a request that fails must save nothing
+    # (no half-saved Checkup with its +10 CP). Each check fails exactly where the writes below would.
+    date.fromisoformat(str(week_start))
+    if not isinstance(plans, list) or not all(isinstance(p, dict) for p in plans):
+        raise ValueError("champion_plans must be a list of plans")
+    for plan in plans:
+        if plan.get("champion_id") and plan.get("champion_id") != "vitality":
+            int(plan.get("weekly_goal", 4))
+    if data.get("capacity"):
+        int(data["capacity"])
     add("checkup_completed", {
         "id": checkup_id, "week_start": week_start,
         "worked_note": data.get("worked_note", ""), "blocked_note": data.get("blocked_note", ""),
