@@ -167,6 +167,9 @@ extension Arena {
             }
             if !start.truthy {
                 let minutes = try pyInt(duration)
+                // Python cannot go back further than the calendar does (OverflowError); here the
+                // sum itself would stop the program, so a length that long is an error first.
+                guard abs(minutes) <= 5_000_000_000 else { throw PyValueError("date value out of range") }
                 if let e = Timestamps.parse(end) {
                     start = .string(stampISO(e, minusMinutes: minutes, original: end.string ?? ""))
                 } else {

@@ -18,6 +18,10 @@ final class MalformedLinesTests: XCTestCase {
         ("match with odd fields", #"{"event_id": "j", "device": "iphone", "event_type": "match_finished", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "m1", "duration_minutes": "abc", "start_time": 5}}"#),
         ("deadline with no due date", #"{"event_id": "k", "device": "iphone", "event_type": "deadline_created", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "d1", "champion_id": "vitality", "title": "Essay", "due_date": "", "estimate_matches": 6}}"#),
         ("capacity with a decimal", #"{"event_id": "l", "device": "mac", "event_type": "settings_updated", "timestamp": "2026-11-20T10:00:00Z", "data": {"capacity": 3.7}}"#),
+        ("a match of 9e18 minutes, no start", #"{"event_id": "m", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "m9", "champion_id": "vitality", "start_time": {}, "end_time": "2026-11-20T10:00:00Z", "duration_minutes": 9000000000000000000, "planned_minutes": 25, "outcome": "progress"}}"#),
+        ("a match of 9e18 minutes", #"{"event_id": "n", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "m8", "champion_id": "vitality", "start_time": "2026-11-20T09:00:00Z", "end_time": "2026-11-20T10:00:00Z", "duration_minutes": 9000000000000000000, "planned_minutes": 9000000000000000000, "outcome": "shipped"}}"#),
+        ("a match of minus 9e18 minutes", #"{"event_id": "o", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "m7", "champion_id": "vitality", "end_time": "2026-11-20T10:00:00Z", "duration_minutes": -9000000000000000000, "outcome": "stuck"}}"#),
+        ("a huge wish price", #"{"event_id": "p", "device": "mac", "event_type": "wish_added", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "w1", "name": "Tea", "price": 9000000000000000000}}"#),
     ]
 
     func testARebuildNeverStopsAtAMalformedLine() throws {
@@ -57,7 +61,8 @@ final class MalformedLinesTests: XCTestCase {
         }
         XCTAssertGreaterThan(seeds.count, 100)
         let odd: [JSON] = [.null, .bool(true), .int(0), .int(-5), .double(3.7), .string(""), .string("x"), .string("2026-13-45"),
-                           .array([]), .array([.string("a")]), .object(JSONObject()), .int(1_000_000_000_000), .string(String(repeating: "9", count: 40))]
+                           .array([]), .array([.string("a")]), .object(JSONObject()), .int(1_000_000_000_000), .string(String(repeating: "9", count: 40)),
+                           .int(9_000_000_000_000_000_000), .string("9000000000000000000"), .int(-9_000_000_000_000_000_000), .double(8.9e18)]
         var r = SimulationTests.RNG(31)
         let zone = TimeZone(identifier: "America/Los_Angeles")!
         let now = Instant(date: ISO8601DateFormatter().date(from: "2026-11-20T18:00:00Z")!)
