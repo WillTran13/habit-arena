@@ -16,6 +16,7 @@ the layers).
 | `iron.py` | Earlier Iron experiment in Blender (cracked plates on the real face); replaced by the two below |
 | `iron_design.py` | The Iron mask as line art on the foundation face: the ControlNet guide and the cut-out shape |
 | `iron_finish.py` | From a ComfyUI render to the emblem: cut out on the design's outline, eye holes opened, fit check |
+| `rank_emblems.py` | The rank emblems in use: cuts Will's finished paintings (`ranks/source/`) out of their backgrounds into `ranks/<rank>.png` (1024, transparent) and renders the shine loop (a sheen sweep, pulsing gems, glints) |
 | `iron_icon.py` | Iron as a rank icon: a circle with a crest, wings, guards and bottom points fixed around it, and an abstract visor; draws the ControlNet guides (line art and depth) and finishes the render. Rules: `prompts/mask-design-language.md` |
 | `porcelain.py` | Sculpted surfaces: a height map lit like glazed ceramic or polished metal (a studio seen in reflections, glaze glints, hollows, rim light, glaze pooling, crackle, marble veins, jade glow, facets, flutes), with materials laid into each other (gold in cracks) |
 | `motion.py` | Stills and motion: vector layers drawn once, sculpted layers relit every frame (the key light drifts, a sheen sweeps across), pulsing glows, turning rays, twinkling glints; MP4 loops through ffmpeg |
