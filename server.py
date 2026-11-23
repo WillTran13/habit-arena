@@ -314,12 +314,23 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                         raise ApiError("Unknown season", 400, "not_found")
                 else:
                     current = get_season_for_date(to_logical_day(now_utc()))
-                    year, season = int(q("year", current.year)), int(q("season", current.season_number))
+                    try:
+                        year, season = int(q("year", current.year)), int(q("season", current.season_number))
+                    except ValueError:
+                        raise ApiError("Unknown season", 400, "not_found")
+                if not 1 <= year <= 9999:
+                    raise ApiError("Unknown season", 400, "not_found")
                 return self.send_json(self._season_recap(season, year))
             if path == "/api/season/history":
                 return self.send_json(season_history())
             if path == "/api/year/wrapped":
-                return self.send_json(self._year_wrapped(int(q("year", to_logical_day(now_utc()).year))))
+                try:
+                    year = int(q("year", to_logical_day(now_utc()).year))
+                except ValueError:
+                    raise ApiError("Unknown year", 400, "bad_request")
+                if not 1 <= year <= 9999:
+                    raise ApiError("Unknown year", 400, "bad_request")
+                return self.send_json(self._year_wrapped(year))
             if path == "/api/schedule":
                 return self.send_json(self._schedule(q("week")))
             if path == "/api/unlocks":
