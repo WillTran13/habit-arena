@@ -45,6 +45,7 @@ struct TodayView: View {
             if !champs.isEmpty {
                 UpNext().padding(.top, 36)
                 ShutdownPrompt()
+                MoodCheck()
                 Roster().padding(.top, 36)
             }
         }
@@ -144,6 +145,8 @@ struct TodayNotices: View {
         } else if s.at("recovery.active").on {
             out.append(AnyView(Notice(tone: .sage, symbol: "leaf", title: model.t("clash.recovery", ["date": Fmt.shortDate(s.at("recovery.end").str)]))))
         }
+        // The day's calm note from the wellbeing check (WellbeingViews.swift): one a day at most.
+        if let note = model.calmNote { out.append(AnyView(CalmNoteView(note: note))) }
         // A chapter that opened and has not been read on this Mac yet (today.js chapterNotice).
         let cur = s.at("campaign.current")
         if cur.on, let ch = cur["chapters"].list.reversed().first(where: { !Seen.isRead(cur["key"].str, $0["n"].i) }) {

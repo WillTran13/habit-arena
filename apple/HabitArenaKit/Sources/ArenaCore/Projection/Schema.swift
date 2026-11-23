@@ -153,6 +153,13 @@ CREATE TABLE IF NOT EXISTS shield_grants (
     granted_at TEXT NOT NULL
 );
 
+-- The evening mood (1 to 5), one a day (Wellbeing.swift). Swift only: Python ignores its event.
+CREATE TABLE IF NOT EXISTS moods (
+    date TEXT PRIMARY KEY,
+    value INTEGER NOT NULL,
+    logged_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS busy_days (
     date TEXT PRIMARY KEY,
     reason TEXT,
@@ -319,7 +326,7 @@ CREATE TABLE IF NOT EXISTS year_snapshots (
 );
 """
 
-    static let allTables = ["meta", "processed_events", "champions", "champion_history", "matches", "active_matches", "match_pauses", "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants", "busy_days", "deadlines", "clashes", "checkups", "changelog", "lp_ledger", "weeks", "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history", "wishes", "project_funds", "backup_checks"]
+    static let allTables = ["meta", "processed_events", "champions", "champion_history", "matches", "active_matches", "match_pauses", "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants", "busy_days", "moods", "deadlines", "clashes", "checkups", "changelog", "lp_ledger", "weeks", "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history", "wishes", "project_funds", "backup_checks"]
 
     /// Written outside the event log, so a replay keeps them.
     static let keepOnReplay: Set<String> = ["meta", "season_snapshots", "year_snapshots"]

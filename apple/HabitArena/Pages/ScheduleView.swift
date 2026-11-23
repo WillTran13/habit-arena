@@ -26,6 +26,7 @@ extension AppModel {
         guard let e = engine else { return }
         let w = week ?? pageData["schedule_week"]?.string ?? state.at("now.week_start").str
         guard let saved = try? await e.schedule(w) else { return }
+        pageData["wellbeing"] = (try? await e.wellbeing(w)) ?? .null
         var map = JSONObject()
         for d in saved["days"].list { map[d["date"].str] = d }
         pageData["schedule_saved"] = .object(map)
@@ -103,6 +104,10 @@ struct ScheduleView: View {
                                 HealthPanel(h: data["health"][i], blocked: n > 0, apply: { id in await applySuggestions(data["health"][i], id) },
                                             reload: { await model.loadSchedule() })
                                     .padding(.top, 14)
+                            }
+                            // The first week's wellbeing: sleep, load, recovery, mood, and the recent weeks.
+                            if i == 0, let wb = model.pageData["wellbeing"], wb["week_start"].str == weeks[0].first?["date"].str {
+                                WellbeingPanel(w: wb).padding(.top, 14)
                             }
                         }
                         .padding(.top, 30)

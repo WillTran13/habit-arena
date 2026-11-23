@@ -122,6 +122,22 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       VoiceOver), each card reveals in order with the number counting up, and each kind of card has its own
       scene and color (laurel, Champion shield, rank crest with rays, flame with embers, constellation,
       24-hour dial, 52-week grid). Shots story-1 to story-8 and story-year-calendar.
+- [x] Pause a match (November 23, 2026): Pause and Resume in the arena, Space there, Option-Command-P
+      anywhere, and the Match menu. Paused time never counts; after 30 minutes paused the app asks
+      once: resume, finish with the time so far, or cancel. Swift-only events match_paused and
+      match_resumed, table match_pauses. Tests: PauseTests (8).
+- [x] Rest day planner (November 23, 2026; Planning/Rest.swift): one rest day a week, on the day it
+      lowers fatigue most (shift hours at 8 or more, sleep before each day, quick returns, the week's
+      match need, deadlines that need the day). Any other day can be picked on the Schedule page, in
+      the Checkup and on Today. Tests: RestTests (7).
+- [x] Wellbeing check (November 23, 2026; Planning/Wellbeing.swift, Pages/WellbeingViews.swift): is
+      this a healthy week? Sleep (planned nights from the shifts, quick turnarounds), Load (shift +
+      match hours projected at the usual pace, the jump against the last 4 weeks, long days),
+      Recovery (days in a row with matches, late finishes; few breaks is only a tip) and Mood (a new
+      evening mood check, 1 to 5, Swift-only event mood_logged and table moods; low energy at match
+      start). Each part Good, Watch or Strained (rules.json "wellbeing", with the research). Today shows
+      at most one calm note a day; the Schedule page shows the week and the recent weeks as dots; the
+      Checkup shows how the week went. Codex chapter Wellbeing. Tests: WellbeingTests (13).
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)

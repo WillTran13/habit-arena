@@ -93,6 +93,14 @@ enum Snapshots {
         if let preset = await CheckupSheet.preset(model) {
             for i in 0..<4 { shot("sheet-checkup-\(i + 1)", CheckupSheet(step: i, preset: preset), width: 760) }
         }
+        // The wellbeing check: the demo week, a strained week, three calm notes, the mood faces.
+        await model.reloadWellbeing(force: true)
+        note("wellbeing: \(model.wellbeing["status"].str), \(model.wellbeing["suggestions"].list.count) steps, note \(model.calmNote?["code"].str ?? "none")")
+        shot("wellbeing-week", WellbeingPanel(w: model.wellbeing).padding(20), width: 940)
+        shot("wellbeing-strained", WellbeingPanel(w: WellbeingSamples.strained(model.wellbeing)).padding(20), width: 940)
+        shot("wellbeing-checkup", WellbeingPanel(w: WellbeingSamples.strained(model.wellbeing), checkup: true).padding(20), width: 760)
+        for (i, n) in WellbeingSamples.notes.enumerated() { shot("calm-note-\(i + 1)", CalmNoteView(note: n).padding(20), width: 860) }
+        shot("mood-check", MoodCheck(always: true).padding(20), width: 860)
         let sample = "Read chapter 4 !tomorrow"
         let preview = await model.engine?.capturePreview(sample, model.state["champions"].list) ?? .null
         shot("panel-capture", CaptureView(close: {}, text: sample, preview: preview), width: 620)
@@ -315,5 +323,40 @@ private struct MenuBarIconStrips: View {
         }
         .frame(maxWidth: .infinity).frame(height: 30)
         .background(background)
+    }
+}
+
+/// Made-up wellbeing weeks for snapshots: a strained week and three calm notes.
+enum WellbeingSamples {
+    static let notes: [JSON] = [
+        ["code": "hours_high", "pillar": "load", "level": 2, "vars": ["hours": 57.5, "cut": 8, "line": 55, "under": 50]],
+        ["code": "no_rest", "pillar": "recovery", "level": 1, "vars": ["n": 8, "date": "2026-11-26"]],
+        ["code": "support", "pillar": "mood", "level": 3, "vars": [:]],
+    ]
+
+    static func strained(_ base: JSON) -> JSON {
+        var w = base
+        w["status"] = "strained"
+        w["level"] = 2
+        w["pillars"]["sleep"]["level"] = 1
+        w["pillars"]["sleep"]["short_nights"] = 2
+        w["pillars"]["sleep"]["quick_returns"] = 1
+        w["pillars"]["load"]["level"] = 2
+        w["pillars"]["load"]["hours"] = 57.5
+        w["pillars"]["load"]["usual"] = 46
+        w["pillars"]["recovery"]["level"] = 0
+        w["pillars"]["recovery"]["rest_days"] = 1
+        w["pillars"]["recovery"]["breaks"] = 5
+        w["pillars"]["recovery"]["wins"] = 7
+        w["pillars"]["mood"]["level"] = 1
+        w["pillars"]["mood"]["logged"] = 5
+        w["pillars"]["mood"]["average"] = 2.8
+        w["suggestions"] = [
+            notes[0],
+            ["code": "short_night_ahead", "pillar": "sleep", "level": 1, "vars": ["n": 2, "date": "2026-11-27", "hours": 6.5, "bedtime": "22:45"]],
+            ["code": "mood_low", "pillar": "mood", "level": 1, "vars": ["n": 2]],
+        ]
+        w["good"] = ["rest_ok", "breaks_ok"]
+        return w
     }
 }

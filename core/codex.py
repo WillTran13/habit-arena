@@ -85,6 +85,10 @@ def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
     v.update(tm_reward=tm.get("reward_embers", 0), tm_every=tm.get("reward_every_days", 90))
     v["mastery_list"] = ", ".join(f"M{x['level']} {x['hours']}h" for x in mastery)
     v["milestones"] = ", ".join(f"{x['hours']}h" for x in r.get("unlocks", {}).get("milestones", []))
+    # The wellbeing check (Swift app, Wellbeing.swift): its lines, for the Wellbeing chapter.
+    for k, x in r.get("wellbeing", {}).items():
+        if not k.startswith("_"):
+            v[f"wb_{k}"] = f"{x:g}" if isinstance(x, float) else x
     return v
 
 

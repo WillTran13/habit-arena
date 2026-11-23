@@ -39,7 +39,7 @@ let ACTION_KINDS: [String: String] = [
     "/api/deadlines/complete": "deadline_done", "/api/busy-days/toggle": "busy_day", "/api/clash/start": "clash_started",
     "/api/clash/finish": "clash_finished", "/api/codex/propose": "rule_proposed", "/api/trello/import": "trello_import",
     "/api/schedule/week": "schedule_week", "/api/schedule/day": "schedule_day", "/api/schedule/apply": "schedule_apply",
-    "/api/rest-day/set": "rest_day_set", "/api/rest-day/clear": "rest_day_cleared",
+    "/api/rest-day/set": "rest_day_set", "/api/rest-day/clear": "rest_day_cleared", "/api/mood": "mood_logged",
     "/api/backup/confirm": "backup_done", "/api/shop/wish": "wish_added", "/api/shop/wish/update": "wish_edited",
     "/api/shop/wish/remove": "wish_removed", "/api/shop/claim": "wish_claimed", "/api/shop/fund": "project_funded",
 ]
@@ -211,6 +211,7 @@ extension Arena {
         case "/api/schedule/apply": return scheduleApply
         case "/api/rest-day/set": return setRestDay
         case "/api/rest-day/clear": return clearRestDay
+        case "/api/mood": return logMood
         case "/api/schedule/preview": return { b in
             let changes = b["days"].arrayValue.filter { $0.object != nil }.compactMap(cleanDay)
             var data = try self.schedule(b["week_start"].truthy ? pyStr(b["week_start"]) : nil, overrides: changes)
@@ -324,6 +325,8 @@ extension Arena {
             set("date", result["date"]); set("type", result["type"])
         } else if kind == "rest_day_set" || kind == "rest_day_cleared" {
             set("date", result["date"])
+        } else if kind == "mood_logged" {
+            set("date", result["date"]); set("value", result["value"])
         } else if kind == "schedule_apply" {
             let marked = result["marked"].arrayValue
             set("n", .int(marked.count))
@@ -839,6 +842,21 @@ extension Arena {
         guard (try busyMap(d, d)[d] ?? "").lowercased() == "rest" else { throw APIError("This day is not a rest day.", code: "not_rest") }
         try event("busy_day_removed", ["date": .string(d.iso)])
         return ["date": .string(d.iso)]
+    }
+
+    /// The evening mood check (Wellbeing.swift): one face from 1 (very low) to 5 (great) for a
+    /// day, today by default or one of the 6 days before. A second one the same day replaces it.
+    func logMood(_ b: JSON) throws -> JSON {
+        guard let v = b["value"].int, (1...5).contains(v) else { throw APIError("Pick a face from 1 to 5.", code: "bad_mood") }
+        var d = today
+        if b["date"].truthy {
+            guard let x = LocalDay(iso: String(b["date"].stringValue.prefix(10))), x <= today, x >= today - 6 else {
+                throw APIError("A mood can be logged for today or the 6 days before.", code: "bad_date")
+            }
+            d = x
+        }
+        try event("mood_logged", ["date": .string(d.iso), "value": .int(v)])
+        return ["date": .string(d.iso), "value": .int(v)]
     }
 
     /// _schedule(): two weeks of day plans (shift, bedtime, sleep, prime hours) from a Monday.

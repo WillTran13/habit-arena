@@ -215,6 +215,7 @@ struct CheckupPreset {
     var capacity: Int
     var mainQuest: String
     var blocked: String
+    var wellbeing: JSON = .null
 }
 
 struct CheckupSheet: View {
@@ -240,6 +241,8 @@ struct CheckupSheet: View {
     @State var schedData: JSON = .null
     @State var schedDraft = JSONObject()
     @State var schedSaved: [String: JSON] = [:]
+    /// The reviewed week's wellbeing check (WellbeingViews.swift).
+    @State var wellbeing: JSON = .null
     private let steps = ["look", "reflect", "plan", "commit"]
 
     /// The sheet opens on Look. Snapshots open any step, with the data already loaded.
@@ -254,6 +257,7 @@ struct CheckupSheet: View {
             _capacity = State(initialValue: p.capacity)
             _mainQuest = State(initialValue: p.mainQuest)
             _blocked = State(initialValue: p.blocked)
+            _wellbeing = State(initialValue: p.wellbeing)
         }
     }
 
@@ -269,7 +273,8 @@ struct CheckupSheet: View {
         let cap = Int(model.state.at("settings.capacity").n)
         return CheckupPreset(recap: recap, schedWeek: week, schedData: (try? await e.schedule(week)) ?? .null, goals: goals, modes: modes,
                              capacity: cap > 0 ? cap : 10, mainQuest: model.state["main_quest"]["id"].str,
-                             blocked: recap["has_blocker"].on ? recap["top_blocker"].str : "")
+                             blocked: recap["has_blocker"].on ? recap["top_blocker"].str : "",
+                             wellbeing: (try? await e.wellbeing(recap["week_start"].str)) ?? .null)
     }
 
     var body: some View {
@@ -338,6 +343,7 @@ struct CheckupSheet: View {
             // The plan is for the week after the reviewed week; its shifts come from the Schedule.
             schedWeek = Fmt.addDays(recap["week_start"].str, 7)
             schedData = (try? await model.engine?.schedule(schedWeek)) ?? .null
+            wellbeing = (try? await model.engine?.wellbeing(recap["week_start"].str)) ?? .null
         }
     }
 
@@ -363,6 +369,7 @@ struct CheckupSheet: View {
                          tip: "\(model.t("stats.week_of", ["date": Fmt.shortDate(b["week_start"].str)])): \(b["hours"].str) h")
             }, height: 130)
             Notice(symbol: "info.circle", title: model.t("checkup.top_blocker"), bodyText: r["has_blocker"].on ? r["top_blocker"].str : model.t("checkup.no_blocker"))
+            if wellbeing["week_start"].on { WellbeingPanel(w: wellbeing, checkup: true) }
         }
     }
 

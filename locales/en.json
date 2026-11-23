@@ -1421,6 +1421,45 @@
         ]
       },
       {
+        "id": "wellbeing",
+        "title": "Wellbeing",
+        "one_line": "A weekly check of sleep, load, recovery and mood, with one calm note a day when something needs care.",
+        "how_it_works": [
+          "Sleep: the planned sleep before each day, from your shifts. Watch: {wb_short_nights_watch} short nights in a week, or one night of {wb_very_short_sleep_hours} hours or less. Strained: {wb_short_nights_strained} short nights, {wb_very_short_nights_strained} very short ones, or {wb_quick_returns_strained} quick turnarounds after a late shift.",
+          "Load: shift hours plus match hours, with the rest of the week at your usual pace. Watch from {wb_week_hours_watch} hours, Strained from {wb_week_hours_strained}. A week {wb_jump_watch} times your usual week (the last {wb_usual_weeks} weeks) is Watch, {wb_jump_strained} times is Strained. Days over {wb_long_day_hours} hours count too.",
+          "Recovery: {wb_days_without_rest_watch} days in a row with matches is Watch, {wb_days_without_rest_strained} is Strained. Fewer breaks than half your wins, or {wb_late_finishes_watch} matches that end after {wb_late_hour}:00, is Watch.",
+          "Mood: tap a face from 1 to 5 in the evening. A low day is {wb_mood_low_max} or lower: {wb_mood_low_days_watch} low days in a week is Watch, {wb_mood_low_days_strained} is Strained. A drop of {wb_mood_drop_watch} point from last week, or half your matches started on low energy, is Watch.",
+          "The week is Healthy when every part is Good, Watch when one part needs care, and Strained when any part is Strained.",
+          "Today shows at most one calm note a day: the most useful next step. Not today hides it until tomorrow. The Weekly Checkup shows how the week went, and the Schedule page shows the recent weeks.",
+          "Low on most days for two weeks: the note suggests talking to someone you trust, or a doctor. In the US you can call or text 988 at any time.",
+          "It only sees what the app sees: a mirror, not a diagnosis."
+        ],
+        "numbers": [
+          {
+            "item": "Sleep target",
+            "value": "{sleep_target} h; {wb_very_short_sleep_hours} h or less is too little"
+          },
+          {
+            "item": "Long week",
+            "value": "{wb_week_hours_watch} h watch, {wb_week_hours_strained} h strained"
+          },
+          {
+            "item": "Days in a row with matches",
+            "value": "{wb_days_without_rest_watch} watch, {wb_days_without_rest_strained} strained"
+          },
+          {
+            "item": "Research",
+            "value": "Watson 2015; Vedaa 2016; Virtanen 2011; WHO and ILO 2021; Gabbett 2016; Sonnentag and Fritz 2007; Albulescu 2022; NHS"
+          }
+        ],
+        "example": "A week of 46 hours with a rest day on Wednesday: Healthy. The same week at 57 hours: Strained, and the note says to move about 7 hours of matches to next week.",
+        "related": [
+          "vitality-balance",
+          "deadlines-busy-clash",
+          "weekly-checkup"
+        ]
+      },
+      {
         "id": "changelog",
         "title": "Changelog",
         "one_line": "Every rule you added or changed, newest first, with the date.",
@@ -1606,7 +1645,8 @@
     "tm_not_recent": "Time Machine still shows an older backup. Back up first, then tap Done.",
     "read_only": "Read-only: the other app writes your data now. Nothing was changed.",
     "played_that_day": "That day already has matches, so it cannot be a rest day.",
-    "not_rest": "That day is not a rest day."
+    "not_rest": "That day is not a rest day.",
+    "bad_mood": "Pick a face from 1 to 5."
   },
   "recaps": {
     "season_1_title": "Season Summary",
@@ -1709,7 +1749,8 @@
       "project_funded": "Gave {n} Embers: {name}",
       "backup_done": "Time Machine backup noted (+{n} Embers)",
       "rest_day_set": "Rest day: {date}",
-      "rest_day_cleared": "Rest day removed: {date}"
+      "rest_day_cleared": "Rest day removed: {date}",
+      "mood_logged": "Mood: {date}"
     }
   },
   "log": {
@@ -1763,7 +1804,7 @@
     "rest_chip": "Rest day",
     "busy_chip": "Busy: {reason}",
     "health": {
-      "healthy": "Healthy week",
+      "healthy": "Sleep and rest look fine",
       "planned": "Planned around the short nights",
       "fix_one": "1 thing to fix",
       "fix_many": "{n} things to fix",
@@ -2061,5 +2102,106 @@
     "story_play": "Play",
     "key_pause": "Pause or resume a match from any app",
     "status_paused": "{name} match paused, {time} left"
+  },
+  "wellbeing": {
+    "title": "Wellbeing",
+    "week_title": "This week's wellbeing",
+    "about": "From your shifts, matches, breaks and evening mood. A mirror, not a diagnosis.",
+    "status": {
+      "healthy": "Healthy week",
+      "watch": "Watch this week",
+      "strained": "Strained week",
+      "none": "No data"
+    },
+    "status_body": {
+      "healthy": "Sleep, load, recovery and mood all look fine.",
+      "watch": "One part needs a little care. Start with the first step below.",
+      "strained": "This week asks a lot of you. Start with the first step below."
+    },
+    "level": {
+      "0": "Good",
+      "1": "Watch",
+      "2": "Strained",
+      "none": "No data yet"
+    },
+    "pillar": {
+      "sleep": "Sleep",
+      "load": "Load",
+      "recovery": "Recovery",
+      "mood": "Mood"
+    },
+    "line": {
+      "sleep": "Short nights: {short}. Quick turnarounds: {quick}.",
+      "load": "{hours} h of shifts and matches. Usual: {usual} h.",
+      "load_new": "{hours} h of shifts and matches.",
+      "recovery": "Rest days: {rest}. Breaks: {breaks} for {wins} wins.",
+      "mood": "Mood {avg} of 5 over {n} days.",
+      "mood_energy": "Low energy at the start of {n} of {m} matches.",
+      "mood_none": "Tap a face in the evening to see this."
+    },
+    "tip": {
+      "support": "Your mood has been low on most days for two weeks.",
+      "hours_high_work": "Your shifts alone are {work} h this week.",
+      "hours_high": "This week is heading for {hours} h of shifts and matches.",
+      "no_rest": "{n} days in a row with matches.",
+      "load_jump": "This week is {pct}% heavier than your usual {usual} h.",
+      "short_night_ahead": "The night before {day} is short: {hours} h.",
+      "short_nights": "Short nights this week: {n}.",
+      "quick_returns": "Quick turnarounds after a late shift: {n}.",
+      "mood_low": "Low mood on {n} days this week.",
+      "long_days": "Days over {limit} h this week: {n}.",
+      "mood_drop": "Your mood is lower than last week: {now} against {before}.",
+      "few_breaks": "Breaks this week: {breaks} for {wins} wins.",
+      "late_finishes": "Matches that ended after {hour}:00: {n}.",
+      "energy_low": "You started {n} of {m} matches on low energy."
+    },
+    "do": {
+      "support": "Talking with someone you trust, or a doctor, can help. If things ever feel too heavy, you can call or text 988, any time.",
+      "hours_high_work": "Keep matches light this week and protect your rest day.",
+      "hours_high": "Move about {cut} h of matches to next week to get under {under} h. Above {line} h a week, low mood and anxiety get more likely.",
+      "no_rest": "Take a day with no matches. {day} fits best.",
+      "no_rest_any": "Take a day with no matches soon.",
+      "load_jump": "A sudden jump wears you down faster than a steady load. Keep the next days lighter.",
+      "short_night_ahead": "Keep that evening free of matches and be in bed by {bedtime}.",
+      "short_night_ahead_plain": "Keep that evening free of matches.",
+      "short_nights": "Guard your bedtime on the nights you can.",
+      "quick_returns": "After a late shift, skip evening matches and go straight to rest.",
+      "mood_low": "Plan one thing you enjoy tomorrow: time outside, or a meal with people.",
+      "long_days": "Keep the next days under {limit} h.",
+      "mood_drop": "Go easy on yourself, and make the next days a little lighter.",
+      "few_breaks": "Take the break after your next win. Short breaks lower fatigue.",
+      "late_finishes": "Stop matches by {stop}:00 so your mind can switch off before sleep.",
+      "energy_low": "Shorter matches, or an earlier start, may fit better."
+    },
+    "good": {
+      "sleep_ok": "Nights look long enough.",
+      "load_ok": "Hours are steady.",
+      "rest_ok": "A rest day is in the week.",
+      "breaks_ok": "You took your breaks.",
+      "workouts": "You moved your body.",
+      "mood_ok": "Your mood held up."
+    },
+    "card_title": "A calm note",
+    "card_dismiss": "Not today",
+    "card_open": "See the week",
+    "card_thanks": "Thank you",
+    "rest_on": "Rest on {day}",
+    "history": "Recent weeks",
+    "history_week": "Week of {date}: {status}, {hours} h",
+    "next_steps": "Next steps",
+    "going_well": "Going well",
+    "nothing_to_do": "Nothing to change. Keep this rhythm.",
+    "mood_prompt": "How was today?",
+    "mood_saved": "Mood saved.",
+    "mood_names": {
+      "1": "Very low",
+      "2": "Low",
+      "3": "Okay",
+      "4": "Good",
+      "5": "Great"
+    },
+    "checkup_title": "How the week went for you",
+    "checkup_next": "For next week",
+    "small_steps": "Small things to try"
   }
 }

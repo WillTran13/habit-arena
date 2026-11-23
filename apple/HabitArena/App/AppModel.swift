@@ -84,6 +84,7 @@ actor Engine {
     func stats(_ period: String, _ champion: String?) throws -> JSON { try arena.statsSummary(period: period, championID: champion) }
     func recap() throws -> JSON { try arena.weeklyRecap() }
     func schedule(_ week: String?) throws -> JSON { try arena.schedule(week) }
+    func wellbeing(_ week: String?) throws -> JSON { try arena.wellbeing(week) }
     func profile(_ id: String) throws -> JSON { try arena.championProfile(id) ?? .null }
     func seasonHistory() throws -> JSON { try arena.seasonHistory() }
     func unlocks() throws -> JSON { try arena.unlocksStatus() }
@@ -353,6 +354,67 @@ final class AppModel {
         } catch {
             toast("\(error)", error: true)
         }
+        await reloadWellbeing()
+    }
+
+    // MARK: Wellbeing (Planning/Wellbeing.swift; the views are in Pages/WellbeingViews.swift)
+
+    /// This week's wellbeing check, and the one calm note it gives today (nil: none).
+    var wellbeing: JSON = .null
+    var calmNote: JSON?
+    private var wellbeingKey = ""
+    private var wellbeingAt = Date.distantPast
+
+    /// Reloads the check when something happened (new events), the day changed, or after
+    /// 15 minutes; otherwise only picks the note again.
+    func reloadWellbeing(force: Bool = false) async {
+        guard let e = engine else { return }
+        let key = "\(lastSignature)|\(today)"
+        if force || key != wellbeingKey || Date().timeIntervalSince(wellbeingAt) > 900 {
+            if let w = try? await e.wellbeing(nil) {
+                wellbeing = w
+                wellbeingKey = key
+                wellbeingAt = Date()
+            }
+        }
+        pickCalmNote()
+    }
+
+    /// At most one calm note a day: the first step that needs care. The day's note stays the
+    /// same all day (or goes once it is resolved); Not today sets it aside until tomorrow, and a
+    /// note set aside does not come back that week unless it gets worse. A note that repeats a
+    /// Today notice (the rest day, tonight's short night) is skipped.
+    func pickCalmNote() {
+        let d = UserDefaults.standard
+        guard wellbeing["week_start"].on, d.string(forKey: stateKey("calm.day")) != today else { calmNote = nil; return }
+        let week = wellbeing["week_start"].str
+        let seen = Set((d.array(forKey: stateKey("calm.seen")) as? [String]) ?? [])
+        let sc = state["schedule"]
+        let tomorrow = Fmt.addDays(today, 1)
+        let picked = d.string(forKey: stateKey("calm.pick")) ?? ""
+        let todays = picked.hasPrefix(today + "|") ? String(picked.dropFirst(today.count + 1)) : nil
+        let note = wellbeing["suggestions"].list.first { s in
+            let code = s["code"].str
+            if s["level"].i < 1 || seen.contains("\(week)|\(code)|\(s["level"].i)") { return false }
+            if let todays, code != todays { return false }
+            if code == "no_rest" && (sc["today_rest"].on || sc.at("health.this_week.rest_plan.best").str == today) { return false }
+            if code == "short_night_ahead" && sc.at("today.short_after").on && s["vars"]["date"].str == tomorrow { return false }
+            return true
+        }
+        if let note, todays == nil { d.set("\(today)|\(note["code"].str)", forKey: stateKey("calm.pick")) }
+        if calmNote != note { withAnimation(.easeOut(duration: 0.25)) { calmNote = note } }
+    }
+
+    func dismissCalmNote() {
+        let d = UserDefaults.standard
+        if let n = calmNote {
+            let week = wellbeing["week_start"].str
+            var seen = ((d.array(forKey: stateKey("calm.seen")) as? [String]) ?? []).filter { $0.hasPrefix(week + "|") }
+            seen.append("\(week)|\(n["code"].str)|\(n["level"].i)")
+            d.set(seen, forKey: stateKey("calm.seen"))
+        }
+        d.set(today, forKey: stateKey("calm.day"))
+        withAnimation(.easeOut(duration: 0.25)) { calmNote = nil }
     }
 
     /// maybeReveal() in main.js: the season opening plays once, on its own, when a new

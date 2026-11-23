@@ -387,6 +387,8 @@ extension Arena {
         ])
         for (k, v) in scheduleSettings(prefs) { stateSettings[k] = v }
         stateSettings["year_goal"] = settings["year_goal"] ?? ""
+        // The evening mood check (Wellbeing.swift): today's face, or null. Swift only.
+        let moodToday = try db.row("SELECT value FROM moods WHERE date = ?", [.string(t.iso)])?.v("value") ?? .null
 
         return [
             "now": ["local": .string(localNow.isoSeconds), "logical_day": .string(t.iso), "week_start": .string(week.iso),
@@ -400,6 +402,7 @@ extension Arena {
             "last_shutdown_note": settings["last_shutdown_note"] ?? "", "last_shutdown_at": settings["last_shutdown_at"] ?? .null,
             "pending_recap": (settings["pending_recap"]?.truthy ?? false) ? (settings["pending_recap"] ?? .null) : .null,
             "reduce_motion": .bool(boolSetting(settings["reduce_motion"] ?? "false")), "shutdown_done_today": .bool(shutdownToday),
+            "mood_today": moodToday,
             "pinned_checkup": checkup.get("pinned") ?? .null,
             "is_checkup_ready": .bool(checkup["is_open"].truthy && !checkup["done"].truthy), "checkup": checkup,
             "clash": clash ?? .null, "is_recovery_week": recovery["active"], "recovery": recovery,

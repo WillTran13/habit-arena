@@ -561,6 +561,10 @@ extension Arena {
         v["tm_every"] = tm.get("reward_every_days", 90)
         v["mastery_list"] = .string(r["mastery_levels"].arrayValue.map { "M\(pyStr($0["level"])) \(pyStr($0["hours"]))h" }.joined(separator: ", "))
         v["milestones"] = .string(r.get("unlocks", [:]).get("milestones", []).arrayValue.map { "\(pyStr($0["hours"]))h" }.joined(separator: ", "))
+        // The wellbeing check (Wellbeing.swift): its lines, for the Wellbeing chapter.
+        for (k, x) in r.get("wellbeing", [:]).objectValue.pairs where !k.hasPrefix("_") {
+            if case .double = x { v["wb_\(k)"] = .string(pyG(x)) } else { v["wb_\(k)"] = x }
+        }
         return v
     }
 

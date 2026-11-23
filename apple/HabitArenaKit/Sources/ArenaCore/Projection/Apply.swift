@@ -263,6 +263,12 @@ extension Arena {
                            [g("date"), g("reason", ""), ts])
             }
 
+        case "mood_logged":
+            // One mood a day: a later one replaces it (undo voids the later one, and replay brings the first back).
+            if g("date").truthy, let v = g("value").int, (1...5).contains(v) {
+                try db.run("INSERT OR REPLACE INTO moods (date, value, logged_at) VALUES (?, ?, ?)", [g("date"), .int(v), ts])
+            }
+
         case "busy_day_removed":
             if g("date").truthy { try db.run("DELETE FROM busy_days WHERE date = ?", [g("date")]) }
 
