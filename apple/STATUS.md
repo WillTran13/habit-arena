@@ -168,6 +168,18 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       (free Apple ID: no iCloud container); coordinated reads and writes; the phone's file joined with
       its iCloud copy by event id (EventLines, tests: EventLinesTests 4). The Mac now pushes mac.jsonl
       after each change. `./build.sh ios` and `ios-shots` (simulator, demo data).
+- [x] Simulations (November 23, 2026; Tests/ArenaCoreTests/SimulationTests.swift and
+      SyncSimulationTests.swift, `./build.sh sim`): thousands of generated weeks through the rest
+      planner, the wellbeing check, the deadline forecast and latest start, pause, and the Mac and
+      the iPhone logging and syncing at random. Fixed what they found: the rest day picker now uses
+      the deadline forecast's own check (DeadlinePlanner.restBlocks), so it agrees with "What if I
+      rest?"; wellbeing projects this week's own pace only after 3 days when there is no usual week
+      (rules.json wellbeing.projection_min_days); an older event from another device that comes in
+      late makes the rebuild replay the log in time order (Swift and Python, the same rule), so both
+      devices show the same numbers. The phone's sync is ArenaCore's DeviceSync now.
+- [x] Engine speed (November 23, 2026): a rebuild with the same event files on the same day returns
+      at once, each event's time is read once, and ArenaCore is always optimized. A year of events
+      (2,200): state read 47 -> 6 ms, one log 189 -> 89 ms (debug build).
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)
