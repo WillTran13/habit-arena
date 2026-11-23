@@ -666,7 +666,7 @@ Goal: the history outlives any one computer, tool, or service. Full plan: docs/D
 5. Engine contract: every app that scores Habit Arena reads the same config/rules.json and passes the cases in contract/.
 6. Time Machine reminder (added November 21, 2026, at Will's request): off until turned on in Settings. When the last Time Machine backup is older than `backup.time_machine.remind_after_days`, a quiet card on Today (never a pop-up or system alert) offers Done, In 1 week, and Turn off. Done gives `reward_embers` Embers, at most once per `reward_every_days`. Embers only: LP, ranks and account level never change. The app reads the last backup date from macOS when it can; otherwise Done is trusted. Recovery steps: docs/RECOVERY.md.
 7. Nightly check (added November 23, 2026, at Will's request): once a night (`backup.nightly.hour`:`minute`; a missed run happens at wake) one job copies the event files to the private data repo, runs the restore drill, checks that the newest backup is not more than `backup_stale_hours` behind a log that changed, and pushes code commits to GitHub when `push_code` is true. It never forces a push, never commits for the user, never deletes, and never shows an alert. Settings shows the result and what to fix.
-8. Since switch day (November 23, 2026) the Swift Mac app writes the data. The Python web app is frozen at the Git tag `python-final` and kept as a read-only fallback and as the answer key for tests (docs/SWIFT_TRANSITION.md, section 9).
+8. Since switch day (November 23, 2026) the Swift Mac app writes the data. The Python web app gets no new features from then on. It stays as a read-only fallback and as the answer key for tests (docs/SWIFT_TRANSITION.md, section 9).
 
 ## 5. Screens
 

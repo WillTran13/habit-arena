@@ -48,7 +48,7 @@ Asked by Will: everything on the Mac app now; keep the web app but retire it; a 
 - Why it is needed now: the web app used to run the daily copy from its hourly housekeeping. With the web app retired, only the launch agent does.
 
 **The web app is retired, not removed.**
-- Frozen at the Git tag `python-final`. `./run.sh` still starts it; with the Mac app as the writer it opens read-only and says so.
+- No new features from switch day on. (The tag `python-final` marks the switch tools, November 22; the Python fixes made after it are in the current code.) `./run.sh` still starts it; with the Mac app as the writer it opens read-only and says so.
 - Python stays as the answer key (contract, parity, command scripts) and as the home of the tools: `tools/nightly.py`, `tools/history.py`, `tools/storage.py`, `apple/tools/`.
 - The way back: quit the Mac app, `python3 apple/tools/writer.py python`, `./run.sh`. Both apps write the same lines, so nothing is lost in either direction.
 

@@ -208,5 +208,5 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] P12 switch day (November 23, 2026; `python3 apple/tools/writer.py swift`). Preflight the same day:
       passed after the parity tool learned that a log with Swift-only events (pauses, moods) may fill
       the Swift-only fields. Backups moved to the new schedule in Swift too; the nightly check
-      (`tools/nightly.py`) replaced the web app's hourly history copy. Python is frozen at the tag
-      `python-final` (DOCUMENTATION.md, "Switch day").
+      (`tools/nightly.py`) replaced the web app's hourly history copy. Python gets no new features
+      from now on (DOCUMENTATION.md, "Switch day").
