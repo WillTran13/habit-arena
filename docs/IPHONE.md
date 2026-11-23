@@ -16,8 +16,11 @@ of the event files and writes only its own file, `iCloud Drive/HabitArena/events
 
 ## How the data moves
 
-1. The Mac sends its own file (`mac.jsonl`) to the iCloud folder after every change (`pushOwnLog`),
-   and pulls the phone's file on its 2-second refresh (as before).
+1. The Mac sends its own file (`mac.jsonl`) to the iCloud folder when it changed, and pulls the
+   phone's file when it changed: the web app does both on each state read (`push_own_log`,
+   `pull_if_changed`), the Mac app after every change and on its 2-second refresh (`pushOwnLog`,
+   `pullIfChanged`). Whichever app writes your data does it. A pull that fails (a file iCloud is
+   still writing) is tried again at the next read.
 2. The phone syncs when it opens, on pull to refresh, after each log (the buttons do not wait for
    it) and when it goes to the background. It copies in the other devices' files that changed, and
    joins its own file with the iCloud copy by event id both ways (`DeviceSync`, `EventLines`): a
