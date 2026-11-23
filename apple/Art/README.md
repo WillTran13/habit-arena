@@ -13,7 +13,9 @@ the layers).
 | `forge.py` | 3D in Blender: plates (an outline lifted by a height function, given thickness, bevelled), lights, materials (clay, iron, stone, bronze, onyx), Cycles rendering, bloom |
 | `face.py` | A real human face (MediaPipe's canonical face model, `data/`) as a smooth height map |
 | `head.py` | The foundation head for the masks: slim face, high cheekbones, hollow cheeks, hard jaw, full-head dome |
-| `iron.py` | Earlier Iron experiment (cracked plates on the real face); Iron is being rebuilt on `head.py` |
+| `iron.py` | Earlier Iron experiment in Blender (cracked plates on the real face); replaced by the two below |
+| `iron_design.py` | The Iron mask as line art on the foundation face: the ControlNet guide and the cut-out shape |
+| `iron_finish.py` | From a ComfyUI render to the emblem: cut out on the design's outline, eye holes opened, fit check |
 | `porcelain.py` | Sculpted surfaces: a height map lit like glazed ceramic or polished metal (a studio seen in reflections, glaze glints, hollows, rim light, glaze pooling, crackle, marble veins, jade glow, facets, flutes), with materials laid into each other (gold in cracks) |
 | `motion.py` | Stills and motion: vector layers drawn once, sculpted layers relit every frame (the key light drifts, a sheen sweeps across), pulsing glows, turning rays, twinkling glints; MP4 loops through ffmpeg |
 | `maskkit.py` | Shared pieces for the masks: curves, metal work, gems, the Ember, face features |
