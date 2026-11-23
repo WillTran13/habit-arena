@@ -60,13 +60,16 @@ extension Arena {
     }
 
     /// Events sorted by time; equal times keep file order (Python's sort is stable; trap 8).
-    func sortedEvents(_ events: [JSON]) -> [JSON] {
+    func sortedEvents(_ events: [JSON]) -> [JSON] { sortedTimed(events).map(\.e) }
+
+    /// The same, with whether each event has a readable time (each time is read once).
+    func sortedTimed(_ events: [JSON]) -> [(e: JSON, timed: Bool)] {
         let keyed = events.enumerated().map { (i, e) in (key: eventSortKey(e), i: i, e: e) }
         return keyed.sorted { a, b in
             if a.key.0 != b.key.0 { return a.key.0 < b.key.0 }
             if a.key.1 != b.key.1 { return a.key.1.unicodeScalars.lexicographicallyPrecedes(b.key.1.unicodeScalars) }
             return a.i < b.i
-        }.map(\.e)
+        }.map { ($0.e, $0.key.0 == 0) }
     }
 
     /// Which events to skip, from the undo and redo events in the log.
@@ -156,7 +159,8 @@ extension Arena {
     @discardableResult
     public func rebuildDatabase(forceLedger force: Bool = false) throws -> Int {
         var forceLedger = force
-        let all = sortedEvents(EventLogReader.read(folders.events))
+        let timed = sortedTimed(EventLogReader.read(folders.events))
+        let all = timed.map(\.e)
         let (voided, undoState) = computeVoided(all)
         let storedRaw = try db.row("SELECT value FROM meta WHERE key = 'voided_events'")?.v("value").string
         var storedSet = Set<String>()
@@ -171,7 +175,7 @@ extension Arena {
             // depend on when it arrived (SyncSimulationTests, November 23, 2026). Events with no
             // readable time always sort last, so they are left out of the check.
             var seenNew = false
-            for ev in all where eventSortKey(ev).0 == 0 {
+            for (ev, hasTime) in timed where hasTime {
                 if !processed.contains(pyStr(ev.get("event_id") ?? .null)) { seenNew = true } else if seenNew { replay = true; break }
             }
         }

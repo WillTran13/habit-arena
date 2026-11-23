@@ -688,7 +688,10 @@ def _rebuild_database(
     rules = load_rules()
 
     all_events = _read_events(e_dir, set())
-    all_events.sort(key=_event_sort_key)
+    # Each time is read once: the sort key, and whether the event has a readable time.
+    keyed = sorted(((_event_sort_key(e), i, e) for i, e in enumerate(all_events)), key=lambda t: (t[0], t[1]))
+    all_events = [e for _, _, e in keyed]
+    timed = [k[0] == 0 for k, _, _ in keyed]
     voided, undo_state = compute_voided(all_events)
     stored = conn.execute("SELECT value FROM meta WHERE key = 'voided_events'").fetchone()
     stored_set = set(json.loads(stored["value"])) if stored and stored["value"] else set()
@@ -701,8 +704,8 @@ def _rebuild_database(
         # through iCloud) means a replay in time order: applied on top, the numbers would depend
         # on when it arrived. Events with no readable time always sort last, so they are left out.
         seen_new = False
-        for ev in all_events:
-            if _event_sort_key(ev)[0] != 0:
+        for ev, has_time in zip(all_events, timed):
+            if not has_time:
                 continue
             if ev["event_id"] not in processed_ids:
                 seen_new = True
