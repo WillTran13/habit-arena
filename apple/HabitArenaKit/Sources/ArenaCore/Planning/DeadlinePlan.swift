@@ -193,7 +193,7 @@ extension Arena {
                 let worse = rb > DeadlinePlanner.rank(a.status) || (b.status == "late" && b.shortHours > a.shortHours + 1e-9)
                 if worse, worst == nil || rb > worst!.rank {
                     worst = (rb, ["id": .string(l.id), "title": .string(l.title), "from": .string(a.status), "to": .string(b.status),
-                                  "short_matches": .int(Int((b.shortHours / l.matchHours - 1e-9).rounded(.up)))])
+                                  "short_matches": .int(pyCeil(b.shortHours / l.matchHours - 1e-9))])
                 }
             }
             days.append(["date": .string(d.iso), "rating": .string(worst == nil ? "safe" : worst!.rank >= 2 ? "late" : "tight"),
@@ -205,7 +205,7 @@ extension Arena {
                     "status": .string(f.status), "finish": f.finish.map { .string($0.iso) } ?? .null,
                     "spare_days": f.finish.map { .int(l.due - $0) } ?? .null,
                     "latest_start": latest[l.id].map { .string($0.iso) } ?? .null,
-                    "short_matches": .int(Int((f.shortHours / l.matchHours - 1e-9).rounded(.up))), "hours": .double(r1(l.hours))]
+                    "short_matches": .int(pyCeil(f.shortHours / l.matchHours - 1e-9)), "hours": .double(r1(l.hours))]
         }
         var dueOut = JSONObject()
         for (k, v) in overrides { dueOut[k] = .string(v.iso) }

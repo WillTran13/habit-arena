@@ -75,7 +75,7 @@ extension Arena {
         }
         let bedtime = setting("regular_bedtime", sc["regular_bedtime"])
         func minutes(_ key: String, _ d: JSON) -> Int {
-            if let f = try? pyFloat(setting(key, d)), f.isFinite { return max(0, min(240, Int(f.rounded(.towardZero)))) }
+            if let f = try? pyFloat(setting(key, d)), f.isFinite { return Int(max(0, min(240, f)).rounded(.towardZero)) }
             return (try? pyInt(d)) ?? 0
         }
         return SchedulePrefs(

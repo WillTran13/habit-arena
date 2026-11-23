@@ -137,14 +137,14 @@ enum Wellbeing {
             if work >= s.hoursWatch - eps {
                 tip("hours_high_work", "load", load, ["hours": .double(hours), "work": .double(r1(work)), "line": .double(s.hoursStrained)])
             } else {
-                let cut = max(1, Int(min(focus, (hours - s.hoursWatch).rounded(.up))))
+                let cut = max(1, wholeNumber(min(focus, (hours - s.hoursWatch).rounded(.up))) ?? 1)
                 tip("hours_high", "load", load, ["hours": .double(hours), "cut": .int(cut), "line": .double(s.hoursStrained),
                                                  "under": .double(s.hoursWatch)])
             }
         }
         if let r = ratio, let u = usual, r >= s.jumpWatch - eps {
             tip("load_jump", "load", r >= s.jumpStrained - eps ? 2 : 1,
-                ["pct": .int(Int(((r - 1) * 100).rounded())), "usual": .double(r1(u)), "hours": .double(hours)])
+                ["pct": .int(wholeNumber(((r - 1) * 100).rounded()) ?? 0), "usual": .double(r1(u)), "hours": .double(hours)])
         }
         if longDays >= s.longDaysWatch {
             tip("long_days", "load", longDays >= s.longDaysStrained ? 2 : 1, ["n": .int(longDays), "limit": .double(s.longDayHours)])

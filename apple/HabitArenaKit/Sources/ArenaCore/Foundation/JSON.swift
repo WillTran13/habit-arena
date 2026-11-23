@@ -580,8 +580,10 @@ public func pyInt(_ v: JSON) throws -> Int {
     case let .bool(b): return b ? 1 : 0
     case let .int(i): return i
     case let .double(d):
-        guard d.isFinite else { throw PyValueError("cannot convert float to integer") }
-        return Int(d.rounded(.towardZero))
+        // Too big for a whole number (1e40 from a hand-edited line) stops the program, not just the
+        // line, so it is an error like any other (found by the fuzz test, November 23, 2026).
+        guard let i = wholeNumber(d.rounded(.towardZero)) else { throw PyValueError("cannot convert float to integer") }
+        return i
     case let .string(s):
         let t = s.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "_", with: "")
         if let i = Int(t) { return i }
@@ -646,5 +648,12 @@ public func floorDiv(_ vx: Double, _ wx: Double) -> Double {
     return (vx / wx).sign == .minus ? -0.0 : 0.0
 }
 
-/// Python's math.ceil for doubles, as Int.
-public func pyCeil(_ x: Double) -> Int { Int(x.rounded(.up)) }
+/// Python's math.ceil for doubles, as Int (held at the ends of Int, where Python would grow).
+public func pyCeil(_ x: Double) -> Int { wholeNumber(x.rounded(.up)) ?? (x > 0 ? Int.max : Int.min) }
+
+/// A whole Double as an Int, or nil when it is not finite or does not fit: Int(1e40) stops the
+/// whole program, so every conversion of a number read from the log goes through here.
+public func wholeNumber(_ d: Double) -> Int? {
+    guard d.isFinite, d >= -9.2e18, d <= 9.2e18 else { return nil }
+    return Int(d)
+}

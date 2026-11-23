@@ -44,13 +44,22 @@ public struct EventLogReader {
         for name in names.filter({ $0.hasSuffix(".jsonl") }).sorted(by: { Array($0.unicodeScalars.map(\.value)).lexicographicallyPrecedes($1.unicodeScalars.map(\.value)) }) {
             guard let data = fm.contents(atPath: dir.appendingPathComponent(name).path) else { continue }
             for line in lines(data) {
-                guard let ev = try? JSON.parse(line), ev.object != nil else { continue }
+                guard var ev = try? JSON.parse(line), ev.object != nil else { continue }
                 // An id must be text or a number (a list or true/false is a line a Shortcut or a
                 // hand edit got wrong, and it stopped the rebuild; Python skips it the same way).
                 switch ev.get("event_id") ?? .null {
-                case .string, .int, .double: if (ev.get("event_id") ?? .null).truthy { out.append(ev) }
+                case .string, .int, .double: guard (ev.get("event_id") ?? .null).truthy else { continue }
                 default: continue
                 }
+                // The envelope's other fields go into the database as they are: text only, as in
+                // Python (a device that was a list stopped the rebuild at its error record).
+                if let d = ev.get("device"), d.string == nil { ev["device"] = "?" }
+                if let t = ev.get("event_type"), t.string == nil { ev["event_type"] = "" }
+                switch ev.get("timestamp") ?? .null {
+                case .null, .string, .int, .double: break
+                default: ev["timestamp"] = .null
+                }
+                out.append(ev)
             }
         }
         return out

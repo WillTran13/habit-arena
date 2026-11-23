@@ -21,11 +21,11 @@ func looseInt(_ v: JSON?, _ fallback: Int = 0) -> Int {
     case let .string(s) where s.isEmpty: return fallback
     case let .bool(b): return b ? 1 : 0
     case let .int(i): return i
-    case let .double(d): return d.isFinite ? Int(d.rounded(.towardZero)) : fallback
+    case let .double(d): return wholeNumber(d.rounded(.towardZero)) ?? fallback
     default:
         let text = pyStr(v).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if let p = PRIORITY_WORDS[text] { return p }
-        if let d = try? pyFloat(.string(text)), d.isFinite { return Int(d.rounded(.towardZero)) }
+        if let d = try? pyFloat(.string(text)), let i = wholeNumber(d.rounded(.towardZero)) { return i }
         return fallback
     }
 }
@@ -443,7 +443,7 @@ extension Arena {
               row.v("paused_at").truthy else { return }
         var seconds = 0
         if let a = Timestamps.parse(row.v("paused_at")), let b = Timestamps.parse(at), let d = try? stampDiff(b, a) {
-            seconds = max(0, Int(d.rounded(.down)))
+            seconds = max(0, wholeNumber(d.rounded(.down)) ?? 0)
         }
         try db.run("UPDATE match_pauses SET paused_seconds = paused_seconds + ?, paused_at = NULL WHERE match_id = ?",
                    [.int(seconds), matchID])
