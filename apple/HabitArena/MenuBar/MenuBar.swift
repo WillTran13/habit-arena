@@ -174,6 +174,10 @@ struct MenuBarPanel: View {
     @Environment(\.openWindow) private var openWindow
     @State var capture = ""
     @State var careHover: String?
+    /// The energy for a match started here (Low is the warm-up). Medium each time the panel opens.
+    @State var energy = "medium"
+    /// The three outcomes, shown under the match after Finish.
+    @State var finishing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -190,6 +194,9 @@ struct MenuBarPanel: View {
         .frame(width: 340)
         .background(PanelSurface())
         .environment(\.colorScheme, model.palette.scheme)
+        .onAppear { energy = "medium" }
+        // A new match (from here or from the window) starts with the outcomes folded away.
+        .onChange(of: model.state["active_match"]["id"].str) { _, _ in finishing = false }
     }
 
     // MARK: Header: the week at a glance
@@ -239,10 +246,15 @@ struct MenuBarPanel: View {
     }
 
     // MARK: Now: the match, the break, or Start match
+    // Everything here works in place: starting a match, finishing it and starting a break never
+    // open the window or take you out of the app you are in. Only "Back to match", "Show break"
+    // and "Open Habit Arena" bring the app forward.
 
     private var now: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            if let n = model.matchNumbers(at: ctx.date) {
+            if let v = model.victory {
+                result(v)
+            } else if let n = model.matchNumbers(at: ctx.date) {
                 let color = Magic.of(n.m["champion_color"].string).bright.color
                 DecoFrame(tone: .hex, padding: EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)) {
                     VStack(alignment: .leading, spacing: 12) {
@@ -266,9 +278,11 @@ struct MenuBarPanel: View {
                             .accessibilityLabel(model.matchPaused ? model.t("match.resume_menu") : model.t("match.pause_menu"))
                             .writes(model)
                             if n.elapsed >= model.minWinSeconds {
-                                Button(model.t("match.finish")) { open(); model.sheet = .outcome(fromTimer: false) }.arenaButton(.gold, .sm).writes(model)
+                                Button(model.t("match.finish")) { withAnimation(.easeOut(duration: 0.15)) { finishing.toggle() } }
+                                    .arenaButton(finishing ? .plain : .gold, .sm).writes(model)
                             }
                         }
+                        if finishing && n.elapsed >= model.minWinSeconds { outcomes }
                     }
                 }
             } else if let r = model.recall, let st = r.started {
@@ -283,7 +297,7 @@ struct MenuBarPanel: View {
                                 if left <= 0 {
                                     Button(model.t("recall.done")) { Task { await model.finishRecall() } }.arenaButton(.gold, .sm).writes(model)
                                 }
-                                Button(model.t("recall.show")) { NSApp.activate(); model.recallOpen = true }.arenaButton(.plain, .sm)
+                                Button(model.t("recall.show")) { model.recallOpen = true }.arenaButton(.plain, .sm)
                             }
                         }
                         Spacer(minLength: 0)
@@ -301,20 +315,81 @@ struct MenuBarPanel: View {
                                     Text(model.t("recall.minutes", ["min": r.minutes])).font(.body(12)).foregroundStyle(p.slate.color)
                                 }
                                 Spacer(minLength: 0)
-                                Button(model.t("recall.start_short")) { NSApp.activate(); model.startRecall(); model.recallOpen = true }.arenaButton(.gold, .sm)
+                                Button(model.t("recall.start_short")) { model.startRecall() }.arenaButton(.gold, .sm)
                                 Button { model.skipRecall() } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)) }
                                     .arenaButton(.ghost, .sm).help(model.t("recall.skip")).accessibilityLabel(model.t("recall.skip"))
                             }
                         }
                     }
-                    VStack(alignment: .leading, spacing: 6) {
-                        sectionLabel(model.t("home.start_match"))
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .center) {
+                            sectionLabel(model.t("home.start_match"))
+                            Spacer(minLength: 8)
+                            PanelEnergyPicker(energy: $energy)
+                        }
                         VStack(spacing: 2) {
                             ForEach(Array(model.activeChampions.prefix(5)), id: \.self["id"].str) { c in
-                                PanelChampionRow(champion: c) { open(); model.startMatch(champion: c["id"].str) }
-                                    .writes(model)
+                                PanelChampionRow(champion: c, energy: energy, minutes: model.matchMinutes(c, energy)) {
+                                    let lvl = energy
+                                    Task { await model.quickMatch(champion: c["id"].str, energy: lvl) }
+                                }
+                                .writes(model)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Finish from here: the three outcomes, one click each. The note, the blocker and
+    /// completing the quest stay in the app's own form (Finish in the arena).
+    private var outcomes: some View {
+        HStack(spacing: 6) {
+            ForEach(["shipped", "progress", "stuck"], id: \.self) { k in
+                Button(model.t("outcomes.\(k)")) {
+                    finishing = false
+                    Task { await model.finishMatch(outcome: k, note: "", blocker: "", complete: false) }
+                }
+                .arenaButton(.plain, .sm)
+                .help(model.t("outcomes.\(k)_desc"))
+                .writes(model)
+            }
+        }
+        .transition(.opacity)
+    }
+
+    /// A finished match: the win and its LP (or why it does not count), a promotion, and
+    /// Continue, which offers the break here (the full-screen scene opens only from Show break).
+    private func result(_ v: JSON) -> some View {
+        let win = v["is_win"].on
+        let nr = v["new_rank"]
+        return DecoFrame(tone: .hex, padding: EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(win ? model.t("victory.title") : model.t("outcomes.abandoned"))
+                        .font(.display(17, bold: true)).foregroundStyle(p.goldHi.color)
+                    Spacer(minLength: 8)
+                    Text(win ? model.t("victory.lp", ["lp": v["lp_earned"].i]) : model.t("victory.no_lp"))
+                        .font(.body(15, .semibold)).monospacedDigit().foregroundStyle(win ? p.gold.color : p.faint.color)
+                }
+                if v["is_promoted"].on {
+                    Text(v["is_apex_promotion"].on ? model.t("victory.apex", ["tier": nr["tier"].str])
+                         : v["is_tier_promotion"].on ? model.t("victory.tier", ["tier": nr["tier"].str])
+                         : model.t("victory.promotion", ["rank": nr["display_name"].str]))
+                        .font(.body(13, .semibold)).foregroundStyle(p.ivory.color)
+                }
+                if !win {
+                    Text(model.t("victory.not_win")).font(.body(12.5)).foregroundStyle(p.slate.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 8) {
+                    Button(model.t("victory.continue")) { model.finishVictory(showBreak: false) }.arenaButton(.gold, .sm)
+                    if let id = model.victoryActionID {
+                        Button { model.victory = nil; Task { await model.undo(id) } } label: {
+                            HStack(spacing: 5) { Image(systemName: "arrow.uturn.backward"); Text(model.t("common.undo")) }
+                        }
+                        .arenaButton(.ghost, .sm).writes(model)
                     }
                 }
             }
@@ -446,9 +521,12 @@ struct PanelRing: View {
     }
 }
 
-/// One Champion to start a match on: its color, its name, and this week's wins as pips.
+/// One Champion to start a match on: its color, its name, this week's wins as pips, and the
+/// minutes the match runs at the energy picked above.
 struct PanelChampionRow: View {
     var champion: JSON
+    var energy: String
+    var minutes: Int
     var action: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
@@ -471,6 +549,9 @@ struct PanelChampionRow: View {
                 } else {
                     Text("\(wins)/\(goal)").font(.body(12)).monospacedDigit().foregroundStyle(p.faint.color)
                 }
+                Text(model.t("match.energy_minutes", ["min": minutes])).font(.body(12, .medium)).monospacedDigit()
+                    .foregroundStyle(hover && enabled ? p.goldHi.color : p.faint.color)
+                    .frame(minWidth: 44, alignment: .trailing)
                 Image(systemName: "play.fill").font(.system(size: 10)).foregroundStyle(hover && enabled ? p.goldHi.color : p.goldLo.color)
                     .frame(width: 14).opacity(enabled ? 1 : 0.3)
             }
@@ -482,7 +563,36 @@ struct PanelChampionRow: View {
         .buttonStyle(PressStyle(depth: 0.98))
         .onHover { hover = $0 }
         .help(model.t("mac.status_wins", ["n": wins, "goal": goal]))
-        .accessibilityLabel("\(model.t("home.start_match")): \(champion["name"].str)")
+        .accessibilityLabel("\(model.t("home.start_match")): \(champion["name"].str), \(model.t("match.energy_\(energy)")), \(model.t("match.energy_minutes", ["min": minutes]))")
+    }
+}
+
+/// Low, Medium, High: the energy check of Match Found (SPEC 4e), here in the panel. Low is the
+/// warm-up; Medium is the Champion's own length, picked each time the panel opens.
+struct PanelEnergyPicker: View {
+    @Binding var energy: String
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(["low", "medium", "high"], id: \.self) { lvl in
+                let on = energy == lvl
+                Button { energy = lvl } label: {
+                    Text(model.t("match.energy_\(lvl)")).font(.body(11.5, on ? .semibold : .medium))
+                        .foregroundStyle(on ? p.goldInk.color : p.slate.color)
+                        .padding(.horizontal, 9).frame(height: 22)
+                        .background(on ? p.gold.color : .clear, in: RoundedRectangle(cornerRadius: 2))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle(depth: 0.94))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(p.line, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(model.t("match.energy"))
+        .help(model.t("match.energy"))
     }
 }
 
@@ -768,62 +878,24 @@ final class HotKey {
     }
 }
 
-// MARK: - The Dock: a thin gold ring fills as the match runs; sage for a Recall break
-
-@MainActor
-enum DockRing {
-    private static var timer: Timer?
-
-    static func start(_ model: AppModel) {
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
-            Task { @MainActor in update(model) }
-        }
-        update(model)
-    }
-
-    static func update(_ model: AppModel) {
-        let tile = NSApp.dockTile
-        var fraction: Double? = nil
-        var color = NSColor(red: 0.78, green: 0.67, blue: 0.43, alpha: 1)
-        if let n = model.matchNumbers() {
-            fraction = n.progress
-            if model.matchPaused { color = NSColor(white: 0.55, alpha: 1) }   // a paused match: grey
-        }
-        else if let r = model.recall, let s = r.started {
-            fraction = min(1, Date().timeIntervalSince(s) / Double(r.minutes * 60))
-            color = NSColor(red: 1, green: 0.76, blue: 0.85, alpha: 1)   // a break: the petal pink
-        }
-        if let f = fraction {
-            let view = NSHostingView(rootView: DockRingView(fraction: f, color: Color(nsColor: color)))
-            view.frame = NSRect(x: 0, y: 0, width: 128, height: 128)
-            tile.contentView = view
-        } else {
-            tile.contentView = nil
-        }
-        tile.display()
-    }
-}
-
-struct DockRingView: View {
-    var fraction: Double
-    var color: Color
-    var body: some View {
-        ZStack {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 128, height: 128)
-            Circle().trim(from: 0, to: fraction).stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                .rotationEffect(.degrees(-90)).frame(width: 112, height: 112)
-                .shadow(color: color.opacity(0.7), radius: 4)
-        }
-    }
-}
+// MARK: - The Dock: the tile while a match or a break runs is in DockTile.swift
 
 @MainActor
 enum DockMenu {
     static func make(_ model: AppModel) -> NSMenu {
         let menu = NSMenu()
-        for c in model.activeChampions.prefix(5) {
-            let item = ClosureMenuItem(title: "\(model.t("home.start_match")): \(c["name"].str)") { NSApp.activate(); model.startMatch(champion: c["id"].str) }
-            menu.addItem(item)
+        // Like the menu bar: a match starts in place, at the energy picked (no window comes up).
+        if !model.state["active_match"].on {
+            for c in model.activeChampions.prefix(5) {
+                let item = NSMenuItem(title: "\(model.t("home.start_match")): \(c["name"].str)", action: nil, keyEquivalent: "")
+                let sub = NSMenu()
+                for lvl in ["low", "medium", "high"] {
+                    let title = model.t("mac.dock_energy", ["energy": model.t("match.energy_\(lvl)"), "min": model.matchMinutes(c, lvl)])
+                    sub.addItem(ClosureMenuItem(title: title) { Task { await model.quickMatch(champion: c["id"].str, energy: lvl) } })
+                }
+                item.submenu = sub
+                menu.addItem(item)
+            }
         }
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem(title: model.t("nav.capture")) { CapturePanel.shared.show(model) })
@@ -835,9 +907,7 @@ enum DockMenu {
         if let r = model.recall {
             let started = r.started != nil
             menu.addItem(ClosureMenuItem(title: model.t(started ? "recall.show" : "recall.start_short")) {
-                NSApp.activate()
-                if !started { model.startRecall() }
-                model.recallOpen = true
+                if started { model.recallOpen = true } else { model.startRecall() }
             })
         }
         return menu

@@ -51,6 +51,10 @@ enum Snapshots {
         }
 
         note("mode \(model.mode == .real ? "real" : "sandbox"), today \(model.today), season \(model.state.at("season.key").str)")
+        // The drawings are made offscreen (ImageRenderer), so the live window plays no part. It is
+        // hidden: switching its page ten times a second, at whatever size the screen allows, it
+        // could fall into an AppKit layout loop and end the run (b313 and b314).
+        for w in NSApp.windows where w.isVisible { w.orderOut(nil) }
         guard model.mode != .real, model.state["champions"].array != nil else { note("refused: not the demo sandbox"); return }
 
         // 1. The window as it opens, and every page at full length.
@@ -108,6 +112,8 @@ enum Snapshots {
         // The same panel on a white desk in light mode: no part of it may let the desk through.
         shot("panel-menubar-light", MenuBarPanel().padding(24).background(Color.white).environment(\.colorScheme, .light), width: 388)
         shot("menubar-icon", MenuBarIconStrips(), width: 760)
+        // The Dock tile in each state, beside the app's own icon (the tile is never bigger).
+        shot("dock-tiles", DockTileStrip(), width: 1140)
         // Every rank emblem at the sizes the pages use, on the page and on a white desk.
         shot("crest-ladder", CrestLadder(), width: 2400)
         // The forms as they open for something new (an edit form fills itself when it appears,
@@ -135,11 +141,14 @@ enum Snapshots {
             shot("arena-late", ArenaView(), width: 1440, height: 900)
             shot("window-timer", SnapshotWindow(page: .today), width: 1440, height: 900)
             shot("panel-menubar-match", MenuBarPanel(), width: 340)
+            shot("panel-menubar-finish", MenuBarPanel(finishing: true), width: 340)
+            if let s = DockTile.state(model) { shot("dock-tile-match", Image(nsImage: DockTileArt.image(s)).resizable().interpolation(.high).frame(width: 256, height: 256).padding(22).background(Color(white: 0.24)), width: 300) }
             // The same match, paused: the dial dims, the pill and the panel say Paused.
             await model.pauseMatch()
             note("paused: \(model.matchPaused)")
             shot("arena-paused", ArenaView(), width: 1440, height: 900)
             shot("panel-menubar-paused", MenuBarPanel(), width: 340)
+            if let s = DockTile.state(model) { shot("dock-tile-paused", Image(nsImage: DockTileArt.image(s)).resizable().interpolation(.high).frame(width: 256, height: 256).padding(22).background(Color(white: 0.24)), width: 300) }
             shot("window-paused", SnapshotWindow(page: .today), width: 1440, height: 900)
             shot("sheet-pause-check", PauseCheckSheet(), width: 460)
             await model.resumeMatch()
@@ -148,6 +157,7 @@ enum Snapshots {
             await model.finishMatch(outcome: "shipped", note: "", blocker: "", complete: false)
             if let v = model.victory {
                 note("victory: win \(v["is_win"].on), lp \(v["lp_earned"].i)")
+                shot("panel-menubar-result", MenuBarPanel(), width: 340)
                 shot("victory", VictoryView(victory: v, shown: v["lp_earned"].i, final: true), width: 1440, height: 900)
                 model.victory = nil
                 shot("sheet-log", LogSheet(), width: 520)   // now it lists the match

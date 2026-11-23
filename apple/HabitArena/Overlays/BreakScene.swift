@@ -387,6 +387,9 @@ enum BreakWindow {
     private static var windows: [BreakPanel] = []
     private static var watchers: [NSObjectProtocol] = []
     private static var watchTask: Task<Void, Never>?
+    /// The app you were in when the break screen came up. It gets the keyboard back when the
+    /// screen closes, so this app's main window does not land on top of your work.
+    private static var previous: NSRunningApplication?
     static var isShown: Bool { !windows.isEmpty }
 
     static func show(_ model: AppModel) {
@@ -394,6 +397,10 @@ enum BreakWindow {
             NSApp.activate()
             first.makeKeyAndOrderFront(nil)
             return
+        }
+        if previous == nil {
+            let front = NSWorkspace.shared.frontmostApplication
+            previous = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
         }
         NSApp.activate()
         let main = NSScreen.main ?? NSScreen.screens.first
@@ -442,7 +449,7 @@ enum BreakWindow {
                 nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
                     Task { @MainActor in
                         guard isShown else { return }
-                        close(fade: false)
+                        close(fade: false, giveBack: false)
                         show(model)
                     }
                 },
@@ -460,16 +467,25 @@ enum BreakWindow {
     }
     static var count: Int { windows.count }
 
-    private static func close(fade: Bool) {
+    /// `giveBack`: hand the keyboard back to the app you were in (Escape, Done). Never when
+    /// you already went elsewhere (another app, or another window of this one), and not when
+    /// the screens change and the windows are only drawn again.
+    private static func close(fade: Bool, giveBack: Bool = true) {
         watchTask?.cancel()
         watchTask = nil
         for w in watchers { NotificationCenter.default.removeObserver(w) }
         watchers = []
+        let back = previous
+        if giveBack { previous = nil }
         guard !windows.isEmpty else { return }
         let closing = windows
         windows = []
         BreakAmbience.stop()
         for w in closing { w.onEscape = nil }
+        if giveBack, let back, !back.isTerminated, NSApp.isActive,
+           NSApp.keyWindow == nil || NSApp.keyWindow is BreakPanel {
+            back.activate()
+        }
         guard fade else {
             for w in closing { w.orderOut(nil); w.close() }
             return

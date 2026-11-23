@@ -18,8 +18,9 @@ struct SettingsView: View {
     }
 }
 
-/// Real data (read-only until the switch, decision 14) or a private dev folder where the
-/// Swift app is the writer.
+/// Which data this app opens: your real data (it saves every action there) or a private dev
+/// folder for testing. The writer line shows only on the way back (the web app writes again,
+/// SPEC 4t), the one case where this app only reads.
 private struct DataModeTab: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
@@ -30,8 +31,8 @@ private struct DataModeTab: View {
                 LabeledContent(model.t("mac.data_now")) {
                     Text(real ? model.t("mac.data_real") : model.t("mac.data_dev")).fontWeight(.semibold)
                 }
-                LabeledContent(model.t("mac.writer")) {
-                    Text(model.canWrite ? model.t("mac.writer_swift") : model.t("mac.writer_python"))
+                if !model.canWrite {
+                    LabeledContent(model.t("mac.writer")) { Text(model.t("mac.writer_python")) }
                 }
                 if let f = model.folders {
                     LabeledContent(model.t("settings.where_events")) {
@@ -39,12 +40,17 @@ private struct DataModeTab: View {
                     }
                 }
             } footer: {
-                Text(real ? model.t("mac.data_real_hint") : model.t("mac.data_dev_hint")).font(.callout).foregroundStyle(.secondary)
+                Text(!model.canWrite ? model.t("mac.shadow_body") : real ? model.t("mac.data_real_hint") : model.t("mac.data_dev_hint"))
+                    .font(.callout).foregroundStyle(.secondary)
             }
             Section {
                 HStack {
-                    Button(model.t("mac.use_real")) { Task { await model.open(.real) } }.disabled(real)
-                    Button(model.t("mac.use_dev")) { Task { await model.open(.dev(LaunchOptions.devFolder)) } }.disabled(!real)
+                    // Only the switch that does something: to the dev folder, or back to your data.
+                    if real {
+                        Button(model.t("mac.use_dev")) { Task { await model.open(.dev(LaunchOptions.devFolder)) } }
+                    } else {
+                        Button(model.t("mac.use_real")) { Task { await model.open(.real) } }
+                    }
                     Spacer()
                     Button(model.t("settings.show")) {
                         let u = real ? (model.folders?.events ?? LaunchOptions.devFolder) : LaunchOptions.devFolder

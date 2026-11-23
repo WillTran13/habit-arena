@@ -83,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             HotKey.shared.register { CapturePanel.shared.toggle(model) }
             HotKey.shared.registerPause { Task { @MainActor in await model.togglePause() } }
-            DockRing.start(model)
+            DockTile.start(model)
             MenuTicker.shared.start()
         }
     }

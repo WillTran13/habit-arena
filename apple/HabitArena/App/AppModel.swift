@@ -712,6 +712,20 @@ final class AppModel {
         }
     }
 
+    /// A match started from the menu bar or the Dock menu: no Match Found screen and no window,
+    /// so the app you are in keeps the keyboard. The energy was picked there (Low is the warm-up).
+    func quickMatch(champion: String, energy: String) async {
+        guard !state["active_match"].on else { return }
+        var c = champion
+        if let cc = self.champion(c), cc["is_vitality"].on, let first = activeChampions.first?["id"].string { c = first }
+        await beginMatch(champion: c, task: nil, deadline: nil, warmup: energy == "low", energy: energy)
+    }
+
+    /// How long a match on this Champion runs at this energy, in minutes (Low is the warm-up).
+    func matchMinutes(_ c: JSON, _ energy: String) -> Int {
+        energy == "low" ? (rules.at("match.warmup_minutes").int ?? 10) : energyMinutes(c["default_duration"].int ?? 25, energy)
+    }
+
     func endMatch() {
         guard let n = matchNumbers() else { return }
         if n.elapsed >= minWinSeconds { sheet = .outcome(fromTimer: false); return }
@@ -738,12 +752,14 @@ final class AppModel {
         Sound.play(v["is_promoted"].on ? .rankUp : v["is_win"].on ? .win : .care)
     }
 
-    func finishVictory() {
+    /// After the result: a win earns a break. `showBreak`: open its card in the window (the
+    /// menu bar passes false and offers the break in the panel instead).
+    func finishVictory(showBreak: Bool = true) {
         guard let v = victory else { return }
         victory = nil
         if v["is_win"].on {
             recall = Recall(kind: v["suggest_long_break"].on ? "long" : "recall", minutes: breakMinutes(v["suggest_long_break"].on ? "long" : "recall"), started: nil, created: Date())
-            recallOpen = true
+            if showBreak { recallOpen = true }
             Sound.play(.breakReady)
         }
     }
