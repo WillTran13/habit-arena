@@ -21,13 +21,20 @@ public struct Folders: Sendable, Equatable {
     public var database: URL { data.appendingPathComponent("arena-swift.sqlite") }
     public var writerLock: URL { events.appendingPathComponent(".writer") }
 
-    public static var appSupport: URL {
+    /// The home folder: the user's on the Mac; the app's own container on the iPhone (which
+    /// never uses these two paths: the phone app passes its folders in).
+    private static var home: URL {
+        #if os(macOS)
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/HabitArena", isDirectory: true)
+        #else
+        URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        #endif
+    }
+    public static var appSupport: URL {
+        home.appendingPathComponent("Library/Application Support/HabitArena", isDirectory: true)
     }
     public static var iCloudDrive: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
+        home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
     }
 
     /// Everything in one folder (Python's HABIT_ARENA_HOME).

@@ -39,7 +39,7 @@ def prefix_ok(prefix):
 
 pattern = re.compile(r'(?:\bt|tOpt|words\.value|words\.t)\("((?:[^"\\]|\\.)*)"')
 missing = []
-for f in sorted((APPLE / "HabitArena").rglob("*.swift")):
+for f in sorted([*(APPLE / "HabitArena").rglob("*.swift"), *(APPLE / "HabitArenaLite").rglob("*.swift")]):
     src = f.read_text(encoding="utf-8")
     for m in pattern.finditer(src):
         key = m.group(1)

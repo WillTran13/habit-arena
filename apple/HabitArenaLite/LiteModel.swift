@@ -1,0 +1,338 @@
+// The phone app's state and actions. Every log goes through the same commands as the Mac
+// (LiteEngine), lands in this phone's own file, and is pushed to iCloud at once.
+
+import ActivityKit
+import ArenaCore
+import ArenaSound
+import Foundation
+import Observation
+import UIKit
+import UserNotifications
+
+struct LiteOptions {
+    var demo = false        // --demo: the demo case in a local folder (simulator, screenshots)
+    var now: Instant?       // --now ISO: a fixed clock
+    var tab = "today"       // --tab today|match|log
+    var shots = false       // --shots: no sound, no notifications, no Live Activity
+    var setup = false       // --setup: show the first-run screen (screenshots)
+    var startMatch = false  // --start-match: start a match on the demo data (screenshots)
+
+    static func parse(_ args: [String] = CommandLine.arguments) -> LiteOptions {
+        var o = LiteOptions()
+        var i = 1
+        while i < args.count {
+            switch args[i] {
+            case "--demo": o.demo = true
+            case "--shots": o.shots = true
+            case "--setup": o.setup = true
+            case "--start-match": o.startMatch = true
+            case "--now": i += 1; if i < args.count, case let .aware(t)? = Timestamps.parse(args[i]) { o.now = t }
+            case "--tab": i += 1; if i < args.count { o.tab = args[i] }
+            default: break
+            }
+            i += 1
+        }
+        if UserDefaults.standard.bool(forKey: "lite.demo") && !o.setup { o.demo = true }
+        return o
+    }
+}
+
+struct Banner: Identifiable, Equatable {
+    let id = UUID()
+    var text: String
+    var error = false
+    var undo: String? = nil
+}
+
+@MainActor
+@Observable
+final class LiteModel {
+    var options = LiteOptions.parse()
+    private(set) var engine: LiteEngine?
+    var state: JSON = .null
+    var stateAt = Date()
+    var words = Words(json: [:])
+    var rules: JSON = .null
+    var folder: CloudFolder? = CloudFolder.saved()
+    var loading = true
+    var loadError: String?
+    var lastSync: Date?
+    var syncProblem: String?
+    var banner: Banner?
+    var tab: String = "today"
+    /// The last finished match (the result card on the Match tab).
+    var lastResult: JSON?
+    var busy = false
+
+    init() {
+        tab = options.tab
+        if options.shots { LiteSound.shared.muted = true }
+    }
+
+    var needsFolder: Bool { options.setup || (folder == nil && !options.demo) }
+
+    // MARK: Start
+
+    func boot() async {
+        let bundle = Bundle.main.resourceURL ?? URL(fileURLWithPath: ".")
+        let res = ArenaResources(rules: bundle.appendingPathComponent("rules.json"), words: bundle.appendingPathComponent("en.json"),
+                                 content: bundle.appendingPathComponent("content", isDirectory: true))
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let home = support.appendingPathComponent(options.demo ? "HabitArenaLite-demo" : "HabitArenaLite", isDirectory: true)
+        do {
+            let rulesFile = try? Rules.load(from: res.rules)
+            let clock = EngineClock(timeZone: .current, fixedNow: options.now, dayStartHour: rulesFile?.dayStartHour ?? 4)
+            let e = try LiteEngine(home: home, resources: res, clock: clock)
+            if options.demo { await e.seedDemo(from: bundle.appendingPathComponent("events", isDirectory: true)) }
+            engine = e
+            words = await e.words
+            rules = await e.rules
+            LiteSound.shared.warmUp()
+            Task.detached(priority: .utility) { LiteSound.installNotificationSound() }
+            await refresh()
+            if options.startMatch, options.demo, !match.on, let c = champions.first {
+                await start(state["main_quest"]["champion_id"].str.isEmpty ? c["id"].str : state["main_quest"]["champion_id"].str, energy: "medium")
+            }
+        } catch {
+            loadError = "\(error)"
+        }
+        loading = false
+    }
+
+    /// Pulls from iCloud (when a folder is set), then reads the state.
+    func refresh() async {
+        guard let e = engine else { return }
+        if let f = folder, !options.demo {
+            let r = await e.sync(f)
+            lastSync = Date()
+            syncProblem = r.problem
+        }
+        do {
+            apply(try await e.state())
+        } catch {
+            loadError = "\(error)"
+        }
+    }
+
+    private func apply(_ s: JSON) {
+        guard s["champions"].array != nil else { return }
+        state = s
+        stateAt = Date()
+        syncActivity()
+    }
+
+    // MARK: Words
+
+    func t(_ key: String, _ vars: [String: Any] = [:]) -> String {
+        var v: [String: String] = [:]
+        for (k, x) in vars {
+            switch x {
+            case let s as String: v[k] = s
+            case let i as Int: v[k] = String(i)
+            case let d as Double: v[k] = jsNumber(d)
+            case let j as JSON: v[k] = j.str
+            default: v[k] = "\(x)"
+            }
+        }
+        return words.t(key, v)
+    }
+
+    // MARK: Commands
+
+    /// One command; on success the state comes back with it, and the new event goes to iCloud.
+    @discardableResult
+    func post(_ path: String, _ body: JSON = [:], sound: Cue? = nil) async -> JSON? {
+        guard let e = engine, !busy else { return nil }
+        busy = true
+        defer { busy = false }
+        let res = await e.perform(path, body)
+        if res.status != 200 || res.body["success"] == .bool(false) {
+            let code = res.body["code"].str
+            let text = (!code.isEmpty && words.t("errors.\(code)", [:]) != "errors.\(code)") ? words.t("errors.\(code)", [:]) : (res.body["error"].string ?? t("common.error"))
+            show(Banner(text: text, error: true))
+            LiteSound.shared.play(.error)
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            return nil
+        }
+        if res.body["state"].on { apply(res.body["state"]) } else { apply((try? await e.state()) ?? state) }
+        if let sound { LiteSound.shared.play(sound) }
+        if let f = folder, !options.demo {
+            let r = await e.sync(f)
+            lastSync = Date()
+            syncProblem = r.problem
+        }
+        return res.body
+    }
+
+    func show(_ b: Banner) {
+        banner = b
+        let id = b.id
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(b.undo != nil ? 6 : 3.5))
+            if self.banner?.id == id { self.banner = nil }
+        }
+    }
+
+    func undo(_ actionID: String) async {
+        banner = nil
+        if await post("/api/actions/undo", ["action_id": .string(actionID)], sound: .undo) != nil {
+            show(Banner(text: t("lite.undone")))
+        }
+    }
+
+    // MARK: Quests and capture
+
+    func complete(_ q: JSON) async {
+        guard let r = await post("/api/tasks/complete", ["id": q["id"]], sound: .questDone) else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        show(Banner(text: t("quests.done"), undo: r["action"]["id"].string))
+    }
+
+    func capture(_ text: String) async -> Bool {
+        let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty, let r = await post("/api/quick-capture", ["text": .string(s)], sound: .questAdded) else { return false }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        let c = champion(r["task"]["champion_id"].str)
+        show(Banner(text: t("capture.added", ["name": c?["name"].str ?? ""]), undo: r["action"]["id"].string))
+        return true
+    }
+
+    // MARK: Vitality and mood
+
+    func care(_ type: String) async {
+        guard let r = await post("/api/care/log", ["action_type": .string(type)], sound: .care) else { return }
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        let cp = r["care_action"]["cp_awarded"].i
+        show(Banner(text: cp > 0 ? t("vitality.logged", ["cp": cp, "action": t("care_actions.\(type)")]) : t("vitality.logged_zero"),
+                    undo: r["action"]["id"].string))
+    }
+
+    func mood(_ value: Int) async {
+        guard let r = await post("/api/mood", ["value": .int(value)], sound: .mood(value)) else { return }
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        show(Banner(text: t("lite.mood_saved"), undo: r["action"]["id"].string))
+    }
+
+    // MARK: Matches
+
+    var champions: [JSON] { state["champions"].list.filter { !$0["is_benched"].on && !$0["is_vitality"].on } }
+    func champion(_ id: String) -> JSON? { state["champions"].list.first { $0["id"].str == id } }
+
+    var match: JSON { state["active_match"] }
+    var matchPaused: Bool { match.on && match["paused"].on }
+
+    /// Planned seconds, seconds played (paused time never counts), seconds left.
+    func numbers(at date: Date = Date()) -> (total: Double, elapsed: Double, left: Double)? {
+        let m = match
+        guard m.on else { return nil }
+        let total = max(60, m["planned_minutes"].n * 60)
+        let running = m["paused"].on ? 0 : date.timeIntervalSince(stateAt)
+        let elapsed = max(0, m["elapsed_seconds"].n + running)
+        return (total, elapsed, max(0, total - elapsed))
+    }
+
+    func start(_ championID: String, energy: String, task: String? = nil) async {
+        var body: JSON = ["champion_id": .string(championID), "is_warmup": false, "energy": .string(energy)]
+        if let task { body["task_id"] = .string(task) }
+        guard await post("/api/matches/start", body, sound: .matchStart) != nil else { return }
+        lastResult = nil
+        tab = "match"
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        askForNotifications()
+        scheduleTimesUp()
+    }
+
+    func pauseOrResume() async {
+        if matchPaused {
+            if await post("/api/matches/resume", sound: .resume) != nil { scheduleTimesUp() }
+        } else {
+            if await post("/api/matches/pause", sound: .pause) != nil { cancelTimesUp() }
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    func finish(_ outcome: String, note: String, blocker: String) async {
+        var body: JSON = ["outcome": .string(outcome), "note": .string(note), "complete_task": false]
+        if outcome == "stuck" { body["blocker_note"] = .string(blocker) }
+        guard let r = await post("/api/matches/finish", body) else { return }
+        cancelTimesUp()
+        let v = r["victory"]
+        LiteSound.shared.play(v["is_promoted"].on ? .rankUp : v["is_win"].on ? .win : .care)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        lastResult = v
+    }
+
+    func cancelMatch() async {
+        if await post("/api/matches/cancel", sound: .endEarly) != nil { cancelTimesUp() }
+    }
+
+    // MARK: Time's up (a local notification with the app's bell) and the Live Activity
+
+    private func askForNotifications() {
+        guard !options.shots else { return }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    private func scheduleTimesUp() {
+        guard !options.shots, let n = numbers(), n.left > 1 else { return }
+        let c = UNMutableNotificationContent()
+        c.title = match["champion_name"].str
+        c.body = t("lite.times_up")
+        c.sound = UNNotificationSound(named: UNNotificationSoundName("timesUp.wav"))
+        let req = UNNotificationRequest(identifier: "match", content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: n.left, repeats: false))
+        UNUserNotificationCenter.current().add(req)
+    }
+
+    private func cancelTimesUp() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["match"])
+    }
+
+    /// Starts, updates or ends the Lock Screen timer to match the state (also a match started on the Mac).
+    func syncActivity() {
+        guard !options.shots, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let running = Activity<MatchActivityAttributes>.activities
+        guard let n = numbers() else {
+            for a in running { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+            return
+        }
+        let now = Date()
+        let content = MatchActivityAttributes.ContentState(ends: now.addingTimeInterval(n.left), started: now.addingTimeInterval(-n.elapsed),
+                                                           pausedLeft: matchPaused ? n.left : nil)
+        if let a = running.first {
+            Task { await a.update(ActivityContent(state: content, staleDate: nil)) }
+        } else {
+            let c = champion(match["champion_id"].str)
+            let attrs = MatchActivityAttributes(champion: match["champion_name"].str, colorHex: c?["color"].str ?? "#C8AA6E",
+                                                plannedMinutes: match["planned_minutes"].i, pausedWord: t("match.paused"), overWord: t("lite.over"))
+            _ = try? Activity.request(attributes: attrs, content: ActivityContent(state: content, staleDate: nil), pushType: nil)
+        }
+    }
+
+    // MARK: Folder
+
+    func pick(_ url: URL) async {
+        do {
+            folder = try CloudFolder.keep(url)
+            UserDefaults.standard.set(false, forKey: "lite.demo")
+            await refresh()
+        } catch CloudFolder.PickError.notHabitArena {
+            show(Banner(text: t("lite.not_folder"), error: true))
+        } catch {
+            show(Banner(text: t("lite.no_access"), error: true))
+        }
+    }
+
+    func forgetFolder() {
+        CloudFolder.forget()
+        folder = nil
+    }
+
+    /// The demo case in its own local folder (never your data), or back to your folder.
+    func useDemo(_ on: Bool) async {
+        UserDefaults.standard.set(on, forKey: "lite.demo")
+        options.demo = on
+        loading = true
+        state = .null
+        await boot()
+    }
+}

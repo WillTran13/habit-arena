@@ -76,6 +76,20 @@ extension Arena {
                 "synced_files": .array(synced), "summary_exported": export["success"], "icloud_summary_path": export["icloud_path"]]
     }
 
+    /// Pushes this device's own file to the iCloud folder when it changed (Swift only), so the
+    /// iPhone sees a match, a quest or an undo from the Mac within seconds, not at the next sync.
+    @discardableResult
+    public func pushOwnLog() -> Bool {
+        guard canWrite else { return false }
+        let fm = FileManager.default
+        let own = folders.events.appendingPathComponent("\(device).jsonl")
+        guard fm.fileExists(atPath: own.path),
+              let dir = try? folders.ensure(cloudRoot().appendingPathComponent("events", isDirectory: true)) else { return false }
+        let dest = dir.appendingPathComponent("\(device).jsonl")
+        if fm.fileExists(atPath: dest.path), !newer(own, than: dest) { return false }
+        return (try? copyKeepingTime(own, dest)) != nil
+    }
+
     /// pull_if_changed(): on launch and on each state read, sync when another device's file
     /// changed. One folder listing; iCloud being away is never an error.
     @discardableResult

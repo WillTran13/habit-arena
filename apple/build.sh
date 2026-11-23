@@ -58,6 +58,51 @@ case "$mode" in
     (cd HabitArenaKit && swift build -c release --product arena-sounds 2>&1 | grep -E "error:|warning:|Compiling|Build complete" | grep -v Compiling | head -40)
     HabitArenaKit/.build/release/arena-sounds "$OUT/sounds" | tail -100
     ;;
+  ios-kit)
+    # The engine and the sounds built for the iPhone simulator (the phone app shares them).
+    for scheme in ArenaCore ArenaSound; do
+      (cd HabitArenaKit && xcodebuild -scheme "$scheme" -destination 'generic/platform=iOS Simulator' \
+        -derivedDataPath "$OUT/DerivedData-ios" build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)|\*\* " | head -60)
+    done
+    ;;
+  demo-state)
+    # The demo case's state and summary as JSON (what the iPhone app reads), for building it.
+    release_arena || exit 1
+    "$BIN" dump --events "$ROOT/contract/cases/demo-three-months/events" --repo "$ROOT" --now 2026-11-20T18:00:00Z --tz America/Los_Angeles > "$OUT/demo-dump.json" 2>&1
+    head -c 400 "$OUT/demo-dump.json"; echo; wc -c "$OUT/demo-dump.json"
+    ;;
+  ios|ios-shots)
+    # The iPhone Lite app for the simulator; ios-shots also runs it on the demo data and takes
+    # screenshots into build-output/ios-shots/ (no signing needed for the simulator).
+    $PY "$APPLE/tools/keycheck.py" || exit 1
+    xcodegen generate --spec project.yml --project . 2>&1 | tail -1
+    rm -rf "$OUT/DerivedData-ios/Build/Products/Debug-iphonesimulator/HabitArenaLite.app"
+    xcodebuild -project HabitArena.xcodeproj -scheme HabitArenaLite -configuration Debug -destination 'generic/platform=iOS Simulator' \
+      -derivedDataPath "$OUT/DerivedData-ios" CODE_SIGNING_ALLOWED=NO build > "$OUT/xcodebuild-ios.log" 2>&1
+    grep -E "error:|warning: .*HabitArenaLite|BUILD (SUCCEEDED|FAILED)" "$OUT/xcodebuild-ios.log" | grep -v appintents | head -80
+    grep -q "BUILD SUCCEEDED" "$OUT/xcodebuild-ios.log" || { echo "== ios build failed"; exit 1; }
+    if [ "$mode" = ios-shots ]; then
+      APPL="$OUT/DerivedData-ios/Build/Products/Debug-iphonesimulator/HabitArenaLite.app"
+      DEV="$(xcrun simctl list devices available | grep -m1 -E "iPhone 17 \(" | grep -oE "[0-9A-F-]{36}")"
+      [ -n "$DEV" ] || { echo "no iPhone 17 simulator"; exit 1; }
+      xcrun simctl boot "$DEV" 2>/dev/null; xcrun simctl bootstatus "$DEV" -b > /dev/null
+      xcrun simctl status_bar "$DEV" override --time 9:41 --batteryState charged --batteryLevel 100 2>/dev/null
+      xcrun simctl uninstall "$DEV" com.willtran.habitarenalite 2>/dev/null
+      xcrun simctl install "$DEV" "$APPL"
+      rm -rf "$OUT/ios-shots"; mkdir -p "$OUT/ios-shots"
+      for shot in "today|--tab today" "match|--tab match" "log|--tab log" "running|--tab match --start-match" "setup|--setup" "dark|--tab today --dark"; do
+        name="${shot%%|*}"; args="${shot#*|}"
+        if [ "$name" = dark ]; then xcrun simctl ui "$DEV" appearance dark; args="--tab today"; else xcrun simctl ui "$DEV" appearance light; fi
+        xcrun simctl terminate "$DEV" com.willtran.habitarenalite 2>/dev/null
+        xcrun simctl launch "$DEV" com.willtran.habitarenalite --demo --shots --now 2026-11-20T18:00:00Z $args > /dev/null
+        sleep 6
+        xcrun simctl io "$DEV" screenshot "$OUT/ios-shots/$name.png" > /dev/null 2>&1 && echo "shot $name"
+      done
+      xcrun simctl ui "$DEV" appearance light
+      xcrun simctl terminate "$DEV" com.willtran.habitarenalite 2>/dev/null
+      xcrun simctl shutdown "$DEV" 2>/dev/null
+    fi
+    ;;
   ios-check)
     # What the iPhone build needs: the iOS SDK and a simulator runtime (read-only look).
     xcodebuild -version; xcodebuild -showsdks 2>&1 | grep -iE "ios|simulator"

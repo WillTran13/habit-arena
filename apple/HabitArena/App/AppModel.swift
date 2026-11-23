@@ -98,6 +98,7 @@ actor Engine {
     // iCloud and backups (core/sync.py, core/backup.py): they write only when this app is the writer.
     func setExportsSummary(_ on: Bool) { arena.exportsSummary = on }
     func pullIfChanged() -> Bool { arena.pullIfChanged() != nil }
+    func pushOwnLog() -> Bool { arena.pushOwnLog() }
     func syncStatus() -> JSON { (try? arena.syncStatus()) ?? .null }
     func backups() -> JSON { arena.listBackups() }
     func ensureWeeklyBackup() { arena.ensureWeeklyBackup() }
@@ -555,6 +556,8 @@ final class AppModel {
         }
         if res.body["state"].on { apply(res.body["state"]) }
         if let cue = SoundMap.after(path, body, res.body) { Sound.play(cue) }
+        // The iPhone reads this Mac's file in iCloud: send it now, not at the next sync.
+        if mode == .real { Task { _ = await e.pushOwnLog() } }
         lastSignature = await e.logSignature()
         return res.body
     }

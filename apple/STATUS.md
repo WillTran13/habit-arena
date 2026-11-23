@@ -161,6 +161,13 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       per kind with a preview. One audio engine (Audio/SoundPlayer.swift) that sleeps after a quiet
       minute; frequent sounds made at launch (23 in 0.1 s), the rest on first use, 12 MB at most.
       Self-test checks the sound path silently. Tests: ArenaSoundTests (6).
+- [x] iPhone Lite (November 23, 2026; docs/IPHONE.md): SwiftUI app on the same ArenaCore and ArenaSound,
+      run on a local copy of the event files; writes only events/iphone.jsonl. Today (capture,
+      Main Quest, quests, streaks, ranks), Match (start, pause, finish, Lock Screen Live Activity,
+      the time's-up bell as a notification), Log (Vitality, mood). Folder picked once in iCloud Drive
+      (free Apple ID: no iCloud container); coordinated reads and writes; the phone's file joined with
+      its iCloud copy by event id (EventLines, tests: EventLinesTests 4). The Mac now pushes mac.jsonl
+      after each change. `./build.sh ios` and `ios-shots` (simulator, demo data).
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)
