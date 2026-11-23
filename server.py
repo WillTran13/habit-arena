@@ -258,6 +258,34 @@ class ApiError(Exception):
         self.code = code
 
 
+# Who may call this server (section 4k, item 11). Any web page can send a request to
+# http://localhost:8080, so the server checks two headers before it answers anything.
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]")
+LAN_MODE = False   # True when started with --lan: other devices on the network may call in
+
+
+def _name_of(host: str) -> str:
+    """localhost:8080 -> localhost, [::1]:8080 -> [::1]"""
+    if host.startswith("["):
+        return host[:host.find("]") + 1]
+    return host.split(":", 1)[0]
+
+
+def request_allowed(host: Optional[str], origin: Optional[str], lan: bool) -> bool:
+    """Host: without --lan the request must be addressed to this Mac by a local name, so a
+    foreign name pointed at 127.0.0.1 (DNS rebinding) gets nothing. Origin: when a browser
+    sends one, it must be the host the request went to, so another site cannot call in.
+    Shortcuts, curl and menubar.py send no Origin."""
+    host = (host or "").strip().lower()
+    if not host:
+        return False
+    if not lan and _name_of(host) not in LOCAL_HOSTS:
+        return False
+    if origin is None:
+        return True
+    return urllib.parse.urlparse(origin.strip().lower()).netloc == host
+
+
 class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
@@ -271,8 +299,31 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
+    def _foreign(self, head_only: bool = False) -> bool:
+        """Refuses a request that is not from this app's own pages. True when refused."""
+        headers = getattr(self, "headers", None)
+        if headers is None:   # called in-process (apple/tools/commands.py), not from the network
+            return False
+        if request_allowed(headers.get("Host"), headers.get("Origin"), LAN_MODE):
+            return False
+        if head_only:
+            self.send_response(403)
+            self.end_headers()
+        else:
+            self.send_json({"success": False, "code": "foreign_request",
+                            "error": "This address is not allowed. Open http://localhost:8080, "
+                                     "or start with ./run.sh --lan to use another device."}, 403)
+        return True
+
+    def do_HEAD(self):
+        if self._foreign(head_only=True):
+            return
+        super().do_HEAD()
+
     # ------------------------------------------------------------- GET
     def do_GET(self):
+        if self._foreign():
+            return
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
@@ -383,6 +434,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
 
     # ------------------------------------------------------------ POST
     def do_POST(self):
+        if self._foreign():
+            return
         path = urllib.parse.urlparse(self.path).path
         body = self.read_json_body()
         routes = {
@@ -1163,6 +1216,8 @@ def _housekeeping():
 
 
 def run_server(port: int = 8080, host: str = "127.0.0.1"):
+    global LAN_MODE
+    LAN_MODE = host not in ("127.0.0.1", "localhost", "::1")
     if not can_write():
         print("Read-only: the writer lock (events/.writer) names the other app. This server only reads.")
     try:

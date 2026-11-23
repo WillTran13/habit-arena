@@ -8,6 +8,7 @@
 ---
 
 ## Table of Contents
+- [The server answers only its own pages](#the-server-answers-only-its-own-pages-november-23-2026)
 - [Backups every hour](#backups-every-hour-november-23-2026)
 - [Swift Mac app](#swift-mac-app-november-22-2026)
 - [UI pass U3: the League match screen](#ui-pass-u3-the-league-match-screen-november-22-2026)
@@ -28,6 +29,17 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## The server answers only its own pages (November 23, 2026)
+
+A check before the code went public. Any web page you visit can send a request to `http://localhost:8080`. Before this change a hostile page could have logged events or changed settings while the app ran.
+
+- `server.py`, `request_allowed()`: two header checks before any answer, pages and API alike.
+  - **Host:** without `--lan`, only `localhost`, `127.0.0.1` and `[::1]`. A foreign name pointed at this Mac gets 403.
+  - **Origin:** when the browser sends one, it must match the host. A request from another site gets 403 and writes nothing.
+- Shortcuts, `curl` and `menubar.py` send no Origin, so they work as before.
+- `--lan` still lets any device on the network in. Use it only on a network you trust.
+- **Tests:** `tests/test_request_guard.py` (9 tests), with a live server.
 
 ## Backups every hour (November 23, 2026)
 

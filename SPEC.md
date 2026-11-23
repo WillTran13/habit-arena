@@ -295,6 +295,7 @@ Each main mechanic is based on a known research finding. The AI builder must kee
 8. Work offline. Network calls happen only for the optional Trello and Apple Health links.
 9. Accessibility: text contrast at WCAG AA level, full keyboard use, and the reduce-motion setting respected.
 10. The app opens in under 1 second, and the Play button responds in under 100 ms.
+11. The local web server answers only its own pages (added November 23, 2026, before the code went public). Without `--lan`, a request must be addressed to `localhost`, `127.0.0.1` or `[::1]`. When a browser sends an `Origin` header, it must match the host the request went to. Anything else gets 403 and changes nothing. With `--lan`, any device on the same network can use the app: use it only on a network you trust.
 
 **Must not do:**
 
