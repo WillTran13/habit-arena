@@ -21,16 +21,17 @@ import face
 import forge as F
 
 # ---------------------------------------------------------------- silhouette (front view)
-RIGHT = [(0.0, 1.45), (0.30, 1.40), (0.55, 1.23), (0.71, 0.97), (0.79, 0.64), (0.775, 0.40),
-         (0.735, 0.22), (0.72, 0.08), (0.685, -0.12), (0.635, -0.32), (0.600, -0.46),
-         (0.47, -0.65), (0.31, -0.82), (0.165, -0.945), (0.07, -0.993), (0.0, -1.0)]
-GONION = RIGHT.index((0.600, -0.46))
+RIGHT = [(0.0, 1.24), (0.33, 1.19), (0.60, 1.04), (0.77, 0.80), (0.85, 0.53), (0.84, 0.36),
+         (0.82, 0.22), (0.81, 0.08), (0.785, -0.08), (0.745, -0.25), (0.700, -0.40),
+         (0.55, -0.58), (0.37, -0.74), (0.20, -0.855), (0.085, -0.897), (0.0, -0.90)]
+GONION = RIGHT.index((0.700, -0.40))
+SY = 0.90                                       # the real face, a little shorter
 OUTLINE = F.mirror_cornered(RIGHT, corners=(GONION,), n=10)
 JAW = RIGHT[GONION:GONION + 4]                 # jaw corner -> chin
 
 
 # ---------------------------------------------------------------- reshaping the real face
-_W = CubicSpline([-1.1, -0.6, -0.3, 0.0, 0.35, 0.7, 1.1], [0.70, 0.72, 0.76, 0.82, 0.93, 0.95, 0.95],
+_W = CubicSpline([-1.1, -0.6, -0.3, 0.0, 0.35, 0.7, 1.1], [0.90, 0.92, 0.95, 0.97, 1.0, 1.0, 1.0],
                  bc_type="clamped")
 
 
@@ -45,17 +46,17 @@ def side(ax):
 
 
 def to_canon(P):
-    x, y = P[:, 0], P[:, 1]
+    x, y = P[:, 0], P[:, 1] / SY
     k = 1 + (1 / wfac(y) - 1) * side(np.abs(x))
     return np.column_stack([x * k, y])
 
 
 def from_canon(P):
-    xc, y = P[:, 0], P[:, 1]
+    xc, yc = P[:, 0], P[:, 1]
     x = xc.copy()
     for _ in range(12):
-        x = xc / (1 + (1 / wfac(y) - 1) * side(np.abs(x)))
-    return np.column_stack([x, y])
+        x = xc / (1 + (1 / wfac(yc) - 1) * side(np.abs(x)))
+    return np.column_stack([x, yc * SY])
 
 
 def mapped(ring, sx=1.0, sy=1.0):
@@ -79,7 +80,7 @@ _upper = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308]
 MOUTH_MID = F.spline([tuple(p) for p in from_canon(
     np.array([(face.VM[i, :2] + face.VM[j, :2]) / 2 for i, j in zip(_lower, _upper)]))], 6)
 
-SKULL = dict(c=(0.0, 0.55, -1.015), r=(0.84, 0.98, 0.76))
+SKULL = dict(c=(0.0, 0.50, -0.936), r=(0.88, 0.80, 0.681))
 
 
 # ---------------------------------------------------------------- the surface
@@ -91,8 +92,8 @@ class Head:
         t = time.time()
         self.hm = face.HeightMap(slope=2.5)
         self.step = step
-        self.xs = np.arange(-0.86, 0.86 + 1e-9, step)
-        self.ys = np.arange(-1.06, 1.50 + 1e-9, step)
+        self.xs = np.arange(-0.90, 0.90 + 1e-9, step)
+        self.ys = np.arange(-0.96, 1.30 + 1e-9, step)
         X, Y = np.meshgrid(self.xs, self.ys)
         P = np.column_stack([X.ravel(), Y.ravel()])
         self.Z = self.compute(P).reshape(X.shape)
@@ -108,20 +109,23 @@ class Head:
         (_, cy, cz), (a, b, c) = SKULL["c"], SKULL["r"]
         e = 1 - (x / a) ** 2 - ((y - cy) / b) ** 2
         zs = cz + c * np.sqrt(np.clip(e, 0, 1))                    # the skull dome
-        t = F.smoothstep(0.62, 0.98, y + 0.25 * (x / 0.8) ** 2)     # face below, dome above, along a
+        t = F.smoothstep(0.56, 0.88, y + 0.25 * (x / 0.85) ** 2)    # face below, dome above, along a
         z = (1 - t) * zf + t * zs                                  # hairline curve: no seam
 
-        d = F.dist(Q, F.LineString([(0.42, 0.10), (0.70, 0.24)]))
-        taper = F.smoothstep(0.32, 0.52, ax)
+        d = F.dist(Q, F.LineString([(0.46, 0.08), (0.76, 0.21)]))
+        taper = F.smoothstep(0.34, 0.55, ax)
         z += 0.035 * taper * np.exp(-(d / 0.065) ** 2)             # high cheekbones, rising to the temples
-        dx, dy = ax - 0.50, y + 0.22
-        z -= 0.10 * np.exp(-((dx / 0.14) ** 2 + (dy / 0.22) ** 2))     # hollow cheeks under them
-        dx, dy = ax - 0.66, y - 0.50
+        a0, a1 = np.array([0.66, -0.02]), np.array([0.40, -0.44])     # under the cheekbone -> mouth corner
+        u = np.clip(((Q - a0) @ (a1 - a0)) / ((a1 - a0) @ (a1 - a0)), 0, 1)
+        d = np.linalg.norm(Q - (a0 + u[:, None] * (a1 - a0)), axis=1)
+        ends = np.sin(np.pi * np.clip(u * 0.85 + 0.12, 0, 1)) ** 0.7
+        z -= 0.16 * ends * np.exp(-(d / 0.13) ** 2)                 # sunken cheeks: a slanting trough
+        dx, dy = ax - 0.71, y - 0.45
         z -= 0.03 * np.exp(-((dx / 0.10) ** 2 + (dy / 0.15) ** 2))     # temples
         dj = F.dist(Q, F.LineString(JAW))
-        z -= 0.8 * np.maximum(F.ramp(0.09 - dj, 0.012), 0)          # the jaw turns back on a hard edge
-        z += 0.012 * np.exp(-((dj - 0.095) / 0.02) ** 2)            # with a ridge along the bone
-        z += 0.025 * np.exp(-((x / 0.13) ** 2 + ((y + 0.86) / 0.10) ** 2))   # a firm chin
+        z -= 0.9 * np.maximum(F.ramp(0.07 - dj, 0.015), 0)          # the jaw turns back on a firm edge
+        z += 0.010 * np.exp(-((dj - 0.075) / 0.02) ** 2)            # with a ridge along the bone
+        z += 0.025 * np.exp(-((x / 0.13) ** 2 + ((y + 0.775) / 0.09) ** 2))  # a firm chin
         de = F.dist(P, OUTLINE.exterior)
         z -= 0.18 * (1 - F.smoothstep(0.0, 0.07, de)) ** 2           # the shell rolls away at its rim
         return z
@@ -155,16 +159,16 @@ def scene(res, samples, exposure, warm=False, turn=0.0):
     import math
     sc = F.reset(res, samples)
     sc.view_settings.exposure = exposure
-    cam = F.camera(2.9, 0.22)
+    cam = F.camera(2.6, 0.17)
     a = math.radians(turn)
-    cam.location = (10 * math.sin(a), 0.22, 10 * math.cos(a))
+    cam.location = (10 * math.sin(a), 0.17, 10 * math.cos(a))
     cam.rotation_euler = (0, a, 0)
     key = (1.0, 0.86, 0.68) if warm else (1.0, 1.0, 1.0)
-    F.area("key", (-2.8, 2.6, 3.0), 1000, 1.2, 1.2, color=key)
-    F.area("fill", (2.8, 0.2, 3.2), 25, 2.0, 2.0, color=(0.75, 0.82, 1.0))
+    F.area("key", (-3.4, 1.9, 1.9), 1250, 1.0, 1.0, color=key)
+    F.area("fill", (2.8, 0.2, 3.2), 10, 2.0, 2.0, color=(0.75, 0.82, 1.0))
     F.area("rim", (3.4, 1.2, -1.6), 420, 0.6, 3.6, color=(1.0, 0.9, 0.75) if warm else (0.86, 0.92, 1.0))
     F.area("rimL", (-3.4, 1.6, -1.4), 260, 0.6, 3.6, color=(1.0, 0.9, 0.75) if warm else (0.86, 0.92, 1.0))
-    F.area("top", (0.0, 4.4, 0.8), 160, 3.0, 0.8, color=key)
+    F.area("top", (0.0, 4.4, 0.8), 70, 3.0, 0.8, color=key)
     F.world(0.02)
     return sc
 
