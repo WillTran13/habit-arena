@@ -324,7 +324,7 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                         year, season = int(q("year", current.year)), int(q("season", current.season_number))
                     except ValueError:
                         raise ApiError("Unknown season", 400, "not_found")
-                if not 1 <= year <= 9999:
+                if not 1 <= year <= 9999 or abs(season) > 1_000_000:
                     raise ApiError("Unknown season", 400, "not_found")
                 return self.send_json(self._season_recap(season, year))
             if path == "/api/season/history":

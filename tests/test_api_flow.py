@@ -371,7 +371,8 @@ class TestRewardsOverHttp(TestApiFlow):
         """A typed URL with a year or season that is not a number: 400, not a 500 (November 23, 2026)."""
         import urllib.error
         for path in ("/api/year/wrapped?year=abc", "/api/year/wrapped?year=0", "/api/season/recap?year=x&season=1",
-                     "/api/season/recap?year=2026&season=x", "/api/season/recap?year=0&season=1"):
+                     "/api/season/recap?year=2026&season=x", "/api/season/recap?year=0&season=1",
+                     "/api/season/recap?season=99999999999999999999"):
             with self.assertRaises(urllib.error.HTTPError, msg=path) as caught:
                 self.get(path)
             self.assertEqual(caught.exception.code, 400, path)
