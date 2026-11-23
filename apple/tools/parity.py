@@ -43,6 +43,24 @@ SWIFT_ONLY = {
     "active_match.paused", "active_match.paused_at", "active_match.pause_seconds",
     "active_match.paused_seconds", "active_match.pauses",
 }
+# Since switch day the Mac app writes your log, so a real log can hold the events behind those
+# fields. Python skips these events, so a log that has one may fill a Swift-only field: then the
+# field is not compared (and the run says so). Every other value is still compared.
+SWIFT_ONLY_EVENTS = {"match_paused", "match_resumed", "mood_logged"}
+
+
+def swift_only_events(events_dir) -> set:
+    """The Swift-only event types in a log folder."""
+    found = set()
+    for f in Path(events_dir).glob("*.jsonl"):
+        for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                kind = json.loads(line).get("event_type")
+            except (ValueError, AttributeError):
+                continue
+            if kind in SWIFT_ONLY_EVENTS:
+                found.add(kind)
+    return found
 
 
 def python_one(events: str, now: str, tz: str) -> dict:
@@ -138,7 +156,8 @@ def norm(v):
     return v
 
 
-def diff(a, b, path, out, limit=60):
+def diff(a, b, path, out, limit=60, swift_only_ok=False):
+    """swift_only_ok: the log has Swift-only events, so a Swift-only field may have content."""
     if len(out) >= limit or path in IGNORE or path.endswith(IGNORE_SUFFIX):
         return
     if isinstance(a, dict) and isinstance(b, dict):
@@ -146,19 +165,19 @@ def diff(a, b, path, out, limit=60):
             if INTENDED.search(f"{path}.{k}"):
                 continue   # differs from Python on purpose (see INTENDED)
             if k not in a:
-                if any(f"{path}.{k}".endswith(x) for x in SWIFT_ONLY) and not b[k]:
-                    continue   # a Swift-only field, empty here as it must be
+                if any(f"{path}.{k}".endswith(x) for x in SWIFT_ONLY) and (swift_only_ok or not b[k]):
+                    continue   # a Swift-only field: empty, or filled by Swift-only events
                 out.append(f"{path}.{k}: only in Swift = {json.dumps(b[k])[:160]}")
             elif k not in b:
                 out.append(f"{path}.{k}: only in Python = {json.dumps(a[k])[:160]}")
             else:
-                diff(a[k], b[k], f"{path}.{k}", out, limit)
+                diff(a[k], b[k], f"{path}.{k}", out, limit, swift_only_ok)
         return
     if isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
             out.append(f"{path}: {len(a)} items in Python, {len(b)} in Swift")
         for i, (x, y) in enumerate(zip(a, b)):
-            diff(x, y, f"{path}[{i}]", out, limit)
+            diff(x, y, f"{path}[{i}]", out, limit, swift_only_ok)
         return
     na, nb = norm(a), norm(b)
     if isinstance(na, float) and isinstance(nb, float):
@@ -220,12 +239,16 @@ def main():
         (out_dir / f"{name}.python.json").write_text(json.dumps(pj, indent=1, sort_keys=True))
         (out_dir / f"{name}.swift.json").write_text(json.dumps(sj, indent=1, sort_keys=True))
         problems = []
+        swift_events = swift_only_events(events)
         for part in ("tables", "state", "reads"):
             if part in sj:
-                diff(pj.get(part), sj.get(part), part, problems)
+                diff(pj.get(part), sj.get(part), part, problems, swift_only_ok=bool(swift_events))
         secs = sj.get("rebuild_seconds")
         print(f"[{name}] {'OK' if not problems else f'{len(problems)} differences'}"
               + (f"  (Swift rebuild {secs:.2f}s)" if isinstance(secs, (int, float)) else ""))
+        if swift_events:
+            print(f"    note: the log has Swift-only events ({', '.join(sorted(swift_events))}); "
+                  "their Swift-only fields are not compared")
         for p in problems:
             print("   ", p)
         bad += bool(problems)
