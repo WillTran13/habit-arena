@@ -115,6 +115,47 @@ struct StageIcon: View {
     }
 }
 
+/// One stage as a painted spell (the mage set Will picked, November 23, 2026): a spark, an orb,
+/// a beam, a meteor (Assets: Stage1...4, full square tiles with their own dark background).
+/// The paint's light is neutral white; it takes the Champion's color through the tint mask
+/// (Stage1Tint...). `glow` (0...1) adds light in the shape of the spell's own light.
+struct SpellIcon: View {
+    var index: Int
+    var locked: Bool
+    var magic: Magic
+    var glow: Double = 0
+
+    var body: some View {
+        let n = max(0, min(3, index)) + 1
+        ZStack {
+            Image("Stage\(n)").resizable().interpolation(.high)
+            if !locked {
+                Image("Stage\(n)Tint").resizable().interpolation(.high).renderingMode(.template)
+                    .foregroundStyle(magic.bright.color)
+                    .blendMode(.multiply)
+                    .opacity(0.8)
+                // A little light back on top, so the hottest parts stay near white.
+                Image("Stage\(n)Tint").resizable().interpolation(.high).renderingMode(.template)
+                    .foregroundStyle(magic.pale.color)
+                    .blendMode(.plusLighter)
+                    .opacity(0.18)
+                if glow > 0 {
+                    Image("Stage\(n)Tint").resizable().interpolation(.high).renderingMode(.template)
+                        .foregroundStyle(magic.bright.color)
+                        .blur(radius: 5)
+                        .blendMode(.plusLighter)
+                        .opacity(0.55 * glow)
+                }
+            }
+        }
+        .compositingGroup()
+        .saturation(locked ? 0 : 1)
+        .brightness(locked ? -0.08 : 0)
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - The dial
 
 /// Everything the dial needs for one frame.

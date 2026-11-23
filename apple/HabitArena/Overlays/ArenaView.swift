@@ -343,126 +343,61 @@ struct DialCenter: View {
 
 // MARK: - The 4 stages
 
-/// One stage slot (UI pass U3b): no fill inside (the dial already shows time). Each stage has
-/// its own glow, building up to the 4th, the finale.
+/// One stage slot (November 23, 2026): a painted spell on a navy tile, and ONE glow. The spells
+/// grow from a spark to a meteor, and the glow grows with them: each stage is brighter and
+/// wider than the one before. Locked: no glow. Charging: the glow breathes. Done: it holds.
+/// The moment a stage finishes, the glow flashes and a ring goes out once.
 struct StageSlot: View {
     var index: Int
     var state: StageState
     var magic: Magic
     var t: Double
-    var flare: Double?          // seconds since this stage finished, for the flare
+    var flare: Double?          // seconds since this stage finished, for the flash
     var final: Bool
     var reduce: Bool
 
     private var ult: Bool { index == 3 }
-    private var size: CGFloat { ult ? 60 : 46 }
-    private var beat: Double { final && ult ? 1 : [3.6, 3.0, 2.4, 1.8][index] }
+    private var size: CGFloat { ult ? 72 : 56 }
+    private var beat: Double { final && ult ? 1 : [3.6, 3.2, 2.8, 2.4][index] }
+    /// How strong this stage's glow is, from the spark (Q) to the meteor (R).
+    private var power: Double { [0.4, 0.55, 0.7, 1.0][index] }
 
     var body: some View {
-        let lock = state == .lock, charge = state == .charge, done = state == .done
+        let lock = state == .lock, charge = state == .charge
         let wave = reduce ? 0.5 : 0.5 + 0.5 * sin(t * 2 * .pi / beat)
-        let breath = charge ? wave : 0
         let flareK = ArenaDialArt.pulse(flare, ult ? 2.4 : 1.5)
+        let level: Double = lock ? 0 : min(1, power * (charge ? 0.45 + 0.4 * wave : 0.8) + 0.6 * flareK)
         ZStack {
-            // The aura behind the 4th (breathing while it charges, steady when done).
-            if ult && (charge || done) {
-                Circle()
-                    .fill(RadialGradient(stops: [.init(color: magic.pale.color(0.32), location: 0), .init(color: magic.bright.color(0.18), location: 0.55), .init(color: .clear, location: 1)],
-                                         center: .center, startRadius: 0, endRadius: size * 0.9))
-                    .frame(width: size + 40, height: size + 40)
-                    .scaleEffect(done ? 1.2 : 0.85 + 0.35 * wave)
-                    .scaleEffect(1 + 2 * flareK)
-                    .opacity(done ? 1 : 0.6 + 0.4 * wave)
-            }
-            // A ring of light turns around the 4th while it charges.
-            if ult && charge && !reduce {
-                Rectangle()
-                    .fill(AngularGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.7), .init(color: magic.pale.color(0.6), location: 0.86), .init(color: .clear, location: 1)], center: .center))
-                    .frame(width: size + 16, height: size + 16)
-                    .rotationEffect(.degrees((t / (final ? 1.1 : 2.6)).truncatingRemainder(dividingBy: 1) * 360))
-                    .blur(radius: 2)
-                    .mask(Rectangle().frame(width: size + 16, height: size + 16))
-            }
-            // The slot's own size: the aura above is larger, and a ZStack would stretch a plain
-            // Rectangle to it (a dark square around the 4th).
-            Rectangle().fill(Color(hex: "#0A1428")).frame(width: size, height: size)
-            // 2nd and 3rd while charging: a band of light crosses the crystal.
-            if charge && (index == 1 || index == 2) && !reduce {
-                let x = ((t / beat).truncatingRemainder(dividingBy: 1))
-                LinearGradient(stops: [.init(color: .clear, location: 0.38), .init(color: magic.pale.color(0.38), location: 0.5), .init(color: .clear, location: 0.62)],
-                               startPoint: UnitPoint(x: 1.4 - 1.8 * min(1, x / 0.55), y: 0), endPoint: UnitPoint(x: 2.4 - 1.8 * min(1, x / 0.55), y: 1))
-                    .frame(width: size, height: size)
-                    .allowsHitTesting(false)
-            }
-            StageIcon(index: index, locked: lock, magic: magic, twinkle: (index == 2 && charge) || (ult && !lock) ? t / 1.6 : 0.5,
-                      flow: ult && charge ? (t / 1.6).truncatingRemainder(dividingBy: 1) : 0)
-                .frame(width: ult ? 40 : 30, height: ult ? 40 : 30)
-                .shadow(color: runeGlow, radius: runeRadius + (charge ? 4 * breath : 0))
+            Rectangle().fill(Color(hex: "#0A1428"))
+            SpellIcon(index: index, locked: lock, magic: magic, glow: level)
         }
         .frame(width: size, height: size)
-        .overlay(Rectangle().strokeBorder(border(lock, charge, done, breath), lineWidth: ult ? 2 : 1.5))
+        .clipped()
+        .overlay(Rectangle().strokeBorder(border(lock, charge, wave), lineWidth: ult ? 2 : 1.5))
         .overlay {
             if ult {
-                Rectangle().strokeBorder(lock ? A_GOLD_LO.color : magic.bright.color, lineWidth: 1).padding(-4)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if index == 2 && done {
-                Rectangle().fill(magic.pale.color).frame(width: 6, height: 6).rotationEffect(.degrees(45))
-                    .shadow(color: magic.bright.color, radius: 4).offset(x: 4, y: -4)
+                Rectangle().strokeBorder(lock ? A_GOLD_LO.color : magic.bright.color(0.7), lineWidth: 1).padding(-4)
             }
         }
         .overlay {
-            // 3rd while charging: a spark circles the slot.
-            if index == 2 && charge && !reduce {
-                let a = (t / 3.2).truncatingRemainder(dividingBy: 1) * 2 * .pi
-                Rectangle().fill(magic.pale.color).frame(width: 5, height: 5).rotationEffect(.degrees(45))
-                    .shadow(color: magic.bright.color, radius: 4)
-                    .offset(x: cos(a) * 33, y: sin(a) * 33)
-            }
-        }
-        .overlay {
-            // A stage just finished: a diamond ring flares out.
+            // A stage just finished: one ring goes out.
             if flareK > 0, let f = flare {
                 let k = min(1, f / (ult ? 1.8 : 1.3))
                 Rectangle().strokeBorder(magic.pale.color(0.8 * (1 - k)), lineWidth: 1.5)
-                    .frame(width: size + 28, height: size + 28)
-                    .rotationEffect(.degrees(45))
-                    .scaleEffect(0.6 + (ult ? 2.4 : 0.9) * k)
+                    .scaleEffect(1 + (ult ? 1.1 : 0.6) * k)
             }
         }
-        .shadow(color: glow(lock, charge, done, breath), radius: glowRadius(lock, charge, done, breath))
-        .scaleEffect(1 + (ult ? 0.5 : 0.2) * flareK)
-        .opacity(lock ? (ult ? 0.55 + 0.25 * (reduce ? 0 : 0.5 + 0.5 * sin(t * 2 * .pi / 5)) : 0.55) : 1)
+        // The one glow outside the tile: wider and stronger with each stage.
+        .shadow(color: magic.bright.color(0.6 * level), radius: CGFloat(4 + 14 * power) * CGFloat(0.6 + 0.4 * level))
+        .scaleEffect(1 + (ult ? 0.3 : 0.15) * flareK)
+        .opacity(lock ? 0.5 : 1)
         .zIndex(flareK > 0 ? 2 : 0)
     }
 
-    private var runeGlow: Color {
-        switch (state, index) {
-        case (.lock, _): return .clear
-        case (_, 0): return magic.bright.color(0.6)
-        case (_, 1): return magic.bright.color(0.8)
-        case (_, 2): return magic.pale.color(0.9)
-        default: return state == .done ? .white : magic.pale.color
-        }
-    }
-    private var runeRadius: CGFloat { state == .lock ? 0 : [2, 4, 6, 8][index] }
-
-    private func border(_ lock: Bool, _ charge: Bool, _ done: Bool, _ breath: Double) -> Color {
+    private func border(_ lock: Bool, _ charge: Bool, _ wave: Double) -> Color {
         if lock { return A_GOLD_LO.color }
-        if ult { return .white }
-        let base: Color = [magic.bright.color(0.55), magic.bright.color(0.85), magic.pale.color][min(index, 2)]
-        return charge && breath > 0.6 ? magic.pale.color : base
-    }
-    private func glow(_ lock: Bool, _ charge: Bool, _ done: Bool, _ breath: Double) -> Color {
-        if lock { return ult ? A_GOLD.color(0.2) : .clear }
-        if ult && done { return magic.bright.color(0.9) }
-        return magic.bright.color([0.25, 0.4, 0.6, 0.7][index] + (charge ? 0.3 * breath : 0))
-    }
-    private func glowRadius(_ lock: Bool, _ charge: Bool, _ done: Bool, _ breath: Double) -> CGFloat {
-        if lock { return ult ? 7 : 0 }
-        if ult && done { return 20 }
-        return CGFloat([3, 6, 10, 12][index]) + (charge ? 8 * breath : 0)
+        if charge { return magic.bright.color(0.55 + 0.4 * wave) }
+        return ult ? magic.pale.color : magic.bright.color
     }
 }
 
@@ -505,7 +440,8 @@ struct StageToast: View {
     var magic: Magic
     var body: some View {
         HStack(spacing: 10) {
-            StageIcon(index: stage - 1, locked: false, magic: magic, lineWidth: 1.6).frame(width: 18, height: 18)
+            SpellIcon(index: stage - 1, locked: false, magic: magic).frame(width: 24, height: 24)
+                .overlay(Rectangle().strokeBorder(magic.bright.color(0.7), lineWidth: 1))
             Text(text.uppercased()).font(.display(13, bold: true)).tracking(2.1)
         }
         .foregroundStyle(magic.pale.color)
@@ -519,62 +455,56 @@ struct StageToast: View {
 
 // MARK: - The arena's buttons (U3b: the app's own design, with a shine)
 
-/// Hover: a band of light crosses and the edge glows in the Champion's color, breathing while
-/// the pointer stays. A press sinks and bursts from the center.
+/// Hover (November 23, 2026): quiet, like a real button. The fill lifts a little, the edge takes
+/// the Champion's color, and a thin line of light sits on the top edge. No halo, no moving band,
+/// nothing that breathes. A press sinks.
 struct ArenaActionStyle: ButtonStyle {
     var gold: Bool
     var magic: Magic
     @State var hover = false
-    @State var sheenAt: Date? = nil
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !hover && sheenAt == nil)) { ctx in
-            let sheen = sheenAt.map { min(1, ctx.date.timeIntervalSince($0) / 1.1) } ?? 1
-            let breathe = hover ? 0.5 + 0.5 * sin(ctx.date.timeIntervalSinceReferenceDate * 2 * .pi / 2.4) : 0
-            configuration.label
-                .font(.body(15, gold ? .semibold : .medium))
-                .padding(.horizontal, 22)
-                .frame(height: 46)
-                .foregroundStyle(gold ? Color(hex: "#1B1409") : A_CREAM.color)
-                .background {
-                    ZStack {
-                        if gold {
-                            LinearGradient(stops: [.init(color: A_GOLD.mix(RGB(255, 255, 255), hover ? 0.45 : 0.32).color, location: 0),
-                                                   .init(color: A_GOLD.color, location: 0.55), .init(color: A_GOLD.mix(RGB(0, 0, 0), 0.18).color, location: 1)],
-                                           startPoint: .top, endPoint: .bottom)
-                        } else {
-                            (hover ? magic.bright.color(0.07) : Color.clear)
-                        }
-                        GeometryReader { g in
-                            if sheen < 1 {
-                                let eased = 1 - pow(1 - sheen, 2.2)
-                                LinearGradient(colors: [.clear, gold ? Color(hex: "#FFFCF0", 0.7) : magic.pale.color(0.3), .clear], startPoint: .leading, endPoint: .trailing)
-                                    .frame(width: g.size.width * 0.55)
-                                    .rotationEffect(.degrees(18))
-                                    .offset(x: -g.size.width * 0.8 + eased * g.size.width * 2.2)
-                            }
-                        }
-                        .clipped()
-                    }
+        let pressed = configuration.isPressed
+        let shape = RoundedRectangle(cornerRadius: 3)
+        return configuration.label
+            .font(.body(15, gold ? .semibold : .medium))
+            .padding(.horizontal, 22)
+            .frame(height: 46)
+            .foregroundStyle(gold ? Color(hex: "#1B1409") : (hover ? magic.pale.color : A_CREAM.color))
+            .background {
+                if gold {
+                    LinearGradient(stops: [.init(color: A_GOLD.mix(RGB(255, 255, 255), hover ? 0.42 : 0.32).color, location: 0),
+                                           .init(color: A_GOLD.mix(RGB(255, 255, 255), hover ? 0.1 : 0).color, location: 0.55),
+                                           .init(color: A_GOLD.mix(RGB(0, 0, 0), 0.18).color, location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                } else {
+                    LinearGradient(colors: [magic.bright.color(hover ? 0.16 : 0), magic.bright.color(hover ? 0.06 : 0)],
+                                   startPoint: .top, endPoint: .bottom)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 3))
-                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(borderColor, lineWidth: 1))
-                .shadow(color: hover ? (gold ? A_GOLD.color(0.7 + 0.15 * breathe) : magic.bright.color(0.5 + 0.3 * breathe)) : .clear, radius: hover ? 11 + 6 * breathe : 0)
-                .shadow(color: hover ? magic.bright.color(0.35 + 0.3 * breathe) : .clear, radius: hover ? 17 + 6 * breathe : 0)
-                .offset(y: hover && !configuration.isPressed ? -1 : 0)
-                .scaleEffect(configuration.isPressed ? 0.965 : 1)
-                .animation(configuration.isPressed ? .easeOut(duration: 0.07) : .spring(duration: 0.38, bounce: 0.3), value: configuration.isPressed)
-                .opacity(enabled ? 1 : 0.45)
-        }
-        .onHover { h in
-            withAnimation(.easeOut(duration: 0.2)) { hover = h }
-            if h { sheenAt = Date() }
-        }
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(borderColor, lineWidth: 1))
+            .overlay(alignment: .top) {
+                // The line of light on the top edge.
+                Rectangle()
+                    .fill(LinearGradient(colors: [.clear, (gold ? Color.white : magic.pale.color).opacity(hover ? 0.8 : 0), .clear],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(height: 1).padding(.horizontal, 6)
+            }
+            // One small, tight shadow under the button: depth, not glow.
+            .shadow(color: .black.opacity(hover && !pressed ? 0.35 : 0), radius: 3, y: 2)
+            .offset(y: hover && !pressed ? -1 : 0)
+            .scaleEffect(pressed ? 0.97 : 1)
+            .brightness(pressed ? -0.06 : 0)
+            .animation(.easeOut(duration: 0.15), value: hover)
+            .animation(pressed ? .easeOut(duration: 0.07) : .spring(duration: 0.3, bounce: 0.2), value: pressed)
+            .opacity(enabled ? 1 : 0.45)
+            .onHover { hover = $0 }
     }
 
     private var borderColor: Color {
         if gold { return A_GOLD.mix(RGB(255, 255, 255), hover ? 0.6 : 0.45).color }
-        return hover ? magic.pale.color(0.6) : A_GOLD.color(0.38)
+        return hover ? magic.bright.color(0.9) : A_GOLD.color(0.38)
     }
 }
