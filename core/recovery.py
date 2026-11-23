@@ -36,7 +36,7 @@ def last_drill() -> Optional[Dict[str, Any]]:
 def _ids(folder: Path) -> set:
     out = set()
     for f in folder.glob("*.jsonl"):
-        for line in f.read_text(encoding="utf-8").splitlines():
+        for line in f.read_text(encoding="utf-8", errors="replace").splitlines():   # a cut letter spoils only its line
             try:
                 ev = json.loads(line)
             except ValueError:

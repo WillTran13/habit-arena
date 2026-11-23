@@ -1,4 +1,5 @@
 import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
+import json
 import unittest
 import tempfile
 import shutil
@@ -80,6 +81,42 @@ class TestEventRebuilder(unittest.TestCase):
         self.assertIsNotNone(vitality)
         self.assertEqual(vitality["is_vitality"], 1)
         conn.close()
+
+    def test_a_line_cut_inside_a_letter_spoils_only_itself(self):
+        """
+        November 23, 2026: an app that stops while writing "Đọc sách" leaves bytes that are not
+        UTF-8. The reader used to stop at them, and every rebuild failed; now they spoil only
+        their own line, as in the Swift reader.
+        """
+        for i, ev_id in enumerate(["good-1", "good-2"]):
+            ev = create_event("care_action_logged", {"id": ev_id, "action_type": "workout_or_run"}, device="iphone",
+                              event_id=ev_id)
+            append_event(ev, device="iphone", events_dir=str(self.events_dir))
+            if i == 0:
+                cut = '{"event_id": "cut", "device": "iphone", "event_type": "task_created", "data": {"title": "Đọ'.encode("utf-8")[:-1]
+                with open(self.events_dir / "iphone.jsonl", "ab") as f:
+                    f.write(cut + b"\n")
+        rebuild_database(events_dir=str(self.events_dir), db_path=str(self.db_path))
+        conn = sqlite3.connect(self.db_path)
+        try:
+            ids = sorted(r[0] for r in conn.execute("SELECT id FROM care_actions"))
+        finally:
+            conn.close()
+        self.assertEqual(ids, ["good-1", "good-2"])
+
+    def test_a_backup_reads_past_a_cut_letter(self):
+        """The weekly backup reads the same files: a cut letter must not stop it either."""
+        from core.backup import create_backup
+        ev = create_event("care_action_logged", {"id": "kept", "action_type": "workout_or_run"}, device="mac", event_id="kept")
+        append_event(ev, device="mac", events_dir=str(self.events_dir))
+        with open(self.events_dir / "mac.jsonl", "ab") as f:
+            f.write('{"event_id": "cut", "data": {"title": "Đọ'.encode("utf-8")[:-1] + b"\n")
+        rebuild_database(events_dir=str(self.events_dir), db_path=str(self.db_path))
+        out = create_backup(backup_dir=str(Path(self.test_dir) / "backups"), events_dir=str(self.events_dir),
+                            db_path=str(self.db_path), reason="test")
+        self.assertTrue(out.get("success", True))
+        saved = json.loads(Path(out["file_path"]).read_text(encoding="utf-8"))
+        self.assertEqual([e["event_id"] for e in saved["events"]], ["kept"])
 
     def test_multi_device_sync_and_idempotence(self):
         """

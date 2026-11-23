@@ -97,7 +97,7 @@ def _count_lines(folder: Path) -> int:
     n = 0
     for f in folder.glob("*.jsonl"):
         try:
-            with open(f, "r", encoding="utf-8") as fh:
+            with open(f, "r", encoding="utf-8", errors="replace") as fh:   # a cut letter must not stop the count
                 n += sum(1 for line in fh if line.strip())
         except OSError:
             pass

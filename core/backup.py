@@ -34,7 +34,7 @@ def _read_all_events(e_dir: Path) -> List[Dict[str, Any]]:
     events: List[Dict[str, Any]] = []
     for file_path in sorted(e_dir.glob("*.jsonl")):
         try:
-            with open(file_path, "r", encoding="utf-8") as f:
+            with open(file_path, "r", encoding="utf-8", errors="replace") as f:   # a cut letter spoils only its line
                 for line in f:
                     line = line.strip()
                     if line:

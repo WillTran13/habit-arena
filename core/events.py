@@ -565,7 +565,10 @@ def _read_events(e_dir: Path, skip_ids: set) -> List[Dict[str, Any]]:
     events: List[Dict[str, Any]] = []
     for file_path in sorted(e_dir.glob("*.jsonl")):
         try:
-            with open(file_path, "r", encoding="utf-8") as f:
+            # Bytes that are not UTF-8 (a line cut inside a letter by a stopped app or a half-done
+            # sync) spoil only their own line, as in the Swift reader; strict reading stopped every
+            # rebuild at them.
+            with open(file_path, "r", encoding="utf-8", errors="replace") as f:
                 for line in f:
                     line = line.strip()
                     if not line:
