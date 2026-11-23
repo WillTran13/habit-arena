@@ -17,6 +17,7 @@ from core.clock import now_utc
 from core.events import create_event, append_event, rebuild_database
 from core.database import init_db
 from core.sync import (
+    push_own_log,
     generate_summary_json,
     export_summary_json,
     sync_device_events,
@@ -155,6 +156,23 @@ class TestSyncEngine(unittest.TestCase):
                 finally:
                     c.close()
             self.assertEqual(numbers(db), numbers(fresh), f"seed {seed}")
+
+    def test_the_macs_file_goes_to_icloud_when_it_changes(self):
+        """
+        November 23, 2026: the iPhone reads the Mac's file from iCloud, so a log on the Mac goes
+        there at the next request, not only when the phone's own file changes.
+        """
+        cloud = Path(self.icloud_dir) / "events"
+        cloud.mkdir(parents=True, exist_ok=True)
+        self.assertTrue(push_own_log(cloud, self.events_dir), "the first time, the file is copied")
+        self.assertFalse(push_own_log(cloud, self.events_dir), "nothing changed: nothing to send")
+        import os, time
+        append_event(create_event("care_action_logged", {"id": "c_mac_9", "action_type": "workout_or_run"}, device="mac"),
+                     device="mac", events_dir=self.events_dir)
+        later = time.time() + 5
+        os.utime(Path(self.events_dir) / "mac.jsonl", (later, later))
+        self.assertTrue(push_own_log(cloud, self.events_dir), "a new log on the Mac goes to iCloud")
+        self.assertEqual((cloud / "mac.jsonl").read_bytes(), (Path(self.events_dir) / "mac.jsonl").read_bytes())
 
     def test_multi_device_offline_logging_and_merging(self):
         """

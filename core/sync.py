@@ -298,10 +298,27 @@ def sync_device_events(
 _last_remote_signature = None
 
 
+def push_own_log(cloud_dir: Path, local_events_dir: Optional[str] = None) -> bool:
+    """
+    Sends this Mac's own file (mac.jsonl) to the iCloud folder when it changed, so the iPhone
+    sees a log from the Mac at its next sync, not only after the phone's own file changes
+    (the Swift app's pushOwnLog; November 23, 2026). Two file times, so cheap on every request.
+    """
+    loc = (Path(local_events_dir) if local_events_dir else get_events_dir()) / "mac.jsonl"
+    dest = cloud_dir / "mac.jsonl"
+    if not loc.exists() or not cloud_dir.is_dir():
+        return False
+    if dest.exists() and loc.stat().st_mtime <= dest.stat().st_mtime + 0.001:
+        return False
+    shutil.copy2(loc, dest)
+    return True
+
+
 def pull_if_changed(db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
     Section 4n.3: on launch and when another device's file changes, read it.
-    Cheap enough to call on every state request: one folder listing.
+    Cheap enough to call on every state request: one folder listing. This Mac's own file goes
+    the other way first, when it changed.
     """
     global _last_remote_signature
     if not can_write():
@@ -310,6 +327,7 @@ def pull_if_changed(db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
         cloud_dir = resolve_icloud_path(None, db_path=db_path) / "events"
         if not cloud_dir.is_dir():
             return None
+        push_own_log(cloud_dir)
         signature = tuple(sorted((f.name, f.stat().st_size, int(f.stat().st_mtime))
                                  for f in cloud_dir.glob("*.jsonl") if f.stem != "mac"))
         if signature == _last_remote_signature:
