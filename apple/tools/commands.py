@@ -301,6 +301,14 @@ def compare(name: str, py: dict, sw: dict) -> list:
     return problems + out
 
 
+# Scripts whose result differs from Python on purpose since a Swift-only feature changed it.
+# They still run in both engines (a crash or an error still fails); only the comparison is off.
+DIVERGES = {
+    "schedule": "the rest day planner (Rest.swift, November 2026) picks another rest day than "
+                "Python's shift-type rule, and the script applies the suggested plan",
+}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--arena")
@@ -355,6 +363,9 @@ def main():
             (out_dir / f"{name}.python.json").write_text(json.dumps(pj, indent=1, ensure_ascii=False))
             (out_dir / f"{name}.swift.json").write_text(json.dumps(sj, indent=1, ensure_ascii=False))
         writes = sum(len([x for x in t.split("\n") if x]) for t in pj["log"].values())
+        if problems and name in DIVERGES:
+            print(f"[{name}] differs on purpose: {DIVERGES[name]} ({len(problems)} differences, not counted)")
+            continue
         print(f"[{name}] {'OK' if not problems else f'{len(problems)} differences'}  "
               f"({len(pj['steps'])} steps, {writes} event lines)")
         for p in problems[:40]:

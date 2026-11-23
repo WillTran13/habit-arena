@@ -100,7 +100,8 @@ struct ScheduleView: View {
                                 ForEach(weeks[i], id: \.self["date"].str) { d in DayCell(d: d) }
                             }
                             if data["health"][i].on {
-                                HealthPanel(h: data["health"][i], blocked: n > 0) { id in await applySuggestions(data["health"][i], id) }
+                                HealthPanel(h: data["health"][i], blocked: n > 0, apply: { id in await applySuggestions(data["health"][i], id) },
+                                            reload: { await model.loadSchedule() })
                                     .padding(.top, 14)
                             }
                         }
@@ -364,6 +365,8 @@ struct HealthPanel: View {
     var h: JSON
     var blocked: Bool
     var apply: (String?) async -> Void
+    /// Reloads the week after the rest day changes (the Schedule page or the Checkup).
+    var reload: () async -> Void = {}
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
 
@@ -385,6 +388,9 @@ struct HealthPanel: View {
                             .font(.body(13)).foregroundStyle(l.state == "note" ? p.slate.color : p.ivory.color)
                     }
                 }
+            }
+            if h["rest_plan"]["days"].list.count == 7 {
+                RestDayPicker(plan: h["rest_plan"], blocked: blocked, reload: reload)
             }
             if !sug.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -443,7 +449,119 @@ struct HealthPanel: View {
     }
 
     private func suggestionText(_ x: JSON) -> String {
-        let vars: [String: Any] = ["day": dayName(x["date"].str), "hours": x["hours"].isNull ? "" : fmtHours(x["hours"].n)]
+        let vars: [String: Any] = ["day": dayName(x["date"].str), "hours": x["hours"].isNull ? "" : fmtHours(x["hours"].n),
+                                   "n": x["n"].i, "from": fmtHours(x["from"].n), "to": fmtHours(x["to"].n), "title": x["title"].str]
         return x["kind"].str == "rest" ? model.t("schedule.health.rest_\(x["why"].str)", vars) : model.t("schedule.health.busy_short_night", vars)
+    }
+}
+
+// MARK: - Choose your rest day
+
+/// One rest day a week (a day with no matches): the 7 days, each rated by the rest planner
+/// (Rest.swift in the engine). Click a day to make it the rest day; a rest day planned on
+/// another day still ahead moves there. Click the rest day to clear it. The planner's pick has
+/// a gold ring; a day a deadline needs is locked, and so is a past day.
+struct RestDayPicker: View {
+    var plan: JSON
+    var blocked = false
+    var reload: () async -> Void = {}
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+
+    var body: some View {
+        let days = plan["days"].list
+        if days.count == 7 {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "leaf").foregroundStyle(p.sage.color)
+                    Text(model.t("schedule.rest_pick.title")).font(.body(12.5, .semibold)).foregroundStyle(p.ivory.color)
+                }
+                Text(model.t("schedule.rest_pick.hint")).font(.body(12)).foregroundStyle(p.faint.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    ForEach(days, id: \.self["date"].str) { d in chip(d, best: plan["best"].str) }
+                }
+            }
+            .padding(12)
+            .background(p.well.color(0.45), in: RoundedRectangle(cornerRadius: 3))
+        }
+    }
+
+    private func chip(_ d: JSON, best: String) -> some View {
+        let date = d["date"].str
+        let rating = d["rating"].str
+        let planned = d["planned"].on
+        let rested = d["rested"].on   // a past day with no matches: rested already
+        let open = !blocked && (d["can_rest"].on || planned)
+        let isBest = date == best && !planned
+        return Button { Task { await pick(d) } } label: {
+            VStack(spacing: 4) {
+                Text(Fmt.weekdayName(date).prefix(3)).font(.body(12, .semibold))
+                    .foregroundStyle(planned ? p.sageInk : isBest ? p.goldHi.color : p.ivory.color)
+                Text(Fmt.shortDate(date)).font(.body(10.5)).monospacedDigit().foregroundStyle(p.faint.color)
+                Image(systemName: planned ? "leaf.fill" : rested ? "leaf" : symbol(rating)).font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(planned || rested ? p.sage.color : tint(rating))
+            }
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background(planned ? p.sage.color(0.18) : p.lacquer.color(0.7), in: RoundedRectangle(cornerRadius: 3))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(isBest ? p.gold.color : planned ? p.sage.color(0.8) : p.line,
+                                                                     lineWidth: isBest || planned ? 1.5 : 1))
+            .opacity(open ? 1 : 0.45)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(depth: 0.95))
+        .disabled(!open)
+        .help(helpText(d))
+        .accessibilityLabel("\(Fmt.weekdayName(date)) \(Fmt.shortDate(date)): \(helpText(d))")
+        .writes(model)
+    }
+
+    private func symbol(_ rating: String) -> String {
+        switch rating {
+        case "best": "star.fill"
+        case "good": "circle.fill"
+        case "ok": "circle"
+        case "costly": "exclamationmark.circle"
+        case "blocked": "lock.fill"
+        default: "minus"
+        }
+    }
+
+    private func tint(_ rating: String) -> Color {
+        switch rating {
+        case "best": p.gold.color
+        case "good": p.sage.color
+        case "costly": p.amber.color
+        default: p.faint.color
+        }
+    }
+
+    /// The rating and its reasons, in words.
+    private func helpText(_ d: JSON) -> String {
+        if d["planned"].on { return model.t("schedule.rest_pick.current") }
+        if d["rested"].on { return model.t("schedule.rest_pick.rested") }
+        let rating = d["rating"].str
+        var lines = [model.t("schedule.rest_pick.\(rating)", ["title": d["blocked"].str])]
+        for w in d["why"].list where w["code"].str != "deadline" {
+            lines.append(model.t("schedule.rest_pick.why_\(w["code"].str)",
+                                 ["hours": fmtHours(w["hours"].n), "n": w["n"].i, "from": fmtHours(w["from"].n),
+                                  "to": fmtHours(w["to"].n), "title": w["title"].str]))
+        }
+        if d["strain"].n > 0 { lines.append(model.t("schedule.rest_pick.strain", ["h": fmtHours(d["strain"].n)])) }
+        return lines.joined(separator: "\n")
+    }
+
+    private func pick(_ d: JSON) async {
+        let date = d["date"].str
+        let day = "\(Fmt.weekdayName(date).prefix(3)) \(Fmt.shortDate(date))"
+        if d["planned"].on {
+            guard let r = await model.post("/api/rest-day/clear", ["date": .string(date)]) else { return }
+            model.toast(model.t("schedule.rest_pick.done_clear"), undo: r["action"]["id"].string)
+        } else {
+            guard let r = await model.post("/api/rest-day/set", ["date": .string(date)]) else { return }
+            let moved = !r["moved_from"].list.isEmpty
+            model.toast(model.t(moved ? "schedule.rest_pick.done_moved" : "schedule.rest_pick.done_set", ["day": day]), undo: r["action"]["id"].string)
+        }
+        await reload()
     }
 }

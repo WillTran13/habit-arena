@@ -11,6 +11,7 @@ its own private copy. Prints every difference with its path; exits 1 when any di
 """
 import argparse
 import json
+import re
 import math
 import os
 import shutil
@@ -32,6 +33,11 @@ IGNORE_SUFFIX = ("rebuild_seconds",)
 # Added after the switch (November 2026), so only the Swift engine has them. Python never
 # writes these events, so in every case these must be empty or absent; they are not compared.
 # Each is matched as the end of a path (the command tool puts "step N ..." in front).
+
+# Swift-only features that change a value Python also has, on purpose (November 2026): the rest
+# day planner (Rest.swift) picks the week's rest day, so the healthy-week suggestions differ,
+# and its plan (rest_plan) exists only in Swift. Paths that match are not compared at all.
+INTENDED = re.compile(r"(^|[.\]])rest_plan($|[.\[])|health(\.\w+|\[\d+\])\.suggestions")
 SWIFT_ONLY = {
     "tables.match_pauses",
     "active_match.paused", "active_match.paused_at", "active_match.pause_seconds",
@@ -137,6 +143,8 @@ def diff(a, b, path, out, limit=60):
         return
     if isinstance(a, dict) and isinstance(b, dict):
         for k in sorted(set(a) | set(b)):
+            if INTENDED.search(f"{path}.{k}"):
+                continue   # differs from Python on purpose (see INTENDED)
             if k not in a:
                 if any(f"{path}.{k}".endswith(x) for x in SWIFT_ONLY) and not b[k]:
                     continue   # a Swift-only field, empty here as it must be

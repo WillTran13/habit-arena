@@ -177,7 +177,7 @@ extension Arena {
     }
 
     func checkWeek(_ weekStart: LocalDay, _ entries: [LocalDay: JSON], _ prefs: SchedulePrefs, busy: [LocalDay: String],
-                   matchDays: Set<LocalDay>, today: LocalDay) -> JSON {
+                   matchDays: Set<LocalDay>, today: LocalDay, restPlan: JSON = .null) -> JSON {
         let days = (0..<7).map { weekStart + $0 }
         let plans = planDays(days, entries, prefs)
         let target = prefs.sleepTarget
@@ -196,7 +196,18 @@ extension Arena {
         func ahead(_ d: LocalDay) -> Bool { d > today || (d == today && !matchDays.contains(d)) }
         var suggestions: [JSON] = []
         var restDay: LocalDay?
-        if !restOK {
+        if !restOK && restPlan["days"].arrayValue.count == 7 {
+            // The rest planner's day (Rest.swift), with its main reason. No day: every day left
+            // is past or needed by a deadline, so nothing is suggested.
+            if let bestISO = restPlan["best"].string, let d = LocalDay(iso: bestISO) {
+            restDay = d
+            let day = restPlan["days"].arrayValue.first { $0["date"].string == bestISO } ?? [:]
+            let why = day["why"].arrayValue.first ?? ["code": "work_day"]
+            var item: JSON = ["id": .string("rest:\(d.iso)"), "kind": "rest", "date": .string(d.iso), "why": why["code"]]
+            for (k, v) in why.objectValue.pairs where k != "code" { item[k] = v }
+            suggestions.append(item)
+            }
+        } else if !restOK {
             var weights = ["after_short_night": 3, "full": 2, "work": 1, "off": 0]
             for (k, v) in rules.get("schedule", [:]).get("health", [:]).get("rest_score", [:]).objectValue.pairs {
                 if let i = v.int { weights[k] = i }
@@ -229,7 +240,7 @@ extension Arena {
             "days_set": .int(7 - unset.count), "unset": .array(unset),
             "sleep": ["ok": .bool(nights.isEmpty), "target": .double(target), "nights": .array(nights)],
             "rest": ["ok": .bool(restOK), "planned": JSON(strings: planned.map(\.iso)), "done": JSON(strings: done.map(\.iso))],
-            "suggestions": .array(suggestions),
+            "suggestions": .array(suggestions), "rest_plan": restPlan,
         ]
     }
 
@@ -257,6 +268,10 @@ extension Arena {
         let hi = hiW + 6
         let busy = try busyMap(lo, hi)
         let played = try matchDays(lo, min(hi, today))
-        return weeks.map { checkWeek($0, entries, prefs, busy: busy, matchDays: played, today: today) }
+        let deadlines = try deadlinesSummary()
+        return try weeks.map { w in
+            let plan = try restPlan(w, entries, prefs, busy: busy, deadlines: deadlines, today: today)
+            return checkWeek(w, entries, prefs, busy: busy, matchDays: played, today: today, restPlan: plan)
+        }
     }
 }

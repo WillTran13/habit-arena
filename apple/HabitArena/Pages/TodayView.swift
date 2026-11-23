@@ -152,6 +152,7 @@ struct TodayNotices: View {
             }))
         }
         let sc = s["schedule"]
+        let week = sc.at("health.this_week")
         if sc["today_rest"].on {
             let logged = s["today_actions"].list.contains { $0["kind"].str == "care" && !$0["undone"].on && $0.at("vars.type").str == "planned_rest_day" }
             out.append(AnyView(Notice(tone: .sage, symbol: "leaf", title: model.t("schedule.notice.rest_title"), bodyText: model.t("schedule.notice.rest_body")) {
@@ -159,6 +160,20 @@ struct TodayNotices: View {
                     Button(model.t("schedule.notice.rest_log", ["cp": rules.at("care_points.planned_rest_day").i])) { Task { await model.logCare("planned_rest_day") } }
                         .arenaButton(.plain, .sm).writes(model)
                 }
+                Button(model.t("schedule.notice.move_rest")) { model.show(.schedule) }.arenaButton(.ghost, .sm)
+            }))
+        } else if !week.at("rest.ok").on, week.at("rest_plan.best").str == model.today {
+            // The rest planner picked today and no rest day is planned yet this week.
+            out.append(AnyView(Notice(tone: .sage, symbol: "leaf", title: model.t("schedule.notice.rest_suggest_title"), bodyText: model.t("schedule.notice.rest_suggest_body")) {
+                Button(model.t("schedule.notice.rest_today")) {
+                    Task {
+                        if let r = await model.post("/api/rest-day/set", ["date": .string(model.today)]) {
+                            model.toast(model.t("schedule.rest_pick.done_set", ["day": model.t("common.today")]), undo: r["action"]["id"].string)
+                        }
+                    }
+                }
+                .arenaButton(.plain, .sm).writes(model)
+                Button(model.t("schedule.notice.pick_day")) { model.show(.schedule) }.arenaButton(.ghost, .sm)
             }))
         }
         let d = sc["today"]

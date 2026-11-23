@@ -531,5 +531,21 @@
       "reward_every_days": 90,
       "check_every_minutes": 60
     }
+  },
+  "rest_planner": {
+    "_note": "The rest day planner (apple/HabitArenaKit/Sources/ArenaCore/Planning/Rest.swift). Strain = work + matches + sleep penalty, in hours. Fatigue = carry x yesterday + (1 - carry) x strain; a day with no matches keeps only rest_day_carry of yesterday. The rest day is the day that gives the lowest peak fatigue and the least time above comfort_hours, without leaving a deadline short. Sources: Vedaa et al. 2017 (quick returns), Folkard & Tucker 2003 (shifts in a row, shifts over 8 h), Meijman & Mulder 1998 (effort-recovery), Sonnentag & Fritz 2007 (detachment), Gabbett 2016 (load spikes).",
+    "rest_days_per_week": 1,
+    "min_shift_hours": 8,
+    "daily_overhead_hours": 2,
+    "fatigue_carry": 0.6,
+    "rest_day_carry": 0.4,
+    "sleep_debt_weight": 2,
+    "quick_return_hours": 1,
+    "comfort_hours": 10,
+    "excess_weight": 0.5,
+    "shortfall_weight": 2,
+    "loaded_day_hours": 6,
+    "good_margin_hours": 0.25,
+    "ok_margin_hours": 0.75
   }
 }

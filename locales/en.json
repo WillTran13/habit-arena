@@ -1443,7 +1443,9 @@
     "schedule_empty": "Pick a shift for at least one day.",
     "apply_empty": "Nothing to apply.",
     "tm_not_recent": "Time Machine still shows an older backup. Back up first, then tap Done.",
-    "read_only": "Read-only: the other app writes your data now. Nothing was changed."
+    "read_only": "Read-only: the other app writes your data now. Nothing was changed.",
+    "played_that_day": "That day already has matches, so it cannot be a rest day.",
+    "not_rest": "That day is not a rest day."
   },
   "recaps": {
     "season_1_title": "Season Summary",
@@ -1544,7 +1546,9 @@
       "wish_removed": "Removed reward: {name}",
       "wish_claimed": "Claimed: {name} ({price} Embers)",
       "project_funded": "Gave {n} Embers: {name}",
-      "backup_done": "Time Machine backup noted (+{n} Embers)"
+      "backup_done": "Time Machine backup noted (+{n} Embers)",
+      "rest_day_set": "Rest day: {date}",
+      "rest_day_cleared": "Rest day removed: {date}"
     }
   },
   "log": {
@@ -1623,7 +1627,12 @@
       "save_first": "Save your schedule changes first.",
       "past": "Already past.",
       "nothing_left": "Nothing left to fix this week",
-      "planned_short": "Planned around the short nights"
+      "planned_short": "Planned around the short nights",
+      "rest_quick_return": "Make {day} your rest day. It follows a quick return: under 11 h between shifts, about {hours} h of sleep.",
+      "rest_streak": "Make {day} your rest day. It comes after {n} heavy days in a row.",
+      "rest_heaviest": "Make {day} your rest day. It is your heaviest day this week ({hours} h of work and matches).",
+      "rest_peak": "Make {day} your rest day. It keeps your most tired point at {to} h a day instead of {from} h.",
+      "rest_day_off": "Make {day} your rest day. It is a day off from work, so it can be a full day of rest."
     },
     "types_short": {
       "am": "AM",
@@ -1640,12 +1649,45 @@
       "short_body": "Go to bed by {bed}. You get up at {wake}. Matches you start less than {guard} h before bedtime earn 0 LP.",
       "next_fix_one": "Next week's schedule has 1 thing to fix",
       "next_fix_many": "Next week's schedule has {n} things to fix",
-      "open": "Open Schedule"
+      "open": "Open Schedule",
+      "rest_suggest_title": "Today is a good rest day",
+      "rest_suggest_body": "The rest planner picked today. A rest day is a day with no matches.",
+      "rest_today": "Rest today",
+      "pick_day": "Pick another day",
+      "move_rest": "Move rest day"
     },
     "left_unsaved": "Schedule: {n} unsaved changes. They stay until you save or discard them.",
     "back_to": "Back to Schedule",
     "unsaved_one": "1 unsaved change",
-    "left_unsaved_one": "Schedule: 1 unsaved change. It stays until you save or discard it."
+    "left_unsaved_one": "Schedule: 1 unsaved change. It stays until you save or discard it.",
+    "rest_pick": {
+      "title": "Rest day",
+      "hint": "One rest day a week: a day with no matches. Pick any day; the planner's pick has a gold ring.",
+      "current": "Your rest day",
+      "set": "Make {day} the rest day",
+      "move": "Move the rest day to {day}",
+      "clear": "No rest day on {day}",
+      "best": "Best day to rest",
+      "good": "Good day to rest",
+      "ok": "Fine day to rest",
+      "costly": "Resting here makes other days heavier",
+      "blocked": "A deadline needs this day: {title}",
+      "past": "Already past",
+      "played": "You already played today",
+      "strain": "{h} h of work and matches",
+      "why_quick_return": "After a quick return between shifts",
+      "why_short_night": "After a short night ({hours} h)",
+      "why_streak": "After {n} heavy days in a row",
+      "why_heaviest": "Your heaviest day",
+      "why_peak": "Keeps your most tired point at {to} h a day instead of {from} h",
+      "why_full_day": "A Full day: little free time anyway",
+      "why_day_off": "A day off from work",
+      "why_deadline": "A deadline needs this day: {title}",
+      "done_set": "Rest day: {day}.",
+      "done_moved": "Rest day moved to {day}.",
+      "done_clear": "Rest day removed.",
+      "rested": "Rested: no matches that day"
+    }
   },
   "campaign": {
     "tabs": {

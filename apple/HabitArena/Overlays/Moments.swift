@@ -541,7 +541,8 @@ struct CheckupSheet: View {
                 }
                 Text(model.t("checkup.shifts_hint")).font(.body(12)).foregroundStyle(p.faint.color)
                 if schedData["health"][0].on {
-                    HealthPanel(h: schedData["health"][0], blocked: n > 0) { id in await applyShifts(id) }
+                    HealthPanel(h: schedData["health"][0], blocked: n > 0, apply: { id in await applyShifts(id) },
+                                reload: { schedData = (try? await model.engine?.schedule(schedWeek)) ?? schedData })
                 }
             }
             .padding(.bottom, 8)

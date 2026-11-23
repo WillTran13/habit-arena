@@ -39,6 +39,7 @@ let ACTION_KINDS: [String: String] = [
     "/api/deadlines/complete": "deadline_done", "/api/busy-days/toggle": "busy_day", "/api/clash/start": "clash_started",
     "/api/clash/finish": "clash_finished", "/api/codex/propose": "rule_proposed", "/api/trello/import": "trello_import",
     "/api/schedule/week": "schedule_week", "/api/schedule/day": "schedule_day", "/api/schedule/apply": "schedule_apply",
+    "/api/rest-day/set": "rest_day_set", "/api/rest-day/clear": "rest_day_cleared",
     "/api/backup/confirm": "backup_done", "/api/shop/wish": "wish_added", "/api/shop/wish/update": "wish_edited",
     "/api/shop/wish/remove": "wish_removed", "/api/shop/claim": "wish_claimed", "/api/shop/fund": "project_funded",
 ]
@@ -208,6 +209,8 @@ extension Arena {
             return day
         }
         case "/api/schedule/apply": return scheduleApply
+        case "/api/rest-day/set": return setRestDay
+        case "/api/rest-day/clear": return clearRestDay
         case "/api/schedule/preview": return { b in
             let changes = b["days"].arrayValue.filter { $0.object != nil }.compactMap(cleanDay)
             var data = try self.schedule(b["week_start"].truthy ? pyStr(b["week_start"]) : nil, overrides: changes)
@@ -319,6 +322,8 @@ extension Arena {
             set("date", result["week_start"]); set("n", .int(result["days"].arrayValue.count))
         } else if kind == "schedule_day" {
             set("date", result["date"]); set("type", result["type"])
+        } else if kind == "rest_day_set" || kind == "rest_day_cleared" {
+            set("date", result["date"])
         } else if kind == "schedule_apply" {
             let marked = result["marked"].arrayValue
             set("n", .int(marked.count))
@@ -810,6 +815,30 @@ extension Arena {
         if marked.isEmpty { throw APIError("Nothing to apply.", code: "apply_empty") }
         for m in marked { try event("busy_day_marked", m) }
         return ["marked": .array(marked)]
+    }
+
+    /// Make a day the week's rest day (Swift only). One rest day a week: a rest day planned on
+    /// another day of that week that is still ahead moves here. A day with matches played
+    /// already is not a rest day.
+    func setRestDay(_ b: JSON) throws -> JSON {
+        guard let d = LocalDay(iso: String(b["date"].stringValue.prefix(10))) else { throw APIError("Pick a day.", code: "bad_date") }
+        if try matchDays(d, d).contains(d) { throw APIError("This day already has matches, so it is not a rest day.", code: "played_that_day") }
+        let t = today
+        let week = d.weekStart
+        var moved: [JSON] = []
+        for (day, reason) in try busyMap(week, week + 6) where day != d && day >= t && reason.lowercased() == "rest" {
+            try event("busy_day_removed", ["date": .string(day.iso)])
+            moved.append(.string(day.iso))
+        }
+        try event("busy_day_marked", ["date": .string(d.iso), "reason": "rest"])
+        return ["date": .string(d.iso), "reason": "rest", "moved_from": .array(moved)]
+    }
+
+    func clearRestDay(_ b: JSON) throws -> JSON {
+        guard let d = LocalDay(iso: String(b["date"].stringValue.prefix(10))) else { throw APIError("Pick a day.", code: "bad_date") }
+        guard (try busyMap(d, d)[d] ?? "").lowercased() == "rest" else { throw APIError("This day is not a rest day.", code: "not_rest") }
+        try event("busy_day_removed", ["date": .string(d.iso)])
+        return ["date": .string(d.iso)]
     }
 
     /// _schedule(): two weeks of day plans (shift, bedtime, sleep, prime hours) from a Monday.
