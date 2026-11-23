@@ -161,15 +161,26 @@ extension Arena {
         let storedRaw = try db.row("SELECT value FROM meta WHERE key = 'voided_events'")?.v("value").string
         var storedSet = Set<String>()
         if let s = storedRaw, !s.isEmpty, let arr = try? JSON.parse(s).array { storedSet = Set(arr.map { pyStr($0) }) }
-        let replay = storedSet != voided
+        var replay = storedSet != voided
 
         var processed = Set<String>()
+        if !replay {
+            for r in try db.rows("SELECT event_id FROM processed_events") { processed.insert(pyStr(r.v("event_id"))) }
+            // An event older than one already applied (another device's event that came in late,
+            // through iCloud) means a replay in time order: applied on top, the numbers would
+            // depend on when it arrived (SyncSimulationTests, November 23, 2026). Events with no
+            // readable time always sort last, so they are left out of the check.
+            var seenNew = false
+            for ev in all where eventSortKey(ev).0 == 0 {
+                if !processed.contains(pyStr(ev.get("event_id") ?? .null)) { seenNew = true } else if seenNew { replay = true; break }
+            }
+        }
         var raw: [JSON]
         if replay {
             try db.transaction { try resetDerived() }
+            processed = []
             raw = all
         } else {
-            for r in try db.rows("SELECT event_id FROM processed_events") { processed.insert(pyStr(r.v("event_id"))) }
             raw = all.filter { !processed.contains(pyStr($0.get("event_id") ?? .null)) }
         }
 

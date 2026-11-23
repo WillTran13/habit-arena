@@ -55,6 +55,46 @@ class TestSyncEngine(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.test_dir, ignore_errors=True)
 
+    def test_a_late_older_event_gives_the_same_numbers_as_a_fresh_replay(self):
+        """
+        November 23, 2026 (two-device simulation): the phone finishes a match the Mac started,
+        and the Mac finishes it too before the phone's event comes in through iCloud. The Mac's
+        numbers must not depend on when the phone's older event arrived: the late event means a
+        replay in time order, so they match a fresh rebuild of the same files.
+        """
+        t0 = datetime(2026, 11, 23, 17, 0, tzinfo=timezone.utc)
+        def at(minutes):
+            return (t0 + timedelta(minutes=minutes)).isoformat()
+        append_event(create_event("match_started", {"id": "m_both", "champion_id": "c_deep_learning",
+                                                    "start_time": at(0), "planned_minutes": 25},
+                                  device="mac", timestamp=at(0)), device="mac", events_dir=self.events_dir)
+        append_event(create_event("match_finished", {"id": "m_both", "champion_id": "c_deep_learning",
+                                                     "start_time": at(0), "end_time": at(25), "duration_minutes": 25,
+                                                     "planned_minutes": 25, "outcome": "progress"},
+                                  device="mac", timestamp=at(25)), device="mac", events_dir=self.events_dir)
+        rebuild_database(events_dir=self.events_dir, db_path=self.db_path)
+        # The phone's finish, 5 minutes earlier, arrives after.
+        append_event(create_event("match_finished", {"id": "m_both", "champion_id": "c_deep_learning",
+                                                     "start_time": at(0), "end_time": at(20), "duration_minutes": 20,
+                                                     "planned_minutes": 25, "outcome": "shipped"},
+                                  device="iphone", timestamp=at(20)), device="iphone", events_dir=self.events_dir)
+        rebuild_database(events_dir=self.events_dir, db_path=self.db_path)
+        fresh_db = str(Path(self.test_dir) / "fresh.db")
+        conn = init_db(fresh_db)
+        conn.close()
+        rebuild_database(events_dir=self.events_dir, db_path=fresh_db)
+
+        def numbers(path):
+            c = init_db(path)
+            try:
+                m = c.execute("SELECT outcome, duration_minutes, lp_earned FROM matches WHERE id = 'm_both'").fetchone()
+                lp = c.execute("SELECT COALESCE(SUM(points), 0) AS p FROM lp_ledger").fetchone()["p"]
+                return (m["outcome"], m["duration_minutes"], m["lp_earned"], lp)
+            finally:
+                c.close()
+        self.assertEqual(numbers(self.db_path), numbers(fresh_db))
+        self.assertEqual(numbers(self.db_path)[0], "progress", "the finish logged last counts, as in a fresh rebuild")
+
     def test_multi_device_offline_logging_and_merging(self):
         """
         Section 4n: Test events created on two devices while offline,

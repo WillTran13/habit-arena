@@ -694,13 +694,28 @@ def _rebuild_database(
     stored_set = set(json.loads(stored["value"])) if stored and stored["value"] else set()
     replay = stored_set != voided
 
+    processed_ids = set()
+    if not replay:
+        processed_ids = {r["event_id"] for r in conn.execute("SELECT event_id FROM processed_events")}
+        # An event older than one already applied (another device's event that came in late,
+        # through iCloud) means a replay in time order: applied on top, the numbers would depend
+        # on when it arrived. Events with no readable time always sort last, so they are left out.
+        seen_new = False
+        for ev in all_events:
+            if _event_sort_key(ev)[0] != 0:
+                continue
+            if ev["event_id"] not in processed_ids:
+                seen_new = True
+            elif seen_new:
+                replay = True
+                break
+
     if replay:
         with conn:
             reset_derived(conn)
         processed_ids = set()
         raw_events = all_events
     else:
-        processed_ids = {r["event_id"] for r in conn.execute("SELECT event_id FROM processed_events")}
         raw_events = [e for e in all_events if e["event_id"] not in processed_ids]
 
     first_ts = all_events[0].get("timestamp") if all_events else None

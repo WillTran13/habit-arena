@@ -91,45 +91,17 @@ struct CloudFolder: Sendable {
     }
 }
 
-/// Sync with the iCloud folder: the other devices' files are copied in whole (they only grow);
-/// this phone's file is joined both ways by event id, so a line written by a Shortcut, an older
+/// Sync with the iCloud folder (DeviceSync in ArenaCore, simulated with the Mac in
+/// SyncSimulationTests): the other devices' files are copied in whole when they changed; this
+/// phone's file is joined both ways by event id, so a line written by a Shortcut, an older
 /// install or this app is never lost and never counted twice.
 enum LiteSync {
-    struct Result: Sendable {
-        var changed = false
-        var pushed = 0
-        var problem: String?
-    }
+    typealias Result = DeviceSync.Result
 
     static func run(_ cloud: CloudFolder, local: URL) -> Result {
         cloud.withAccess {
-            var r = Result()
-            let fm = FileManager.default
-            try? fm.createDirectory(at: local, withIntermediateDirectories: true)
-            for f in cloud.eventFiles() where f.lastPathComponent != "iphone.jsonl" {
-                do {
-                    let data = try cloud.read(f)
-                    let dest = local.appendingPathComponent(f.lastPathComponent)
-                    if (try? Data(contentsOf: dest)) != data {
-                        try data.write(to: dest, options: .atomic)
-                        r.changed = true
-                    }
-                } catch {
-                    r.problem = "\(f.lastPathComponent): \(error.localizedDescription)"
-                }
-            }
-            let cloudFile = cloud.events.appendingPathComponent("iphone.jsonl")
-            let localFile = local.appendingPathComponent("iphone.jsonl")
-            let cloudLines = EventLines.parse(fm.fileExists(atPath: cloudFile.path) ? (try? cloud.read(cloudFile)) : nil)
-            let localLines = EventLines.parse(try? Data(contentsOf: localFile))
-            let (toCloud, toLocal) = EventLines.missing(localLines, cloudLines)
-            if !toLocal.isEmpty {
-                do { try EventLines.append(toLocal, to: localFile); r.changed = true } catch { r.problem = error.localizedDescription }
-            }
-            if !toCloud.isEmpty {
-                do { try cloud.append(lines: toCloud, to: cloudFile); r.pushed = toCloud.count } catch { r.problem = error.localizedDescription }
-            }
-            return r
+            DeviceSync(device: "iphone", read: { try cloud.read($0) }, append: { try cloud.append(lines: $0, to: $1) })
+                .run(shared: cloud.events, files: cloud.eventFiles(), local: local)
         }
     }
 }
