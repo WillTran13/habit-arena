@@ -46,10 +46,13 @@ struct MatchLiveActivity: Widget {
 
     @ViewBuilder
     private func clock(_ s: MatchActivityAttributes.ContentState, _ a: MatchActivityAttributes) -> some View {
+        // One "now" for the check and the range: two calls could straddle the end time, and a
+        // range that ends before it starts stops the widget.
+        let now = Date()
         if let left = s.pausedLeft {
             Text(Duration.seconds(left).formatted(.time(pattern: .minuteSecond))).monospacedDigit()
-        } else if s.ends > Date() {
-            Text(timerInterval: Date()...s.ends, countsDown: true).monospacedDigit().multilineTextAlignment(.trailing)
+        } else if s.ends > now {
+            Text(timerInterval: now...s.ends, countsDown: true).monospacedDigit().multilineTextAlignment(.trailing)
         } else {
             Text(s.ends, style: .timer).monospacedDigit().multilineTextAlignment(.trailing)
         }
