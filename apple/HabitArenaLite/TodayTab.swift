@@ -31,6 +31,8 @@ struct TodayTab: View {
                     Section(model.t("lite.main_quest")) {
                         QuestRow(q: main, main: true)
                         Button {
+                            // A Main Quest with no Champion: pick one on the Match tab (a start with none is refused).
+                            if main["champion_id"].str.isEmpty { model.tab = "match"; return }
                             Task { await model.start(main["champion_id"].str, energy: "medium", task: main["id"].str) }
                         } label: { Label(model.t("match.start"), systemImage: "play.fill").font(.body.weight(.semibold)) }
                         .disabled(model.match.on || model.busy)
