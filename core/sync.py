@@ -332,10 +332,12 @@ def pull_if_changed(db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
                                  for f in cloud_dir.glob("*.jsonl") if f.stem != "mac"))
         if signature == _last_remote_signature:
             return None
-        _last_remote_signature = signature
         if not signature:
+            _last_remote_signature = signature
             return None
-        return sync_device_events(db_path=db_path)
+        result = sync_device_events(db_path=db_path)
+        _last_remote_signature = signature  # only a pull that worked: a failed one is tried again
+        return result
     except Exception:
         return None  # iCloud can be offline; the Mac keeps working and syncs later
 

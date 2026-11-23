@@ -174,6 +174,45 @@ class TestSyncEngine(unittest.TestCase):
         self.assertTrue(push_own_log(cloud, self.events_dir), "a new log on the Mac goes to iCloud")
         self.assertEqual((cloud / "mac.jsonl").read_bytes(), (Path(self.events_dir) / "mac.jsonl").read_bytes())
 
+    def test_a_failed_pull_is_tried_again(self):
+        """
+        November 23, 2026: pull_if_changed remembered the phone file's size and time before the
+        pull, so one failed copy (a file iCloud was still writing) left the phone's logs out
+        until the phone wrote again. Now only a pull that worked is remembered.
+        """
+        import os
+        import core.sync as sync
+        from core import paths
+        old_home = os.environ.get("HABIT_ARENA_HOME")
+        home = tempfile.mkdtemp(prefix="pull-")
+        os.environ["HABIT_ARENA_HOME"] = home
+        real_copy = sync.shutil.copy2
+        try:
+            sync._last_remote_signature = None
+            cloud = paths.cloud_dir() / "events"
+            cloud.mkdir(parents=True, exist_ok=True)
+            phone = create_event("care_action_logged", {"id": "c_phone_1", "action_type": "workout_or_run"}, device="iphone")
+            (cloud / "iphone.jsonl").write_text(json.dumps(phone) + "\n", encoding="utf-8")
+
+            def copy_fails_for_the_phone(src, dst, *a, **k):
+                if Path(src).name == "iphone.jsonl":
+                    raise OSError("iCloud is still writing this file")
+                return real_copy(src, dst, *a, **k)
+            sync.shutil.copy2 = copy_fails_for_the_phone
+            self.assertIsNone(sync.pull_if_changed(), "the first pull fails")
+            sync.shutil.copy2 = real_copy
+            self.assertIsNotNone(sync.pull_if_changed(), "the same file is pulled again")
+            conn = init_db()
+            try:
+                self.assertIsNotNone(conn.execute("SELECT id FROM care_actions WHERE id = 'c_phone_1'").fetchone())
+            finally:
+                conn.close()
+        finally:
+            sync.shutil.copy2 = real_copy
+            sync._last_remote_signature = None
+            os.environ["HABIT_ARENA_HOME"] = old_home or ""
+            shutil.rmtree(home, ignore_errors=True)
+
     def test_multi_device_offline_logging_and_merging(self):
         """
         Section 4n: Test events created on two devices while offline,

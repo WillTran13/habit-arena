@@ -102,9 +102,10 @@ extension Arena {
             return "\(n):\(size(u)):\(Int(mtime(u)))"
         }
         if signature == lastRemoteSignature { return nil }
-        lastRemoteSignature = signature
-        if signature.isEmpty { return nil }
-        return try? syncDeviceEvents()
+        if signature.isEmpty { lastRemoteSignature = signature; return nil }
+        guard let result = try? syncDeviceEvents() else { return nil }
+        lastRemoteSignature = signature   // only a pull that worked: a failed one is tried again
+        return result
     }
 
     /// get_sync_status(): where the iCloud folder is, the last sync, summary.json, the devices.

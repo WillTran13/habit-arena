@@ -170,4 +170,23 @@ final class SyncSimulationTests: XCTestCase {
         }
         print("SIM sync: \(runs) runs, \(steps) random steps, \(crossCompletes) quests done on the phone that the Mac made")
     }
+
+    /// A pull that fails once (a file iCloud is still writing) is tried again at the next refresh,
+    /// not only when the phone writes again (November 23, 2026; Python: test_a_failed_pull_is_tried_again).
+    func testAFailedPullIsTriedAgain() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("pull-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let mac = try Arena(folders: .sandbox(home: home), resources: .repo(SwitchTests.repo),
+                            clock: EngineClock(timeZone: TimeZone(identifier: "America/Los_Angeles")!,
+                                               fixedNow: Instant(date: ISO8601DateFormatter().date(from: "2026-11-20T18:00:00Z")!), dayStartHour: 4))
+        let cloud = try mac.folders.ensure(mac.cloudRoot().appendingPathComponent("events", isDirectory: true))
+        let phone = cloud.appendingPathComponent("iphone.jsonl")
+        let line = #"{"event_id": "p1", "device": "iphone", "event_type": "care_action_logged", "timestamp": "2026-11-20T17:00:00Z", "data": {"id": "c_phone_1", "action_type": "workout_or_run"}}"#
+        try (line + "\n").write(to: phone, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: phone.path)
+        XCTAssertNil(mac.pullIfChanged(), "the first pull fails: the file cannot be read yet")
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: phone.path)
+        XCTAssertNotNil(mac.pullIfChanged(), "the same file is pulled again")
+        XCTAssertNotNil(try mac.db.row("SELECT id FROM care_actions WHERE id = 'c_phone_1'"))
+    }
 }
