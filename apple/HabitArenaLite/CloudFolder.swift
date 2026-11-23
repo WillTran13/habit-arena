@@ -74,6 +74,17 @@ struct CloudFolder: Sendable {
         if let failure { throw failure }
     }
 
+    /// Whether iCloud has this file on the phone now. A file kept only in the cloud is not read
+    /// (that would wait for the download and hold up every log); it is asked for, and the next
+    /// sync reads it.
+    func isDownloaded(_ url: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        guard let status = (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus else {
+            return true   // not an iCloud file: a plain file is always there
+        }
+        return status == .current || status == .downloaded
+    }
+
     /// The event files there; any that iCloud has not brought to the phone yet are asked for.
     func eventFiles() -> [URL] {
         let fm = FileManager.default
@@ -100,7 +111,8 @@ enum LiteSync {
 
     static func run(_ cloud: CloudFolder, local: URL) -> Result {
         cloud.withAccess {
-            DeviceSync(device: "iphone", read: { try cloud.read($0) }, append: { try cloud.append(lines: $0, to: $1) })
+            DeviceSync(device: "iphone", read: { try cloud.read($0) }, append: { try cloud.append(lines: $0, to: $1) },
+                       ready: { cloud.isDownloaded($0) })
                 .run(shared: cloud.events, files: cloud.eventFiles(), local: local)
         }
     }

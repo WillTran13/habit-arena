@@ -49,6 +49,28 @@ final class EventLinesTests: XCTestCase {
         XCTAssertEqual(EventLines.parse(try Data(contentsOf: local.appendingPathComponent("iphone.jsonl"))).map(\.id), ["a", "b"])
     }
 
+    /// A file iCloud keeps only in the cloud is not read (and the phone's own lines are not sent
+    /// into a copy that is not there yet); the next sync, with the file there, does both.
+    func testAFileNotDownloadedWaitsForTheNextSync() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("wait-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let shared = base.appendingPathComponent("cloud", isDirectory: true), local = base.appendingPathComponent("local", isDirectory: true)
+        try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
+        try (line("m1") + "\n").write(to: shared.appendingPathComponent("mac.jsonl"), atomically: true, encoding: .utf8)
+        try (line("a") + "\n").write(to: shared.appendingPathComponent("iphone.jsonl"), atomically: true, encoding: .utf8)
+        try (line("a") + "\n" + line("b") + "\n").write(to: local.appendingPathComponent("iphone.jsonl"), atomically: true, encoding: .utf8)
+        let files = ["mac.jsonl", "iphone.jsonl"].map { shared.appendingPathComponent($0) }
+        let waiting = DeviceSync(device: "iphone", ready: { _ in false }).run(shared: shared, files: files, local: local)
+        XCTAssertEqual(waiting.pushed, 0)
+        XCTAssertFalse(waiting.changed)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: local.appendingPathComponent("mac.jsonl").path))
+        let there = DeviceSync(device: "iphone").run(shared: shared, files: files, local: local)
+        XCTAssertEqual(there.pushed, 1)
+        XCTAssertTrue(there.changed)
+        XCTAssertEqual(EventLines.parse(try Data(contentsOf: local.appendingPathComponent("mac.jsonl"))).map(\.id), ["m1"])
+    }
+
     func testJoinBothWaysThenNothingMore() throws {
         let phone = tmp(), cloud = tmp()
         try (line("a") + "\n" + line("b") + "\n").write(to: phone, atomically: true, encoding: .utf8)

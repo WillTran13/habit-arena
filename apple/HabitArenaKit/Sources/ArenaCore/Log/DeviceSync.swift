@@ -18,13 +18,19 @@ public struct DeviceSync {
     public var device: String
     public var read: (URL) throws -> Data
     public var append: ([String], URL) throws -> Void
+    /// Whether a shared file is on this device now. One that is not (iCloud keeps it only in the
+    /// cloud) is asked for elsewhere and left for the next sync: reading it would wait for the
+    /// download, and every log would wait behind it.
+    public var ready: (URL) -> Bool
 
     public init(device: String,
                 read: @escaping (URL) throws -> Data = { try Data(contentsOf: $0) },
-                append: @escaping ([String], URL) throws -> Void = { try EventLines.append($0, to: $1) }) {
+                append: @escaping ([String], URL) throws -> Void = { try EventLines.append($0, to: $1) },
+                ready: @escaping (URL) -> Bool = { _ in true }) {
         self.device = device
         self.read = read
         self.append = append
+        self.ready = ready
     }
 
     /// Size and modification time, to skip a file that did not change since the last copy.
@@ -41,7 +47,7 @@ public struct DeviceSync {
         let fm = FileManager.default
         try? fm.createDirectory(at: local, withIntermediateDirectories: true)
         let own = "\(device).jsonl"
-        for f in files where f.lastPathComponent != own && f.lastPathComponent.hasSuffix(".jsonl") {
+        for f in files where f.lastPathComponent != own && f.lastPathComponent.hasSuffix(".jsonl") && ready(f) {
             let dest = local.appendingPathComponent(f.lastPathComponent)
             // The same size and time as at the last copy: nothing to read (most syncs).
             if let a = Self.stamp(f), let b = Self.stamp(dest), a.size == b.size, abs(a.time.timeIntervalSince(b.time)) < 0.001 { continue }
@@ -62,6 +68,7 @@ public struct DeviceSync {
         let sharedOwn = shared.appendingPathComponent(own), localOwn = local.appendingPathComponent(own)
         var sharedData: Data?
         if files.contains(where: { $0.lastPathComponent == own }) {
+            guard ready(sharedOwn) else { return r }
             do { sharedData = try read(sharedOwn) } catch {
                 r.problem = "\(own): \(error.localizedDescription)"
                 return r
