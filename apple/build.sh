@@ -15,6 +15,9 @@
 #   ./build.sh shots    build, then render every page to PNG in build-output/shots/
 #   ./build.sh all      test + parity + app + shots
 #   ./build.sh run      build and open the app
+#   ./build.sh preflight  the last check before the Mac app writes your data (read-only)
+#   ./build.sh release  build the app in Release into build-output/Release
+#   ./build.sh install  release, then put it in /Applications and open it
 set -uo pipefail
 export NO_COLOR=1 TERM=dumb
 cd "$(dirname "$0")"
@@ -75,6 +78,53 @@ case "$mode" in
     rm -rf "$OUT/real-events"; mkdir -p "$OUT/real-events"
     cp "$SRC"/*.jsonl "$OUT/real-events/" && ls -la "$OUT/real-events"
     date -u +%Y-%m-%dT%H:%M:%SZ > "$OUT/real-events/NOW"
+    ;;
+  preflight)
+    # The last check before the Mac app writes your data (apple/tools/preflight.py). Read-only.
+    release_arena > "$OUT/preflight-arena.txt" 2>&1
+    [ -x "$BIN" ] || { tail -40 "$OUT/preflight-arena.txt"; echo "PREFLIGHT FAILED: the engine did not build"; exit 1; }
+    $PY "$APPLE/tools/preflight.py" --arena "$BIN"
+    ;;
+  release|install)
+    # The app in Release (optimized) for daily use. Building never touches your data.
+    $PY "$APPLE/tools/keycheck.py" || exit 1
+    command -v xcodegen >/dev/null && xcodegen generate --spec project.yml --project . 2>&1 | tail -3
+    rm -rf "$OUT/Release"
+    xcodebuild -project HabitArena.xcodeproj -scheme HabitArena -configuration Release \
+      -derivedDataPath "$OUT/DerivedData-Release" -destination 'platform=macOS' build > "$OUT/xcodebuild-release.log" 2>&1
+    grep -E "error:|BUILD (SUCCEEDED|FAILED)" "$OUT/xcodebuild-release.log" | grep -v "appintents" | head -80
+    if ! grep -q "BUILD SUCCEEDED" "$OUT/xcodebuild-release.log"; then echo "== release build failed: nothing installed"; exit 1; fi
+    mkdir -p "$OUT/Release"
+    ditto "$OUT/DerivedData-Release/Build/Products/Release/HabitArena.app" "$OUT/Release/HabitArena.app"
+    echo "== app: $OUT/Release/HabitArena.app"
+    if [ "$mode" = install ]; then
+      DEST=/Applications; [ -w "$DEST" ] || DEST="$HOME/Applications"; mkdir -p "$DEST"
+      # A copy that is still open (from build-output or an older install) quits first;
+      # otherwise macOS brings that one forward instead of opening the new one.
+      if pgrep -x HabitArena >/dev/null; then
+        osascript -e 'tell application id "com.habitarena.app" to quit' >/dev/null 2>&1
+        for _ in $(seq 1 20); do pgrep -x HabitArena >/dev/null || break; sleep 0.5; done
+        pkill -x HabitArena 2>/dev/null || true
+      fi
+      rm -rf "$DEST/HabitArena.app"
+      ditto "$OUT/Release/HabitArena.app" "$DEST/HabitArena.app"
+      echo "== installed: $DEST/HabitArena.app"
+      open "$DEST/HabitArena.app"
+    fi
+    ;;
+  releaseshots)
+    # The Release app starts and draws every page and moment (demo data in a throwaway folder).
+    APP="$OUT/Release/HabitArena.app/Contents/MacOS/HabitArena"
+    [ -x "$APP" ] || { echo "== no Release app: ./build.sh release first"; exit 1; }
+    rm -rf "$OUT/release-shots"; mkdir -p "$OUT/release-shots"
+    "$APP" --snapshots "$OUT/release-shots" --repo "$ROOT" > "$OUT/release-shots-run.txt" 2>&1 &
+    pid=$!
+    for _ in $(seq 1 400); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+    if kill -0 "$pid" 2>/dev/null; then echo "== release shots: still running after 400 s, stopped"; kill -9 "$pid"; fi
+    wait "$pid" 2>/dev/null; code=$?
+    n=$(ls "$OUT/release-shots" | grep -c '\.png$')
+    echo "== release shots exit $code, $n pictures"
+    [ "$code" = 0 ] && [ "$n" -gt 40 ]
     ;;
   shadow)
     # One day of the 7-day shadow run (TESTPLAN.md part 2). Copies the real log read-only,

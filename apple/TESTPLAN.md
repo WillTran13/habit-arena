@@ -108,11 +108,16 @@ Switch only when all 3 are true:
 
 ## Part 5. Switch day (about 15 minutes)
 
-1. Run the last check:
+(November 22, 2026: Will chose to switch early, after one day on the web app. The check
+below covers what the 7 days were for, on the data there is.)
+
+1. Run the last check (about 3 minutes, read-only):
    ```
-   cd ~/Developer/habit-arena/apple && ./build.sh events && ./build.sh parity
+   cd ~/Developer/habit-arena/apple && ./build.sh preflight
    ```
-   It must print PARITY PASSED.
+   It must end with PREFLIGHT PASSED. It checks that both apps use the same folders, that the
+   web app is stopped, that both engines apply every event in your log to the same numbers,
+   the tests and command scripts, and that the Release app builds and starts.
 2. Mark the last Python-only version:
    ```
    cd ~/Developer/habit-arena && git tag python-final
@@ -122,7 +127,11 @@ Switch only when all 3 are true:
    ```
    python3 apple/tools/writer.py swift
    ```
-5. Open the Mac app. The "Read-only mode" tag is gone. The first time, it copies your old Season Recaps from Python once.
+5. Install the Release app in Applications and open it:
+   ```
+   cd ~/Developer/habit-arena/apple && ./build.sh install
+   ```
+   The "Read-only mode" tag is gone. The first time, it copies your old Season Recaps from Python once.
 6. Do 3 things and check that the numbers change correctly: one match, one care action, one Undo.
 7. Use only the Mac app for the full day.
 

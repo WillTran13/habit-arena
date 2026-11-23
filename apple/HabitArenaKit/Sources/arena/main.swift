@@ -3,6 +3,7 @@
 //   arena state  --events DIR --repo ROOT [--now ISO] [--tz NAME]
 //   arena dump   --events DIR --repo ROOT [--now ISO] [--tz NAME]   (everything the parity tool compares)
 //   arena script --script FILE --home DIR --repo ROOT                (one command script, apple/tools/commands.py)
+//   arena folders                                                    (where the Mac app finds your real data)
 import ArenaCore
 import Foundation
 
@@ -30,6 +31,23 @@ if command == "script" {
     } catch {
         fail("error: \(error)")
     }
+}
+if command == "folders" {
+    // Where the Mac app finds your real data (Folders.real), for apple/tools/preflight.py.
+    // Read-only: it creates no folder and opens no database.
+    let f = Folders.real(projectRoot: nil)
+    var o = JSONObject()
+    o["events"] = .string(f.events.path)
+    o["data"] = .string(f.data.path)
+    o["backups"] = .string(f.backups.path)
+    o["cloud"] = .string(f.cloud.path)
+    o["database"] = .string(f.database.path)
+    o["configured"] = .bool(f.configured)
+    var writer = JSON.null
+    if let d = try? Data(contentsOf: f.writerLock), let j = try? JSON.parse(data: d) { writer = j["app"] }
+    o["writer"] = writer
+    print(JSON.object(o).dumps(ensureASCII: false))
+    exit(0)
 }
 guard let eventsPath = opts["events"], let repo = opts["repo"] else {
     fail("usage: arena tables|state|dump --events DIR --repo ROOT [--now ISO] [--tz NAME]")
