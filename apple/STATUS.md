@@ -200,8 +200,9 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       0:00 instead of counting up after the planned end. Later (06:45-07:15): Python's sync copies
       go through a temporary file (no half files); match lengths, claims and funds beyond 5e9 are odd
       lines in both engines (two of them overflowed SUM and stopped the state read); a typed year or
-      season that is not a number gets a 400; and the web app runs one command at a time (a double
-      click on Start match started two matches, 20 of 20 tries).
+      season that is not a number gets a 400; the web app runs one command at a time (a double
+      click on Start match started two matches, 20 of 20 tries); and a log written while mac.jsonl
+      was being copied to iCloud is no longer left out of the copy (APPEND_LOCK).
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)
