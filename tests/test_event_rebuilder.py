@@ -137,6 +137,11 @@ class TestEventRebuilder(unittest.TestCase):
             {"event_id": "g", "device": 7, "event_type": 9, "timestamp": "2026-11-20T10:00:00Z", "data": {}},
             {"event_id": "i", "event_type": "action_undone", "timestamp": "2026-11-20T10:00:00Z", "data": {"action_id": ["x"]}},
             {"event_id": "j", "event_type": "match_finished", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "m1", "duration_minutes": "abc", "start_time": 5}},
+            {"event_id": "k", "device": [], "event_type": "match_finished", "timestamp": ["a"], "data": {"id": "m2", "outcome": True}},
+            {"event_id": "l", "event_type": "wish_added", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "w1", "name": "Tea", "price": "9" * 40}},
+            {"event_id": "m", "event_type": "deadline_created", "timestamp": "2026-11-20T10:00:00Z",
+             "data": {"id": "d1", "champion_id": "vitality", "title": "Essay", "due_date": "", "estimate_matches": 6}},
+            {"event_id": "n", "event_type": "settings_updated", "timestamp": "2026-11-20T10:00:00Z", "data": {"capacity": 3.7}},
         ]
         for i, bad in enumerate(cases):
             folder = Path(self.test_dir) / f"bad{i}" / "events"
@@ -146,6 +151,8 @@ class TestEventRebuilder(unittest.TestCase):
             init_db(db).close()
             rebuild_database(events_dir=str(folder), db_path=db)
             rebuild_database(events_dir=str(folder), db_path=db, force_ledger=True)
+            from core.queries import get_current_app_state
+            get_current_app_state(db_path=db, events_dir=str(folder))   # every page reads this
             conn = sqlite3.connect(db)
             try:
                 self.assertIsNotNone(conn.execute("SELECT id FROM care_actions WHERE id = 'c0'").fetchone(), f"case {i}")

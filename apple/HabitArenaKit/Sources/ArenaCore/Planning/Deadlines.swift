@@ -141,6 +141,9 @@ extension Arena {
         }
         var out: [JSON] = []
         for r in rows {
+            // A due date that cannot be read (a hand edit, a Shortcut) leaves this deadline out of
+            // the list: it used to stop every page. Python does the same.
+            guard LocalDay(iso: String(r.v("due_date").stringValue.prefix(10))) != nil else { continue }
             let created = parseLocal(r.v("created_at"))
             let createdDay = created.map { logicalDayOf($0) } ?? t
             let d = done[pyStr(r.v("id"))] ?? 0

@@ -29,6 +29,16 @@ def _settings(conn: sqlite3.Connection) -> Dict[str, str]:
     return {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")}
 
 
+def _int_or(value: Any, default: int) -> int:
+    """A whole number from a setting, or the default when it is not one (as the Swift engine)."""
+    if value is None:
+        return int(default)
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return int(default)
+
+
 def _bool(v: Any) -> bool:
     return str(v).strip().lower() in ("1", "true", "yes")
 
@@ -459,7 +469,7 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         "schedule": schedule_state,
         "low_decision_mode": low_decision,
         "settings": {
-            "capacity": int(settings.get("capacity", rules.get("capacity", {}).get("default_weekly_matches", 10))),
+            "capacity": _int_or(settings.get("capacity"), rules.get("capacity", {}).get("default_weekly_matches", 10)),
             "obsidian_vault": settings.get("obsidian_vault", ""),
             "icloud_folder": settings.get("icloud_folder", ""),
             "trello_configured": bool(settings.get("trello_list_id")),

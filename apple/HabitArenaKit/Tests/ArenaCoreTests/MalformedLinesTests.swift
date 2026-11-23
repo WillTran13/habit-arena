@@ -16,6 +16,8 @@ final class MalformedLinesTests: XCTestCase {
         ("unknown type", #"{"event_id": "h", "device": "iphone", "event_type": "no_such_event", "timestamp": "2026-11-20T10:00:00Z", "data": {}}"#),
         ("undo of a list", #"{"event_id": "i", "device": "iphone", "event_type": "action_undone", "timestamp": "2026-11-20T10:00:00Z", "data": {"action_id": ["x"]}}"#),
         ("match with odd fields", #"{"event_id": "j", "device": "iphone", "event_type": "match_finished", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "m1", "duration_minutes": "abc", "start_time": 5}}"#),
+        ("deadline with no due date", #"{"event_id": "k", "device": "iphone", "event_type": "deadline_created", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "d1", "champion_id": "vitality", "title": "Essay", "due_date": "", "estimate_matches": 6}}"#),
+        ("capacity with a decimal", #"{"event_id": "l", "device": "mac", "event_type": "settings_updated", "timestamp": "2026-11-20T10:00:00Z", "data": {"capacity": 3.7}}"#),
     ]
 
     func testARebuildNeverStopsAtAMalformedLine() throws {

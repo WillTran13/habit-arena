@@ -586,6 +586,14 @@ def _read_events(e_dir: Path, skip_ids: set) -> List[Dict[str, Any]]:
                         continue
                     if not isinstance(ev.get("data"), dict):
                         ev["data"] = {}
+                    # The envelope's other fields go into the database as they are: text only.
+                    if not isinstance(ev.get("device", "mac"), str):
+                        ev["device"] = "?"
+                    if not isinstance(ev.get("event_type", ""), str):
+                        ev["event_type"] = ""
+                    ts = ev.get("timestamp")
+                    if ts is not None and (isinstance(ts, bool) or not isinstance(ts, (str, int, float))):
+                        ev["timestamp"] = None
                     events.append(ev)
         except OSError:
             continue
@@ -753,7 +761,7 @@ def _rebuild_database(
                     else:
                         _apply_event(conn, ev, rules)
                     conn.execute("RELEASE SAVEPOINT ev")
-                except (sqlite3.Error, ValueError, TypeError, KeyError) as err:
+                except Exception as err:  # noqa: BLE001 (any error in one line stays in that line)
                     # One broken line must never block the whole log. Keep it
                     # marked as seen, with the error, and go on.
                     conn.execute("ROLLBACK TO SAVEPOINT ev")
@@ -761,7 +769,7 @@ def _rebuild_database(
                     conn.execute(
                         "INSERT OR IGNORE INTO processed_events (event_id, device, event_type, timestamp) "
                         "VALUES (?, ?, ?, ?)",
-                        (ev["event_id"], ev.get("device", "?"), f"error:{ev.get('event_type')}:{err}"[:200],
+                        (str(ev["event_id"]), str(ev.get("device", "?")), f"error:{ev.get('event_type')}:{err}"[:200],
                          str(ev.get("timestamp", ""))))
                 processed_ids.add(ev["event_id"])
                 new_count += 1

@@ -289,6 +289,12 @@ def get_deadlines_summary(db_path: Optional[str] = None) -> List[Dict[str, Any]]
 
     out = []
     for r in rows:
+        # A due date that cannot be read (a hand edit, a Shortcut) leaves this deadline out of the
+        # list: it used to stop every page. The Swift engine does the same.
+        try:
+            date.fromisoformat(str(r["due_date"] or "")[:10])
+        except ValueError:
+            continue
         created = parse_local(r["created_at"])
         created_day = to_logical_day(created) if created else today
         done = done_by_id[r["id"]]

@@ -115,7 +115,7 @@ case "$mode" in
     ;;
   sim)
     # Only the simulations of the planning algorithms (Tests/ArenaCoreTests/SimulationTests.swift).
-    (cd HabitArenaKit && swift test --filter SimulationTests 2>&1 | grep -E "error:|failed|passed|Executed|^SIM " | tail -80)
+    (cd HabitArenaKit && swift test --filter "SimulationTests|MalformedLinesTests" 2>&1 | grep -E "error:|failed|passed|Executed|^SIM " | tail -80)
     ;;
   commands)
     release_arena || exit 1
