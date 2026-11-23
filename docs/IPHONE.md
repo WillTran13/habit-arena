@@ -23,8 +23,9 @@ of the event files and writes only its own file, `iCloud Drive/HabitArena/events
    joins its own file with the iCloud copy by event id both ways (`DeviceSync`, `EventLines`): a
    line from a Shortcut or an older install is never lost, and nothing is counted twice.
 3. Every read and write in iCloud goes through a file coordinator. The phone never writes the
-   Mac's file, summary.json, backups or season events. A file iCloud has not downloaded yet is
-   waited for, never replaced.
+   Mac's file, summary.json, backups or season events. A file iCloud has not brought to the phone
+   yet is asked for and read at the next sync (a log never waits for a download), and never
+   replaced. A line cut short (the app stopped while writing) spoils only that line.
 4. An event that comes in late (older than something the device already logged) makes the engine
    replay the log in time order, so the Mac and the phone always show the same numbers. The
    two-device simulation checks this (`SyncSimulationTests`).
