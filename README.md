@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.png" width="128" alt="The Habit Arena logo: a gold four-point star inside a ring, on a navy app icon">
+</p>
+
 # Habit Arena
 
 **A habit tracker that plays like a ranked game.** Each skill I want to grow is a Champion. Each focus session is a match. Wins earn points, points earn ranks, and a missed day never takes anything away.
