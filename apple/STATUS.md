@@ -186,6 +186,18 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       way: a number too big for Int crashed the Swift app (wholeNumber now), strict UTF-8 reading
       stopped Python at a line cut inside a letter, an id or device that was a list stopped both,
       and a deadline with no readable due date stopped every page (now left out of the list).
+- [x] Fuzz round 2 (November 23, 2026, 05:30-06:40): every page after odd lines in whole case
+      histories (Python 5,000+ histories, about 90,000 page reads; Swift testFuzzedLinesNeverStopAnyPage),
+      and odd commands through each app's own router with a new rule: a command that fails writes
+      no line (Python 15,000 commands, Swift 5,000: 0 half writes; CommandFuzzTests asserts it).
+      Fixed: Python state reads stopped at 6 more odd lines (an action's "vars", odd Checkup plans
+      among them: the whole app); a Checkup that failed half-way had already saved itself and its
+      +10 CP (both engines: everything is read before the first line now); a list or a number as
+      an id was written, then refused with a 500 (both: 400 "must be text" before any write);
+      Python's append glued a new event onto a line cut by a crash (now a fresh line, and fsync,
+      as Swift); a failed iCloud pull was never tried again until the phone wrote (both); the
+      iPhone app stayed on its error screen after one failed read; the Lock Screen timer stopped at
+      0:00 instead of counting up after the planned end.
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)
