@@ -61,7 +61,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
   buttons, fields), `Art/` (crests, flame, Ember, stage crystals, dial, campaign emblems, project
   drawings, an SVG path reader), `Pages/` (the 9 pages and their charts), `Overlays/` (sheets, the
   arena, Victory, Recall, Checkup, stories, rewards moments, chapter reader, season opening),
-  `MenuBar/` (menu bar panel, Capture panel, hot key, Dock ring and menu), `System/` (Focus, Time
+  `MenuBar/` (menu bar panel, Capture panel, hot key, Dock tile and menu), `System/` (Focus, Time
   Machine, notifications, chimes).
 - The views read the engine's JSON with the same field names the web views read, and every word
   comes from `locales/en.json` (`mac` holds the Mac-only words). A key check runs before each build.
@@ -119,6 +119,20 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       too. A break not started is a small card (Return starts, Esc is Later) and "Break ready" in the menu
       bar panel. Shots recall, recall-small-screen, recall-ready, recall-over, pill-recall,
       pill-break-ready, panel-menubar-break-ready; `./build.sh selftest` step 5 checks it live.
+- [x] Menu bar in place (November 23, 2026): the panel starts a match at Low, Medium or High with no
+      window (AppModel.quickMatch), finishes it with Shipped, Progress or Stuck, shows the result and
+      offers the break, all without bringing the app forward; the Dock menu likewise. The break screen
+      gives the keyboard back to the app you were in. Shots panel-menubar, panel-menubar-finish,
+      panel-menubar-result.
+- [x] Dock tile (November 23, 2026; it replaces the thin ring, which was bigger than the icon): drawn in
+      the icon's 824 square with Core Graphics: minutes left, the Champion's ring with a star at its tip,
+      beads that light at each quarter, grey when paused, pink for a break, gold with the logo's star when
+      the time is up. Shots dock-tiles, dock-tile-match, dock-tile-paused.
+- [x] Sounds as Mac sound effects (November 23, 2026): SoundPlayer plays through System Sound Services
+      (no audio device of its own), so sounds follow "Play sound effects through" and the Alert volume and
+      should no longer pull AirPods from the iPhone (to be confirmed with AirPods). The break wind is a
+      chain of 4-second sound-effect pieces with 1-second crossfades (WindLoop). The self-test checks that
+      the sounds are registered and play, at level 0.
 - [x] Story recap rebuilt (presentation only; the engine's cards are unchanged): it plays by itself (about
       7 s a card, Space pauses, click or arrows to move, cards that ask for input wait, no auto-play with
       VoiceOver), each card reveals in order with the number counting up, and each kind of card has its own

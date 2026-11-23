@@ -7,6 +7,7 @@
 ---
 
 ## Table of Contents
+- [The menu bar works in place, a new Dock tile, and app sounds as sound effects](#the-menu-bar-works-in-place-a-new-dock-tile-and-app-sounds-as-sound-effects-november-23-2026)
 - [The new logo](#the-new-logo-november-23-2026)
 - [Switch day: the Mac app writes, the web app is retired](#switch-day-the-mac-app-writes-the-web-app-is-retired-november-23-2026)
 - [The server answers only its own pages](#the-server-answers-only-its-own-pages-november-23-2026)
@@ -30,6 +31,17 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## The menu bar works in place, a new Dock tile, and app sounds as sound effects (November 23, 2026)
+
+Will's notes: starting a match from the menu bar brought the app forward and took him out of the app he was working in; the Dock's match ring was bigger than the icon; and an app sound could pull his AirPods away from his iPhone, pausing his music.
+
+- **The menu bar never brings the app forward.** Start match has the energy check in the panel (Low, Medium, High; Medium each time the panel opens; Low is the 10-minute warm-up), and each Champion shows its minutes at that energy. One click starts the match (`AppModel.quickMatch`): no Match Found screen, no window. Finish shows Shipped, Progress and Stuck in the match card. The result (Victory and the LP, a promotion, Undo) shows in the panel, and Continue offers the break there. Start break runs the break in the panel and the Dock. Only Back to match, Show break and Open Habit Arena bring the app forward. The Dock menu works the same way (a Champion, then the energy).
+- **The break screen gives the keyboard back.** When it closes (Escape, Done), the app you were in comes back to the front, not Habit Arena's window. Not when you already went to another app or another window.
+- **The Dock tile** (`apple/HabitArena/MenuBar/DockTile.swift`) draws inside the icon's own 824 square, so it is never bigger than the icon. In the middle: the minutes left, in Cinzel (the seconds in the last minute). Around them: a ring that fills clockwise in the Champion's color, a small star riding its tip, and four beads that light at each quarter. Grey when paused, petal pink for a break. When the time is up, the ring closes in gold and the logo's star comes back. Drawn with Core Graphics, and drawn again only when the picture changes. The shot `dock-tiles` shows every state at 128, 64 and 40 px beside the icon.
+- **Sounds play as Mac sound effects** (System Sound Services, which Apple asks apps to use for chimes, WWDC23 "Enhance your app's audio experience with AirPods"). The app opens no audio device of its own. Sounds go to the output picked under System Settings, Sound, "Play sound effects through", at the Alert volume, and the Mac treats them as sound effects, not media. The break wind plays the same way: 4-second pieces cut from one endless wind, each fading in over the second the one before fades out. To be confirmed on Will's Mac with AirPods. If they still switch, set the AirPods to connect to this Mac "When Last Connected to This Mac" (System Settings, the AirPods' page).
+- **No read-only words left.** The Settings window's Data tab no longer says "Read-only until you switch". Its "Saves actions" line shows only on the way back (if the web app writes again), the one case where this app only reads.
+- **Shots:** the run hides the live window (every drawing is made offscreen). In b313 and b314 the live window fell into an AppKit layout loop while its page changed ten times a second.
 
 ## The new logo (November 23, 2026)
 
@@ -100,12 +112,12 @@ The plan in `docs/SWIFT_TRANSITION.md` (path C): one shared Swift engine, Python
 | Mac app | `apple/HabitArena`: SwiftUI, macOS 26, built with XcodeGen | Builds with no warnings; 40 screenshots reviewed |
 | Words | Every word comes from `locales/en.json`; Mac-only words are in its `mac` section | A key check runs before each build |
 
-**How it stays safe.** Your real data opens read-only (shadow mode): the Swift app shows it but never writes. To try writes, use a dev folder (Settings window, or `--demo`). Python stays the only writer until you make the switch (decision 14). `./build.sh events` copies your event log read-only for the parity check.
+**How it stayed safe until switch day.** Your real data opened read-only (shadow mode): the Swift app shows it but never writes. To try writes, use a dev folder (Settings window, or `--demo`). Python stays the only writer until you make the switch (decision 14). `./build.sh events` copies your event log read-only for the parity check.
 
 **What it adds on the Mac.**
 - A menu bar item: the flame and your daily streak; during a match, the time left. Click it for Start match, Up next, care buttons, and Capture.
 - Capture from any app with Option+Cmd+K (a Spotlight-like panel).
-- The Dock icon fills with a thin ring while a match runs; right-click it to start a match or log care.
+- The Dock icon shows the match while it runs (redesigned November 23: the time left, inside the icon's own square); right-click it to start a match or log care.
 - Liquid Glass toolbar, SF Symbols, Swift Charts (hover a bar to read it), and the Arena, Victory, Recall and stories drawn natively.
 - `habitarena://start?champion=ID` starts a match (for an NFC desk tag or a Shortcut). Notifications are off until you turn them on.
 
