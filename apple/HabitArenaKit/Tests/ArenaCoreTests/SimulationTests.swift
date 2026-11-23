@@ -341,6 +341,35 @@ final class SimulationTests: XCTestCase {
         XCTAssertEqual(badStart, 0)
     }
 
+    /// One deadline alone: its latest start is exactly the last day from which the room up to
+    /// the plan end still holds the work (and there is none when even today is too late).
+    func testLatestStartIsExactForOneDeadline() {
+        var r = RNG(123)
+        var wrong = 0, none = 0
+        let start = monday
+        for n in 0..<5000 {
+            let horizon = r.int(2, 21)
+            var room: [LocalDay: Double] = [:]
+            for k in 0..<horizon { room[start + k] = r.chance(0.2) ? 0 : r.range(0, 4) }
+            let due = start + r.int(0, horizon - 1)
+            let l = DeadlineLoad(id: "d\(n)", title: "D", due: due, planEnd: due - r.int(0, 2), hours: r.range(0.1, 14), matchHours: 0.5)
+            func roomFrom(_ d: LocalDay) -> Double {
+                guard d <= l.planEnd else { return 0 }
+                return (0...(l.planEnd - d)).reduce(0.0) { $0 + (room[d + $1] ?? 0) }
+            }
+            let got = DeadlinePlanner.latestStarts([l], room: room, from: start)[l.id]
+            var expected: LocalDay?
+            if l.planEnd >= start {
+                var d = l.planEnd
+                while d >= start { if roomFrom(d) >= l.hours - 1e-9 { expected = d; break }; d = d - 1 }
+            }
+            if expected == nil { none += 1 }
+            if got != expected { wrong += 1 }
+        }
+        print("SIM latest start: 5000 single deadlines, \(none) that cannot make the plan end, \(wrong) wrong")
+        XCTAssertEqual(wrong, 0)
+    }
+
     // MARK: Pause
 
     func testRandomPausesCountOnlyPlay() throws {
