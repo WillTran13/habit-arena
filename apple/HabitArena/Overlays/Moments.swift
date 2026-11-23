@@ -133,9 +133,19 @@ struct VictoryView: View {
                 if final { break }
                 let x = Double(i) / Double(steps)
                 withAnimation(.linear(duration: 0.03)) { shown = Int((Double(target) * (1 - pow(1 - x, 3))).rounded()) }
+                if i % 3 == 0 { Sound.play(.points) }
                 try? await Task.sleep(for: .milliseconds(30))
             }
             shown = target
+            // Then a mark that filled, and a streak that grew (docs/SOUND.md).
+            if victory["marks_gained"].i > 0 {
+                try? await Task.sleep(for: .milliseconds(250))
+                Sound.play(.mark(victory["marks_after"].i))
+            }
+            if victory["daily_streak_after"].i > victory["daily_streak_before"].i || victory["weekly_after"].i > victory["weekly_before"].i {
+                try? await Task.sleep(for: .milliseconds(450))
+                Sound.play(.streak)
+            }
             try? await Task.sleep(for: .seconds(1.6))
             final = true
         }
@@ -674,7 +684,6 @@ struct CheckupSheet: View {
         ]
         if let r = await model.post("/api/checkup/submit", body) {
             model.sheet = nil
-            Sound.chime(.care, model.state)
             model.toast(model.t("checkup.reward", ["cp": model.rules.at("care_points.weekly_checkup").i]), undo: r["action"]["id"].string)
         }
     }

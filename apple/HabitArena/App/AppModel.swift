@@ -227,9 +227,13 @@ final class AppModel {
     var palette: Palette = .base
 
     // Navigation and layers
-    var page: Page = .today
+    var page: Page = .today { didSet { if page != oldValue { Sound.play(.page) } } }
     var profileID: String? = nil
-    var sheet: Sheet? = nil
+    var sheet: Sheet? = nil {
+        didSet {
+            if (sheet == nil) != (oldValue == nil) { Sound.play(sheet == nil ? .sheetClose : .sheetOpen) }
+        }
+    }
     var arenaOpen = false
     /// The sidebar with the pages. It always opens shown; the top bar's sidebar button and
     /// View > Hide Sidebar (Control-Command-S) hide and show it.
@@ -262,6 +266,9 @@ final class AppModel {
     func boot() async {
         let o = options
         Notifier.muted = o.snapshots != nil || o.selftest != nil
+        SoundPlayer.shared.prefix = stateKey("")
+        SoundPlayer.shared.muted = o.snapshots != nil || o.selftest != nil
+        SoundPlayer.shared.warmUp()
         // Snapshots always draw the demo case in a throwaway folder, never your data.
         if o.snapshots != nil {
             var so = o
@@ -437,6 +444,7 @@ final class AppModel {
         state = s
         stateAt = Date()
         palette = Self.palette(for: s)
+        SoundPlayer.shared.inMatch = s["active_match"].on && !s["active_match"]["paused"].on
         if !s["active_match"].on && arenaOpen { arenaOpen = false }
     }
 
@@ -463,10 +471,27 @@ final class AppModel {
                 self?.expireStaleBreak()
             }
         })
+        // The match cues: one minute left, and time's up (docs/SOUND.md; a match is silent otherwise).
+        timers.append(Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkMatchCues() }
+        })
         // Every hour, like server.py _housekeeping: the weekly backup when it is due.
         timers.append(Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.housekeeping() }
         })
+    }
+
+    /// Which cues this match has had ("<match id>|last", "<match id>|end"), so each plays once.
+    private var cuesPlayed: Set<String> = []
+
+    /// Once a second: one minute left, and the planned time is over. Paused time does not count.
+    func checkMatchCues() {
+        let m = state["active_match"]
+        guard m.on, !m["paused"].on, let n = matchNumbers() else { return }
+        let id = m["id"].str
+        // Only a fresh crossing plays (not a match that was already over when the app opened).
+        if n.total >= 180, n.left <= 60, n.left > 54, cuesPlayed.insert("\(id)|last").inserted { Sound.play(.lastMinute) }
+        if n.left <= 0, n.elapsed - n.total < 6, cuesPlayed.insert("\(id)|end").inserted { Sound.play(.timesUp) }
     }
 
     /// The words of the last command that failed (for a Shortcuts action to say).
@@ -525,10 +550,11 @@ final class AppModel {
         let res = await e.perform(path, body)
         if res.status != 200 || res.body["success"] == .bool(false) {
             lastError = errorText(res.body)
-            if !quiet { toast(errorText(res.body), error: true) }
+            if !quiet { toast(errorText(res.body), error: true); Sound.play(.error) }
             return nil
         }
         if res.body["state"].on { apply(res.body["state"]) }
+        if let cue = SoundMap.after(path, body, res.body) { Sound.play(cue) }
         lastSignature = await e.logSignature()
         return res.body
     }
@@ -704,7 +730,8 @@ final class AppModel {
         Notifier.matchEnded()
         victoryActionID = res["action"]["id"].string
         withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.3)) { victory = res["victory"] }
-        Sound.chime(res["victory"]["is_promoted"].on ? .promo : .win, state)
+        let v = res["victory"]
+        Sound.play(v["is_promoted"].on ? .rankUp : v["is_win"].on ? .win : .care)
     }
 
     func finishVictory() {
@@ -713,6 +740,7 @@ final class AppModel {
         if v["is_win"].on {
             recall = Recall(kind: v["suggest_long_break"].on ? "long" : "recall", minutes: breakMinutes(v["suggest_long_break"].on ? "long" : "recall"), started: nil, created: Date())
             recallOpen = true
+            Sound.play(.breakReady)
         }
     }
 
@@ -724,6 +752,7 @@ final class AppModel {
         guard var r = recall else { return }
         r.started = Date()
         recall = r
+        Sound.play(.breakStart)
         Notifier.recallStarted(r, title: t("recall.title"), body: t("mac.notify_recall_body"))
     }
 
@@ -733,7 +762,6 @@ final class AppModel {
         recallOpen = false
         Notifier.recallEnded()
         let cp = res["care_action"]["cp_awarded"].i
-        Sound.chime(.care, state)
         toast(cp > 0 ? t("recall.finished", ["cp": cp]) : t("vitality.logged_zero"), undo: res["action"]["id"].string)
     }
 
@@ -774,7 +802,6 @@ final class AppModel {
 
     func completeQuest(_ id: String) async {
         if let r = await post("/api/tasks/complete", ["id": .string(id)]) {
-            Sound.chime(.mark, state)
             toast(t("quests.done"), undo: r["action"]["id"].string)
         }
     }
@@ -784,7 +811,6 @@ final class AppModel {
     func logCare(_ type: String) async {
         guard let r = await post("/api/care/log", ["action_type": .string(type)]) else { return }
         let cp = r["care_action"]["cp_awarded"].i
-        Sound.chime(.care, state)
         toast(cp > 0 ? t("vitality.logged", ["cp": cp, "action": t("care_actions.\(type)")]) : t("vitality.logged_zero"), undo: r["action"]["id"].string)
     }
     func capture(_ text: String, champion: String? = nil) async -> Bool {

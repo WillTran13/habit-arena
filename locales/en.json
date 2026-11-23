@@ -1539,9 +1539,9 @@
     "focus": "Today view",
     "low_decision": "Show only 1 quest",
     "low_decision_hint": "For hard days: fewer choices.",
-    "experience": "Sound and motion",
-    "sound": "Quiet sounds",
-    "sound_hint": "Short chimes for wins and promotions. Off by default.",
+    "experience": "Motion, focus and notifications",
+    "sound": "Sound effects",
+    "sound_hint": "Stone, bronze and wind for every action; drums and a choir for big moments. A match stays silent except for its start, the last minute and time's up. Your Mac's volume always applies.",
     "reduce_motion": "Reduce motion",
     "reduce_motion_hint": "Also follows your Mac setting.",
     "macos_focus": "Focus during matches",
@@ -1639,7 +1639,24 @@
     "tm_last_you": "Last backup {date} (noted by you)",
     "tm_unknown": "macOS did not share the last backup date. Your Done is trusted.",
     "tm_none": "No backup found yet",
-    "restore_list": "Restore from a backup ({n})"
+    "restore_list": "Restore from a backup ({n})",
+    "sound_title": "Sound",
+    "sound_volume": "Volume",
+    "sound_preview": "Play",
+    "sound_kind": {
+      "interface": "Interface",
+      "actions": "Actions",
+      "cues": "Match cues",
+      "moments": "Big moments",
+      "rest": "Break"
+    },
+    "sound_kind_hint": {
+      "interface": "Buttons, switches, pages and sheets. Very quiet, and off during a match. Follows macOS “Play user interface sound effects”.",
+      "actions": "Quests, Vitality, mood, saving. Softer during a match.",
+      "cues": "A match starts, one minute is left, time is up.",
+      "moments": "Victory, rank up, streaks, rewards, a new season.",
+      "rest": "The break’s bells and wind. The same switch as on the break screen."
+    }
   },
   "keys": {
     "title": "Keyboard",

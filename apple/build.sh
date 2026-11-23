@@ -20,6 +20,7 @@
 #   ./build.sh preflight  the last check before the Mac app writes your data (read-only)
 #   ./build.sh release  build the app in Release into build-output/Release
 #   ./build.sh install  release, then put it in /Applications and open it
+#   ./build.sh sounds   every take of every sound as WAV + measurements in build-output/sounds/
 set -uo pipefail
 export NO_COLOR=1 TERM=dumb
 cd "$(dirname "$0")"
@@ -50,6 +51,18 @@ run_tests() {
 case "$mode" in
   check)
     swift --version; xcrun --show-sdk-version; xcodebuild -version; command -v xcodegen && xcodegen --version; $PY --version
+    ;;
+  sounds)
+    # Every take of every sound as WAV, with its measurements (docs/SOUND.md).
+    rm -rf "$OUT/sounds"; mkdir -p "$OUT/sounds"
+    (cd HabitArenaKit && swift build -c release --product arena-sounds 2>&1 | grep -E "error:|warning:|Compiling|Build complete" | grep -v Compiling | head -40)
+    HabitArenaKit/.build/release/arena-sounds "$OUT/sounds" | tail -100
+    ;;
+  ios-check)
+    # What the iPhone build needs: the iOS SDK and a simulator runtime (read-only look).
+    xcodebuild -version; xcodebuild -showsdks 2>&1 | grep -iE "ios|simulator"
+    xcrun simctl list runtimes 2>&1 | head -20; xcrun simctl list devices available 2>&1 | grep -iE "iphone" | head -12
+    xcodebuild -showComponent iOS 2>&1 | head -8
     ;;
   test)
     run_tests

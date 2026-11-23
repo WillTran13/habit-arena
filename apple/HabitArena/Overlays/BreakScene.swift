@@ -526,7 +526,7 @@ enum BreakAmbience {
             try? await Task.sleep(for: .seconds(left))
             guard !Task.isCancelled, BreakWindow.isShown else { return }
             fadeOut()
-            Sound.play(.bell)
+            Sound.play(.breakEnd)
         }
     }
 

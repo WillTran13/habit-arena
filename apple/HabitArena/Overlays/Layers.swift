@@ -53,7 +53,6 @@ struct ClaimSheet: View {
         guard let r = await model.post("/api/shop/claim", ["id": wish["id"]]) else { return }
         model.pageData["shop"] = r["shop"]
         model.sheet = nil
-        Sound.chime(.win, model.state)
         withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.35)) {
             model.layer = .claimWon(wish: wish, before: r["balance_before"].i, after: r.at("shop.embers.balance").i, actionID: r["action"]["id"].string)
         }

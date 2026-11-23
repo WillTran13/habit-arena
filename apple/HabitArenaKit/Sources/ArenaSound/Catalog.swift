@@ -1,0 +1,475 @@
+// Every sound in the app (docs/SOUND.md section 3), with its takes. A take is one design of the
+// sound; `SoundBook.chosen` names the one the apps play. Each render is normalized to its kind.
+
+import Foundation
+
+/// The five kinds, each with its own switch in Settings and one level target.
+public enum SoundKind: String, CaseIterable, Sendable {
+    case interface, actions, cues, moments, rest
+
+    /// The loudest 300 ms of a sound lands here (dB, full scale = 0).
+    var loudness: Double {
+        switch self { case .interface: -38; case .actions: -30; case .cues: -25; case .moments: -22; case .rest: -30 }
+    }
+
+    /// No sample goes above this (dBFS).
+    var ceiling: Double {
+        switch self { case .interface: -26; case .actions: -16; case .cues: -10; case .moments: -6; case .rest: -14 }
+    }
+}
+
+public enum Cue: String, CaseIterable, Sendable {
+    // Interface
+    case tap, toggleOn, toggleOff, select, page, sheetOpen, sheetClose, undo, error
+    // Actions
+    case questAdded, questDone, mainQuest, care, mood1, mood2, mood3, mood4, mood5, saved, deadlineAdded,
+         steps, restDay, shutdown, checkup, claim, unlock
+    // Match cues
+    case matchFound, matchStart, lastMinute, timesUp, pause, resume, endEarly
+    // Big moments
+    case win, points, mark1, mark2, mark3, mark4, rankUp, rankDown, streak, shield, deadlineDone, clash,
+         storyCard, storyStat, season
+    // Break
+    case breakReady, breakStart, breakEnd
+
+    public var kind: SoundKind {
+        switch self {
+        case .tap, .toggleOn, .toggleOff, .select, .page, .sheetOpen, .sheetClose, .undo, .error: .interface
+        case .questAdded, .questDone, .mainQuest, .care, .mood1, .mood2, .mood3, .mood4, .mood5, .saved,
+             .deadlineAdded, .steps, .restDay, .shutdown, .checkup, .claim, .unlock, .pause, .resume, .endEarly: .actions
+        case .matchFound, .matchStart, .lastMinute, .timesUp: .cues
+        case .win, .points, .mark1, .mark2, .mark3, .mark4, .rankUp, .rankDown, .streak, .shield, .deadlineDone,
+             .clash, .storyCard, .storyStat, .season: .moments
+        case .breakReady, .breakStart, .breakEnd: .rest
+        }
+    }
+
+    /// The long, layered moments: a new one fades out the one before it. Small moment sounds
+    /// (points, marks, story) play over them.
+    public var isBig: Bool { [.win, .rankUp, .rankDown, .season, .deadlineDone, .clash].contains(self) }
+
+    /// The mood face (1 to 5) as its sound.
+    public static func mood(_ v: Int) -> Cue { [.mood1, .mood2, .mood3, .mood4, .mood5][max(1, min(5, v)) - 1] }
+
+    /// The n-th mark of a division (1 to 4) as its sound.
+    public static func mark(_ i: Int) -> Cue { [.mark1, .mark2, .mark3, .mark4][max(1, min(4, i)) - 1] }
+}
+
+public enum SoundBook {
+    /// The take each sound plays (0 is the first). Chosen by listening tests on the measured takes
+    /// (arena-sounds); see docs/SOUND.md section 5.
+    public static let chosen: [Cue: Int] = [
+        .matchFound: 1,   // the bright bell: clearly not the low start bell that follows it
+    ]
+
+    /// How many takes a sound has.
+    public static func takes(_ cue: Cue) -> Int { recipes(cue).count }
+
+    /// Sounds heard often have a few small variants, played in turn so they never sound mechanical.
+    public static func variants(_ cue: Cue) -> Int { [.tap, .points, .select].contains(cue) ? 3 : 1 }
+
+    /// The finished sound: rendered, trimmed and set to its kind's level.
+    public static func render(_ cue: Cue, take: Int? = nil, variant: Int = 0) -> StereoBuffer {
+        let list = recipes(cue)
+        let t = max(0, min(list.count - 1, take ?? chosen[cue] ?? 0))
+        var b = list[t](variant)
+        finish(&b, cue)
+        return b
+    }
+
+    // MARK: Level
+
+    /// The mix (dB under the kind's level). Short sounds measure quiet over 300 ms and would be
+    /// pushed to the ceiling; these keep them where they belong in the mix (iteration 2, from the
+    /// measurements: the LP pips peaked at -6 dBFS over the Victory swell).
+    static func trim(_ cue: Cue) -> Double {
+        switch cue {
+        case .points: -16
+        case .storyStat, .storyCard: -8
+        case .mark1, .mark2, .mark3, .mark4: -6
+        case .lastMinute: -4
+        case .questAdded, .select: -3
+        case .saved, .error, .pause, .resume, .endEarly: -2
+        default: 0
+        }
+    }
+
+    static func finish(_ b: inout StereoBuffer, _ cue: Cue) {
+        finish(&b, cue.kind)
+        let t = trim(cue)
+        if t != 0 { b.scale(Float(pow(10, t / 20))) }
+    }
+
+    static func finish(_ b: inout StereoBuffer, _ kind: SoundKind) {
+        for i in 0..<b.count where !b.left[i].isFinite || !b.right[i].isFinite { b.left[i] = 0; b.right[i] = 0 }
+        b.trimTail()
+        let loud = SoundMeter.loudest300ms(b)
+        guard loud > 1e-9 else { return }
+        var g = pow(10, kind.loudness / 20) / loud
+        let peak = Double(b.peak) * g
+        let ceil = pow(10, kind.ceiling / 20)
+        if peak > ceil { g *= ceil / peak }
+        b.scale(Float(g))
+    }
+
+    // MARK: The takes
+
+    typealias Recipe = (Int) -> StereoBuffer
+
+    static func mono(_ x: [Float], pan: Double = 0) -> StereoBuffer {
+        var b = StereoBuffer(seconds: 0.001)
+        b.add(x, pan: pan)
+        return b
+    }
+
+    static func recipes(_ cue: Cue) -> [Recipe] {
+        let seed = UInt64(abs(cue.rawValue.hashValueStable)) | 1
+        switch cue {
+        // Interface: stone, dry.
+        case .tap:
+            return [
+                { v in mono(Instrument.stone(720 * [1, 1.035, 0.97][v % 3], t60: 0.065, mallet: 3800, click: 0.16, seed: seed &+ UInt64(v))) },
+                { v in mono(Synth.darken(Instrument.stone(540 * [1, 1.03, 0.97][v % 3], t60: 0.05, mallet: 2600, click: 0.1, seed: seed &+ UInt64(v)), 3000)) },
+                { v in mono(Instrument.crystal(1480 * [1, 1.04, 0.96][v % 3], t60: 0.045, mallet: 5000, seed: seed &+ UInt64(v))) },
+            ]
+        case .toggleOn, .toggleOff:
+            let up = cue == .toggleOn
+            return [{ _ in
+                var b = StereoBuffer(seconds: 0.2)
+                b.add(Instrument.stone(up ? 640 : 860, t60: 0.05, mallet: 3600, click: 0.12, seed: seed))
+                b.add(Instrument.stone(up ? 860 : 640, t60: 0.055, mallet: 3600, click: 0.12, seed: seed &+ 1), at: 0.05, gain: 0.85)
+                return b
+            }]
+        case .select:
+            return [{ v in mono(Instrument.stone(1100 * [1, 1.05, 0.95][v % 3], t60: 0.035, mallet: 4200, click: 0.1, seed: seed &+ UInt64(v))) }]
+        case .page:
+            return [
+                { _ in
+                    var b = StereoBuffer(seconds: 0.2)
+                    b.add(Instrument.stone(420, t60: 0.08, mallet: 2400, click: 0.08, seed: seed))
+                    b.add(Synth.air(900, 380, seconds: 0.14, attack: 0.02, release: 0.1, q: 1.4, seed: seed &+ 2), gain: 0.35)
+                    return b
+                },
+                { _ in mono(Synth.air(1000, 420, seconds: 0.16, attack: 0.03, release: 0.11, q: 1.3, seed: seed)) },
+            ]
+        case .sheetOpen, .sheetClose:
+            let open = cue == .sheetOpen
+            return [{ _ in mono(Synth.air(open ? 360 : 1100, open ? 1100 : 360, seconds: 0.24, attack: open ? 0.15 : 0.04,
+                                          release: open ? 0.07 : 0.17, q: 1.2, seed: seed)) }]
+        case .undo:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 0.2)
+                b.add(Synth.reversed(Instrument.stone(600, t60: 0.11, mallet: 3000, click: 0.05, seed: seed)))
+                b.add(Synth.reversed(Synth.air(500, 900, seconds: 0.12, attack: 0.01, release: 0.1, seed: seed &+ 4)), at: 0.04, gain: 0.25)
+                return b
+            }]
+        case .error:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 0.25)
+                b.add(Instrument.stone(300, t60: 0.08, mallet: 1500, click: 0.06, seed: seed))
+                b.add(Instrument.stone(238, t60: 0.1, mallet: 1300, click: 0.05, seed: seed &+ 1), at: 0.095, gain: 0.9)
+                return b
+            }]
+
+        // Actions: bronze, bowl, crystal, in a small room.
+        case .questAdded:
+            return [
+                { _ in Reverb.apply(mono(Instrument.bell(Note.B5, t60: 0.6, mallet: 5000, seed: seed)), Reverb.room, tail: 0.4) },
+                { _ in Reverb.apply(mono(Instrument.crystal(Note.B5, t60: 0.5, seed: seed)), Reverb.room, tail: 0.4) },
+            ]
+        case .questDone:
+            return [
+                { _ in
+                    var b = StereoBuffer(seconds: 0.9)
+                    b.add(Instrument.stone(Note.D5, t60: 0.06, mallet: 3600, click: 0.12, seed: seed))
+                    b.add(Instrument.bell(Note.D6, t60: 0.85, mallet: 5200, seed: seed &+ 1), at: 0.012, gain: 0.8, pan: -0.15)
+                    b.add(Instrument.bell(Note.A5, t60: 0.95, mallet: 4800, seed: seed &+ 2), at: 0.05, gain: 0.55, pan: 0.15)
+                    return Reverb.apply(b, Reverb.room, tail: 0.5)
+                },
+                { _ in
+                    var b = StereoBuffer(seconds: 1)
+                    b.add(Instrument.bowl(Note.D5, t60: 1.4, mallet: 3200, seed: seed))
+                    b.add(Instrument.crystal(Note.A6, t60: 0.4, seed: seed &+ 1), at: 0.03, gain: 0.35)
+                    return Reverb.apply(b, Reverb.room, tail: 0.5)
+                },
+                { _ in Reverb.apply(mono(Instrument.bell(Note.D6, t60: 1.0, mallet: 5200, seed: seed)), Reverb.room, tail: 0.5) },
+            ]
+        case .mainQuest:
+            return [
+                { _ in Reverb.apply(mono(Instrument.bowl(Note.D4, t60: 2.6, seed: seed)), Reverb.hall, tail: 1.0) },
+                { _ in Reverb.apply(mono(Instrument.bell(Note.D4, t60: 2.2, mallet: 3000, seed: seed)), Reverb.hall, tail: 1.0) },
+            ]
+        case .care:
+            return [
+                { _ in
+                    var b = StereoBuffer(seconds: 1.2)
+                    b.add(Instrument.bowl(Note.A4, t60: 2.0, mallet: 2200, seed: seed))
+                    b.add(Synth.air(420, 240, seconds: 0.7, attack: 0.12, release: 0.5, q: 0.9, seed: seed &+ 1), gain: 0.18)
+                    return Reverb.apply(b, Reverb.room, tail: 0.7)
+                },
+                { _ in Reverb.apply(mono(Instrument.bowl(Note.A4, t60: 1.8, mallet: 2600, seed: seed)), Reverb.room, tail: 0.7) },
+            ]
+        case .mood1, .mood2, .mood3, .mood4, .mood5:
+            let f = [Note.D4, Note.E4, Note.Fs4, Note.A4, Note.B4][[Cue.mood1, .mood2, .mood3, .mood4, .mood5].firstIndex(of: cue)!]
+            return [
+                { _ in Reverb.apply(mono(Instrument.bowl(f, t60: 1.8, mallet: 2200, seed: seed)), Reverb.room, tail: 0.7) },
+                { _ in Reverb.apply(mono(Instrument.bell(f * 2, t60: 1.2, mallet: 3600, seed: seed)), Reverb.room, tail: 0.6) },
+            ]
+        case .saved:
+            return [
+                { _ in
+                    var b = StereoBuffer(seconds: 0.3)
+                    b.add(Instrument.stone(Note.D5, t60: 0.05, mallet: 4000, click: 0.12, seed: seed))
+                    b.add(Instrument.crystal(Note.A5, t60: 0.18, seed: seed &+ 1), at: 0.07, gain: 0.5)
+                    return Reverb.apply(b, Reverb.room, tail: 0.25)
+                },
+                { _ in Reverb.apply(mono(Instrument.crystal(Note.A5, t60: 0.22, seed: seed)), Reverb.room, tail: 0.25) },
+            ]
+        case .deadlineAdded:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 0.8)
+                b.add(Instrument.stone(360, t60: 0.09, mallet: 2400, click: 0.1, seed: seed))
+                b.add(Instrument.bell(Note.A4, t60: 1.0, mallet: 3600, seed: seed &+ 1), at: 0.04, gain: 0.7)
+                return Reverb.apply(b, Reverb.room, tail: 0.5)
+            }]
+        case .steps:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 0.5)
+                for (i, f) in [Note.D5, Note.E5, Note.A5].enumerated() {
+                    b.add(Instrument.stone(f, t60: 0.06, mallet: 4200, click: 0.1, seed: seed &+ UInt64(i)), at: Double(i) * 0.065,
+                          gain: 0.75 + 0.1 * Double(i), pan: -0.2 + 0.2 * Double(i))
+                }
+                return Reverb.apply(b, Reverb.room, tail: 0.3)
+            }]
+        case .restDay:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 2)
+                b.add(Instrument.bowl(Note.G3, t60: 3.2, mallet: 1800, seed: seed))
+                b.add(Synth.air(260, 520, seconds: 1.6, attack: 0.6, release: 0.9, q: 0.8, seed: seed &+ 1), gain: 0.22)
+                return Reverb.apply(b, Reverb.hall, tail: 1.2)
+            }]
+        case .shutdown:
+            return [
+                { _ in Reverb.apply(mono(Instrument.bell(Note.D3, t60: 4.0, mallet: 1500, shimmer: 0.7, seed: seed)), Reverb.temple, tail: 2.0) },
+                { _ in Reverb.apply(mono(Instrument.bowl(Note.D3, t60: 3.6, mallet: 1600, seed: seed)), Reverb.temple, tail: 2.0) },
+            ]
+        case .checkup:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 1.8)
+                b.add(Synth.drum(Note.D2, seconds: 1.0, t60: 0.7, drop: 0.08, slap: 0.2, seed: seed), gain: 0.6)
+                b.add(Instrument.bowl(Note.D4, t60: 2.4, seed: seed &+ 1), at: 0.02)
+                return Reverb.apply(b, Reverb.hall, tail: 1.2)
+            }]
+        case .claim:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 1.3)
+                for (i, f) in [Note.D6, Note.E6, Note.Fs6, Note.A6, Note.D7].enumerated() {
+                    b.add(Instrument.crystal(f, t60: 0.7, seed: seed &+ UInt64(i)), at: Double(i) * 0.07, gain: 0.7, pan: -0.4 + 0.2 * Double(i))
+                }
+                b.add(Instrument.bell(Note.D5, t60: 1.2, mallet: 4200, seed: seed &+ 9), at: 0.3, gain: 0.5)
+                return Reverb.apply(b, Reverb.hall, tail: 1.0)
+            }]
+        case .unlock:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 1.6)
+                b.add(Synth.air(300, 1400, seconds: 0.5, attack: 0.4, release: 0.1, q: 1.0, seed: seed), gain: 0.25)
+                b.add(Instrument.bowl(Note.D4, t60: 2.2, seed: seed &+ 1), at: 0.45)
+                b.add(Instrument.crystal(Note.A5, t60: 0.9, seed: seed &+ 2), at: 0.47, gain: 0.6)
+                return Reverb.apply(b, Reverb.hall, tail: 1.2)
+            }]
+
+        // Match cues: bronze and drum in a temple.
+        case .matchFound:
+            return [
+                { _ in
+                    var b = StereoBuffer(seconds: 1.6)
+                    b.add(Synth.air(250, 900, seconds: 0.72, attack: 0.62, release: 0.08, q: 1.0, seed: seed), gain: 0.4)
+                    b.add(Synth.drum(Note.D2, seconds: 1.0, t60: 0.8, drop: 0.1, slap: 0.25, seed: seed &+ 1), at: 0.66, gain: 0.7)
+                    b.add(Instrument.bowl(Note.D4, t60: 2.0, seed: seed &+ 2), at: 0.67, gain: 0.8)
+                    return Reverb.apply(b, Reverb.hall, tail: 1.2)
+                },
+                { _ in
+                    var b = StereoBuffer(seconds: 1.6)
+                    b.add(Synth.air(250, 900, seconds: 0.72, attack: 0.62, release: 0.08, q: 1.0, seed: seed), gain: 0.4)
+                    b.add(Synth.drum(Note.D2, seconds: 1.0, t60: 0.8, drop: 0.1, slap: 0.25, seed: seed &+ 1), at: 0.66, gain: 0.7)
+                    b.add(Instrument.bell(Note.D5, t60: 1.6, mallet: 4200, seed: seed &+ 2), at: 0.67, gain: 0.7)
+                    return Reverb.apply(b, Reverb.hall, tail: 1.2)
+                },
+            ]
+        case .matchStart:
+            return [
+                { _ in
+                    var b = StereoBuffer(seconds: 3)
+                    b.add(Instrument.bell(Note.D3, t60: 4.2, mallet: 2600, seed: seed))
+                    b.add(Synth.drum(Note.D2, seconds: 1.2, t60: 0.9, drop: 0.1, slap: 0.2, seed: seed &+ 1), gain: 0.55)
+                    return Reverb.apply(b, Reverb.temple, tail: 2.0)
+                },
+                { _ in
+                    var b = StereoBuffer(seconds: 3)
+                    b.add(Instrument.bowl(Note.D3, t60: 4.0, mallet: 2000, seed: seed))
+                    b.add(Synth.drum(Note.D2, seconds: 1.2, t60: 0.9, drop: 0.1, slap: 0.2, seed: seed &+ 1), gain: 0.55)
+                    return Reverb.apply(b, Reverb.temple, tail: 2.0)
+                },
+            ]
+        case .lastMinute:
+            return [{ _ in Reverb.apply(mono(Instrument.bell(Note.A5, t60: 1.4, mallet: 3400, seed: seed)), Reverb.hall, tail: 1.0) }]
+        case .timesUp:
+            return [
+                { _ in
+                    var b = StereoBuffer(seconds: 2.5)
+                    b.add(Instrument.bell(Note.D4, t60: 2.4, mallet: 3800, seed: seed), pan: -0.1)
+                    b.add(Instrument.bell(Note.A4, t60: 2.6, mallet: 3800, seed: seed &+ 1), at: 0.38, pan: 0.1)
+                    return Reverb.apply(b, Reverb.temple, tail: 1.8)
+                },
+                { _ in
+                    var b = StereoBuffer(seconds: 2.5)
+                    b.add(Instrument.bowl(Note.D4, t60: 2.4, seed: seed), pan: -0.1)
+                    b.add(Instrument.bowl(Note.A4, t60: 2.6, seed: seed &+ 1), at: 0.38, pan: 0.1)
+                    return Reverb.apply(b, Reverb.temple, tail: 1.8)
+                },
+            ]
+        case .pause:
+            return [{ _ in Reverb.apply(mono(Instrument.bell(Note.D4, t60: 0.32, mallet: 1800, seed: seed)), Reverb.room, tail: 0.4) }]
+        case .resume:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 0.9)
+                b.add(Synth.air(300, 700, seconds: 0.22, attack: 0.18, release: 0.04, q: 1.1, seed: seed), gain: 0.3)
+                b.add(Instrument.bowl(Note.D4, t60: 1.2, seed: seed &+ 1), at: 0.2)
+                return Reverb.apply(b, Reverb.room, tail: 0.6)
+            }]
+        case .endEarly:
+            return [{ _ in mono(Synth.air(820, 240, seconds: 0.42, attack: 0.05, release: 0.3, q: 1.0, seed: seed)) }]
+
+        // Big moments: drums, choir and bells in a temple.
+        case .win:
+            return [
+                { _ in
+                    var b = StereoBuffer(seconds: 3)
+                    b.add(Synth.drum(Note.D2, seconds: 1.4, t60: 1.1, drop: 0.12, slap: 0.3, seed: seed), gain: 0.8)
+                    var ch = StereoBuffer(seconds: 0.01)
+                    ch.add(Synth.choir([Note.D3, Note.A3, Note.D4, Note.Fs4], seconds: 2.6, attack: 0.35, release: 1.3, voices: 3, seed: seed &+ 1), pan: -0.2)
+                    ch.add(Synth.choir([Note.A3, Note.Fs4], seconds: 2.6, attack: 0.4, release: 1.3, voices: 2, seed: seed &+ 2), pan: 0.25)
+                    b.add(ch, at: 0.02, gain: 0.5)
+                    b.add(Instrument.bell(Note.D5, t60: 2.0, mallet: 4200, seed: seed &+ 3), at: 0.15, gain: 0.55)
+                    b.add(Instrument.crystal(Note.A6, t60: 0.9, seed: seed &+ 4), at: 0.3, gain: 0.25, pan: 0.3)
+                    return Reverb.apply(b, Reverb.temple, tail: 2.0)
+                },
+                { _ in
+                    var b = StereoBuffer(seconds: 2.5)
+                    b.add(Synth.drum(Note.D2, seconds: 1.4, t60: 1.1, drop: 0.12, slap: 0.3, seed: seed), gain: 0.8)
+                    for (i, f) in [Note.D5, Note.Fs5, Note.A5, Note.D6].enumerated() {
+                        b.add(Instrument.bell(f, t60: 1.8, mallet: 4600, seed: seed &+ UInt64(i + 1)), at: 0.05 + Double(i) * 0.09, gain: 0.55, pan: -0.3 + 0.2 * Double(i))
+                    }
+                    return Reverb.apply(b, Reverb.temple, tail: 2.0)
+                },
+                { _ in
+                    var b = StereoBuffer(seconds: 3)
+                    b.add(Synth.drum(Note.D2, seconds: 1.4, t60: 1.1, drop: 0.12, slap: 0.3, seed: seed), gain: 0.7)
+                    b.add(Synth.choir([Note.D3, Note.A3, Note.D4, Note.Fs4], seconds: 2.6, attack: 0.4, release: 1.3, vowel: .oo, voices: 3, seed: seed &+ 1), gain: 0.6)
+                    b.add(Instrument.bell(Note.D5, t60: 2.0, mallet: 4200, seed: seed &+ 3), at: 0.15, gain: 0.5)
+                    return Reverb.apply(b, Reverb.temple, tail: 2.0)
+                },
+            ]
+        case .points:
+            return [{ v in mono(Instrument.crystal(Note.A6 * [1, 1.0595, 1.1225][v % 3], t60: 0.05, seed: seed &+ UInt64(v))) }]
+        case .mark1, .mark2, .mark3, .mark4:
+            let f = [Note.D6, Note.E6, Note.Fs6, Note.A6][[Cue.mark1, .mark2, .mark3, .mark4].firstIndex(of: cue)!]
+            return [{ _ in Reverb.apply(mono(Instrument.crystal(f, t60: 0.55, seed: seed)), Reverb.room, tail: 0.5) }]
+        case .rankUp:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 4.2)
+                for (i, t) in [0.0, 0.3, 0.52, 0.68].enumerated() {
+                    b.add(Synth.drum(Note.A2, seconds: 0.8, t60: 0.5, drop: 0.14, slap: 0.3, seed: seed &+ UInt64(i)), at: t,
+                          gain: 0.35 + 0.1 * Double(i), pan: i % 2 == 0 ? -0.2 : 0.2)
+                }
+                b.add(Synth.drum(Note.D2, seconds: 1.6, t60: 1.3, drop: 0.14, slap: 0.35, seed: seed &+ 9), at: 0.85, gain: 0.9)
+                var ch = StereoBuffer(seconds: 0.01)
+                ch.add(Synth.choir([Note.D3, Note.A3, Note.D4, Note.Fs4, Note.A4], seconds: 3.2, attack: 0.45, release: 1.6, voices: 3, seed: seed &+ 10), pan: -0.25)
+                ch.add(Synth.choir([Note.D3, Note.Fs4, Note.D5], seconds: 3.2, attack: 0.5, release: 1.6, voices: 2, seed: seed &+ 11), pan: 0.25)
+                b.add(ch, at: 0.85, gain: 0.5)
+                for (i, f) in [Note.D5, Note.Fs5, Note.A5, Note.D6].enumerated() {
+                    b.add(Instrument.bell(f, t60: 2.2, mallet: 4800, seed: seed &+ UInt64(20 + i)), at: 0.9 + Double(i) * 0.11, gain: 0.45, pan: -0.3 + 0.2 * Double(i))
+                }
+                b.add(Synth.air(2600, 5200, seconds: 1.8, attack: 0.6, release: 1.1, q: 2.0, seed: seed &+ 30), at: 1.0, gain: 0.08)
+                return Reverb.apply(b, Reverb.temple, tail: 2.4)
+            }]
+        case .rankDown:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 2)
+                b.add(Instrument.bowl(Note.A3, t60: 2.2, mallet: 1800, seed: seed))
+                b.add(Instrument.bowl(Note.D3, t60: 2.8, mallet: 1600, seed: seed &+ 1), at: 0.5, gain: 0.9)
+                return Reverb.apply(b, Reverb.temple, tail: 1.6)
+            }]
+        case .streak:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 1.2)
+                b.add(Synth.air(300, 2200, seconds: 0.5, attack: 0.32, release: 0.16, q: 0.9, seed: seed), gain: 0.5)
+                b.add(Instrument.bell(Note.E6, t60: 1.0, mallet: 5200, seed: seed &+ 1), at: 0.38, gain: 0.6)
+                return Reverb.apply(b, Reverb.hall, tail: 1.0)
+            }]
+        case .shield:
+            return [{ _ in Reverb.apply(mono(Instrument.bell(Note.A4, t60: 1.0, mallet: 7000, shimmer: 2, seed: seed)), Reverb.room, tail: 0.7) }]
+        case .deadlineDone:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 2)
+                b.add(Synth.drum(Note.D2, seconds: 1.0, t60: 0.8, drop: 0.1, slap: 0.2, seed: seed), gain: 0.5)
+                for (i, f) in [Note.D5, Note.Fs5, Note.A5, Note.D6].enumerated() {
+                    b.add(Instrument.bell(f, t60: 1.6, mallet: 4600, seed: seed &+ UInt64(i + 1)), at: Double(i) * 0.1, gain: 0.55, pan: -0.3 + 0.2 * Double(i))
+                }
+                return Reverb.apply(b, Reverb.hall, tail: 1.4)
+            }]
+        case .clash:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 1.4)
+                b.add(Synth.drum(Note.A2, seconds: 1.0, t60: 0.7, drop: 0.18, slap: 0.4, seed: seed), pan: -0.15)
+                b.add(Synth.drum(Note.A2 * 0.94, seconds: 1.0, t60: 0.8, drop: 0.18, slap: 0.4, seed: seed &+ 1), at: 0.28, pan: 0.15)
+                b.add(Synth.air(120, 260, seconds: 1.0, attack: 0.1, release: 0.8, q: 0.7, seed: seed &+ 2), gain: 0.2)
+                return Reverb.apply(b, Reverb.hall, tail: 1.2)
+            }]
+        case .storyCard:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 0.3)
+                b.add(Synth.air(500, 950, seconds: 0.2, attack: 0.08, release: 0.11, q: 1.3, seed: seed), gain: 0.6)
+                b.add(Instrument.stone(880, t60: 0.04, mallet: 3600, click: 0.06, seed: seed &+ 1), at: 0.16, gain: 0.4)
+                return b
+            }]
+        case .storyStat:
+            return [{ _ in Reverb.apply(mono(Instrument.crystal(Note.D6, t60: 0.3, seed: seed)), Reverb.room, tail: 0.3) }]
+        case .season:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 6)
+                b.add(Instrument.gong(Note.D2, t60: 6.0, seed: seed), gain: 0.8)
+                b.add(Synth.drum(Note.D2, seconds: 1.6, t60: 1.3, drop: 0.12, slap: 0.3, seed: seed &+ 1), gain: 0.7)
+                b.add(Synth.drum(Note.D2, seconds: 1.6, t60: 1.3, drop: 0.12, slap: 0.3, seed: seed &+ 2), at: 1.25, gain: 0.55)
+                var ch = StereoBuffer(seconds: 0.01)
+                ch.add(Synth.choir([Note.D2 * 2, Note.A2 * 2, Note.D4], seconds: 4.6, attack: 1.2, release: 2.2, vowel: .oo, voices: 3, seed: seed &+ 3), pan: -0.25)
+                ch.add(Synth.choir([Note.A3, Note.D4, Note.A4], seconds: 4.6, attack: 1.4, release: 2.2, voices: 2, seed: seed &+ 4), pan: 0.25)
+                b.add(ch, at: 0.2, gain: 0.45)
+                b.add(Instrument.bell(Note.D4, t60: 3.0, mallet: 3200, seed: seed &+ 5), at: 1.6, gain: 0.5)
+                return Reverb.apply(b, Reverb.temple, tail: 2.6)
+            }]
+
+        // Break: soft and slow.
+        case .breakReady:
+            return [{ _ in Reverb.apply(mono(Instrument.bell(Note.E6, t60: 1.2, mallet: 3000, shimmer: 0.6, seed: seed)), Reverb.hall, tail: 0.9) }]
+        case .breakStart:
+            return [{ _ in Reverb.apply(mono(Instrument.bowl(Note.A4, t60: 2.6, mallet: 2000, seed: seed)), Reverb.hall, tail: 1.2) }]
+        case .breakEnd:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 2.5)
+                b.add(Instrument.bell(Note.A4, t60: 2.4, mallet: 3200, seed: seed), pan: -0.1)
+                b.add(Instrument.bell(Note.E5, t60: 2.2, mallet: 3400, seed: seed &+ 1), at: 0.25, gain: 0.8, pan: 0.1)
+                return Reverb.apply(b, Reverb.temple, tail: 1.8)
+            }]
+        }
+    }
+}
+
+extension String {
+    /// A hash that stays the same between runs (Swift's own hash changes each launch).
+    var hashValueStable: Int {
+        var h: UInt64 = 1469598103934665603
+        for b in utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }
+        return Int(truncatingIfNeeded: h >> 1)
+    }
+}

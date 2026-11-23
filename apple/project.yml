@@ -39,6 +39,8 @@ targets:
     dependencies:
       - package: HabitArenaKit
         product: ArenaCore
+      - package: HabitArenaKit
+        product: ArenaSound
       # Linked by name so Xcode writes Metadata.appintents (the Shortcuts actions).
       - sdk: AppIntents.framework
     info:

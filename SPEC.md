@@ -695,7 +695,7 @@ Goal: the history outlives any one computer, tool, or service. Full plan: docs/D
 - Rank promotion: a longer animation (about 2 seconds). The old crest breaks apart and the new crest forms.
 - Streak flame: a small, gentle flicker. It grows each week the streak continues.
 - Use spring easing. Respect the system's reduce-motion setting.
-- Add optional quiet sound effects, off by default.
+- Sound effects in every part of the app, on by default, with a volume and a switch per kind (docs/SOUND.md; Will's choice, November 23, 2026).
 
 ## 8. Tech stack
 

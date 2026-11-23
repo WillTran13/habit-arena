@@ -117,7 +117,7 @@ struct MatchFoundView: View {
             opened = Date()
             if snap { shown = true; return }
             withAnimation(.spring(duration: 0.55, bounce: 0.25)) { shown = true }
-            Sound.chime(.found, model.state)
+            Sound.play(.matchFound)
         }
     }
 

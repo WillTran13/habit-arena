@@ -330,7 +330,6 @@ private struct ProjectCard: View {
         model.pageData["shop"] = r["shop"]
         SHOWN_PCT[pj["id"].str] = pj["pct"].n
         if r["built_now"].on {
-            Sound.chime(.win, model.state)
             let region = r.at("shop.projects.regions").list.first { $0["id"].str == r.at("region.id").str } ?? r["region"]
             model.layer = .built(project: r["project"], region: region, actionID: r["action"]["id"].string)
         } else {

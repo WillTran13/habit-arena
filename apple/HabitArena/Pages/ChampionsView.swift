@@ -575,7 +575,7 @@ struct NodeChip: View {
     private func set(_ s: String) {
         Task {
             if let r = await model.post("/api/nodes/update", ["id": n["id"], "state": .string(s)]) {
-                if s == "done" { Sound.chime(.mark, model.state); model.toast(model.t("tree.done_toast", ["lp": r["lp_awarded"].i]), undo: r["action"]["id"].string) }
+                if s == "done" { model.toast(model.t("tree.done_toast", ["lp": r["lp_awarded"].i]), undo: r["action"]["id"].string) }
                 await model.reloadPageData()
             }
         }

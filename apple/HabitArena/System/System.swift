@@ -105,57 +105,10 @@ enum Notifier {
     }
 }
 
-// MARK: - Sound: quiet synthesized chimes, off by default (core.js chime())
+// MARK: - Sound (docs/SOUND.md): Audio/SoundPlayer.swift plays every sound
 
 enum Sound {
-    enum Kind { case win, mark, promo, end, care, found, bell }
-    private static let engine = AVAudioEngine()
-    private static let player = AVAudioPlayerNode()
-    private static var ready = false
-
-    static func chime(_ kind: Kind, _ state: JSON) {
-        guard state["settings"]["sound"].on else { return }
-        play(kind)
-    }
-
-    /// Plays a chime whatever the Sound setting says. Only the break screen calls it directly:
-    /// its bell follows the break's own sound switch (BreakScene.swift).
-    static func play(_ kind: Kind) {
-        let notes: [Double] = {
-            switch kind {
-            case .win: [659.25, 987.77]
-            case .mark: [880]
-            case .promo: [523.25, 659.25, 783.99, 1046.5]
-            case .end: [783.99, 659.25]
-            case .care: [587.33, 880]
-            case .found: [523.25, 783.99, 1046.5]
-            case .bell: [440, 659.25]           // A and E: a soft open fifth for the end of a break
-            }
-        }()
-        let rate = 44_100.0
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1) else { return }
-        let length = AVAudioFrameCount(rate * (0.11 * Double(notes.count - 1) + 0.95))
-        guard let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: length), let data = buf.floatChannelData?[0] else { return }
-        buf.frameLength = length
-        for i in 0..<Int(length) { data[i] = 0 }
-        for (k, f) in notes.enumerated() {
-            let start = Int(Double(k) * 0.11 * rate)
-            for j in 0..<Int(0.95 * rate) where start + j < Int(length) {
-                let t = Double(j) / rate
-                let attack = min(1, t / 0.02)
-                let env = t < 0.02 ? 0.0001 + (0.06 - 0.0001) * attack : 0.06 * pow(0.0001 / 0.06, (t - 0.02) / 0.88)
-                data[start + j] += Float(sin(2 * .pi * f * t) * env)
-            }
-        }
-        if !ready {
-            engine.attach(player)
-            engine.connect(player, to: engine.mainMixerNode, format: format)
-            ready = (try? engine.start()) != nil
-        }
-        guard ready else { return }
-        player.scheduleBuffer(buf, at: nil)
-        if !player.isPlaying { player.play() }
-    }
+    @MainActor static func play(_ cue: SoundCue) { SoundPlayer.shared.play(cue) }
 }
 
 // MARK: - Safety copies (read only)

@@ -153,6 +153,14 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       a notification. `./build.sh selftest` checks typing, Esc, G then T, ?, Space (Match found and
       Esc), Space on the match screen (pause and resume, dev data), and a sheet opened with N and
       closed with Esc.
+- [x] Sound design (November 23, 2026; docs/SOUND.md): calm stone, bronze, bowl and wind for every
+      action; drums, a choir and bell cascades for big moments; a match is silent except for its
+      start, the last minute and time's up. All sounds are made in code (HabitArenaKit/ArenaSound:
+      modal bells, bowls, stone, crystal, frame drum, formant choir, Freeverb), 75 takes measured by
+      `./build.sh sounds` (WAV + report). On by default; Settings > Sound has a volume and a switch
+      per kind with a preview. One audio engine (Audio/SoundPlayer.swift) that sleeps after a quiet
+      minute; frequent sounds made at launch (23 in 0.1 s), the rest on first use, 12 MB at most.
+      Self-test checks the sound path silently. Tests: ArenaSoundTests (6).
 - [ ] P11 manual checks on the Mac (`apple/CHECKS.md`)
 - [ ] P12 shadow run: 7 days in a row of `./build.sh events && ./build.sh parity` passing
 - [ ] P12 switch day (docs/SWIFT_TRANSITION.md section 9, `python3 apple/tools/writer.py swift`)

@@ -219,13 +219,11 @@ struct ArenaView: View {
                     flare = (stage - 1, now)
                     rippleAt = now
                     stageToast = (stage, now)
-                    Sound.chime(.mark, model.state)
                     clearLater(after: 2.6) { stageToast = nil }
                 }
                 if let prev = lastCounts, counts, !prev, !n.m["is_warmup"].on {
                     burstAt = now
                     banner = Banner(big: model.t("match.win_banner"), sm: model.t("match.win_banner_sub", ["min": Int((model.minWinSeconds / 60).rounded())]), ult: false, at: now)
-                    Sound.chime(.win, model.state)
                     clearLater(after: 2.7) { banner = nil }
                 }
                 if n.left <= 0 && !timeUpHandled {
@@ -235,10 +233,7 @@ struct ArenaView: View {
                         fullAt = now
                         flare = (3, now)
                         banner = Banner(big: model.t("match.ult_banner"), sm: model.t("match.ult_banner_sub", ["min": n.m["planned_minutes"].i]), ult: true, at: now)
-                        Sound.chime(.promo, model.state)
                         clearLater(after: 2.7) { banner = nil }
-                    } else {
-                        Sound.chime(.end, model.state)
                     }
                     let wait = live ? (reduce ? 0.9 : 2.4) : 0
                     try? await Task.sleep(for: .seconds(wait))

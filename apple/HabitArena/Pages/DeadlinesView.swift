@@ -82,7 +82,6 @@ struct DeadlinesView: View {
 
     private func finishClash(_ id: JSON, win: Bool) async {
         guard let r = await model.post("/api/clash/finish", ["clash_id": id, "is_victorious": .bool(win)]) else { return }
-        Sound.chime(win ? .promo : .care, model.state)
         let lp = r["bonus_lp"].on ? r["bonus_lp"].i : (model.rules.at("clash.victory_bonus_lp").int ?? 50)
         model.toast(win ? model.t("clash.victory_toast", ["lp": lp]) : model.t("clash.late_toast"), undo: r["action"]["id"].string)
     }
@@ -211,7 +210,6 @@ struct DeadlineCard: View {
                     Button {
                         Task {
                             if let r = await model.post("/api/deadlines/complete", ["id": d["id"]]) {
-                                Sound.chime(.mark, model.state)
                                 model.toast(model.t("deadlines.completed"), undo: r["action"]["id"].string)
                             }
                         }
@@ -246,9 +244,7 @@ struct DeadlineCard: View {
         let days = model.rules.at("clash.max_days").int ?? 14
         let id = d["id"], champ = d["champion_id"]
         model.confirm(title: model.t("clash.confirm_title", ["name": d["title"].str]), body: model.t("clash.confirm_body", ["days": days]), confirm: model.t("clash.start")) {
-            if await model.post("/api/clash/start", ["deadline_id": id, "champion_id": champ]) != nil {
-                Sound.chime(.promo, model.state)
-            }
+            _ = await model.post("/api/clash/start", ["deadline_id": id, "champion_id": champ])
         }
     }
 }

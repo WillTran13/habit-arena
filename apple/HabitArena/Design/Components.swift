@@ -128,6 +128,7 @@ struct ArenaButtonStyle: ButtonStyle {
             .opacity(enabled ? 1 : 0.45)
             .onHover { hover = $0 }
             .contentShape(Rectangle())
+            .onChange(of: configuration.isPressed) { was, now in if was && !now && enabled { Sound.play(.tap) } }
     }
 
     private var foreground: Color {
@@ -195,10 +196,13 @@ struct IconButton: View {
 /// The press of every pressable thing: a fast ease down, a spring back (feel.js).
 struct PressStyle: ButtonStyle {
     var depth: CGFloat = 0.965
+    /// The sound when the press ends (docs/SOUND.md: tap; a segmented control says select).
+    var sound: SoundCue? = .tap
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? depth : 1)
             .animation(configuration.isPressed ? .easeOut(duration: 0.07) : .spring(duration: 0.38, bounce: 0.3), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { was, now in if was && !now, let sound { Sound.play(sound) } }
     }
 }
 
@@ -423,7 +427,7 @@ struct Segmented: View {
                         .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(selection == opt.0 ? p.line : .clear, lineWidth: 1))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(PressStyle(depth: 0.975))
+                .buttonStyle(PressStyle(depth: 0.975, sound: .select))
             }
         }
         .padding(3)

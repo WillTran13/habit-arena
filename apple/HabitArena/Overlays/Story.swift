@@ -93,12 +93,12 @@ struct StoryView: View {
                 if done { step(1) }
             }
             .onChange(of: shown >= 2.1) { _, landed in
-                if landed && !snap && !reduce && storyNumber(card["stat"].str) != nil { Sound.chime(.mark, model.state) }
+                if landed && !snap && !reduce && storyNumber(card["stat"].str) != nil { Sound.play(.storyStat) }
             }
         }
         .environment(\.colorScheme, .dark)
         .onAppear { goal = model.state.at("settings.year_goal").str; cardStart = Date() }
-        .onChange(of: index) { _, _ in cardStart = Date(); pausedAt = nil }
+        .onChange(of: index) { _, _ in cardStart = Date(); pausedAt = nil; Sound.play(.storyCard) }
     }
 
     // MARK: The card, revealed in order

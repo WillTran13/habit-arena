@@ -71,9 +71,6 @@ struct SettingsPage: View {
                 }
             }
             SettingsGroup(title: model.t("settings.experience")) {
-                SettingRow(label: model.t("settings.sound"), hint: model.t("settings.sound_hint")) {
-                    SettingToggle(on: st["sound"].on) { v in save("sound", .bool(v)) }
-                }
                 SettingRow(label: model.t("settings.reduce_motion"), hint: model.t("settings.reduce_motion_hint")) {
                     SettingToggle(on: s["reduce_motion"].on) { v in save("reduce_motion", .bool(v)) }
                 }
@@ -85,6 +82,7 @@ struct SettingsPage: View {
                         .font(.body(13, .medium)).foregroundStyle(p.goldHi.color)
                 }
             }
+            SoundGroup()
             SettingsGroup(title: model.t("settings.links")) {
                 SettingRow(label: model.t("settings.obsidian"), hint: model.t("settings.obsidian_hint")) {
                     CommitField(value: st["obsidian_vault"].str, placeholder: "~/Obsidian/Vault") { v in save("obsidian_vault", .string(v)) }
@@ -187,7 +185,7 @@ struct SettingToggle: View {
         } else { toggle }
     }
     private var toggle: some View {
-        Toggle("", isOn: Binding(get: { on }, set: { change($0) }))
+        Toggle("", isOn: Binding(get: { on }, set: { v in Sound.play(v ? .toggleOn : .toggleOff); change(v) }))
             .toggleStyle(.switch).labelsHidden().tint(p.gold.color)
             .writes(model)
     }

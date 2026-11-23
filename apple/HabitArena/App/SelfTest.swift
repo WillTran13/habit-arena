@@ -211,6 +211,27 @@ enum SelfTest {
             }
         }
 
+        // 2e. The sounds (docs/SOUND.md), silent: the engine starts, the sounds are made and play.
+        let sp = SoundPlayer.shared
+        sp.muted = false; sp.silentTest = true
+        let soundStart = Date()
+        sp.warmUp()
+        while sp.stats.cached < 20 && Date().timeIntervalSince(soundStart) < 8 { await wait(0.1) }
+        let warm = Date().timeIntervalSince(soundStart)
+        for c in [SoundCue.tap, .questDone, .care, .rankUp] { sp.play(c, force: true); await wait(0.25) }
+        await wait(0.5)
+        let st = sp.stats
+        note(String(format: "sounds: %d made at launch in %.2f s, engine running %@, playing %d -> %@", st.cached, warm,
+                    st.running ? "yes" : "no", st.playing, st.cached >= 20 && st.running && st.playing > 0 ? "PASS" : "FAIL"))
+        // Victory with the LP pips over it: the pips never cut the big sound.
+        sp.stopAll()
+        sp.play(.win, force: true); await wait(0.3)
+        for _ in 0..<8 { sp.play(.points, force: true); await wait(0.09) }
+        let winStill = sp.isPlaying(.win)
+        sp.play(.rankUp, force: true); await wait(0.3)
+        note("sounds: win still playing under 8 pips \(winStill), then rank up replaces it \(!sp.isPlaying(.win) && sp.isPlaying(.rankUp)) -> \(winStill && !sp.isPlaying(.win) && sp.isPlaying(.rankUp) ? "PASS" : "FAIL")")
+        sp.stopAll(); sp.muted = true; sp.silentTest = false
+
         // 3. The sidebar hidden, then full screen
         model.sidebarShown = false
         await wait(1)
