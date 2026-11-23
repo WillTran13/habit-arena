@@ -177,6 +177,9 @@ extension Arena {
                 }
             }
             let dur = looseInt(duration, 0)
+            // Longer than the calendar: an odd line (as Python). Two of them stored would overflow
+            // every SUM of minutes and stop the state read.
+            guard abs(dur) <= 5_000_000_000 else { throw PyValueError("date value out of range") }
             let outcome = g("outcome").truthy ? pyStr(g("outcome")).lowercased() : "progress"
             try db.run("""
             INSERT OR REPLACE INTO matches (

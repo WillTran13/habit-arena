@@ -330,6 +330,10 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
             e_dt = parse_ts(end) or now_utc()
             start = (e_dt - timedelta(minutes=int(duration))).isoformat()
         duration = _int(duration, 0)
+        if abs(duration) > 5_000_000_000:
+            # Longer than the calendar: an odd line (as Swift). Two of them stored would overflow
+            # every SUM of minutes and stop the state read.
+            raise ValueError("date value out of range")
         conn.execute("""
         INSERT OR REPLACE INTO matches (
             id, champion_id, start_time, end_time, duration_minutes, planned_minutes,

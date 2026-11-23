@@ -30,6 +30,9 @@ final class MalformedLinesTests: XCTestCase {
         ("a checkup week that is words", #"{"event_id": "t", "device": "mac", "event_type": "checkup_completed", "timestamp": "2026-11-18T18:04:00Z", "data": {"id": "ck1", "week_start": "x", "change_note": "start at 8"}}"#),
         ("an action whose words are a number", #"{"event_id": "u", "device": "mac", "event_type": "action_logged", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "act_x", "kind": "care", "vars": 9000000000000000000, "at": -5}}"#),
         ("an action whose words are a list", #"{"event_id": "v", "device": "mac", "event_type": "action_logged", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "act_y", "kind": "wish_added", "vars": ["a"]}}"#),
+        ("two matches of 9e18 minutes, with a start",
+         #"{"event_id": "w1", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-20T10:00:00Z", "data": {"id": "m_w1", "champion_id": "vitality", "start_time": "2026-11-20T09:00:00Z", "end_time": "2026-11-20T10:00:00Z", "duration_minutes": 9000000000000000000, "outcome": "progress"}}"#
+         + "\n" + #"{"event_id": "w2", "device": "mac", "event_type": "match_finished", "timestamp": "2026-11-20T11:00:00Z", "data": {"id": "m_w2", "champion_id": "vitality", "start_time": "2026-11-20T10:30:00Z", "end_time": "2026-11-20T11:00:00Z", "duration_minutes": 9000000000000000000, "outcome": "progress"}}"#),
     ]
 
     func testARebuildNeverStopsAtAMalformedLine() throws {
