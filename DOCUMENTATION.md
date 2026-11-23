@@ -8,6 +8,7 @@
 ---
 
 ## Table of Contents
+- [Backups every hour](#backups-every-hour-november-23-2026)
 - [Swift Mac app](#swift-mac-app-november-22-2026)
 - [UI pass U3: the League match screen](#ui-pass-u3-the-league-match-screen-november-22-2026)
 - [UI pass U2: the match timer](#ui-pass-u2-the-match-timer-november-21-2026)
@@ -27,6 +28,19 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## Backups every hour (November 23, 2026)
+
+Asked by Will: back up to iCloud more often, keep it simple, keep it safe. Reference: docs/DATA_AND_BACKUP.md, section 7.
+
+- **Before:** one backup every 7 days, the newest 12 kept. A lost Mac could cost up to a week of restore points.
+- **Now** (`core/backup.py`): a backup is due when the newest is `backup.every_minutes` (60) old and the event log changed. Kept: every backup from the last 24 hours, the newest of each day for 30 days, the newest of each week for 12 weeks (`keep_plan`). The newest always stays.
+- **Checked:** each backup is written under a temporary name, read back, and counted before it takes its place (`_reads_back`). Older backups are removed only after that check.
+- **How the app knows the log changed:** `data/backup_state.json` (local, rebuilt freely) holds the size of each event file at the last backup. Event files only grow, so any new event changes a size.
+- **Housekeeping** (`server.py`) now checks every `every_minutes` instead of every hour.
+- **Settings → Data** shows the new schedule and lists every kept backup for restore (before: the newest 12).
+- **Tests:** `tests/test_backup_schedule.py` (20 tests): the keep plan, when a backup is due, thinning on disk, the check.
+- **Swift app:** still has the old weekly schedule. It is read-only (shadow mode), so it makes no backups today. Port `Backups.swift` before switch day; `backup.weekly_*` stay in `rules.json` until then.
 
 ## Swift Mac app (November 22, 2026)
 
@@ -692,7 +706,7 @@ static/
 ├── locales/
 │   └── en.json                 # Every user-facing word, glossary, Codex chapters
 ├── core/
-│   ├── backup.py               # Weekly backups (newest 12) and restore
+│   ├── backup.py               # Checked backups (hourly when the log changed, thinned by age) and restore
 │   ├── banked.py               # Obsidian vault Banked.md export
 │   ├── clock.py                # (R2) Local time zone, UTC parsing
 │   ├── codex.py                # Codex chapters with live numbers
@@ -718,7 +732,7 @@ static/
 │   └── vitality.py             # Balance meter, CP cap, overload card
 ├── events/                     # mac.jsonl, iphone.jsonl, summary.json (your data; not in git)
 ├── data/                       # habit_arena.db, rebuilt from events (not in git)
-├── backups/                    # Weekly backups (not in git)
+├── backups/                    # Backups (not in git)
 ├── shortcuts/
 │   ├── README.md               # Apple Shortcuts recipes and Siri triggers
 │   └── generate_shortcuts.py   # Shortcut definitions and test simulation

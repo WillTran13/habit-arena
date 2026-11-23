@@ -291,7 +291,7 @@ Each main mechanic is based on a known research finding. The AI builder must kee
 4. The match timer uses the start and end clock times, not a counting loop, so it stays correct if the laptop sleeps.
 5. The season change runs exactly once per season boundary. It writes a log row and gives the same result if it runs again (idempotent).
 6. Never delete matches or history. "Retire" only hides a Champion.
-7. Make an automatic JSON backup every week into a backup folder. Keep the last 12 backups.
+7. Make automatic JSON backups into a backup folder (schedule changed November 23, 2026, at Will's request; all numbers in `backup.*`). A backup is due when the newest is `every_minutes` old and the event log changed since. Keep every backup from the last `keep_all_hours`, then the newest of each day for `keep_daily_days`, then the newest of each week for `keep_weekly_weeks`. The newest backup always stays. Read each backup back and check it before it takes its place; remove older backups only after that check.
 8. Work offline. Network calls happen only for the optional Trello and Apple Health links.
 9. Accessibility: text contrast at WCAG AA level, full keyboard use, and the reduce-motion setting respected.
 10. The app opens in under 1 second, and the Play button responds in under 100 ms.
@@ -660,7 +660,7 @@ Goal: the history outlives any one computer, tool, or service. Full plan: docs/D
 
 1. The event log is the only thing that cannot be rebuilt. Its primary copy lives on each device (Mac: `~/Library/Application Support/HabitArena/events`). The database stays local and is never synced.
 2. iCloud Drive (`HabitArena/`) carries each device's own event file to the other devices. One writer per file.
-3. Backups keep history: weekly snapshots in iCloud Drive, a daily copy of the event files in a private Git repo, and Time Machine if available. A restore is tested at least once.
+3. Backups keep history: checked snapshots in iCloud Drive (at most one an hour, when the log changed; section 4k item 7), a daily copy of the event files in a private Git repo, and Time Machine if available. A restore is tested at least once. Backups stay inside the user's own iCloud account; nothing goes to a third party.
 4. The code lives in Git with a private GitHub remote, outside any synced folder.
 5. Engine contract: every app that scores Habit Arena reads the same config/rules.json and passes the cases in contract/.
 6. Time Machine reminder (added November 21, 2026, at Will's request): off until turned on in Settings. When the last Time Machine backup is older than `backup.time_machine.remind_after_days`, a quiet card on Today (never a pop-up or system alert) offers Done, In 1 week, and Turn off. Done gives `reward_embers` Embers, at most once per `reward_every_days`. Embers only: LP, ranks and account level never change. The app reads the last backup date from macOS when it can; otherwise Done is trusted. Recovery steps: docs/RECOVERY.md.

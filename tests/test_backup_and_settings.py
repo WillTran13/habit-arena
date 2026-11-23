@@ -44,16 +44,16 @@ class TestBackupAndCodex(unittest.TestCase):
         self.assertEqual(chapters[0]["title"], "Quick Start")
         self.assertEqual(chapters[-1]["title"], "Changelog")
 
-    def test_backup_creation_and_12_rotation(self):
+    def test_backup_creation_and_content(self):
         """
-        Section 4k #7: Automatic weekly JSON backup, keeping max 12 backups.
+        Section 4k #7 (schedule changed November 23, 2026): every backup from the last
+        keep_all_hours stays. The thinning rules are in tests/test_backup_schedule.py.
         """
-        # Create 14 backups
         for i in range(14):
             create_backup(backup_dir=self.backup_dir, events_dir=self.events_dir, db_path=self.db_path)
 
         backups = list_backups(backup_dir=self.backup_dir)
-        self.assertLessEqual(len(backups), 12, "Should keep at most 12 backups")
+        self.assertEqual(len(backups), 14, "Backups made minutes apart all stay")
 
         # Verify backup content
         latest = backups[0]

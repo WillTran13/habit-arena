@@ -12,11 +12,11 @@ Written November 21, 2026 (Revision 6, D3). Keep this file short and true. If a 
 | :-- | :-- | :-- | :-- |
 | Live log | `~/Library/Application Support/HabitArena/events/` | Now | No |
 | Daily history | GitHub `habit-arena-data` (private), cloned at `~/Library/Application Support/HabitArena/history/` | Once a day (03:30, or at wake) | Yes, every day |
-| Weekly backups | `iCloud Drive/HabitArena/backups/backup_*.json` | Every 7 days, newest 12 kept | 12 weeks |
+| Backups | `iCloud Drive/HabitArena/backups/backup_*.json` | At most 1 hour behind (made when the log changed) | Yes: every copy for 24 hours, then 1 a day for 30 days, then 1 a week for 12 weeks |
 | iCloud road | `iCloud Drive/HabitArena/events/` | At each sync | No (sync copies mistakes too) |
 | Time Machine | Your external drive | When you back up (the app reminds you if you turn it on) | Yes |
 
-**Never restore from the iCloud road alone after a mistake:** iCloud copies deletions and damage to every device. Use the daily history or a weekly backup.
+**Never restore from the iCloud road alone after a mistake:** iCloud copies deletions and damage to every device. Use a backup or the daily history.
 
 ## Before you change anything
 
@@ -76,9 +76,9 @@ Use Undo and Redo in the app (Today's log, or ⌘Z and ⇧⌘Z). The log never l
 
 What you lose at most: the old Mac's events since its last daily copy (usually less than a day), unless iCloud had already synced them.
 
-## Case 5: restore from a weekly backup
+## Case 5: restore from a backup
 
-Settings → Data → "Restore from a backup". The app first makes a backup of the current log, so this restore can itself be undone. Use it when the daily history is not available; it may be up to 7 days old.
+Settings → Data → "Restore from a backup". The app first makes a backup of the current log, so this restore can itself be undone. The list shows every backup that is kept: pick the newest one from before the mistake. The newest backup is at most an hour behind the live log.
 
 ## Case 6: GitHub is gone or the account is locked
 
@@ -91,7 +91,7 @@ cd ~/Developer/habit-arena
 python3 tools/storage.py drill
 ```
 
-It restores the daily history and the newest weekly backup into throwaway folders, rebuilds the numbers, and checks them against the live log. It never touches real data. Settings → Data shows when it last passed.
+It restores the daily history and the newest backup into throwaway folders, rebuilds the numbers, and checks them against the live log. It never touches real data. Settings → Data shows when it last passed.
 
 ## The daily copy, by hand
 

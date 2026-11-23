@@ -104,7 +104,7 @@ class TestReadOnlyHousekeeping(unittest.TestCase):
     def test_backups_not_written(self):
         with self.assertRaises(WriteRefused):
             backup.create_backup(backup_dir=str(self.bk), events_dir=str(self.ev), db_path=self.db)
-        self.assertIsNone(backup.ensure_weekly_backup(backup_dir=str(self.bk), events_dir=str(self.ev), db_path=self.db))
+        self.assertIsNone(backup.ensure_backup(backup_dir=str(self.bk), events_dir=str(self.ev), db_path=self.db))
         self.assertEqual(list(self.bk.iterdir()), [])
 
     def test_restore_refused(self):

@@ -22,7 +22,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT_DIR))
 
 from core import paths  # noqa: E402
-from core.backup import create_backup, ensure_weekly_backup, list_backups, restore_backup  # noqa: E402
+from core.backup import create_backup, ensure_backup, list_backups, restore_backup  # noqa: E402
 from core import history  # noqa: E402
 from core.recovery import last_drill  # noqa: E402
 from core.timemachine import detect_last_backup  # noqa: E402
@@ -1131,7 +1131,8 @@ def _storage_overview() -> Dict[str, Any]:
         "events": events,
         "data": {"path": str(paths.db_file()), "bytes": paths.db_file().stat().st_size if paths.db_file().exists() else 0},
         "backups": {"path": lay["backups"], "count": len(backups), "newest": backups[0]["modified"] if backups else None,
-                    "keep": rules["backup"]["weekly_keep"], "every_days": rules["backup"]["weekly_every_days"]},
+                    "every_minutes": rules["backup"]["every_minutes"], "keep_all_hours": rules["backup"]["keep_all_hours"],
+                    "keep_daily_days": rules["backup"]["keep_daily_days"], "keep_weekly_weeks": rules["backup"]["keep_weekly_weeks"]},
         "cloud": {"path": lay["cloud"], "last_sync": sync.get("last_sync"), "devices": sync.get("known_devices", [])},
         "history": history.status(),
         "drill": last_drill(),
@@ -1147,11 +1148,17 @@ def _safe(job):
 
 
 def _housekeeping():
-    """Every hour while the app runs: the weekly backup and the daily history copy, when due."""
+    """While the app runs, every backup.every_minutes (an hour at most): the backup and the
+    daily history copy, when due."""
     import time
+    from core.scoring import rules_readonly
     while True:
-        time.sleep(3600)
-        for job in (ensure_weekly_backup, history.snapshot_if_due):
+        try:
+            minutes = int(rules_readonly().get("backup", {}).get("every_minutes", 60))
+        except Exception:
+            minutes = 60
+        time.sleep(60 * max(1, min(60, minutes)))
+        for job in (ensure_backup, history.snapshot_if_due):
             _safe(job)
 
 
@@ -1163,7 +1170,7 @@ def run_server(port: int = 8080, host: str = "127.0.0.1"):
     except Exception as err:
         print(f"Season check notice: {err}")
     try:
-        ensure_weekly_backup()
+        ensure_backup()
     except Exception as err:
         print(f"Backup notice: {err}")
     pull_if_changed()  # read iPhone events on launch

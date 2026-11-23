@@ -2,7 +2,7 @@
 
 **In one sentence:** your history is a few small text files (the event log); keep them on your Mac, share them through iCloud Drive, keep dated copies with history somewhere else, and keep the code in Git on GitHub, so any Mac (or phone) can rebuild everything from those files.
 
-Status: D1, D2 and D3 are done (November 21, 2026). This file is the reference; the build log is in DOCUMENTATION.md, Revision 6. When something breaks, use **docs/RECOVERY.md**.
+Status: D1, D2 and D3 are done (November 21, 2026). The backup schedule changed on November 23, 2026 (section 7). This file is the reference; the build log is in DOCUMENTATION.md, Revision 6. When something breaks, use **docs/RECOVERY.md**.
 
 ---
 
@@ -13,7 +13,7 @@ Status: D1, D2 and D3 are done (November 21, 2026). This file is the reference; 
 | **Event log** (`events/*.jsonl`) | KB, grows slowly | **Gone for good.** Every match, care point, and claim is only here. | Mac: `~/Library/Application Support/HabitArena/events/` |
 | Event copies for other devices | same | Rebuilt from the Macs' and phones' own files | iCloud Drive: `HabitArena/events/` |
 | Database (`habit_arena.db`) | KB to MB | Nothing: rebuilt from the events in seconds | Mac: `~/Library/Application Support/HabitArena/data/` |
-| Weekly backups (`backup_*.json`) | KB each | Lose old restore points only | iCloud Drive: `HabitArena/backups/` |
+| Backups (`backup_*.json`) | KB each | Lose old restore points only | iCloud Drive: `HabitArena/backups/` |
 | Daily history (Git) | KB, grows slowly | Lose old versions only | `~/Library/Application Support/HabitArena/history/`, pushed to the private `habit-arena-data` repo |
 | Code | MB | Lose the app, not the data | `~/Developer/habit-arena` + private GitHub repo |
 | Settings like folder paths | bytes | Re-create in a minute | `~/Library/Application Support/HabitArena/storage.json` |
@@ -45,7 +45,7 @@ iCloud Drive/HabitArena/                                  the road between devic
     events/mac.jsonl                                      the Mac's file, copied out at each sync
     events/iphone.jsonl                                   the iPhone's file (Shortcuts today, the phone app later)
     summary.json                                          numbers for the iPhone widgets and Shortcuts
-    backups/backup_*.json                                 weekly snapshots, off the Mac
+    backups/backup_*.json                                 checked snapshots, at most one an hour, off the Mac
     history/                                              Git clone of habit-arena-data: the daily copy, every day kept (D3)
     drill.json                                            result of the last restore drill
 habit-arena-data (private GitHub repo)                    the daily copy, pushed at 03:30 (or at wake) and by the app every 20 hours
@@ -82,3 +82,25 @@ How the app finds its folders (core/paths.py): `HABIT_ARENA_HOME` (tests and dem
 - Agent notes for any AI tool: CLAUDE.md, AGENTS.md, GEMINI.md.
 - Nothing points at one machine: no paths are hard-coded in the code; folders come from `storage.json`.
 - Change the scoring only together with `python3 tools/contract.py update`, and read the diff of `contract/cases/*/expected.json` before you commit.
+
+## 7. The backup schedule (changed November 23, 2026)
+
+**In one sentence:** when you logged something, a full copy of the event log goes to your iCloud Drive within the hour, and old copies thin out the way Time Machine's do.
+
+| Question | Answer | Number in `config/rules.json` |
+| :-- | :-- | :-- |
+| When is a backup made? | At launch and at every check, if the newest backup is 60 minutes old **and** the event log changed. No change, no new file. | `backup.every_minutes` |
+| Which backups stay? | Every backup from the last 24 hours. Then the newest of each day for 30 days. Then the newest of each week for 12 weeks. The newest backup always stays. | `keep_all_hours`, `keep_daily_days`, `keep_weekly_weeks` |
+| How many files is that? | About 65 at most. Each is KB today. | |
+| What is the most you can lose? | The last hour of logging on a Mac that is lost. The iCloud road (`events/mac.jsonl`) usually has even that hour. | |
+
+**Why it is safe:**
+
+1. **Checked before it counts.** A backup is written under a temporary name, read back, and counted. Only a copy that holds every event takes the `backup_*.json` name, in one step. iCloud never sees half a backup.
+2. **Old copies go only after a good new one.** If a backup fails its check, nothing is removed.
+3. **Versions, not a mirror.** Sync copies a mistake to every device. A dated backup from before the mistake does not change.
+4. **Only your own iCloud.** The app sends backups nowhere else. Apple encrypts iCloud Drive in transit and on its servers. With **Advanced Data Protection** turned on (System Settings → your name → iCloud), iCloud Drive is end-to-end encrypted: only your devices hold the keys. Source: Apple, "iCloud data security overview" (support.apple.com/102651).
+5. **Only names the app made.** Thinning touches only files named `backup_<date>_<time>.json`. Any other file in the folder is left alone.
+
+**One known gap:** the Trello key and token are saved as a `settings_updated` event, so they are inside the event log and every copy of it. If you use the Trello link, treat every copy of the log as a secret. Moving them out of the log is an open task.
+
