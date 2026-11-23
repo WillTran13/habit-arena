@@ -15,7 +15,10 @@ struct LiteApp: App {
                 .environment(model)
                 .tint(Lite.gold)
                 .task { await model.boot() }
-                .onChange(of: phase) { _, p in if p == .active { Task { await model.refresh() } } }
+                .onChange(of: phase) { _, p in
+                    if p == .active { Task { await model.refresh() } }
+                    if p == .background { model.flush() }
+                }
         }
     }
 }

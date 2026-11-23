@@ -160,7 +160,7 @@ struct OutcomeSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button(model.t("common.cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(model.t("outcome.save")) {
-                        Task { await model.finish(outcome, note: note, blocker: blocker); dismiss() }
+                        Task { if await model.finish(outcome, note: note, blocker: blocker) { dismiss() } }
                     }
                     .disabled(model.busy)
                 }

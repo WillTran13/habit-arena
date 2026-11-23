@@ -73,12 +73,24 @@ final class LiteModel {
 
     // MARK: Start
 
+    /// This phone's copy of the event files: one place for the demo, and one for each folder you
+    /// pick, so picking another folder never mixes its events with the first one's.
+    private func homeURL() -> URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        if options.demo { return support.appendingPathComponent("HabitArenaLite-demo", isDirectory: true) }
+        let base = support.appendingPathComponent("HabitArenaLite", isDirectory: true)
+        guard let f = folder else { return base }
+        // FNV-1a of the folder's path: the same name on every launch (Swift's hashValue is not).
+        var h: UInt64 = 0xcbf2_9ce4_8422_2325
+        for b in f.root.resolvingSymlinksInPath().standardizedFileURL.path.utf8 { h = (h ^ UInt64(b)) &* 0x100_0000_01b3 }
+        return base.appendingPathComponent("folder-" + String(h, radix: 16), isDirectory: true)
+    }
+
     func boot() async {
         let bundle = Bundle.main.resourceURL ?? URL(fileURLWithPath: ".")
         let res = ArenaResources(rules: bundle.appendingPathComponent("rules.json"), words: bundle.appendingPathComponent("en.json"),
                                  content: bundle.appendingPathComponent("content", isDirectory: true))
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let home = support.appendingPathComponent(options.demo ? "HabitArenaLite-demo" : "HabitArenaLite", isDirectory: true)
+        let home = homeURL()
         do {
             let rulesFile = try? Rules.load(from: res.rules)
             let clock = EngineClock(timeZone: .current, fixedNow: options.now, dayStartHour: rulesFile?.dayStartHour ?? 4)
@@ -119,6 +131,7 @@ final class LiteModel {
         state = s
         stateAt = Date()
         syncActivity()
+        syncTimesUp()
     }
 
     // MARK: Words
@@ -144,8 +157,8 @@ final class LiteModel {
     func post(_ path: String, _ body: JSON = [:], sound: Cue? = nil) async -> JSON? {
         guard let e = engine, !busy else { return nil }
         busy = true
-        defer { busy = false }
         let res = await e.perform(path, body)
+        busy = false
         if res.status != 200 || res.body["success"] == .bool(false) {
             let code = res.body["code"].str
             let text = (!code.isEmpty && words.t("errors.\(code)", [:]) != "errors.\(code)") ? words.t("errors.\(code)", [:]) : (res.body["error"].string ?? t("common.error"))
@@ -156,12 +169,35 @@ final class LiteModel {
         }
         if res.body["state"].on { apply(res.body["state"]) } else { apply((try? await e.state()) ?? state) }
         if let sound { LiteSound.shared.play(sound) }
-        if let f = folder, !options.demo {
+        pushSoon()
+        return res.body
+    }
+
+    /// Sends the new event to iCloud (and brings in what changed there) without holding up the
+    /// screen: the buttons work again as soon as the command is done. The engine still runs one
+    /// thing at a time, so a sync never overlaps a command.
+    private func pushSoon() {
+        guard let e = engine, let f = folder, !options.demo else { return }
+        Task {
             let r = await e.sync(f)
             lastSync = Date()
             syncProblem = r.problem
+            if r.changed, let s = try? await e.state() { apply(s) }
         }
-        return res.body
+    }
+
+    /// Going to the background: one more sync, in the time iOS gives an app for it, so the Mac
+    /// gets this phone's last logs even if the app is not opened again for a while.
+    func flush() {
+        guard let e = engine, let f = folder, !options.demo else { return }
+        let task = BackgroundSync()
+        task.id = UIApplication.shared.beginBackgroundTask(withName: "sync") { task.end() }
+        Task {
+            let r = await e.sync(f)
+            lastSync = Date()
+            syncProblem = r.problem
+            task.end()
+        }
     }
 
     func show(_ b: Banner) {
@@ -234,52 +270,66 @@ final class LiteModel {
     func start(_ championID: String, energy: String, task: String? = nil) async {
         var body: JSON = ["champion_id": .string(championID), "is_warmup": false, "energy": .string(energy)]
         if let task { body["task_id"] = .string(task) }
+        askForNotifications()
         guard await post("/api/matches/start", body, sound: .matchStart) != nil else { return }
         lastResult = nil
         tab = "match"
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        askForNotifications()
-        scheduleTimesUp()
     }
 
     func pauseOrResume() async {
         if matchPaused {
-            if await post("/api/matches/resume", sound: .resume) != nil { scheduleTimesUp() }
+            await post("/api/matches/resume", sound: .resume)
         } else {
-            if await post("/api/matches/pause", sound: .pause) != nil { cancelTimesUp() }
+            await post("/api/matches/pause", sound: .pause)
         }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
-    func finish(_ outcome: String, note: String, blocker: String) async {
+    /// False when the match could not be finished (the note stays on screen).
+    @discardableResult
+    func finish(_ outcome: String, note: String, blocker: String) async -> Bool {
         var body: JSON = ["outcome": .string(outcome), "note": .string(note), "complete_task": false]
         if outcome == "stuck" { body["blocker_note"] = .string(blocker) }
-        guard let r = await post("/api/matches/finish", body) else { return }
-        cancelTimesUp()
+        guard let r = await post("/api/matches/finish", body) else { return false }
         let v = r["victory"]
         LiteSound.shared.play(v["is_promoted"].on ? .rankUp : v["is_win"].on ? .win : .care)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         lastResult = v
+        return true
     }
 
     func cancelMatch() async {
-        if await post("/api/matches/cancel", sound: .endEarly) != nil { cancelTimesUp() }
+        await post("/api/matches/cancel", sound: .endEarly)
     }
 
     // MARK: Time's up (a local notification with the app's bell) and the Live Activity
 
     private func askForNotifications() {
         guard !options.shots else { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        // Asked once, at the first match; once allowed, the bell is set for the match running now.
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { ok, _ in
+            if ok { Task { @MainActor in self.syncTimesUp() } }
+        }
     }
 
-    private func scheduleTimesUp() {
-        guard !options.shots, let n = numbers(), n.left > 1 else { return }
+    /// The time's-up bell follows the state: set while a match started on this phone runs, moved
+    /// when it is paused or resumed (also from the Mac), gone when it ends anywhere.
+    private func syncTimesUp() {
+        guard !options.shots else { return }
+        if match.on, !matchPaused, match["device"].str == "iphone", let n = numbers(), n.left > 1 {
+            scheduleTimesUp(n.left)
+        } else {
+            cancelTimesUp()
+        }
+    }
+
+    private func scheduleTimesUp(_ left: Double) {
         let c = UNMutableNotificationContent()
         c.title = match["champion_name"].str
         c.body = t("lite.times_up")
         c.sound = UNNotificationSound(named: UNNotificationSoundName("timesUp.wav"))
-        let req = UNNotificationRequest(identifier: "match", content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: n.left, repeats: false))
+        let req = UNNotificationRequest(identifier: "match", content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: left, repeats: false))
         UNUserNotificationCenter.current().add(req)
     }
 
@@ -312,9 +362,16 @@ final class LiteModel {
 
     func pick(_ url: URL) async {
         do {
-            folder = try CloudFolder.keep(url)
+            let new = try CloudFolder.keep(url)
+            // Anything not sent to the old folder yet goes there first; the new folder then gets a
+            // place of its own on this phone (homeURL), so the two never mix.
+            if let e = engine, let old = folder, !options.demo { _ = await e.sync(old) }
+            folder = new
             UserDefaults.standard.set(false, forKey: "lite.demo")
-            await refresh()
+            options.demo = false
+            loading = true
+            state = .null
+            await boot()
         } catch CloudFolder.PickError.notHabitArena {
             show(Banner(text: t("lite.not_folder"), error: true))
         } catch {
@@ -334,5 +391,16 @@ final class LiteModel {
         loading = true
         state = .null
         await boot()
+    }
+}
+
+/// A background task's id, ended once (by the sync or when iOS runs out of time).
+@MainActor
+final class BackgroundSync {
+    var id = UIBackgroundTaskIdentifier.invalid
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

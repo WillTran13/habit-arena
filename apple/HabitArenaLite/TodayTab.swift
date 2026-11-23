@@ -175,8 +175,11 @@ struct SyncLine: View {
         } else if let p = model.syncProblem {
             Label(model.t("lite.sync_problem", ["problem": p]), systemImage: "exclamationmark.icloud").font(.footnote).foregroundStyle(.orange)
         } else if let d = model.lastSync {
-            Label(model.t("lite.synced", ["time": d.formatted(.relative(presentation: .named))]), systemImage: "checkmark.icloud")
-                .font(.footnote).foregroundStyle(.secondary)
+            // "Synced 5 minutes ago" keeps counting while the screen is open.
+            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                Label(model.t("lite.synced", ["time": d.formatted(.relative(presentation: .named))]), systemImage: "checkmark.icloud")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
         }
     }
 }
