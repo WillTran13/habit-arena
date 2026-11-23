@@ -101,6 +101,76 @@ final class MalformedLinesTests: XCTestCase {
         XCTAssertTrue(stops.isEmpty, "\(stops.prefix(5))")
     }
 
+    /// The same odd values inside a whole case history (the line is changed in place, or added a
+    /// second time), and then every page reads: shop, schedule, deadlines, recap, stats, unlocks,
+    /// seasons, year, champion pages, summary, campaign. A page that throws counts as a stop.
+    func testFuzzedLinesNeverStopAnyPage() throws {
+        let cases = SwitchTests.repo.appendingPathComponent("contract/cases")
+        var files: [[JSON]] = []
+        if let walker = FileManager.default.enumerator(at: cases, includingPropertiesForKeys: nil) {
+            for case let u as URL in walker where u.pathExtension == "jsonl" {
+                guard let d = try? Data(contentsOf: u) else { continue }
+                let evs = EventLogReader.lines(d).compactMap { try? JSON.parse($0) }.filter { $0.object != nil }
+                if !evs.isEmpty { files.append(evs) }
+            }
+        }
+        files.append(try Self.sessionEvents())
+        XCTAssertGreaterThan(files.count, 5)
+        let odd: [JSON] = [.null, .bool(true), .int(0), .int(-5), .double(3.7), .string(""), .string("x"), .string("2026-13-45"),
+                           .array([]), .array([.string("a")]), .object(JSONObject()), .int(1_000_000_000_000), .string(String(repeating: "9", count: 40)),
+                           .int(9_000_000_000_000_000_000), .string("9000000000000000000"), .int(-9_000_000_000_000_000_000), .double(8.9e18)]
+        var r = SimulationTests.RNG(47)
+        let zone = TimeZone(identifier: "America/Los_Angeles")!
+        let now = Instant(date: ISO8601DateFormatter().date(from: "2026-11-20T18:00:00Z")!)
+        var stops: [String] = []
+        var reads = 0
+        let runs = 150
+        for n in 0..<runs {
+            var evs = Array(files[r.int(0, files.count - 1)].prefix(400))
+            let i = r.int(0, evs.count - 1)
+            var ev = evs[i]
+            var data = ev["data"].object ?? JSONObject()
+            let keys = data.keys.isEmpty ? ["id"] : Array(data.keys)
+            for _ in 0..<r.int(1, 3) {
+                let k = r.int(0, keys.count)
+                let v = odd[r.int(0, odd.count - 1)]
+                if k == keys.count { ev["timestamp"] = v } else { data[keys[k]] = v }
+            }
+            ev["data"] = .object(data)
+            if r.int(0, 1) == 0 { evs[i] = ev } else { ev["event_id"] = .string("fz\(n)"); evs.append(ev) }
+            let home = FileManager.default.temporaryDirectory.appendingPathComponent("fzp-\(UUID().uuidString)", isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: home) }
+            let a = try Arena(folders: .sandbox(home: home), resources: .repo(SwitchTests.repo),
+                              clock: EngineClock(timeZone: zone, fixedNow: now, dayStartHour: 4))
+            let dir = try a.folders.ensure(a.folders.events)
+            try (evs.map { $0.dumps() }.joined(separator: "\n") + "\n").write(to: dir.appendingPathComponent("mac.jsonl"), atomically: true, encoding: .utf8)
+            var page = "state"
+            do {
+                let state = try a.currentAppState()
+                let season = state["season"]
+                var pages: [(String, () throws -> Any)] = [
+                    ("shop", { try a.shop() }), ("schedule", { try a.schedule(nil) }), ("deadlines", { try a.deadlinesSummary() }),
+                    ("recap", { try a.weeklyRecap() }), ("unlocks", { try a.unlocksStatus() }), ("season history", { try a.seasonHistory() }),
+                    ("season recap", { try a.seasonRecapView(season["number"].int ?? 1, season["year"].int ?? a.today.year) }),
+                    ("year", { try a.yearWrappedView(a.today.year) }), ("summary", { try a.summaryJSON() }),
+                    ("campaign", { try a.campaign(a.campaignToday) }),
+                ]
+                for p in ["week", "month", "season", "year", "all"] { pages.append(("stats \(p)", { try a.statsSummary(period: p) })) }
+                for c in state["champions"].arrayValue.prefix(4) {
+                    let cid = c["id"].stringValue
+                    pages.append(("champion page", { try a.championProfile(cid) as Any }))
+                    pages.append(("champion stats", { try a.statsSummary(period: "season", championID: cid) }))
+                }
+                for (name, read) in pages { page = name; _ = try read(); reads += 1 }
+            } catch {
+                stops.append("\(page) after an odd \(ev["event_type"].stringValue): \(error) | \(ev.dumps().prefix(220))")
+            }
+        }
+        print("SIM fuzzed pages: \(runs) case histories with one odd line, \(reads) page reads, \(stops.count) stops")
+        for s in stops.prefix(8) { print("SIM fuzzed page stop: \(s)") }
+        XCTAssertTrue(stops.isEmpty, "\(stops.prefix(5))")
+    }
+
     /// The events of a short session through the real commands, for the kinds of line the contract
     /// cases do not hold (a match started and canceled, deadlines edited and done, quests edited
     /// and reopened, a Clash, wishes, a week of shifts, busy days, the Checkup).
