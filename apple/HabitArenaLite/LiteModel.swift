@@ -256,6 +256,8 @@ final class LiteModel {
     func champion(_ id: String) -> JSON? { state["champions"].list.first { $0["id"].str == id } }
 
     var match: JSON { state["active_match"] }
+    /// Play time from which a match counts as a win (rules.json match.min_win_minutes).
+    var minWinSeconds: Double { Double(rules["match"]["min_win_minutes"].int ?? 10) * 60 }
     var matchPaused: Bool { match.on && match["paused"].on }
 
     /// Planned seconds, seconds played (paused time never counts), seconds left.

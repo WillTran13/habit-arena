@@ -114,13 +114,20 @@ struct RunningMatch: View {
             }
             .disabled(model.busy)
             .padding(.horizontal, 24)
-            Button(model.t("lite.end_without"), role: .destructive) { ending = true }
-                .font(.subheadline)
-                .confirmationDialog(model.t("lite.end_without"), isPresented: $ending, titleVisibility: .visible) {
-                    Button(model.t("lite.end_without"), role: .destructive) { Task { await model.cancelMatch() } }
-                } message: { Text(model.t("match.end_confirm")) }
+            // Ending without logging is only for a match under the win line (10 minutes); after it,
+            // the match counts, so Finish is the way out (as on the Mac).
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                let under = (model.numbers(at: ctx.date)?.elapsed ?? 0) < model.minWinSeconds
+                Button(model.t("lite.end_without"), role: .destructive) { ending = true }
+                    .font(.subheadline)
+                    .opacity(under ? 1 : 0)
+                    .disabled(!under)
+            }
             Spacer()
         }
+        .confirmationDialog(model.t("lite.end_without"), isPresented: $ending, titleVisibility: .visible) {
+            Button(model.t("lite.end_without"), role: .destructive) { Task { await model.cancelMatch() } }
+        } message: { Text(model.t("match.end_confirm")) }
         .sheet(isPresented: $finishing) { OutcomeSheet().presentationDetents([.medium, .large]) }
     }
 }
