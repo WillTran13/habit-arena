@@ -15,8 +15,15 @@ public enum EventLines {
         var out: [(String, String)] = []
         var seen = Set<String>()
         for line in EventLogReader.lines(data) where !line.unicodeScalars.contains("\u{FFFD}") {
-            guard let j = try? JSON.parse(data: Data(line.utf8)), let id = j["event_id"].string,
-                  !id.isEmpty, seen.insert(id).inserted else { continue }
+            guard let j = try? JSON.parse(data: Data(line.utf8)) else { continue }
+            // The same ids the engine reads (text or a number), so the two copies never differ.
+            let id: String
+            switch j["event_id"] {
+            case let .string(s): id = s
+            case .int, .double: id = pyStr(j["event_id"])
+            default: continue
+            }
+            guard !id.isEmpty, seen.insert(id).inserted else { continue }
             out.append((id, line))
         }
         return out

@@ -11,9 +11,10 @@ final class EventLinesTests: XCTestCase {
     }
 
     func testParseSkipsBrokenLinesAndRepeatsAndReadsAnyLineEnd() {
-        let text = line("a") + "\r\n" + "{not json\n" + line("b") + "\n" + line("a") + "\n\n" + line("c")
+        let text = line("a") + "\r\n" + "{not json\n" + line("b") + "\n" + line("a") + "\n\n" + line("c") + "\n"
+            + #"{"event_id": 42, "event_type": "care_action_logged", "data": {}}"# + "\n" + #"{"event_id": ["x"], "data": {}}"#
         let got = EventLines.parse(Data(text.utf8))
-        XCTAssertEqual(got.map(\.id), ["a", "b", "c"])
+        XCTAssertEqual(got.map(\.id), ["a", "b", "c", "42"], "a number id is read as the engine reads it; a list is not an id")
     }
 
     /// A line cut inside a letter (an app stopped while writing "Đọc sách") is not UTF-8. It spoils
