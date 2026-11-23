@@ -63,13 +63,13 @@ struct Crest: View {
         let picture = side <= 100 ? "Rank\(t)Small" : "Rank\(t)"
         Group {
             if let at {
-                lit(t, picture, at)
+                layers(t, picture, side, now: at, aura: true)
             } else if small || reduce || snap {
-                ZStack { Crest.image(picture); Crest.image("Rank\(t)Glow").blendMode(.plusLighter).opacity(0.38 * glowGain) }
+                layers(t, picture, side, now: nil, aura: !small)
             } else {
                 TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
                     // each rank starts a little later, so a row of crests does not flash as one
-                    lit(t, picture, tl.date.timeIntervalSinceReferenceDate + Double(TIER_ORDER.firstIndex(of: t) ?? 0) * 0.6)
+                    layers(t, picture, side, now: tl.date.timeIntervalSinceReferenceDate + Double(TIER_ORDER.firstIndex(of: t) ?? 0) * 0.6, aura: true)
                 }
             }
         }
@@ -81,20 +81,36 @@ struct Crest: View {
 
     private static func image(_ name: String) -> some View { Image(name).resizable().interpolation(.high) }
 
-    /// The emblem with its three lights, at the moment now (in seconds).
-    private func lit(_ t: String, _ picture: String, _ now: Double) -> some View {
-        let sweep = now.truncatingRemainder(dividingBy: Crest.sweepEvery) / Crest.sweepTakes
-        let at = -0.35 + 2.1 * sweep
+    /// The emblem and its lights at the moment now (in seconds); nil is the still emblem.
+    /// From Gold up, CrestFX adds the rank's own lights: behind the emblem (aura, rays), so
+    /// the mask is never washed out, and small moving lights in front.
+    private func layers(_ t: String, _ picture: String, _ side: CGFloat, now: Double?, aura: Bool) -> some View {
+        let wide = (side * CrestFX.reach).rounded()
+        let special = aura && CrestFX.color(t) != nil
+        let level = now.map { CrestFX.glowLevel(t, $0) } ?? 0.38
         return ZStack {
-            Crest.image(picture)
-            Crest.image("Rank\(t)Glow").blendMode(.plusLighter).opacity((0.38 + 0.30 * sin(2 * .pi * now / Crest.breathEvery)) * glowGain)
-            if sweep < 1 {
-                Crest.image("Rank\(t)Gloss")
-                    .mask { ZStack { Crest.band(at, 0.16, 0.22); Crest.band(at - 0.07, 0.035, 0.46) } }
-                    .blendMode(.plusLighter)
+            if special {
+                Canvas { ctx, sz in CrestFX.back(&ctx, sz, tier: t, now: now ?? CrestFX.stillMoment) }
+                    .frame(width: wide, height: wide).allowsHitTesting(false)
             }
-            Canvas { ctx, sz in Crest.glints(&ctx, sz, tier: t, beat: now / Crest.breathEvery) }
-                .blendMode(.plusLighter)
+            Crest.image(picture).frame(width: side, height: side)
+            Crest.image("Rank\(t)Glow").blendMode(.plusLighter).opacity(level * glowGain).frame(width: side, height: side)
+            if let now {
+                let sweep = now.truncatingRemainder(dividingBy: Crest.sweepEvery) / Crest.sweepTakes
+                if sweep < 1 {
+                    let at = -0.35 + 2.1 * sweep
+                    Crest.image("Rank\(t)Gloss")
+                        .mask { ZStack { Crest.band(at, 0.16, 0.22); Crest.band(at - 0.07, 0.035, 0.46) } }
+                        .blendMode(.plusLighter).frame(width: side, height: side)
+                }
+                Canvas { ctx, sz in Crest.glints(&ctx, sz, tier: t, beat: now / Crest.breathEvery) }
+                    .blendMode(.plusLighter).frame(width: side, height: side)
+                if special {
+                    Canvas { ctx, sz in CrestFX.front(&ctx, sz, tier: t, now: now) }
+                        .blendMode(.plusLighter).opacity(glowGain)
+                        .frame(width: wide, height: wide).allowsHitTesting(false)
+                }
+            }
         }
     }
 
@@ -124,6 +140,194 @@ struct Crest: View {
                        with: .radialGradient(Gradient(colors: [light.opacity(alpha), light.opacity(0)]), center: .zero, startRadius: 0, endRadius: r))
             }
             blob(0.4, 0.4, k); blob(1.1, 0.1, 0.8 * k); blob(0.1, 1.1, 0.8 * k)
+        }
+    }
+}
+
+/// The rank's own lights, from Gold up. Iron, Bronze and Silver have none.
+///
+/// - Gold: a gold aura, gold sparks rise.
+/// - Platinum: a teal aura, three lights circle the ring.
+/// - Emerald: a green aura, fireflies drift and blink.
+/// - Diamond: an ice aura, ice shards fall, the cracks flash like lightning.
+/// - Master: a violet aura with slow rays behind the crown, violet wisps rise.
+/// - Grandmaster: a red aura and red eyes that beat like a heart, embers fly up.
+/// - Challenger: a constant long radiance (two ray wheels and a wave that spreads out),
+///   two comets circle the ring, gold sparks rise.
+///
+/// Both pictures are drawn on a square that is `reach` times the emblem picture, same centre.
+enum CrestFX {
+    static let reach: CGFloat = 1.7
+    /// The moment a still picture shows (between two heartbeats).
+    static let stillMoment = 0.8
+
+    static func color(_ tier: String) -> Color? {
+        switch tier {
+        case "Gold": return Color(red: 1.0, green: 0.80, blue: 0.36)
+        case "Platinum": return Color(red: 0.36, green: 0.90, blue: 0.84)
+        case "Emerald": return Color(red: 0.30, green: 0.90, blue: 0.52)
+        case "Diamond": return Color(red: 0.62, green: 0.84, blue: 1.0)
+        case "Master": return Color(red: 0.72, green: 0.48, blue: 1.0)
+        case "Grandmaster": return Color(red: 1.0, green: 0.20, blue: 0.28)
+        case "Challenger": return Color(red: 1.0, green: 0.84, blue: 0.45)
+        default: return nil
+        }
+    }
+
+    /// A fixed "random" number from 0 to 1 for light i, use k.
+    private static func rnd(_ i: Int, _ k: Int) -> Double {
+        let x = sin(Double(i) * 12.9898 + Double(k) * 78.233) * 43758.5453
+        return x - x.rounded(.down)
+    }
+    private static func frac(_ x: Double) -> Double { x - x.rounded(.down) }
+    private static func wave(_ turns: Double) -> Double { sin(2 * .pi * turns) }
+
+    /// A heartbeat: two beats close together, then a rest. 0 at rest, 1 on the first beat.
+    static func heartbeat(_ now: Double) -> Double {
+        let p = frac(now / 1.6)
+        func beat(_ at: Double) -> Double { exp(-pow((p - at) / 0.07, 2)) }
+        return min(1, beat(0) + beat(1) + 0.6 * beat(0.22))
+    }
+
+    /// How bright the emblem's own glow map is (gems, eyes, cracks).
+    static func glowLevel(_ tier: String, _ now: Double) -> Double {
+        switch tier {
+        case "Diamond":
+            // a short burst of lightning, then calm
+            if frac(now / 3.7) < 0.16 { return 0.35 + 0.9 * rnd(Int(now * 16) % 9973, 3) }
+            return 0.38 + 0.30 * wave(now / 3)
+        case "Grandmaster": return 0.30 + 0.70 * heartbeat(now)
+        case "Challenger": return 0.55 + 0.08 * wave(now / 6)
+        default: return 0.38 + 0.30 * wave(now / 3)
+        }
+    }
+
+    // MARK: Behind the emblem
+
+    static func back(_ ctx: inout GraphicsContext, _ sz: CGSize, tier: String, now: Double) {
+        guard let color = color(tier) else { return }
+        let c = CGPoint(x: sz.width / 2, y: sz.height / 2), u = Double(sz.width / reach)
+        var level = 0.26 + 0.12 * wave(now / 3), radius = 0.56
+        switch tier {
+        case "Diamond": level = 0.30 + 0.10 * wave(now / 4); radius = 0.62
+        case "Master": level = 0.32 + 0.10 * wave(now / 3.5); radius = 0.64
+        case "Grandmaster": level = 0.22 + 0.30 * heartbeat(now); radius = 0.60
+        case "Challenger": level = 0.46 + 0.04 * wave(now / 6); radius = 0.84
+        default: break
+        }
+        let r = radius * u
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
+                 with: .radialGradient(Gradient(stops: [.init(color: color.opacity(level), location: 0), .init(color: color.opacity(level * 0.85), location: 0.5),
+                                                        .init(color: color.opacity(level * 0.35), location: 0.75), .init(color: color.opacity(0), location: 1)]),
+                                       center: c, startRadius: 0, endRadius: r))
+
+        /// A wheel of rays that start behind the ring. Each ray grows and shrinks slowly.
+        func rays(_ n: Int, turnEvery: Double, length: Double, width: Double, alpha: Double, shift: Double) {
+            let r0 = 0.24 * u
+            for i in 0..<n {
+                let a = 2 * .pi * (Double(i) / Double(n) + now / turnEvery + shift)
+                let r1 = length * u * (0.82 + 0.18 * wave(now / 5 + Double(i) * 0.37))
+                func pt(_ ang: Double, _ rad: Double) -> CGPoint { CGPoint(x: c.x + sin(ang) * rad, y: c.y - cos(ang) * rad) }
+                var p = Path(); p.move(to: pt(a - width, r0)); p.addLine(to: pt(a, r1)); p.addLine(to: pt(a + width, r0)); p.closeSubpath()
+                ctx.fill(p, with: .radialGradient(Gradient(colors: [color.opacity(alpha), color.opacity(0)]), center: c, startRadius: r0, endRadius: r1))
+            }
+        }
+        if tier == "Master" { rays(12, turnEvery: 48, length: 0.66, width: 0.07, alpha: 0.20, shift: 0) }
+        if tier == "Challenger" {
+            rays(16, turnEvery: 70, length: 0.84, width: 0.05, alpha: 0.30, shift: 0)
+            rays(16, turnEvery: -110, length: 0.70, width: 0.035, alpha: 0.20, shift: 0.031)
+            // a wave of light that leaves the ring and fades
+            let p = frac(now / 4), wr = (0.30 + 0.50 * p) * u
+            ctx.stroke(Path(ellipseIn: CGRect(x: c.x - wr, y: c.y - wr, width: 2 * wr, height: 2 * wr)),
+                       with: .color(Color(red: 1, green: 0.95, blue: 0.80).opacity(0.35 * (1 - p) * (1 - p))), lineWidth: 0.02 * u * (1 + p))
+        }
+    }
+
+    // MARK: In front of the emblem (added light)
+
+    static func front(_ ctx: inout GraphicsContext, _ sz: CGSize, tier: String, now: Double) {
+        guard let color = color(tier) else { return }
+        let c = CGPoint(x: sz.width / 2, y: sz.height / 2), u = Double(sz.width / reach)
+        let white = Color(red: 1, green: 0.98, blue: 0.92)
+
+        func blob(_ x: Double, _ y: Double, _ r: Double, _ col: Color, _ alpha: Double, sx: Double = 1, sy: Double = 1) {
+            if alpha < 0.02 || r <= 0 { return }
+            var g = ctx
+            g.translateBy(x: c.x + x * u, y: c.y + y * u)
+            g.scaleBy(x: sx, y: sy)
+            let rr = r * u
+            g.fill(Path(ellipseIn: CGRect(x: -rr, y: -rr, width: 2 * rr, height: 2 * rr)),
+                   with: .radialGradient(Gradient(colors: [col.opacity(min(1, alpha)), col.opacity(0)]), center: .zero, startRadius: 0, endRadius: rr))
+        }
+        /// A small four-point star.
+        func spark(_ x: Double, _ y: Double, _ r: Double, _ col: Color, _ alpha: Double) {
+            blob(x, y, r * 0.9, col, alpha)
+            blob(x, y, r * 0.4, white, alpha)
+            blob(x, y, r * 2.2, col, alpha * 0.8, sy: 0.12)
+            blob(x, y, r * 2.2, col, alpha * 0.8, sx: 0.12)
+        }
+        /// Lights that travel one way and fade in and out. dy below 0 is up.
+        func stream(_ n: Int, seed: Int, slow: Double, fast: Double, spread: Double, from: Double, dy: Double, sway: Double,
+                    draw: (Int, Double, Double, Double) -> Void) {
+            for j in 0..<n {
+                let i = j + seed
+                let t = frac(now / (fast + (slow - fast) * rnd(i, 1)) + rnd(i, 2))
+                let x = (rnd(i, 3) - 0.5) * spread + sway * wave(t * 1.5 + rnd(i, 4))
+                draw(i, x, from + dy * t, sin(.pi * t))
+            }
+        }
+        /// A light that circles the ring with a tail behind it.
+        func comet(turnEvery: Double, shift: Double, tail: Int, size: Double, col: Color) {
+            for j in 0..<tail {
+                let k = Double(j) / Double(tail)
+                let a = 2 * .pi * (now / turnEvery + shift) - (turnEvery > 0 ? 1 : -1) * Double(j) * 0.04
+                blob(sin(a) * 0.285, -cos(a) * 0.285, size * (1 - 0.6 * k), j == 0 ? white : col, (1 - k) * (1 - k) * 0.85)
+            }
+        }
+
+        switch tier {
+        case "Gold":
+            stream(9, seed: 0, slow: 6, fast: 3.5, spread: 0.80, from: 0.36, dy: -0.80, sway: 0.03) { i, x, y, a in
+                spark(x, y, 0.012 + 0.012 * rnd(i, 5), color, 0.9 * a)
+            }
+        case "Platinum":
+            for k in 0..<3 { comet(turnEvery: 8, shift: Double(k) / 3, tail: 10, size: 0.018, col: color) }
+            stream(6, seed: 20, slow: 8, fast: 5, spread: 0.70, from: 0.34, dy: -0.70, sway: 0.02) { i, x, y, a in
+                blob(x, y, 0.016 + 0.01 * rnd(i, 5), color, 0.5 * a)
+            }
+        case "Emerald":
+            for i in 0..<10 {
+                let x = (rnd(i, 3) - 0.5) * 0.90 + 0.06 * wave(now / (4 + 3 * rnd(i, 1)) + rnd(i, 2))
+                let y = (rnd(i, 4) - 0.5) * 0.80 + 0.05 * wave(now / (5 + 3 * rnd(i, 5)) + rnd(i, 6))
+                let blink = pow(max(0, wave(now / (2.2 + 2 * rnd(i, 7)) + rnd(i, 8))), 2)
+                blob(x, y, 0.022, color, 0.8 * blink)
+                blob(x, y, 0.007, white, blink)
+            }
+        case "Diamond":
+            stream(12, seed: 40, slow: 7, fast: 4, spread: 1.0, from: -0.42, dy: 0.84, sway: 0.025) { i, x, y, a in
+                let twinkle = 0.5 + 0.5 * wave(now * 1.7 + rnd(i, 6))
+                spark(x, y, 0.009 + 0.010 * rnd(i, 5), color, a * twinkle)
+            }
+        case "Master":
+            stream(8, seed: 60, slow: 7, fast: 4.5, spread: 0.85, from: 0.40, dy: -0.85, sway: 0.05) { i, x, y, a in
+                blob(x, y, 0.030 + 0.022 * rnd(i, 5), color, 0.5 * a)
+            }
+            stream(5, seed: 80, slow: 5, fast: 3, spread: 0.50, from: -0.10, dy: -0.38, sway: 0.02) { i, x, y, a in
+                spark(x, y, 0.010, Color(red: 1, green: 0.86, blue: 0.5), 0.8 * a)
+            }
+        case "Grandmaster":
+            stream(14, seed: 100, slow: 3.2, fast: 1.8, spread: 0.85, from: 0.38, dy: -0.90, sway: 0.04) { i, x, y, a in
+                let flicker = 0.6 + 0.4 * wave(now * 5 + rnd(i, 6))
+                let ember = rnd(i, 7) < 0.4 ? Color(red: 1, green: 0.55, blue: 0.2) : color
+                blob(x, y, 0.008 + 0.009 * rnd(i, 5), ember, a * flicker)
+            }
+        case "Challenger":
+            comet(turnEvery: 6, shift: 0, tail: 14, size: 0.022, col: color)
+            comet(turnEvery: -6, shift: 0.5, tail: 14, size: 0.022, col: color)
+            stream(12, seed: 120, slow: 7, fast: 4, spread: 1.15, from: 0.50, dy: -1.05, sway: 0.03) { i, x, y, a in
+                spark(x, y, 0.010 + 0.012 * rnd(i, 5), color, 0.85 * a)
+            }
+        default: break
         }
     }
 }
