@@ -82,6 +82,8 @@ protocol Score: AnyObject {
     func notes(until end: Double) -> [NoteEvent]
     /// Begins `t` seconds in, before any notes are asked for (a break picked up again).
     func begin(at t: Double)
+    /// The break ends `t` seconds into the piece: it closes there.
+    func end(at t: Double)
 }
 
 /// A sound that runs underneath the music, sample by sample (rain, waves, crickets).
@@ -182,8 +184,9 @@ public final class AmbienceStream {
 
     /// `from`: where in the piece to begin, in seconds (a break picked up again: the music goes
     /// on in the part of the form the break has reached, after its own fade in). The same theme
-    /// and seed always have the same motifs, wherever they begin.
-    public init(theme: BreakTheme, seed: UInt64 = 1, fadeIn: Double = 4, parts: Parts = .all, from: Double = 0) {
+    /// and seed always have the same motifs, wherever they begin. `ending`: when the break ends,
+    /// in seconds into the piece, if known: the piece closes on its home chord there.
+    public init(theme: BreakTheme, seed: UInt64 = 1, fadeIn: Double = 4, parts: Parts = .all, from: Double = 0, ending: Double? = nil) {
         self.theme = theme
         let made = Compositions.make(theme, seed: seed)
         score = made.score
@@ -194,6 +197,7 @@ public final class AmbienceStream {
         fadeInSamples = max(1, Int(fadeIn * soundRate))
         noteSeed = seed &* 0x9E37_79B9 &+ 17
         self.from = max(0, from)
+        if let ending { score.end(at: ending) }
         if self.from > 0 { score.begin(at: self.from) }
     }
 

@@ -247,6 +247,26 @@ final class AmbienceTests: XCTestCase {
         XCTAssertLessThan(SoundMeter.measure(later).peakDB, -0.3)
     }
 
+    /// A break of known length closes on its piece's home chord: it comes before the end and rings
+    /// through it, the busy layers let go over the last half minute, and no gesture leads into a
+    /// part that will not come.
+    func testThePieceClosesAtHome() {
+        for theme in BreakTheme.allCases {
+            guard let c = Compositions.make(theme, seed: 4).score as? Composer else { XCTFail("\(theme)"); continue }
+            c.end(at: 300)
+            _ = c.notes(until: 330)
+            guard let last = c.chordLog.last else { XCTFail("\(theme): no chords"); continue }
+            XCTAssertEqual(last.chord.root, c.home.root, "\(theme)")
+            XCTAssertEqual(last.chord.tones, c.home.tones, "\(theme)")
+            XCTAssertLessThan(last.start, 297, "\(theme): it comes before the end")
+            XCTAssertGreaterThanOrEqual(last.start + last.length, 300, "\(theme): it rings through the end")
+            XCTAssertLessThan(c.breath(298), 0.2, "\(theme)")
+            XCTAssertTrue(c.herald(last, voice: .harp, lo: 60, hi: 90, count: 3, gap: 0.1, velocity: 0.3).isEmpty, "\(theme)")
+        }
+        guard let petals = Compositions.make(.petals, seed: 4).score as? Composer else { return XCTFail("petals") }
+        XCTAssertEqual(petals.home.root, 49, "the petals close on D-flat")
+    }
+
     /// A gesture leads into each new part (and only there): the next chord's notes, rising, the
     /// last one a step before the change; a strum lands on the change itself.
     func testAHeraldLeadsIntoEachNewPart() {

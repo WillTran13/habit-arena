@@ -58,6 +58,7 @@ short break hears a small journey and a long one the whole round (`Composer.part
 | 9:20 (the second breath) | C, the interlude | A held bass note under two chords; the melody rests; the texture thins. |
 | 14:20 (the third breath) | B again | Its motif returns. |
 | 19:20 (the fourth breath) | A, home | A 20-minute break ends at home. |
+| the break's last moments | The close | Over the last half minute the busy layers let go, and the home chord (D-flat for the petals, the first chord of A for the others) comes 4 to 13 seconds before the end and rings on through it, under the screen's fade and bell. No gesture leads into a part that will not come. |
 
 | Theme | B (from 2:30) | C, the interlude | Melody |
 |---|---|---|---|

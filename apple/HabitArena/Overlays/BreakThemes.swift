@@ -83,8 +83,9 @@ enum BreakAmbience {
             // The same break, the same music: the seed comes from when it started, and the music
             // picks up where the break is (after Esc, or the sound turned off and on again), in
             // the part of its form that time belongs to, with the same motifs.
+            // It knows when the break ends, so it closes on its home chord there.
             let m = BreakMusic(theme: theme, seed: UInt64(max(1, started.timeIntervalSinceReferenceDate.rounded())),
-                               from: max(0, Date().timeIntervalSince(started)))
+                               from: max(0, Date().timeIntervalSince(started)), ending: Double(r.minutes * 60))
             m.start()
             music = m
         }
@@ -136,9 +137,9 @@ final class BreakMusic: @unchecked Sendable {
     private var generation = 0
     private var observer: NSObjectProtocol?
 
-    init(theme: BreakTheme, seed: UInt64, from: Double = 0) {
+    init(theme: BreakTheme, seed: UInt64, from: Double = 0, ending: Double? = nil) {
         self.theme = theme
-        stream = AmbienceStream(theme: theme, seed: seed, from: from)
+        stream = AmbienceStream(theme: theme, seed: seed, from: from, ending: ending)
         engine.attach(player)
         if let format { engine.connect(player, to: engine.mainMixerNode, format: format) }
     }

@@ -332,6 +332,10 @@ class Composer: Score {
     /// The section each part plays, in order, then round again: a rondo, A B A C B A.
     var form = [0, 1, 0, 2, 1, 0]
     var beatsPerChord = 8.0
+    /// The home chord, where the piece closes: the first chord of A unless a piece says otherwise.
+    var homeIndex = 0
+    /// When the break ends (seconds into the piece), when it is known.
+    private(set) var ending: Double?
     private var changes: [Now] = []
     private let swellPhase: Double
 
@@ -349,11 +353,28 @@ class Composer: Score {
         (0.55 + 0.45 * smooth(0, 150, t)) * (0.86 + 0.14 * sin(2 * Double.pi * t / 211 + swellPhase))
     }
 
-    /// Every five minutes (from minute four) the busy layers rest for about 40 seconds.
+    /// Every five minutes (from minute four) the busy layers rest for about 40 seconds; and over
+    /// the last half minute of a break they let go for good, so the piece closes.
     func breath(_ t: Double) -> Double {
-        guard t > 240 else { return 1 }
-        let p = (t - 240).truncatingRemainder(dividingBy: 300)
-        return 1 - 0.8 * smooth(0, 8, p) * (1 - smooth(34, 46, p))
+        var b = 1.0
+        if t > 240 {
+            let p = (t - 240).truncatingRemainder(dividingBy: 300)
+            b = 1 - 0.8 * smooth(0, 8, p) * (1 - smooth(34, 46, p))
+        }
+        if let e = ending { b *= 1 - 0.85 * smooth(e - 40, e - 10, t) }
+        return b
+    }
+
+    /// The piece's home chord.
+    var home: Chord { progressions[0][min(homeIndex, progressions[0].count - 1)] }
+
+    /// The break ends at `t` seconds: the last chord is the home chord, ringing through the end.
+    func end(at t: Double) { ending = t }
+
+    /// Whether this chord is the last one (it reaches the end of the break).
+    func isLast(_ n: Now) -> Bool {
+        guard let e = ending else { return false }
+        return n.start + n.length >= e
     }
 
     /// The part of the form at t: the opening until 2:30, the second part until the middle of the
@@ -368,14 +389,23 @@ class Composer: Score {
     /// and to the first chord of the next part's progression when a new part begins.
     func conduct() {
         layers.insert(Layer(0) { [unowned self] t in
-            let length = self.beat(t) * self.beatsPerChord
+            var length = self.beat(t) * self.beatsPerChord
             let part = self.part(t)
             let section = self.form[part % self.form.count] % self.progressions.count
             let chords = self.progressions[section]
             var index = 0
             if let last = self.changes.last, last.part == part { index = (last.index + 1) % chords.count }
-            self.changes.append(Now(chord: chords[index], start: t, length: length, index: index, part: part, section: section))
-            return ([], t + length)
+            var chord = chords[index]
+            // Close at home: when the break's end is near, the home chord comes and rings on
+            // through the end (the screen's fade and bell come at the end). It is the last change.
+            var last = false
+            if let e = self.ending, e - t <= length * 1.5 {
+                chord = self.home
+                length = max(length, e - t + 6)
+                last = true
+            }
+            self.changes.append(Now(chord: chord, start: t, length: length, index: index, part: part, section: section))
+            return ([], last ? .infinity : t + length)
         }, at: 0)
     }
 
@@ -413,7 +443,7 @@ class Composer: Score {
     /// the next chord and rub against it (a semitone from one of its tones); then until the change.
     func hold(_ midi: Double, at t: Double, _ wanted: Double, _ n: Now) -> Double {
         let end = n.start + n.length
-        guard t + wanted > end + 0.05 else { return wanted }
+        guard t + wanted > end + 0.05, !isLast(n) else { return wanted }
         let next = upcoming(n).classes
         let pc = pitchClass(midi)
         let rub = !next.contains(pc) && (next.contains((pc + 1) % 12) || next.contains((pc + 11) % 12))
@@ -426,7 +456,7 @@ class Composer: Score {
     /// now does not end its part. Only notes that sit well with the chord they sound over.
     func herald(_ n: Now, voice: Voice, lo: Double, hi: Double, count: Int, gap: Double, velocity: Double,
                 down: Bool = false, onBeat: Bool = false) -> [NoteEvent] {
-        guard count > 0, part(n.start + n.length) != n.part else { return [] }
+        guard count > 0, part(n.start + n.length) != n.part, !isLast(n) else { return [] }
         let next = upcoming(n)
         let pool = consonant(next.notes(lo, hi), with: onBeat ? next : n.chord).filter { next.classes.contains(pitchClass($0)) }
         guard !pool.isEmpty else { return [] }
@@ -504,7 +534,7 @@ final class DuskGarden: Composer {
     init(seed: UInt64) {
         tune = Tune(pool: scale(61, [0, 2, 4, 7, 9], 68, 84), tonic: 61, seed: seed)
         super.init(room: Room(t60: 3.4, wet: 0.34, damp: 3800, size: 1.15, predelay: 0.025), seed: seed)
-        tempoFrom = 60; tempoTo = 54; beatsPerChord = 8
+        tempoFrom = 60; tempoTo = 54; beatsPerChord = 8; homeIndex = 2   // home: D-flat
         progressions = [
             [Chord(root: 46, tones: [0, 7, 12, 15, 19, 26]),   // B-flat minor, added 9th
              Chord(root: 42, tones: [0, 7, 11, 16, 19]),       // G-flat major 7th
