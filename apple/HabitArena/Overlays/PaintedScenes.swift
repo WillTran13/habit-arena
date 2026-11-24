@@ -529,6 +529,10 @@ enum AuroraPaint {
                 r.translateBy(x: 0, y: 2 * yh)
                 r.scaleBy(x: 1, y: -1)
                 curtains(p, &r, t, 0.4)
+                // The brighter stars, mirrored too.
+                for st in stars where st.a > 0.45 {
+                    p.dot(&r, st.x, st.y, st.r, Ink.rgb(0.9, 0.95, 1, 0.35 * st.a * (0.65 + 0.35 * sin(t * st.speed + st.phase))))
+                }
             }
         }
         // Mist drifting low over the water.
@@ -644,6 +648,14 @@ enum FirefliesPaint {
         let fw = 3400.0, fh = p.aspectH("fog.png", fw)
         p.draw(&g, "fog.png", p.r(-400 + 220 * sin(t / 95 * Calm.tau), 1130 - fh / 2, fw, fh), alpha: 0.12)
         for f in far { fly(p, &g, t, f) }
+        // Now and then one rises over the trees, slowly, and fades into the night.
+        for k in 0..<3 {
+            let (u, a) = Calm.loop(t, 21 + 7 * Double(k), Double(k) * 0.33, edge: 0.2)
+            var sr = Scatter(UInt64(abs(Int((t / (21 + 7 * Double(k)) + Double(k) * 0.33).rounded(.down)))) &+ UInt64(k) &* 97)
+            let x0 = sr.range(300, 2300)
+            let x = x0 + 120 * sin(u * 5 + Double(k)), y = 1000 - 620 * u
+            p.draw(&g, String(format: "glow%02d.png", (k * 5) % 16), p.r(x - 35, y - 35, 70, 70), alpha: 0.7 * a * (1 - 0.6 * u), blend: .plusLighter)
+        }
         p.draw(&g, "fog.png", p.r(-700 - 260 * sin(t / 123 * Calm.tau), 1250 - fh / 2, fw, fh), alpha: 0.08)
         let nh = p.aspectH("grass_near.png", 2724)
         p.sway(&g, "grass_near.png", p.r(-50, 1645 - nh, 2724, nh), amp: 14, phase: t * Calm.tau / 6.5 + 1, wave: 7, power: 1.4)
@@ -829,6 +841,20 @@ enum PetalsPaint {
                    wave: 1.5, power: 1.8, tint: Ink.rgb(0.86, 0.8, 0.88))
         }
         p.draw(&g, "hedges.png", p.full)
+        // Two birds glide home far off, now and then.
+        let (bu, ba) = Calm.loop(t, 64, 0.15, edge: 0.2)
+        if ba > 0.01 {
+            for k in 0..<2 {
+                let x = -100 + bu * 2900 - Double(k) * 90, y = 560 - 120 * bu + Double(k) * 30
+                let beat = sin(t * 2.6 + Double(k) * 2) * 0.6
+                let c = p.p(x, y), span = p.len(16)
+                var b = Path()
+                b.move(to: CGPoint(x: c.x - span, y: c.y - span * (0.25 + 0.35 * beat)))
+                b.addQuadCurve(to: c, control: CGPoint(x: c.x - span * 0.5, y: c.y - span * 0.45))
+                b.addQuadCurve(to: CGPoint(x: c.x + span, y: c.y - span * (0.25 + 0.35 * beat)), control: CGPoint(x: c.x + span * 0.5, y: c.y - span * 0.45))
+                g.stroke(b, with: .color(Ink.rgb(0.3, 0.22, 0.32, 0.5 * ba)), style: StrokeStyle(lineWidth: max(0.8, p.len(2.2)), lineCap: .round))
+            }
+        }
         for pe in petals where pe.z < 0.55 { petal(p, &g, t, pe) }
         // The branch rocks from its root at the top left.
         let bw = 1560.0, bh = p.aspectH("branch.png", bw)
@@ -884,6 +910,15 @@ enum RainPaint {
             let c = b.warm ? Ink.rgb(1, 0.72, 0.42) : Ink.rgb(0.55, 0.85, 1)
             p.glow(&g, b.x + 25 * sin(t / 31 + b.phase * 7), b.y + 10 * sin(t / 23 + b.phase * 5), b.r, c, 0.12 * Calm.breath(t, b.period, b.phase))
         }
+        // Far below, now and then a car's lights glide along a street, out of focus.
+        for k in 0..<3 {
+            let (u, a) = Calm.loop(t, 26 + 9 * Double(k), Double(k) * 0.41, edge: 0.25)
+            let dir = k % 2 == 0 ? 1.0 : -1.0
+            let x = dir > 0 ? -150 + u * 2900 : 2750 - u * 2900, y = 1440 + 45 * Double(k)
+            let c = k == 1 ? Ink.rgb(1, 0.35, 0.3) : Ink.rgb(1, 0.92, 0.75)
+            p.glow(&g, x, y, 55, c, 0.12 * a)
+            p.glow(&g, x + 70 * dir, y, 55, c, 0.12 * a)
+        }
         let heavy = max(0, min(1, (RainShower.intensity(t) - 0.24) / 0.76))
         // Rain falling beyond the glass, heavier as the shower grows (RainShower, on the scene's clock).
         for st in streaks where st.rank < 0.3 + 0.7 * heavy {
@@ -916,10 +951,11 @@ enum RainPaint {
             bead(p, &g, x, y, 10, a)
         }
         // Condensation gathers low on each pane.
-        for pane in [(150.0, 920.0, 1350.0, 1460.0), (1390.0, 2470.0, 1350.0, 1460.0), (150.0, 920.0, 640.0, 700.0)] {
-            g.fill(Path(p.r(pane.0, pane.2 - 120, pane.1 - pane.0, pane.3 - pane.2 + 120)), with: .linearGradient(
-                Gradient(colors: [Ink.rgb(0.7, 0.75, 0.85, 0), Ink.rgb(0.7, 0.75, 0.85, 0.07 + 0.03 * Calm.breath(t, 19))]),
-                startPoint: p.p(0, pane.2 - 120), endPoint: p.p(0, pane.3)))
+        // (The panes, in painting pixels: x from, x to, bottom; the frame covers their edges.)
+        for pane in [(140.0, 1819.0, 1049.0), (1874.0, 2484.0, 1049.0), (140.0, 1819.0, 1467.0), (1874.0, 2484.0, 1467.0)] {
+            g.fill(Path(p.r(pane.0, pane.2 - 140, pane.1 - pane.0, 140)), with: .linearGradient(
+                Gradient(colors: [Ink.rgb(0.7, 0.75, 0.85, 0), Ink.rgb(0.7, 0.75, 0.85, 0.06 + 0.03 * Calm.breath(t, 19))]),
+                startPoint: p.p(0, pane.2 - 140), endPoint: p.p(0, pane.2)))
         }
         // A warm lamp in the room behind you, faintly reflected in the glass.
         p.glow(&g, 420, 1150, 520, Ink.rgb(1, 0.75, 0.45), 0.035 + 0.015 * Calm.breath(t, 21))
