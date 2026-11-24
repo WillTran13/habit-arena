@@ -407,6 +407,29 @@ final class AmbienceTests: XCTestCase {
         }
     }
 
+    /// The petals' wind chimes ring more while the petals' wind blows (PetalWind, on the scene's
+    /// clock) and less in the calm between gusts.
+    func testTheChimesRingWithThePetalsWind() {
+        let strengths = stride(from: 0.0, to: 3000, by: 1).map(PetalWind.strength)
+        XCTAssertGreaterThanOrEqual(strengths.min()!, -1e-9)
+        XCTAssertLessThanOrEqual(strengths.max()!, 1 + 1e-9)
+        XCTAssertEqual(PetalWind.gust(12.3, depth: 2), 0.05 * sin(12.3 * 0.045 + 2) + 0.02 * sin(12.3 * 0.11), accuracy: 1e-12)
+        guard let chimes = Compositions.make(.petals, seed: 8).nature.compactMap({ $0 as? Chimes }).first else { return XCTFail("no chimes") }
+        chimes.align(clock: 500)
+        let n = Int(soundRate) * 900                           // 15 minutes, a second at a time
+        var at = 0
+        while at < n {
+            let k = min(Int(soundRate), n - at)
+            var l = [Float](repeating: 0, count: k), r = l
+            chimes.add(into: &l, &r, start: at, count: k)
+            at += k
+        }
+        let atChimes = chimes.rung.map(PetalWind.strength).reduce(0, +) / Double(chimes.rung.count)
+        let overall = stride(from: 500.0, to: 1400, by: 1).map(PetalWind.strength).reduce(0, +) / 900
+        XCTAssertGreaterThan(chimes.rung.count, 50)
+        XCTAssertGreaterThan(atChimes, overall + 0.04, "wind at the chimes \(atChimes), overall \(overall)")
+    }
+
     func testThePieceClosesAtHome() {
         for theme in BreakTheme.allCases {
             guard let c = Compositions.make(theme, seed: 4).score as? Composer else { XCTFail("\(theme)"); continue }

@@ -83,6 +83,21 @@ public enum BranchSnow {
     }
 }
 
+/// The petals' wind: slow gusts carry the petals across the dusk (BreakArt), and the garden's wind
+/// chimes (Chimes) ring more while it blows and less in the calm, on the scene's clock.
+public enum PetalWind {
+    /// The gusts' sway across the screen (a share of its width) for a depth of petals (0 far ... 2 near).
+    public static func gust(_ t: Double, depth: Double = 1) -> Double {
+        0.05 * sin(t * 0.045 + depth) + 0.02 * sin(t * 0.11)
+    }
+
+    /// How hard the wind carries the middle petals now: 0 (the calm between gusts) ... 1 (a gust).
+    public static func strength(_ t: Double) -> Double {
+        let v = 0.05 * 0.045 * cos(t * 0.045 + 1) + 0.02 * 0.11 * cos(t * 0.11)
+        return (v + 0.00445) / 0.0089
+    }
+}
+
 /// Themes in random order with no repeat, like a deck of cards: every theme in play comes up
 /// once before any comes up again, and a new round never starts with the one just shown.
 /// A theme turned off is skipped; a theme turned on during a round joins the next round.

@@ -726,6 +726,10 @@ final class Chimes: NatureLayer {
     private let notes: [Double]
     private let level: Double
 
+    /// The scene's clock at sample 0, and the clusters rung so far on it (for the tests).
+    private var clock0 = 0.0
+    private(set) var rung: [Double] = []
+
     init(seed: UInt64, notes: [Double], level: Double = 1) {
         dice = Dice(seed)
         self.notes = notes
@@ -733,15 +737,22 @@ final class Chimes: NatureLayer {
         next = Int(dice.range(5, 12) * soundRate)
     }
 
+    /// The chimes ring with the petals' wind (PetalWind), on the scene's clock.
+    func align(clock: Double) { clock0 = clock }
+
     func add(into l: inout [Float], _ r: inout [Float], start: Int, count: Int) {
         while start + count > next {
             var at = max(start, next)
+            rung.append(clock0 + Double(at) / soundRate)
             for _ in 0..<dice.int(1, 3) {
                 let x = Instrument.crystal(hz(dice.pick(notes)), t60: 2.8, mallet: 2400, seed: UInt64(at))
                 shots.schedule(x, at: at, pan: dice.range(-0.6, 0.6), gain: dice.range(0.025, 0.05) * level)
                 at += Int(dice.range(0.15, 0.6) * soundRate)
             }
-            next += Int(dice.range(6, 16) * soundRate)
+            // Every 6 to 16 seconds on average, sooner while the wind blows the petals hard, later
+            // in the calm between gusts (4 to 29 seconds).
+            let wind = PetalWind.strength(clock0 + Double(next) / soundRate)
+            next += Int(dice.range(6, 16) / (0.55 + 0.9 * wind) * soundRate)
         }
         shots.mix(into: &l, &r, start: start, count: count)
     }

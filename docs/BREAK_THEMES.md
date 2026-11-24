@@ -32,7 +32,8 @@ the rules are in SPEC 4v.
   Esc and across midnight too: the bed of every piece breathes with the scene's 10-second light;
   the shore's waves break as the water starts up the sand; a campfire log pops with a puff of
   sparks (`FirePops`); the night rain falls beyond the glass as hard as it sounds (`RainShower`);
-  in the first snow, a near pine sheds the snow from a branch as you hear it slide (`BranchSnow`).
+  in the first snow, a near pine sheds the snow from a branch as you hear it slide (`BranchSnow`);
+  the petals' wind chimes ring more while the gusts blow the petals (`PetalWind`).
 - **Free break**: menu bar panel ("Take a break" with 5, 10, 15, 20), its right-click menu, and the
   Match menu. No points, nothing in the event log. Not during a match; an earned break waiting to
   start starts instead. A free break that is over ends by itself once its screen is hidden (an
@@ -46,7 +47,7 @@ Every piece is original. The composers named below inspired techniques, not note
 
 | Theme | Scene | Music | Nature |
 |---|---|---|---|
-| Petals at dusk | Pink petals on a slow wind, dusk glows (since November 23) | "Dusk garden": a slow build like a film-score crescendo (Zimmer's "Time" technique): pad, then a soft piano figure over a 4-chord cycle in D-flat (B-flat minor, G-flat, D-flat, A-flat), then low and high strings, then a piano melody on a pentatonic motif | Far birds, glass wind chimes |
+| Petals at dusk | Pink petals on a slow wind, dusk glows (since November 23) | "Dusk garden": a slow build like a film-score crescendo (Zimmer's "Time" technique): pad, then a soft piano figure over a 4-chord cycle in D-flat (B-flat minor, G-flat, D-flat, A-flat), then low and high strings, then a piano melody on a pentatonic motif | Far birds, glass wind chimes that ring more while the gusts carry the petals and less in the calm (`PetalWind`, on the scene's clock) |
 | Shore at sunset | A low sun, long clouds, the sun's path glittering on the sea, a wave sliding up the sand every 10 s, now and then three gulls gliding far off | "Tide": wide chords in E Lydian (E major 9, C-sharp minor 9, A major 7 sharp 11, B 6/9), 12 beats each; a low swell; high piano notes left to ring; a far glass bell | A wave every 10 s, the one on the screen: it breaks as the water starts up the sand, and its foam fizzes while the water runs up and drains back (6 a minute) |
 | Night rain | City lights out of focus behind a wet window with a slim dark frame; drops that cling and drops that slide; rain falling beyond the glass, soft, more of it as the shower grows | "Night rain": late-night electric piano in D, rolled ninth chords, a soft bass, a few melody notes | Rain: thousands of tiny drops, a soft sheet of water, heavier drops on the sill; the shower grows and eases over minutes with the rain you see (`RainShower`, on the scene's clock) |
 | Aurora | Green curtains with a violet edge over a still lake, stars, dark mountains and a spruce shore, the lights, the mountains and the trees mirrored | "Aurora": a pipe organ (Interstellar's idea of a low note as a foundation): sustained chords in A minor over a pedal note, a hummed voice, later a slow high figure; glass glints | Lake ice that sings now and then, echoing |

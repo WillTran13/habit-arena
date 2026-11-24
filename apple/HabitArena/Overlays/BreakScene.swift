@@ -183,8 +183,9 @@ enum BreakArt {
 
     private static func petal(_ g: inout GraphicsContext, _ w: CGFloat, _ h: CGFloat, _ t: Double, _ p: Petal) {
         let speed = [0.5, 0.75, 1.0][p.depth]
-        // The wind: a steady drift to the right and down, a sway, and slow gusts all petals share.
-        let gust = 0.05 * sin(t * 0.045 + Double(p.depth)) + 0.02 * sin(t * 0.11)
+        // The wind: a steady drift to the right and down, a sway, and slow gusts all petals share
+        // (PetalWind: the garden's chimes ring more while the gusts blow).
+        let gust = PetalWind.gust(t, depth: Double(p.depth))
         let ux = p.x0 + 0.011 * speed * t + p.sway * sin(p.swayRate * t + p.swayPhase) + gust * speed
         let uy = p.y0 + 0.009 * speed * t + p.bob * sin(p.bobRate * t + p.bobPhase)
         let m = 0.06                                         // petals leave and enter just off screen
