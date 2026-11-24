@@ -34,7 +34,10 @@ the rules are in SPEC 4v.
   sparks (`FirePops`); the night rain falls beyond the glass as hard as it sounds (`RainShower`);
   in the first snow, a near pine sheds the snow from a branch as you hear it slide (`BranchSnow`);
   the petals' wind chimes ring more while the gusts blow the petals (`PetalWind`); the deep's
-  bubbles rise from their vents as you hear them (`DeepBubbles`).
+  bubbles rise from their vents as you hear them (`DeepBubbles`). Each of these repeats every
+  day (the rain's swells and the wind's gusts turn a whole number of times a day): a break
+  picked up past midnight UTC counts its sound from the day it began and its new screen from
+  today, and the two still agree.
 - **Free break**: menu bar panel ("Take a break" with 5, 10, 15, 20), its right-click menu, and the
   Match menu. No points, nothing in the event log. Not during a match; an earned break waiting to
   start starts instead. A free break that is over ends by itself once its screen is hidden (an
