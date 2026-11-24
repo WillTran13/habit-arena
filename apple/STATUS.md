@@ -230,3 +230,9 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       its own generated sound (ArenaSound/Ambience: scores, instruments, nature, an FDN reverb), a
       shuffle with no repeats, the free break, Settings > Break screen. The white-noise wind is gone;
       the break music plays as normal audio. New jobs: soundtest, ambience, breakshots.
+- [x] Break music and scenes, second pass (the same night): a rondo form (A B A C B A, parts at
+      2:30 and in each breath), melodies on motifs with arching phrases, echoes, a gesture into
+      each part, a close on the home chord, the music picking up where the break is; no note
+      rubs against the harmony (tools/ambience_scores.py); scenes refined (aurora, desert stars,
+      koi, fireflies, campfire, shore, rain, deep, snow). Fixes: a long break's notification
+      title, a screen change restarting the music, the music restarting on every reopen.
