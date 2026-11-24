@@ -19,7 +19,8 @@ import SwiftUI
 enum PaintedScenes {
     /// Draws the painted scene; false when its art is not in the app.
     static func draw(_ theme: BreakTheme, _ g: inout GraphicsContext, _ size: CGSize, _ t: Double) -> Bool {
-        let p = Painter(theme.rawValue, size)
+        // The view breathes: a zoom of 1 to 2.2% over 97 seconds, too slow to see, enough to feel alive.
+        let p = Painter(theme.rawValue, size, zoom: 1.012 + 0.01 * sin(Calm.tau * t / 97))
         guard p.ready else { return false }
         switch theme {
         case .petals: PetalsPaint.draw(p, &g, t)
@@ -88,10 +89,10 @@ struct Painter {
     let size: CGSize
     let s: CGFloat, ox: CGFloat, oy: CGFloat
 
-    init(_ scene: String, _ size: CGSize) {
+    init(_ scene: String, _ size: CGSize, zoom: Double = 1) {
         self.scene = scene
         self.size = size
-        s = max(size.width / Self.frameW, size.height / Self.frameH)
+        s = max(size.width / Self.frameW, size.height / Self.frameH) * CGFloat(zoom)
         ox = (size.width - Self.frameW * s) / 2
         oy = (size.height - Self.frameH * s) / 2
     }
@@ -168,6 +169,42 @@ struct Painter {
     }
 
     func vignette(_ g: inout GraphicsContext, _ strength: Double) { Ink.vignette(&g, size, strength) }
+
+    /// A bright star: a soft glow and a faint cross, breathing.
+    func flare(_ g: inout GraphicsContext, _ x: Double, _ y: Double, _ r: Double, _ a: Double, _ color: Color = Ink.rgb(0.92, 0.95, 1)) {
+        guard a > 0.01 else { return }
+        glow(&g, x, y, r * 4, color, 0.25 * a)
+        var c = g
+        c.blendMode = .plusLighter
+        let at = p(x, y), l = len(r * 7), w = max(0.5, len(r * 0.35))
+        for (dx, dy) in [(1.0, 0.0), (0.0, 1.0)] {
+            var path = Path()
+            path.move(to: CGPoint(x: at.x - l * dx, y: at.y - l * dy)); path.addLine(to: CGPoint(x: at.x + l * dx, y: at.y + l * dy))
+            c.stroke(path, with: .linearGradient(Gradient(stops: [.init(color: color.opacity(0), location: 0), .init(color: color.opacity(0.35 * a), location: 0.5),
+                                                                   .init(color: color.opacity(0), location: 1)]),
+                                                 startPoint: CGPoint(x: at.x - l * dx, y: at.y - l * dy), endPoint: CGPoint(x: at.x + l * dx, y: at.y + l * dy)),
+                     lineWidth: w)
+        }
+        dot(&g, x, y, r * 0.6, color.opacity(0.9 * a))
+    }
+}
+
+/// Twinkling stars for a sky: tiny dots, a few brighter ones with a flare.
+struct StarField {
+    struct Star { var x, y, r, a, speed, phase: Double }
+    let stars: [Star]
+    init(_ seed: UInt64, _ n: Int, x: ClosedRange<Double> = 0...2624, y: ClosedRange<Double>) {
+        var s = Scatter(seed)
+        stars = (0..<n).map { _ in Star(x: s.range(x.lowerBound, x.upperBound), y: s.range(y.lowerBound, y.upperBound),
+                                        r: s.range(1.1, 2.8), a: s.range(0.2, 0.65), speed: s.range(0.3, 1.3), phase: s.range(0, 6.3)) }
+    }
+    func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double, flares: Int = 0, scale: Double = 1) {
+        for (k, st) in stars.enumerated() {
+            let tw = 0.6 + 0.4 * sin(t * st.speed + st.phase)
+            if k < flares { p.flare(&g, st.x, st.y, 2.2, st.a * tw * scale) }
+            else { p.dot(&g, st.x, st.y, st.r, Ink.rgb(0.92, 0.95, 1, st.a * tw * scale)) }
+        }
+    }
 }
 
 /// Small shared motions.
@@ -215,8 +252,41 @@ enum DeepPaint {
     }()
     static let bell = 0.262   // where the bell ends in jelly.png (0 top ... 1 bottom)
 
+    struct Fish { var dx, dy, phase: Double }
+    static let school: [Fish] = {
+        var s = Scatter(0xF15C)
+        return (0..<14).map { _ in Fish(dx: s.range(-140, 140), dy: s.range(-50, 50), phase: s.u()) }
+    }()
+
     static func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double) {
         p.draw(&g, "plate.jpg", p.full)
+        // The surface moves: the top of the painting seen through a slow ripple.
+        if let plate = p.art("plate.jpg") {
+            var c = g
+            c.clipToLayer { m in
+                m.fill(Path(p.r(0, -40, 2624, 360)), with: .linearGradient(Gradient(colors: [.white, .white, .clear]),
+                                                                          startPoint: p.p(0, 0), endPoint: p.p(0, 320)))
+            }
+            c.drawLayer { l in
+                l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(5)), .float(Calm.tau / p.len(70)), .float(t * 0.8)),
+                                              maxSampleOffset: CGSize(width: p.len(8), height: p.len(3))))
+                l.draw(plate.image, in: p.full)
+            }
+        }
+        // A far school of small fish crossing slowly, turning together now and then.
+        let (su, sa) = Calm.loop(t, 75, 0.3, edge: 0.15)
+        let sx = -300 + su * 3300, sy = 560 + 60 * sin(su * 7)
+        for f in school {
+            let x = sx + f.dx + 12 * sin(t * 0.7 + f.phase * 9), y = sy + f.dy + 8 * sin(t * 0.9 + f.phase * 7)
+            let c = p.p(x, y), l = p.len(26), w = p.len(8)
+            let wag = sin(t * 6 + f.phase * 20) * 0.3
+            var body = Path(ellipseIn: CGRect(x: c.x - l / 2, y: c.y - w / 2, width: l, height: w))
+            body.move(to: CGPoint(x: c.x - l * 0.45, y: c.y))
+            body.addLine(to: CGPoint(x: c.x - l * 0.8, y: c.y - w * (0.7 + wag)))
+            body.addLine(to: CGPoint(x: c.x - l * 0.8, y: c.y + w * (0.7 - wag)))
+            body.closeSubpath()
+            g.fill(body, with: .color(Ink.rgb(0.05, 0.14, 0.22, 0.4 * sa)))
+        }
         // Light rays from the surface, each breathing on its own slow time.
         let focal = p.p(1230, -260)
         for k in 0..<6 {
@@ -320,9 +390,24 @@ enum KoiPaint {
         }
         // The small koi swims deeper: under the others, a little dimmer and softer.
         koi(p, &g, t, fish[2], shadow: false, deep: true)
+        // Sunlight netted by the ripples, moving on the pond floor.
+        if let net = p.art("caustics.png") {
+            var c = g
+            c.blendMode = .plusLighter
+            c.opacity = 0.1 + 0.06 * Calm.breath(t, 13)
+            c.drawLayer { l in
+                l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(9)), .float(Calm.tau / p.len(260)), .float(t * 0.5)),
+                                              maxSampleOffset: CGSize(width: p.len(14), height: p.len(5))))
+                l.draw(net.image, in: p.full)
+            }
+        }
         for f in fish.prefix(2) { koi(p, &g, t, f, shadow: true) }
         for f in fish.prefix(2) { koi(p, &g, t, f, shadow: false) }
         p.draw(&g, "pads.png", p.full)
+        // The lotus flowers glow softly, each on its own breath.
+        for (k, l) in [(2310.0, 230.0), (2490.0, 590.0), (315.0, 1340.0)].enumerated() {
+            p.glow(&g, l.0, l.1, 120, Ink.rgb(1, 0.82, 0.9), 0.05 + 0.05 * Calm.breath(t, 9 + 2 * Double(k), Double(k) * 0.3))
+        }
         // Fallen petals carried across the pond by a slow current, turning as they go.
         for k in 0..<6 {
             let (u, a) = Calm.loop(t, 95 + 17 * Double(k), Double(k) * 0.29, edge: 0.12)
@@ -410,12 +495,14 @@ enum AuroraPaint {
 
     static func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double) {
         p.draw(&g, "plate.jpg", p.full)
-        for st in stars {
-            let tw = 0.7 + 0.3 * sin(t * st.speed + st.phase)
-            p.dot(&g, st.x, st.y, st.r, Ink.rgb(0.9, 0.95, 1, st.a * tw))
+        for (k, st) in stars.enumerated() {
+            let tw = 0.65 + 0.35 * sin(t * st.speed + st.phase)
+            if k < 5 { p.flare(&g, st.x, st.y, 2, st.a * tw) } else { p.dot(&g, st.x, st.y, st.r, Ink.rgb(0.9, 0.95, 1, st.a * tw)) }
         }
         curtains(p, &g, t, 1)
         p.draw(&g, "land.png", p.full)
+        // The snow on the peaks catches the aurora as it brightens.
+        p.draw(&g, "peaks.png", p.full, alpha: 0.12 + 0.2 * Calm.breath(t, 26), blend: .plusLighter)
         // The reflection: the curtains flipped about the far shore, rippled, only on the water.
         if let mask = p.art("lake_mask.png") {
             var c = g
@@ -452,11 +539,15 @@ enum DunesPaint {
 
     static func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double) {
         p.draw(&g, "plate.jpg", p.full)
-        for st in stars {
-            p.dot(&g, st.x, st.y, st.r, Ink.rgb(0.95, 0.95, 1, st.a * (0.65 + 0.35 * sin(t * st.speed + st.phase))))
+        // The Milky Way glows and dims slowly, as if the air cleared and hazed.
+        p.draw(&g, "milkyway.png", p.full, alpha: 0.12 + 0.22 * Calm.breath(t, 23), blend: .plusLighter)
+        for (k, st) in stars.enumerated() {
+            let tw = 0.65 + 0.35 * sin(t * st.speed + st.phase)
+            if k < 6 { p.flare(&g, st.x, st.y, 2.2, st.a * tw) } else { p.dot(&g, st.x, st.y, st.r, Ink.rgb(0.95, 0.95, 1, st.a * tw)) }
         }
         let mx = 2120 + 10 * sin(t / 90 * Calm.tau), my = 560 + 8 * sin(t / 70 * Calm.tau)
-        p.glow(&g, mx, my, 360, Ink.rgb(1, 0.93, 0.78), 0.04 + 0.025 * Calm.breath(t, 10))
+        p.glow(&g, mx, my, 700, Ink.rgb(0.9, 0.85, 1), 0.03 + 0.02 * Calm.breath(t, 17))
+        p.glow(&g, mx, my, 360, Ink.rgb(1, 0.93, 0.78), 0.05 + 0.035 * Calm.breath(t, 10))
         let mw = 330.0
         p.draw(&g, "moon.png", p.r(mx - mw / 2, my - mw / 2, mw, p.aspectH("moon.png", mw)))
         p.draw(&g, "land.png", p.full)
@@ -501,7 +592,8 @@ enum FirefliesPaint {
     static func fly(_ p: Painter, _ g: inout GraphicsContext, _ t: Double, _ f: Fly) {
         let x = f.x + f.ax * sin(Calm.tau * t / f.px + f.phase * 6)
         let y = f.y + f.ay * sin(Calm.tau * t / f.py + f.phase * 4)
-        let on = pow(max(0, sin(Calm.tau * (t / f.blink + f.phase))), 1.8)
+        // Fireflies near each other fall into step a little, so blinks travel across the meadow.
+        let on = pow(max(0, sin(Calm.tau * (t / f.blink + 0.6 * f.phase + 0.4 * f.x / 2624))), 1.8)
         let a = 0.08 + 0.92 * on
         let name = String(format: "glow%02d.png", f.sprite)
         p.glow(&g, x, y, f.size * 0.9, Ink.rgb(0.8, 1, 0.45), 0.07 * a)
@@ -510,7 +602,8 @@ enum FirefliesPaint {
 
     static func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double) {
         p.draw(&g, "plate.jpg", p.full)
-        p.glow(&g, 2033, 313, 300, Ink.rgb(0.95, 0.97, 1), 0.05 + 0.04 * Calm.breath(t, 12))
+        p.glow(&g, 2034, 310, 620, Ink.rgb(0.8, 0.85, 1), 0.03 + 0.025 * Calm.breath(t, 17))
+        p.glow(&g, 2034, 310, 300, Ink.rgb(0.95, 0.97, 1), 0.06 + 0.05 * Calm.breath(t, 12))
         let fw = 3400.0, fh = p.aspectH("fog.png", fw)
         p.draw(&g, "fog.png", p.r(-400 + 220 * sin(t / 95 * Calm.tau), 1130 - fh / 2, fw, fh), alpha: 0.12)
         for f in far { fly(p, &g, t, f) }
@@ -529,6 +622,7 @@ enum FirefliesPaint {
 
 enum HearthPaint {
     static let fx = 1312.0, base = 1372.0
+    static let sky = StarField(0x4E47, 40, x: 600...1950, y: 10...400)
     struct Ember { var dx, rise, life, sway, r, phase: Double }
     static let embers: [Ember] = {
         var s = Scatter(0xE3BE)
@@ -540,6 +634,32 @@ enum HearthPaint {
         p.draw(&g, "plate_dark.jpg", p.full)
         let flick = 0.6 * sin(t * 2.1) + 0.3 * sin(t * 3.7 + 1) + 0.1 * sin(t * 7.3 + 2)
         p.draw(&g, "plate_lit.jpg", p.full, alpha: 0.9 + 0.07 * flick)
+        // Stars, only where the sky shows between the trees.
+        if let mask = p.art("sky.png") {
+            var c = g
+            c.clipToLayer { m in m.draw(mask.image, in: p.full) }
+            sky.draw(p, &c, t, flares: 2)
+        }
+        // Air shimmering in the heat above the fire.
+        if let lit = p.art("plate_lit.jpg") {
+            var c = g
+            c.clipToLayer { m in
+                let r = p.r(fx - 170, base - 640, 340, 480)
+                m.fill(Path(ellipseIn: r), with: .radialGradient(Gradient(colors: [.white, .clear]), center: p.p(fx, base - 330),
+                                                                startRadius: 0, endRadius: p.len(220)))
+            }
+            c.drawLayer { l in
+                l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(3)), .float(Calm.tau / p.len(46)), .float(-t * 4)),
+                                              maxSampleOffset: CGSize(width: p.len(5), height: p.len(2))))
+                l.draw(lit.image, in: p.full)
+            }
+        }
+        // A faint column of smoke, lit from below.
+        for k in 0..<8 {
+            let (u, a) = Calm.loop(t, 11, Double(k) / 8, edge: 0.15)
+            let x = fx + 40 * sin(u * 4 + Double(k)) + 90 * u * u, y = base - 260 - 620 * u
+            p.glow(&g, x, y, 50 + 110 * u, Ink.rgb(0.75, 0.62, 0.55), 0.06 * a * (1 - u), blend: .normal)
+        }
         p.glow(&g, fx, base - 90, 620, Ink.rgb(1, 0.55, 0.2), 0.09 + 0.025 * flick)
         p.glow(&g, fx, base - 70, 170, Ink.rgb(1, 0.6, 0.3), 0.08 + 0.03 * flick)
         // Four painted flames, each melting into the next, licking upward.
@@ -611,14 +731,44 @@ enum PetalsPaint {
         let at = p.p(x, y)
         c.translateBy(x: at.x, y: at.y)
         c.rotate(by: .radians(pe.phase * 6 + t * pe.spin))
-        c.scaleBy(x: 0.25 + 0.75 * abs(cos(t * pe.flip + pe.phase * 5)), y: 1)
+        let face = cos(t * pe.flip + pe.phase * 5)
+        c.scaleBy(x: 0.25 + 0.75 * abs(face), y: 1)
         c.opacity = a * (0.6 + 0.4 * pe.z)
         let w = p.len(size), h = w * art.size.height / art.size.width
-        c.draw(art.image, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
+        let rect = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
+        c.draw(art.image, in: rect)
+        // The petal catches the low sun as it turns to face it: a soft sheen, never a flash.
+        let shine = pow(max(0, face), 6) * (0.4 + 0.6 * pe.z)
+        if shine > 0.02 {
+            var l = c
+            l.blendMode = .plusLighter
+            l.opacity = a * 0.4 * shine
+            l.addFilter(.colorMultiply(Ink.rgb(1, 0.85, 0.75)))
+            l.draw(art.image, in: rect)
+        }
     }
+
+    struct Mote { var x, y, rise, sway, r, phase: Double }
+    static let motes: [Mote] = {
+        var s = Scatter(0x3077)
+        return (0..<34).map { _ in Mote(x: s.range(0, 2624), y: s.range(500, 1500), rise: s.range(60, 160), sway: s.range(20, 60),
+                                         r: s.range(1.6, 3.4), phase: s.u()) }
+    }()
 
     static func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double) {
         p.draw(&g, "plate.jpg", p.full)
+        // The low sun behind the hills: its glow breathes, warming the sky and the far water.
+        p.glow(&g, 1300, 930, 1100, Ink.rgb(1, 0.72, 0.6), 0.05 + 0.04 * Calm.breath(t, 14))
+        p.glow(&g, 1300, 950, 420, Ink.rgb(1, 0.8, 0.65), 0.04 + 0.03 * Calm.breath(t, 9, 0.3))
+        // Glints on the lake between the hedges, slow and soft.
+        for k in 0..<26 {
+            var s = Scatter(UInt64(k) &+ 0x1A4E)
+            let x = s.range(120, 2500), y = s.range(1300, 1420), period = s.range(5, 11)
+            let a = pow(max(0, sin(Calm.tau * (t / period + s.u()))), 3)
+            let c0 = p.p(x - 18, y), c1 = p.p(x + 18, y)
+            var path = Path(); path.move(to: c0); path.addLine(to: c1)
+            g.stroke(path, with: .color(Ink.rgb(1, 0.85, 0.8, 0.22 * a)), style: StrokeStyle(lineWidth: max(0.6, p.len(2)), lineCap: .round))
+        }
         for tr in trees {
             p.sway(&g, tr.file, p.standing(tr.file, cx: tr.cx, bottom: tr.bottom, h: tr.h), amp: 3 + 4 * PetalWind.strength(t),
                    phase: Calm.tau * (t / tr.period + tr.phase),
@@ -636,6 +786,12 @@ enum PetalsPaint {
         c.translateBy(x: -pivot.x, y: -pivot.y)
         p.draw(&c, "branch.png", p.r(-30, -30, bw, bh))
         for pe in petals where pe.z >= 0.55 { petal(p, &g, t, pe) }
+        // Motes of pollen in the warm air, rising and fading.
+        for m in motes {
+            let (u, a) = Calm.loop(t, 16 + 10 * m.phase, m.phase, edge: 0.3)
+            let x = m.x + m.sway * sin(t * 0.3 + m.phase * 9), y = m.y - m.rise * u
+            p.glow(&g, x, y, m.r * 3, Ink.rgb(1, 0.88, 0.78), 0.25 * a)
+        }
         p.vignette(&g, 0.3)
     }
 }
@@ -672,7 +828,7 @@ enum RainPaint {
         p.draw(&g, "city.jpg", p.full)
         for b in bokeh {
             let c = b.warm ? Ink.rgb(1, 0.72, 0.42) : Ink.rgb(0.55, 0.85, 1)
-            p.glow(&g, b.x, b.y, b.r, c, 0.12 * Calm.breath(t, b.period, b.phase))
+            p.glow(&g, b.x + 25 * sin(t / 31 + b.phase * 7), b.y + 10 * sin(t / 23 + b.phase * 5), b.r, c, 0.12 * Calm.breath(t, b.period, b.phase))
         }
         let heavy = max(0, min(1, (RainShower.intensity(t) - 0.24) / 0.76))
         // Rain falling beyond the glass, heavier as the shower grows (RainShower, on the scene's clock).
@@ -705,6 +861,14 @@ enum RainPaint {
                      style: StrokeStyle(lineWidth: max(0.7, p.len(2.6)), lineCap: .round))
             bead(p, &g, x, y, 10, a)
         }
+        // Condensation gathers low on each pane.
+        for pane in [(150.0, 920.0, 1350.0, 1460.0), (1390.0, 2470.0, 1350.0, 1460.0), (150.0, 920.0, 640.0, 700.0)] {
+            g.fill(Path(p.r(pane.0, pane.2 - 120, pane.1 - pane.0, pane.3 - pane.2 + 120)), with: .linearGradient(
+                Gradient(colors: [Ink.rgb(0.7, 0.75, 0.85, 0), Ink.rgb(0.7, 0.75, 0.85, 0.07 + 0.03 * Calm.breath(t, 19))]),
+                startPoint: p.p(0, pane.2 - 120), endPoint: p.p(0, pane.3)))
+        }
+        // A warm lamp in the room behind you, faintly reflected in the glass.
+        p.glow(&g, 420, 1150, 520, Ink.rgb(1, 0.75, 0.45), 0.035 + 0.015 * Calm.breath(t, 21))
         p.draw(&g, "window.png", p.full)
         p.vignette(&g, 0.3)
     }
@@ -760,7 +924,36 @@ enum ShorePaint {
             let x = -cl.w + Ink.frac(cl.phase + t * cl.speed / span) * span
             p.draw(&g, cl.file, p.r(x, cl.y, cl.w, p.aspectH(cl.file, cl.w)), alpha: cl.alpha)
         }
-        p.glow(&g, 2138, 519, 260, Ink.rgb(1, 0.85, 0.6), 0.08 + 0.04 * Calm.breath(t, 9))
+        // The sun: a wide warm bloom and a close halo, breathing on their own times.
+        p.glow(&g, 2160, 490, 900, Ink.rgb(1, 0.7, 0.5), 0.05 + 0.03 * Calm.breath(t, 15))
+        p.glow(&g, 2160, 490, 260, Ink.rgb(1, 0.88, 0.65), 0.08 + 0.06 * Calm.breath(t, 9))
+        // The sun's path shimmers: its sparkles seen through two slow ripples.
+        if let path = p.art("glitter.png") {
+            for k in 0..<2 {
+                var c = g
+                c.blendMode = .plusLighter
+                c.opacity = 0.35 + 0.25 * Calm.breath(t, 3.7 + 1.9 * Double(k), Double(k) * 0.5)
+                c.drawLayer { l in
+                    l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(4)), .float(Calm.tau / p.len(18)), .float(t * (1.3 + 0.4 * Double(k)))),
+                                                  maxSampleOffset: CGSize(width: p.len(7), height: p.len(2))))
+                    l.draw(path.image, in: p.full)
+                }
+            }
+        }
+        // Now and then three gulls glide far off, wings beating slowly.
+        let (gu, ga) = Calm.loop(t, 70, 0.4, edge: 0.2)
+        if ga > 0.01 {
+            for k in 0..<3 {
+                let x = 2700 - gu * 3000 + Double(k) * 70, y = 330 + Double(k) * 26 + 18 * sin(gu * 9 + Double(k))
+                let beat = sin(t * 3.2 + Double(k) * 1.7) * 0.6
+                let c = p.p(x, y), span = p.len(20)
+                var b = Path()
+                b.move(to: CGPoint(x: c.x - span, y: c.y - span * (0.25 + 0.35 * beat)))
+                b.addQuadCurve(to: c, control: CGPoint(x: c.x - span * 0.5, y: c.y - span * 0.45))
+                b.addQuadCurve(to: CGPoint(x: c.x + span, y: c.y - span * (0.25 + 0.35 * beat)), control: CGPoint(x: c.x + span * 0.5, y: c.y - span * 0.45))
+                g.stroke(b, with: .color(Ink.rgb(0.25, 0.2, 0.3, 0.55 * ga)), style: StrokeStyle(lineWidth: max(0.8, p.len(2.6)), lineCap: .round))
+            }
+        }
         for gl in glints {
             let a = pow(max(0, sin(Calm.tau * (t / gl.period + gl.phase))), 4)
             p.glow(&g, gl.x, gl.y, gl.r, Ink.rgb(1, 0.92, 0.75), 0.42 * a)
@@ -807,7 +1000,14 @@ enum SnowPaint {
     }
     static let back = flakes(0x5B01, 120, r: 1.6...3.4, fall: 0.012...0.02)
     static let front = flakes(0x5B02, 36, r: 4.5...8, fall: 0.03...0.045)
-    static let chimney = (x: 2068.0, y: 706.0)
+    static let chimney = (x: 2042.0, y: 722.0)
+    static let window = (x: 1942.0, y: 857.0)
+    static let sky = StarField(0x5A75, 40, y: 20...330)
+    struct Glint { var x, y, period, phase: Double }
+    static let glints: [Glint] = {
+        var s = Scatter(0x6C17)
+        return (0..<60).map { _ in Glint(x: s.range(0, 2624), y: s.range(1150, 1620), period: s.range(4, 9), phase: s.u()) }
+    }()
 
     static func fall(_ p: Painter, _ g: inout GraphicsContext, _ t: Double, _ fl: [Flake]) {
         let wind = 0.012 * sin(t * 0.05) + 0.006 * sin(t * 0.13 + 1)
@@ -822,6 +1022,7 @@ enum SnowPaint {
         p.draw(&g, "plate.jpg", p.full)
         // Dusk: the snow a shade dimmer, so its brightest field stays under 85% (tools/scene_light.py).
         g.fill(Path(p.full), with: .color(Ink.rgb(0.05, 0.06, 0.12, 0.09)))
+        sky.draw(p, &g, t, flares: 3, scale: 0.8)
         p.draw(&g, "cloud0.png", p.r(0 + 40 * sin(t / 140 * Calm.tau), 75, 970, p.aspectH("cloud0.png", 970)))
         p.draw(&g, "cloud1.png", p.r(1466 - 50 * sin(t / 170 * Calm.tau + 1), 64, 1158, p.aspectH("cloud1.png", 1158)))
         // Smoke from the cabin's chimney: puffs that rise, widen and thin out.
@@ -831,7 +1032,15 @@ enum SnowPaint {
             let y = chimney.y - 330 * u
             p.glow(&g, x, y, 18 + 70 * u, Ink.rgb(0.85, 0.86, 0.92), 0.16 * a * (1 - u), blend: .normal)
         }
-        p.glow(&g, 2010, 782, 70, Ink.rgb(1, 0.78, 0.45), 0.10 + 0.05 * Calm.breath(t, 7.5))
+        // The window's warm light rises and falls, like a fire inside, and spills on the snow.
+        let fire = Calm.breath(t, 6.5) * 0.7 + 0.3 * Calm.breath(t, 2.3, 0.4)
+        p.glow(&g, window.x, window.y, 90, Ink.rgb(1, 0.78, 0.45), 0.18 + 0.22 * fire)
+        p.glow(&g, window.x, window.y, 260, Ink.rgb(1, 0.7, 0.4), 0.05 + 0.07 * fire)
+        var spill = g
+        let sc = p.p(window.x, window.y + 90)
+        spill.translateBy(x: sc.x, y: sc.y)
+        spill.scaleBy(x: 2.6, y: 1)
+        Ink.glow(&spill, .zero, p.len(80), Ink.rgb(1, 0.72, 0.42), 0.06 + 0.08 * fire)
         fall(p, &g, t, back)
         let lh = 1020.0, rh = 800.0
         p.sway(&g, "pines0.png", p.standing("pines0.png", cx: 300, bottom: 1390, h: lh), amp: 4, phase: t * Calm.tau / 12, wave: 1.2, power: 2)
@@ -849,6 +1058,20 @@ enum SnowPaint {
                 guard age < life else { continue }
                 p.dot(&g, tx + dx * (0.4 + age), y0 + v * age + 100 * age * age, r, Ink.rgb(0.96, 0.97, 1, 0.85 * pow(1 - age / life, 1.2)))
             }
+        }
+        // The snow on the ground sparkles here and there, slowly.
+        for gl in glints {
+            let a = pow(max(0, sin(Calm.tau * (t / gl.period + gl.phase))), 5)
+            p.glow(&g, gl.x, gl.y, 9, Ink.rgb(0.95, 0.97, 1), 0.45 * a)
+        }
+        // Now and then the wind lifts a veil of snow off the far hills.
+        for k in 0..<3 {
+            let (u, a) = Calm.loop(t, 47 + 11 * Double(k), Double(k) * 0.37, edge: 0.3)
+            var c = g
+            let at = p.p(-300 + u * 3200, 690 + 70 * Double(k))
+            c.translateBy(x: at.x, y: at.y)
+            c.scaleBy(x: 7, y: 1)
+            Ink.glow(&c, .zero, p.len(60), Ink.rgb(0.95, 0.96, 1), 0.08 * a)
         }
         g.drawLayer { l in
             l.addFilter(.blur(radius: p.len(1.8)))
