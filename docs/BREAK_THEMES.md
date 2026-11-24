@@ -142,11 +142,11 @@ short break hears a small journey and a long one the whole round (`Composer.part
   pick-up restarted each layer's entrance, so the koi's drone and flute and the desert's bells
   were missing from it. The A-weighted levelling above was done on those thin minutes, so the
   desert and the koi pond really played 2.1 and 2.8 dB over the others. Both are down that much
-  now, and all ten sit within 0.4 dB of each other (b445).
+  now, and all ten sit within 0.5 dB of the mean (b498, after the fourth pass).
 - The same minutes in LUFS (ITU-R BS.1770-4, the measure streaming services level songs by; the
-  tool prints it): -23.9 on average (b445), about 8 LU under Apple Music's -16 and 10 under
+  tool prints it): -23.8 on average (b498), about 8 LU under Apple Music's -16 and 10 under
   Spotify's -14. LUFS counts 100 to 250 Hz nearly fully, where A-weighting takes off 9 to 16 dB,
-  so it reads the deep (44% of its energy there) 2.8 LU over the mean and the snow (2% there) 2.8
+  so it reads the deep (44% of its energy there) 2.8 LU over the mean and the snow (2% there) 2.9
   under. Zwicker's loudness model (ISO 532-1, stationary, at 40 and 50 dB(A)) ranks them a third
   way, all within 2 phon of the mean. The measures disagree by about as much as the themes differ;
   the ear decides.
@@ -170,7 +170,9 @@ short break hears a small journey and a long one the whole round (`Composer.part
   against the harmony; only plucked strings ring on past a change, as real ones do).
 - `./build.sh breakshots`: each scene at three moments as PNG in `build-output/breakshots/`, and
   what each costs to draw. The same run checks what "Take a break" does in each state of a break
-  (`AppModel.freeBreakStep`) and that a free break that is over ends once it is off the screen.
+  (`AppModel.freeBreakStep`), that a free break that is over ends once it is off the screen, that
+  the sound button is dimmed with a note while the app's sound is off, and that a free break's Done
+  works in shadow mode.
 - `python3 tools/scene_light.py apple/build-output/breakshots`: each scene's brightest area (averaged
   over 20-point squares, so stars do not count) against the 85% limit, and its mean light. November
   24: all pass; the shore's sun is the brightest at 83.5% (it was 89.8%), then the koi's lotus.
@@ -183,4 +185,5 @@ short break hears a small journey and a long one the whole round (`Composer.part
   recordings (the opening, a steady minute, the close and its bell). Nothing plays until you press
   play.
 - `./build.sh soundtest`: the shuffle and sound tests (AmbienceTests): every theme renders clean,
-  the same seed gives the same samples, pieces join with no seam, fades work.
+  the same seed gives the same samples, pieces join with no seam, fades work, and what you hear
+  matches what you see (the bed's breath, waves, fire pops, rain, snow slides, chimes, bubbles).
