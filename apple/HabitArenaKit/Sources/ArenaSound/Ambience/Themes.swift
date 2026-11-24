@@ -61,6 +61,28 @@ public enum RainShower {
     }
 }
 
+/// The first snow's slides: now and then snow slides off a pine branch, in about one in three of
+/// the 10-second stretches, on the scene's clock (as FirePops), so you hear it (SnowNight) when
+/// and where you see it fall (SnowArt). `x` is where across the screen, 0 ... 1; `size` 0.5 ... 1.
+public enum BranchSnow {
+    public static func slide(_ k: Int) -> (at: Double, x: Double, size: Double)? {
+        let day = ((k % 8640) + 8640) % 8640
+        var n = Noise(seed: 0x5_A0B1 &+ UInt64(day) &* 0x9E37_79B9_7F4A_7C15)
+        guard n.unit() < 0.3 else { return nil }
+        return (Double(k) * 10 + 0.5 + 9 * n.unit(), 0.08 + 0.84 * n.unit(), 0.5 + 0.5 * n.unit())
+    }
+
+    /// The slides from `a` up to (not including) `b` seconds on the clock, in order.
+    public static func slides(from a: Double, to b: Double) -> [(at: Double, x: Double, size: Double)] {
+        guard b > a else { return [] }
+        var out: [(at: Double, x: Double, size: Double)] = []
+        for k in Int((a / 10).rounded(.down))...Int((b / 10).rounded(.down)) {
+            if let s = slide(k), s.at >= a, s.at < b { out.append(s) }
+        }
+        return out
+    }
+}
+
 /// Themes in random order with no repeat, like a deck of cards: every theme in play comes up
 /// once before any comes up again, and a new round never starts with the one just shown.
 /// A theme turned off is skipped; a theme turned on during a round joins the next round.

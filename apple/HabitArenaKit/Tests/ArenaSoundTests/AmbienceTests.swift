@@ -380,6 +380,33 @@ final class AmbienceTests: XCTestCase {
         }
     }
 
+    /// The first snow's slides come on the scene's clock (BranchSnow): the sound of snow sliding
+    /// off a branch plays at each slide, however the break began, so it falls as you hear it.
+    func testSnowSlidesOffABranchAsYouHearIt() {
+        let hour = BranchSnow.slides(from: 0, to: 3600)         // 360 stretches, about 3 in 10 with a slide
+        XCTAssertTrue(hour.count > 70 && hour.count < 150, "\(hour.count) slides in an hour")
+        XCTAssertTrue(hour.allSatisfy { $0.x >= 0.08 && $0.x <= 0.92 && $0.size >= 0.5 && $0.size <= 1 })
+        let nextDay = BranchSnow.slides(from: 86_400, to: 90_000)
+        XCTAssertEqual(nextDay.count, hour.count)
+        XCTAssertTrue(zip(nextDay, hour).allSatisfy { abs($0.at - 86_400 - $1.at) < 1e-6 && $0.x == $1.x })
+        for clock in [0.0, 777.7] {
+            guard let snow = Compositions.make(.snow, seed: 6).nature.compactMap({ $0 as? SnowNight }).first else { return XCTFail("no snow") }
+            snow.align(clock: clock)
+            let n = Int(soundRate) * 120                          // two minutes, a second at a time
+            var at = 0
+            while at < n {
+                let k = min(Int(soundRate), n - at)
+                var l = [Float](repeating: 0, count: k), r = l
+                snow.add(into: &l, &r, start: at, count: k)
+                XCTAssertTrue(l.allSatisfy(\.isFinite) && r.allSatisfy(\.isFinite))
+                at += k
+            }
+            let want = BranchSnow.slides(from: clock, to: clock + 120).map(\.at)
+            XCTAssertEqual(snow.slid.count, want.count, "from \(clock)")
+            for (a, b) in zip(snow.slid, want) { XCTAssertEqual(a, b, accuracy: 2 / soundRate) }
+        }
+    }
+
     func testThePieceClosesAtHome() {
         for theme in BreakTheme.allCases {
             guard let c = Compositions.make(theme, seed: 4).score as? Composer else { XCTFail("\(theme)"); continue }

@@ -66,6 +66,10 @@ enum Snapshots {
                 }
                 // A screen turned on its side (the break covers every screen).
                 shot("portrait-\(theme.rawValue)", BreakScene(theme: theme, still: true, time: 163), width: 900, height: 1440)
+                if theme == .snow, let slide = BranchSnow.slides(from: 100, to: 300).first {
+                    // Snow sliding off a branch, half a second on.
+                    shot("break-snow-slide", BreakScene(theme: theme, still: true, time: slide.at + 0.5), width: 1440, height: 900)
+                }
                 if theme == .hearth, let pop = FirePops.pops(from: 100, to: 200).first {
                     // A log popping, half a second on: the sparks the sound pops with.
                     shot("break-hearth-pop", BreakScene(theme: theme, still: true, time: pop.at + 0.5), width: 1440, height: 900)

@@ -630,15 +630,36 @@ final class SnowNight: NatureLayer {
     private var dice: Dice
     private var puffDice: Dice
     private let shots = OneShots()
-    private var nextOwl: Int, nextPuff: Int
+    private var nextOwl: Int
     private let level: Double
+    /// Snow sliding off a branch comes on the scene's clock (BranchSnow), when and where the
+    /// scene shows it fall: the scene's clock at sample 0, the next slide's first sample, where
+    /// and how big it is, and the slides heard so far, on that clock (for the tests).
+    private var clock0 = 0.0
+    private var nextSlide = Int.max
+    private var slideX = 0.5, slideSize = 0.75
+    private(set) var slid: [Double] = []
 
     init(seed: UInt64, level: Double = 1) {
         dice = Dice(seed)
         puffDice = Dice(seed &+ 77)
         self.level = level
         nextOwl = Int(dice.range(18, 40) * soundRate)
-        nextPuff = Int(puffDice.range(10, 25) * soundRate)
+    }
+
+    func align(clock: Double) {
+        clock0 = clock
+        planSlide(after: clock)
+    }
+
+    private func planSlide(after c: Double) {
+        if let s = BranchSnow.slides(from: c, to: c + 300).first {
+            nextSlide = Int(((s.at - clock0) * soundRate).rounded(.down))
+            slideX = s.x
+            slideSize = s.size
+        } else {
+            nextSlide = Int.max
+        }
     }
 
     private func hoot(_ f: Double, _ dur: Double) -> [Float] {
@@ -685,9 +706,11 @@ final class SnowNight: NatureLayer {
             shots.schedule(owl(), at: max(start, nextOwl), pan: dice.range(-0.8, 0.8), gain: dice.range(0.012, 0.022) * level)
             nextOwl += Int(dice.range(35, 90) * soundRate)
         }
-        while start + count > nextPuff {
-            shots.schedule(puff(), at: max(start, nextPuff), pan: puffDice.range(-0.7, 0.7), gain: puffDice.range(0.03, 0.06) * level)
-            nextPuff += Int(puffDice.range(18, 50) * soundRate)
+        while start + count > nextSlide {
+            // From the side of the screen it falls on, as loud as it is big.
+            shots.schedule(puff(), at: max(start, nextSlide), pan: (slideX - 0.5) * 1.4, gain: 0.06 * slideSize * level)
+            slid.append(clock0 + Double(nextSlide) / soundRate)
+            planSlide(after: clock0 + Double(nextSlide + 1) / soundRate)
         }
         shots.mix(into: &l, &r, start: start, count: count)
     }

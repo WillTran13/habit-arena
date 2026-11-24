@@ -1416,6 +1416,22 @@ enum SnowArt {
     static let farPines = Ink.ridge(seed: 903, octaves: 6, start: 9)
     static let nearPines = Ink.ridge(seed: 904, octaves: 6, start: 7)
 
+    /// The near pine nearest `u` (a share of the width), as Ink.pines places them on this screen:
+    /// its middle, and the top and foot of its crown, in points.
+    static func nearTree(_ u: Double, _ w: Double, _ h: Double) -> (x: Double, top: Double, foot: Double) {
+        let base = h * 0.84, height = h * 0.07, treeH = h * 0.16, r = nearPines
+        var rng = Seeded(906)
+        var best = (x: w * u, top: base - treeH, foot: base, d: Double.infinity)
+        for _ in 0..<Int(w / (treeH * 0.45)) {
+            let tu = rng.next()
+            let j = Int(tu * Double(r.count - 1))
+            let foot = base - height * r[j] + 2
+            let th = treeH * (0.6 + 0.6 * rng.next())
+            if abs(tu - u) < best.d { best = (w * tu, foot - th, foot, abs(tu - u)) }
+        }
+        return (best.x, best.top, best.foot)
+    }
+
     static func draw(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
         let w = size.width, h = size.height
         guard w > 1, h > 1 else { return }
@@ -1449,6 +1465,25 @@ enum SnowArt {
         // The snowy ground.
         g.fill(Path(CGRect(x: 0, y: h * 0.84, width: w, height: h * 0.16)), with: .linearGradient(
             Gradient(colors: [Ink.rgb(0.70, 0.74, 0.86), Ink.rgb(0.50, 0.54, 0.68)]), startPoint: CGPoint(x: 0, y: h * 0.84), endPoint: CGPoint(x: 0, y: h)))
+        // Now and then a pine sheds the snow from a branch: a small cascade and a soft puff, on
+        // the side and at the moment you hear it (BranchSnow, on the scene's clock).
+        for slide in BranchSnow.slides(from: t - 2.6, to: t + 0.001) {
+            let age = t - slide.at
+            let tree = nearTree(slide.x, w, h)
+            let y0 = tree.top + (tree.foot - tree.top) * 0.3
+            Ink.glow(&g, CGPoint(x: tree.x, y: y0 + h * 0.03 * age), h * (0.015 + 0.03 * age), Ink.rgb(0.95, 0.97, 1),
+                     0.16 * slide.size * max(0, 1 - age / 1.8))
+            var rng = Seeded(UInt64(abs(Int((slide.at * 10).rounded()))) &+ 911)
+            for _ in 0..<Int(10 + 12 * slide.size) {
+                let dx = (rng.next() - 0.5) * 0.025, v = 0.03 + 0.05 * rng.next(), life = 1.3 + 1.1 * rng.next(), r = 0.9 + 1.4 * rng.next()
+                guard age < life else { continue }
+                let x = tree.x + w * dx * (0.4 + age)
+                let y = y0 + h * (v * age + 0.06 * age * age)
+                guard y < h * 0.86 else { continue }   // it lands in the snow
+                g.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)),
+                       with: .color(Ink.rgb(0.96, 0.97, 1, 0.85 * pow(1 - age / life, 1.2))))
+            }
+        }
         // Snow at three depths in a light, slowly changing wind.
         let wind = 0.01 * sin(t * 0.05) + 0.006 * sin(t * 0.13 + 1)
         for f in flakes {
