@@ -342,8 +342,10 @@ enum RainArt {
                                                           .init(color: Ink.rgb(r, gg, b, 0), location: 1)]),
                                          center: c, startRadius: 0, endRadius: rad))
         }
-        // The breath of fog on the glass, a little stronger low down.
-        g.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(Gradient(colors: [Ink.rgb(0.7, 0.75, 0.85, 0.02), Ink.rgb(0.7, 0.75, 0.85, 0.07)]),
+        // The breath of fog on the glass, a little stronger low down; it comes and goes on a
+        // 10-second cycle (6 breaths a minute, BREAK_RESEARCH section 1).
+        let fog = 0.85 + 0.3 * (0.5 + 0.5 * sin(2 * .pi * t / 10))
+        g.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(Gradient(colors: [Ink.rgb(0.7, 0.75, 0.85, 0.02 * fog), Ink.rgb(0.7, 0.75, 0.85, 0.07 * fog)]),
                                                                        startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
         // Drops that cling: a dark rim and a light that catches the top.
         for d in drops {
@@ -935,9 +937,10 @@ enum DunesArt {
         var crescent = Path(ellipseIn: CGRect(x: moon.x - r, y: moon.y - r, width: 2 * r, height: 2 * r))
         crescent = crescent.subtracting(Path(ellipseIn: CGRect(x: moon.x - r * 0.6, y: moon.y - r * 1.1, width: 2 * r, height: 2 * r)))
         g.fill(crescent, with: .color(Ink.rgb(1, 0.95, 0.85, 0.9)))
-        // Mist on the horizon.
+        // Mist on the horizon, thickening and thinning on a 10-second cycle (6 breaths a minute).
+        let mist = 0.10 + 0.025 * sin(2 * .pi * t / 10)
         g.fill(Path(CGRect(x: 0, y: h * 0.62, width: w, height: h * 0.16)), with: .linearGradient(
-            Gradient(colors: [Ink.rgb(0.6, 0.45, 0.6, 0), Ink.rgb(0.6, 0.45, 0.6, 0.10), Ink.rgb(0.6, 0.45, 0.6, 0)]),
+            Gradient(colors: [Ink.rgb(0.6, 0.45, 0.6, 0), Ink.rgb(0.6, 0.45, 0.6, mist), Ink.rgb(0.6, 0.45, 0.6, 0)]),
             startPoint: CGPoint(x: 0, y: h * 0.62), endPoint: CGPoint(x: 0, y: h * 0.78)))
         // Three fields of dunes, far to near: the far ones paler in the haze, the near ones dark
         // with bright brinks; a veil of mist between them; sand blowing off the near brinks.
@@ -997,6 +1000,9 @@ enum KoiArt {
         g.fill(Path(CGRect(origin: .zero, size: size)), with: .radialGradient(
             Gradient(colors: [Ink.rgb(0.07, 0.20, 0.21), Ink.rgb(0.04, 0.12, 0.13), Ink.rgb(0.015, 0.05, 0.06)]),
             center: CGPoint(x: w * 0.5, y: h * 0.45), startRadius: 0, endRadius: max(w, h) * 0.8))
+        // Light in the water around the middle, rising and falling on a 10-second cycle (6 breaths
+        // a minute, BREAK_RESEARCH section 1).
+        Ink.glow(&g, CGPoint(x: w * 0.5, y: h * 0.45), max(w, h) * 0.45, Ink.rgb(0.25, 0.55, 0.5), 0.05 + 0.015 * sin(2 * .pi * t / 10))
         // Stones on the bottom, far below, blurred by the water.
         for k in 0..<14 {
             var rng = Seeded(UInt64(800 + k))
