@@ -79,4 +79,35 @@ scenes more of them.
 | The eye reads layout from several sources at once: occlusion (what covers what), relative size, height in the picture, aerial perspective (far things paler and bluer), and motion (far things move slower). Several weak cues together give a firm sense of depth. | Cutting and Vishton 1995, "Perceiving layout and knowing distances" (in Epstein and Rogers, *Perception of Space and Motion*); Bruno and Cutting 1988 | Koi: the deep fish are smaller and take on the water's color, and the lily pads cover the fish. Dunes: three fields overlap, the far one paler in the haze with a veil of mist between. Fireflies: a few near ones are much larger. |
 | Pictures also show depth with cast shadows, shading, and shadows that move as an object moves. | Heeger, NYU perception lecture notes, "Depth, size, and shape" | Each koi's shadow lies on the bottom and falls farther from its fish the nearer the fish swims to the surface. Each dune is lit on the face turned to the moon and dark on its slip face. |
 | A camera, like the eye, shows only one distance sharp: what is much nearer or farther looks soft. | (photography and film practice; no study cited) | The deep koi and the near fireflies are softly out of focus; the scene's middle stays sharp. |
-| Silhouettes of natural landforms against the sky have a mid-range fractal complexity (dimension about 1.3 to 1.5). People prefer it, and in Taylor's lab viewing it went with less physiological stress. | Taylor 2006, *Leonardo* 39(3); Taylor 2021, *Sustainability* 13(2): 823; Hägerhäll and Taylor's skyline studies | The ridges and tree lines are built from several octaves of noise, coarse to fine, never a smooth wave or a jagged random line. We did not measure their fractal dimension. |
+| Silhouettes of natural landforms against the sky have a mid-range fractal complexity (dimension about 1.3 to 1.5). People prefer it, and in Taylor's lab viewing it went with less physiological stress. | Taylor 2006, *Leonardo* 39(3); Taylor 2021, *Sustainability* 13(2): 823; Hägerhäll and Taylor's skyline studies | The ridges and tree lines are built from several octaves of noise, coarse to fine, never a smooth wave or a jagged random line. Measured in section 7: a bare ridge is close to a smooth line on screen; the tree lines give the fine edge. |
+
+
+## 7. The skylines' fractal dimension, measured (third pass, November 24, before dawn)
+
+Section 6 said the ridges are built to be fractal, but nobody had measured them.
+`tools/scene_fractal.py` does it now. It draws each scene's land, trees and water as the app draws
+them, one flat shade per layer, and box-counts the edges that stay in sight, with boxes 2 to 128
+points wide on a 1440 by 900 screen. A smooth line measures 1.0; a Koch curve (1.26) measures about
+1.24.
+
+| Finding | Source | What we do |
+|---|---|---|
+| Silhouettes of fractal dimension 1.3 drew the highest alpha in the frontal lobes (a sign of wakeful rest), more than smoother or rougher ones. They also drew the highest beta over the parietal area, so the response is not simple. People's preference for landscape silhouettes follows the same measure. | Hägerhäll et al. 2008, *Perception* 37(10): 1488-1494; Hägerhäll, Purcell and Taylor 2004, *Journal of Environmental Psychology* 24(2): 247-255 | Each skyline is measured, and about 1.3 is the aim. |
+| Natural (random) fractals raised alpha; exact, repeating ones did not do so in the same way. | Hägerhäll et al. 2015, *Nonlinear Dynamics, Psychology, and Life Sciences* 19(1): 1-12 | The ridges and the trees are random (seeded), never a repeated shape. |
+
+What the first measurement showed:
+
+| Scene | Dimension | What makes its skyline |
+|---|---|---|
+| snow | 1.27 | hills, and two pine lines (the far one has many small trees) |
+| aurora | 1.16 | mountains over a bare shore |
+| fireflies | 1.09 | round crowns |
+| hearth | 1.09 | one line of large pines |
+| deep | 1.03 | a smooth sea floor (sand) |
+
+A bare ridge line measures about 1.0 on screen. Its smallest bumps are only a few points tall, so
+at the screen's scale it is a smooth line. (`Ink.ridge` said its 0.62 step put it in the restful
+range; that holds for the noise's own proportions, not for a ridge drawn 60 to 135 points tall.)
+The fine edge comes from trees: the snow's far pines, small and many, bring its skyline to 1.27.
+The desert's dunes are smooth by nature and are not measured; the petals, the shore, the rain
+window and the koi pond have no skyline.

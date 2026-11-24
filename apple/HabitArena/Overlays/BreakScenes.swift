@@ -85,7 +85,9 @@ enum Ink {
     }
 
     /// A ridge line in 0 ... 1: smooth noise over several octaves, each half as wide and 0.62 as
-    /// tall, so its roughness is in the fractal range people find restful.
+    /// tall. Drawn 60 to 135 points tall, its smallest bumps are a few points, so on screen a bare
+    /// ridge measures close to a smooth line (dimension 1.0, tools/scene_fractal.py); trees on it
+    /// bring a skyline toward the 1.3 people rest with (docs/BREAK_RESEARCH.md, section 7).
     static func ridge(seed: UInt64, points: Int = 180, octaves: Int = 5, start: Double = 2) -> [Double] {
         var g = Seeded(seed)
         var vals = [Double](repeating: 0, count: points)
