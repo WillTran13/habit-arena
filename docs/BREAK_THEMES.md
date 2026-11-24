@@ -26,6 +26,12 @@ the rules are in SPEC 4v.
   back after Esc, or the sound is turned off and on, the music picks up where the break is: the
   piece runs to that moment in silence and goes on exactly as it would have, every layer in its
   place, the long notes still sounding (`AmbienceStream(from:)`, `Composer.begin(at:)`).
+- **Sound and picture move together** (fourth pass). The scene counts seconds since the start of
+  the UTC day (`SceneClock`), and the break's sound is told that clock when it starts
+  (`AmbienceStream(sceneClock:)`), so what moves on the screen and what you hear keep time, after
+  Esc and across midnight too: the bed of every piece breathes with the scene's 10-second light;
+  the shore's waves break as the water starts up the sand; a campfire log pops with a puff of
+  sparks (`FirePops`); the night rain falls beyond the glass as hard as it sounds (`RainShower`).
 - **Free break**: menu bar panel ("Take a break" with 5, 10, 15, 20), its right-click menu, and the
   Match menu. No points, nothing in the event log. Not during a match; an earned break waiting to
   start starts instead. A free break that is over ends by itself once its screen is hidden (an
@@ -92,8 +98,8 @@ short break hears a small journey and a long one the whole round (`Composer.part
   the same pitch.
 - Each phrase arches, as a player shapes it: the first note soft, the middle fullest, the last
   let go, an answer a little softer (about 1.5 dB either way, `Tune.Played.lift`).
-- The bed breathes with the light (third pass): the pads, strings and organ swell and settle every
-  10 seconds, six times a minute, in step with each scene's breathing light (both follow the wall
+- The bed breathes with the light (fourth pass): the pads, strings and organ swell and settle every
+  10 seconds, six times a minute, in step with each scene's breathing light (both follow the scene's
   clock), 1.3 dB up and 1.5 dB down (`AmbienceStream.breath`). In the whole mix the swell measures
   0.8 to 1.6 dB either way, at the light's phase (b456). The melodies, bells and nature play as
   written. Music phrased at a 10-second period drew heart rhythms into step with it (Bernardi et
