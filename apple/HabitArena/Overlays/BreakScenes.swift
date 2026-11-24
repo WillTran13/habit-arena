@@ -504,6 +504,15 @@ enum FirefliesArt {
     static let farTrees = Ink.ridge(seed: 403, octaves: 4, start: 3)
     static let nearTrees = Ink.ridge(seed: 404, octaves: 4, start: 2)
     static let stars = Ink.stars(seed: 405, count: 90)
+    /// A few fireflies close to the eye, out of focus.
+    static let near: [Fly] = {
+        var g = Seeded(408)
+        return (0..<5).map { _ in
+            Fly(x: 0.08 + 0.84 * g.next(), y: 0.62 + 0.28 * g.next(), ax: 0.05 + 0.08 * g.next(), ay: 0.03 + 0.04 * g.next(),
+                fx: 0.02 + 0.03 * g.next(), fy: 0.03 + 0.04 * g.next(), px: g.next() * 6.283, py: g.next() * 6.283,
+                period: 6 + 6 * g.next(), offset: g.next(), depth: g.next())
+        }
+    }()
 
     static func draw(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
         let w = size.width, h = size.height
@@ -519,12 +528,20 @@ enum FirefliesArt {
             g.fill(Path(ellipseIn: CGRect(x: moon.x + h * (dx - r), y: moon.y + h * (dy - r * 0.85), width: h * 2 * r, height: h * 1.7 * r)),
                    with: .color(Ink.rgb(0.68, 0.74, 0.86, 0.35)))
         }
+        // The moon (up to the right) rims the crowns facing it: a lighter copy, a hair up and to
+        // the right, shows only along their edges.
+        var farRim = g
+        farRim.translateBy(x: h * 0.002, y: -h * 0.002)
+        Ink.crowns(&farRim, size, farTrees, base: h * 0.62, height: h * 0.16, crown: h * 0.04, color: Ink.rgb(0.16, 0.22, 0.27, 0.6), seed: 406)
         Ink.crowns(&g, size, farTrees, base: h * 0.62, height: h * 0.16, crown: h * 0.04, color: Ink.rgb(0.035, 0.065, 0.075), seed: 406)
         // Mist over the meadow, breathing slowly.
         let mist = 0.06 + 0.02 * sin(2 * .pi * t / 10)
         g.fill(Path(CGRect(x: 0, y: h * 0.52, width: w, height: h * 0.2)), with: .linearGradient(
             Gradient(colors: [Ink.rgb(0.5, 0.6, 0.65, 0), Ink.rgb(0.5, 0.6, 0.65, mist), Ink.rgb(0.5, 0.6, 0.65, 0)]),
             startPoint: CGPoint(x: 0, y: h * 0.52), endPoint: CGPoint(x: 0, y: h * 0.72)))
+        var nearRim = g
+        nearRim.translateBy(x: h * 0.003, y: -h * 0.003)
+        Ink.crowns(&nearRim, size, nearTrees, base: h * 0.75, height: h * 0.12, crown: h * 0.065, color: Ink.rgb(0.2, 0.27, 0.32, 0.7), seed: 407)
         Ink.crowns(&g, size, nearTrees, base: h * 0.75, height: h * 0.12, crown: h * 0.065, color: Ink.rgb(0.015, 0.035, 0.035), seed: 407)
         g.fill(Path(CGRect(x: 0, y: h * 0.74, width: w, height: h * 0.26)), with: .color(Ink.rgb(0.015, 0.035, 0.03)))
         // Fireflies: far ones small and dim; each glows for about a second, then rests.
@@ -548,6 +565,22 @@ enum FirefliesArt {
             p.addQuadCurve(to: tip, control: CGPoint(x: x0 + (b.lean * 0.5 + sway) * h * b.height, y: h - b.height * h))
             p.addQuadCurve(to: CGPoint(x: x0 + 2, y: y0), control: CGPoint(x: x0 + (b.lean * 0.5 + sway) * h * b.height + 2, y: h - b.height * h))
             g.fill(p, with: .color(Ink.rgb(0.02 + 0.03 * b.shade, 0.05 + 0.05 * b.shade, 0.04 + 0.03 * b.shade)))
+        }
+        // A few fireflies close to the eye, in front of the grass and out of focus: soft discs of
+        // light that glow and fade more slowly than the far ones.
+        for f in near {
+            let p = Ink.frac(t / f.period + f.offset)
+            let on = p < 0.42 ? sin(p / 0.42 * .pi) : 0
+            if on < 0.01 { continue }
+            let x = (f.x + f.ax * sin(t * f.fx + f.px)) * w
+            let y = (f.y + f.ay * sin(t * f.fy + f.py)) * h
+            let r = h * (0.016 + 0.014 * f.depth)
+            let c = Ink.rgb(0.86, 1, 0.5)
+            g.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)),
+                   with: .radialGradient(Gradient(stops: [.init(color: c.opacity(0.2 * on), location: 0), .init(color: c.opacity(0.16 * on), location: 0.7),
+                                                          .init(color: c.opacity(0), location: 1)]),
+                                         center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r))
+            Ink.glow(&g, CGPoint(x: x, y: y), r * 2.6, c, 0.06 * on)
         }
         Ink.vignette(&g, size, 0.5)
     }
