@@ -323,6 +323,19 @@ enum KoiPaint {
         for f in fish.prefix(2) { koi(p, &g, t, f, shadow: true) }
         for f in fish.prefix(2) { koi(p, &g, t, f, shadow: false) }
         p.draw(&g, "pads.png", p.full)
+        // Fallen petals carried across the pond by a slow current, turning as they go.
+        for k in 0..<6 {
+            let (u, a) = Calm.loop(t, 95 + 17 * Double(k), Double(k) * 0.29, edge: 0.12)
+            guard a > 0.01, let art = PaintBank.get("petals", String(format: "petal%02d.png", (k * 5 + 3) % 24)) else { continue }
+            let x = -100 + u * 2850, y = 300 + 190 * Double(k) + 60 * sin(u * 5 + Double(k))
+            var c = g
+            let at = p.p(x, y)
+            c.translateBy(x: at.x, y: at.y)
+            c.rotate(by: .radians(Double(k) + t * 0.05 * (k % 2 == 0 ? 1 : -1)))
+            c.opacity = 0.85 * a
+            let w = p.len(54), h = w * art.size.height / art.size.width
+            c.draw(art.image, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
+        }
         // Rings now and then where a fish touched the surface: they open and fade, never blink.
         for k in 0..<3 {
             let period = 13.0 + 3 * Double(k)
