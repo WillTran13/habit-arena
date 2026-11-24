@@ -303,7 +303,7 @@ enum DeepPaint {
             let ang = -0.42 + 0.17 * Double(k) + 0.02 * Calm.wave(t, 37, Double(k) * 0.13)
             let spread = 0.035 + 0.012 * Double(k % 3)
             let reach = p.len(2100)
-            let a = 0.045 * Calm.breath(t, 11 + 2.7 * Double(k), Double(k) * 0.21)
+            let a = 0.045 * Calm.breath(t, k == 2 ? 10 : 11 + 2.7 * Double(k), Double(k) * 0.21)
             var path = Path()
             path.move(to: focal)
             path.addLine(to: CGPoint(x: focal.x + reach * sin(ang - spread), y: focal.y + reach * cos(ang - spread)))
@@ -390,7 +390,8 @@ enum KoiPaint {
     ]
 
     static func pose(_ f: Fish, _ t: Double) -> (x: Double, y: Double, angle: Double) {
-        let a = Calm.tau * (t / f.period + f.phase) * f.dir
+        // A koi glides, then strokes: its pace along the path swells and eases (about 45 to 155%).
+        let a = (Calm.tau * (t / f.period + f.phase) + 0.25 * f.period / 31 * sin(Calm.tau * t / 31 + f.phase * 9)) * f.dir
         let x = f.cx + f.ax * sin(a), y = f.cy + f.ay * 0.5 * sin(2 * a)
         let dx = f.ax * cos(a) * f.dir, dy = f.ay * cos(2 * a) * f.dir
         // The sprite faces up (-y); turn it to face where it swims.
@@ -412,7 +413,7 @@ enum KoiPaint {
         if let net = p.art("caustics.png") {
             var c = g
             c.blendMode = .plusLighter
-            c.opacity = 0.1 + 0.06 * Calm.breath(t, 13)
+            c.opacity = 0.1 + 0.06 * Calm.breath(t, 10)
             c.drawLayer { l in
                 l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(9)), .float(Calm.tau / p.len(260)), .float(t * 0.5)),
                                               maxSampleOffset: CGSize(width: p.len(14), height: p.len(5))))
@@ -468,7 +469,7 @@ enum KoiPaint {
         c.translateBy(x: at.x, y: at.y)
         c.rotate(by: .radians(ps.angle))
         let rect = CGRect(x: -w / 2, y: -l / 2, width: w, height: l)
-        let beat = t * Calm.tau / (2.2 + f.length / 400) + f.phase * 9
+        let beat = t * Calm.tau / (2.2 + f.length / 400) + f.phase * 9 + 2.5 * sin(Calm.tau * t / 31 + f.phase * 9)
         let sh = ShaderLibrary.paintSwim(p.box(rect), .float(w * 0.16), .float(beat))
         c.drawLayer { layer in
             layer.addFilter(.distortionShader(sh, maxSampleOffset: CGSize(width: w * 0.2 + 2, height: 1)))
@@ -524,7 +525,7 @@ enum AuroraPaint {
         curtains(p, &g, t, 1)
         p.draw(&g, "land.png", p.full)
         // The snow on the peaks catches the aurora as it brightens.
-        p.draw(&g, "peaks.png", p.full, alpha: 0.12 + 0.2 * Calm.breath(t, 26), blend: .plusLighter)
+        p.draw(&g, "peaks.png", p.full, alpha: 0.1 + 0.12 * Calm.breath(t, 26) + 0.08 * Calm.breath(t, 10), blend: .plusLighter)
         // The reflection: the curtains flipped about the far shore, rippled, only on the water.
         if let mask = p.art("lake_mask.png") {
             var c = g
@@ -651,7 +652,7 @@ enum FirefliesPaint {
         p.draw(&g, "plate.jpg", p.full)
         // The moon's halo breathes (kept faint: the moon is near the 85% light limit already).
         p.glow(&g, 2034, 310, 620, Ink.rgb(0.8, 0.85, 1), 0.02 + 0.02 * Calm.breath(t, 17))
-        p.glow(&g, 2034, 310, 300, Ink.rgb(0.95, 0.97, 1), 0.02 + 0.03 * Calm.breath(t, 12))
+        p.glow(&g, 2034, 310, 300, Ink.rgb(0.95, 0.97, 1), 0.02 + 0.03 * Calm.breath(t, 10))
         let fw = 3400.0, fh = p.aspectH("fog.png", fw)
         p.draw(&g, "fog.png", p.r(-400 + 220 * sin(t / 95 * Calm.tau), 1130 - fh / 2, fw, fh), alpha: 0.12)
         for f in far { fly(p, &g, t, f) }
@@ -717,7 +718,9 @@ enum HearthPaint {
             p.glow(&g, x, y, 50 + 110 * u, Ink.rgb(0.75, 0.62, 0.55), 0.06 * a * (1 - u), blend: .normal)
         }
         p.glow(&g, fx, base - 90, 620, Ink.rgb(1, 0.55, 0.2), 0.09 + 0.025 * flick)
-        p.glow(&g, fx, base - 70, 170, Ink.rgb(1, 0.6, 0.3), 0.08 + 0.03 * flick)
+        p.glow(&g, fx, base - 70, 170, Ink.rgb(1, 0.6, 0.3), 0.07 + 0.03 * flick)
+        // The embers' bed glows and dims on a 10-second breath under the flicker.
+        p.glow(&g, fx, base - 20, 260, Ink.rgb(1, 0.45, 0.15), 0.03 + 0.04 * Calm.breath(t, 10))
         // Four painted flames, each melting into the next, licking upward.
         let rate = 1.5, u = t * rate
         let i = Int(u.rounded(.down)) % 4, f = Ink.smooth(0.2, 0.8, Ink.frac(u))
@@ -819,7 +822,7 @@ enum PetalsPaint {
         // A shade of dusk over the painting, so the sun's glow below can breathe under 85% light.
         g.fill(Path(p.full), with: .color(Ink.rgb(0.16, 0.1, 0.2, 0.1)))
         // The low sun behind the hills: its glow breathes, warming the sky and the far water.
-        p.glow(&g, 1300, 930, 1100, Ink.rgb(1, 0.72, 0.6), 0.03 + 0.03 * Calm.breath(t, 14))
+        p.glow(&g, 1300, 930, 1100, Ink.rgb(1, 0.72, 0.6), 0.03 + 0.03 * Calm.breath(t, 10))
         p.glow(&g, 1300, 950, 420, Ink.rgb(1, 0.8, 0.65), 0.02 + 0.02 * Calm.breath(t, 9, 0.3))
         // Glints on the lake between the hedges, slow and soft.
         for k in 0..<26 {
@@ -965,7 +968,7 @@ enum RainPaint {
                 startPoint: p.p(0, pane.2 - 140), endPoint: p.p(0, pane.2)))
         }
         // A warm lamp in the room behind you, faintly reflected in the glass.
-        p.glow(&g, 420, 1150, 520, Ink.rgb(1, 0.75, 0.45), 0.035 + 0.015 * Calm.breath(t, 21))
+        p.glow(&g, 420, 1150, 520, Ink.rgb(1, 0.75, 0.45), 0.03 + 0.02 * Calm.breath(t, 10))
         p.draw(&g, "window.png", p.full)
         p.vignette(&g, 0.3)
     }
@@ -1137,7 +1140,7 @@ enum SnowPaint {
         let sc = p.p(window.x, window.y + 90)
         spill.translateBy(x: sc.x, y: sc.y)
         spill.scaleBy(x: 2.6, y: 1)
-        Ink.glow(&spill, .zero, p.len(80), Ink.rgb(1, 0.72, 0.42), 0.06 + 0.08 * fire)
+        Ink.glow(&spill, .zero, p.len(80), Ink.rgb(1, 0.72, 0.42), 0.05 + 0.04 * fire + 0.04 * Calm.breath(t, 10))
         fall(p, &g, t, back)
         let lh = 1020.0, rh = 800.0
         p.sway(&g, "pines0.png", p.standing("pines0.png", cx: 300, bottom: 1390, h: lh), amp: 4, phase: t * Calm.tau / 12, wave: 1.2, power: 2)
