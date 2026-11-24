@@ -58,13 +58,13 @@ enum Snapshots {
         for w in NSApp.windows where w.isVisible && w.styleMask.contains(.titled) && !(w is NSPanel) { w.close() }
         guard model.mode != .real, model.state["champions"].array != nil else { note("refused: not the demo sandbox"); return }
 
-        // The break scenes moving (./build.sh breakframes): each theme for 6 seconds at 10 frames a
+        // The break scenes moving (./build.sh breakframes): each theme for 6 seconds at 24 frames a
         // second, small, to check that the motion is smooth and calm (build-output/breakframes/).
         if model.options.only == "breakframes" {
             for theme in BreakTheme.allCases {
-                for k in 0..<60 {
+                for k in 0..<144 {
                     shot("frames-\(theme.rawValue)-\(String(format: "%03d", k))",
-                         BreakScene(theme: theme, still: true, time: 200 + Double(k) / 10), width: 480, height: 300)
+                         BreakScene(theme: theme, still: true, time: 200 + Double(k) / 24), width: 480, height: 300)
                 }
             }
             note("done: \(saved) frames")
@@ -73,6 +73,11 @@ enum Snapshots {
 
         // Only the break scenes (./build.sh breakshots): each theme at three moments, then done.
         if model.options.only == "break" {
+            // Every theme's painted art is in the app (else its drawn scene shows: PaintedScenes).
+            for theme in BreakTheme.allCases {
+                let ready = Painter(theme.rawValue, CGSize(width: 1440, height: 900)).ready
+                note("painted art for \(theme.rawValue): \(ready) -> \(ready ? "PASS" : "FAIL")")
+            }
             for theme in BreakTheme.allCases {
                 for t in [47.0, 163.0, 331.0] {
                     shot("break-\(theme.rawValue)-\(Int(t))", BreakScene(theme: theme, still: true, time: t), width: 1440, height: 900)

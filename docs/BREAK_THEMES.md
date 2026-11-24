@@ -11,8 +11,10 @@ the rules are in SPEC 4v.
   theme in play comes up once before any comes up again, and a new round never starts with the theme
   just shown. A theme turned off is skipped; one turned back on joins the next round. The deck is
   saved in the app's settings on this Mac, never in the event log.
-- **The scene** is drawn in a Canvas at 30 frames a second (`BreakScenes.swift`; the petals stay in
-  `BreakScene.swift`). Reduce Motion and snapshots get one still frame.
+- **The scene** is drawn in a Canvas at 30 frames a second. Since break-scenes-v2 (November 24) it is
+  Will's painted art, cut into layers and moved (`PaintedScenes.swift`, `docs/BREAK_PAINT.md`); the
+  drawn scenes (`BreakScenes.swift`; the petals in `BreakScene.swift`) show if a theme's art is
+  missing. Reduce Motion and snapshots get one still frame.
 - **The sound** is made while it plays (`ArenaSound/Ambience/`): a score decides which notes play when,
   each note is rendered whole and added at its time, a nature layer runs beneath, and a feedback-delay
   reverb gives the room. Nothing is looped, so a 20-minute break has no seam and no repeat. A

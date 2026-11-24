@@ -48,6 +48,9 @@ enum PaintedScenes {
 enum PaintBank {
     private static let lock = NSLock()
     private static var store: [String: Art?] = [:]
+    /// The scenes whose art is held, most recent last. A painted scene holds about 100 MB once
+    /// decoded, so only the last three stay: the one on screen and the ones just before.
+    private static var recent: [String] = []
 
     struct Art { let image: Image; let size: CGSize }
 
@@ -55,6 +58,14 @@ enum PaintBank {
     static func get(_ scene: String, _ file: String) -> Art? {
         let key = scene + "/" + file
         lock.lock(); defer { lock.unlock() }
+        if recent.last != scene {
+            recent.removeAll { $0 == scene }
+            recent.append(scene)
+            if recent.count > 3 {
+                let gone = recent.removeFirst() + "/"
+                store = store.filter { !$0.key.hasPrefix(gone) }
+            }
+        }
         if let hit = store[key] { return hit }
         var made: Art?
         let name = (file as NSString).deletingPathExtension, ext = (file as NSString).pathExtension
@@ -231,6 +242,29 @@ enum DeepPaint {
         p.draw(&g, "near.png", p.full)
         jelly(p, &g, t, jellies[1])
         jelly(p, &g, t, jellies[2])
+        // Bubbles from two vents in the floor: a thin trickle, and in most 10 seconds a cluster,
+        // heard as it leaves its vent (DeepBubbles, on the scene's clock).
+        func bubble(_ k: Int, _ v: Double, _ wobble: Double, _ a: Double) {
+            let x = 2624 * (0.3 + 0.45 * Double(k)) + 14 * sin(v * 12 + wobble)
+            let y = 1560 - 1500 * v
+            let r = 6 + 9 * v
+            let c = p.p(x, y), rr = p.len(r)
+            g.stroke(Path(ellipseIn: CGRect(x: c.x - rr, y: c.y - rr, width: 2 * rr, height: 2 * rr)),
+                     with: .color(Ink.rgb(0.8, 0.95, 1, a * (1 - v))), lineWidth: max(0.6, p.len(2)))
+            p.dot(&g, x - r * 0.35, y - r * 0.35, r * 0.22, Ink.rgb(1, 1, 1, 0.6 * a * (1 - v)))
+        }
+        for k in 0..<2 {
+            for i in 0..<3 { bubble(k, Ink.frac(t / 9 + Double(i) / 3 + Double(k) * 0.37), Double(i), 0.22) }
+        }
+        for cl in DeepBubbles.clusters(from: t - 10.6, to: t + 0.001) {
+            var rng = Seeded(UInt64(abs(Int((cl.at * 10).rounded()))) &+ 507)
+            for _ in 0..<cl.count {
+                let delay = 1.5 * rng.next(), wobble = rng.next() * 6.283
+                let v = (t - cl.at - delay) / 9
+                guard v >= 0, v < 1 else { continue }
+                bubble(cl.vent, v, wobble, 0.45)
+            }
+        }
         // Marine snow: specks sinking slowly, swaying, fading at both ends.
         for sp in specks {
             let u = Ink.frac(sp.y + sp.fall * t)
@@ -329,7 +363,7 @@ enum KoiPaint {
             }
             if deep {
                 layer.addFilter(.blur(radius: p.len(2.5)))
-                layer.addFilter(.colorMultiply(Ink.rgb(0.62, 0.78, 0.74)))
+                layer.addFilter(.colorMultiply(Ink.rgb(0.74, 0.86, 0.84)))
                 layer.opacity = 0.75
             }
             layer.draw(art.image, in: rect)
@@ -413,6 +447,16 @@ enum DunesPaint {
         let mw = 330.0
         p.draw(&g, "moon.png", p.r(mx - mw / 2, my - mw / 2, mw, p.aspectH("moon.png", mw)))
         p.draw(&g, "land.png", p.full)
+        // Veils of blown sand drifting low over the dunes.
+        for k in 0..<5 {
+            let (u, a) = Calm.loop(t, 70 + 13 * Double(k), Double(k) * 0.23, edge: 0.25)
+            let cx = -500 + u * 3600, cy = 1160 + 85 * Double(k) + 20 * sin(t / 17 + Double(k))
+            var c = g
+            let at = p.p(cx, cy)
+            c.translateBy(x: at.x, y: at.y)
+            c.scaleBy(x: 9, y: 1)
+            Ink.glow(&c, .zero, p.len(70), Ink.rgb(0.93, 0.87, 0.92), 0.07 * a)
+        }
         // Sand lifted by the wind, streaming over the dunes and settling.
         for gr in grains {
             let (u, a) = Calm.loop(t, 1 / gr.speed, gr.phase, edge: 0.2)
@@ -447,6 +491,7 @@ enum FirefliesPaint {
         let on = pow(max(0, sin(Calm.tau * (t / f.blink + f.phase))), 1.8)
         let a = 0.08 + 0.92 * on
         let name = String(format: "glow%02d.png", f.sprite)
+        p.glow(&g, x, y, f.size * 0.9, Ink.rgb(0.8, 1, 0.45), 0.07 * a)
         p.draw(&g, name, p.r(x - f.size / 2, y - f.size / 2, f.size, f.size), alpha: a, blend: .plusLighter)
     }
 
@@ -541,8 +586,8 @@ enum PetalsPaint {
 
     static func petal(_ p: Painter, _ g: inout GraphicsContext, _ t: Double, _ pe: Petal) {
         let (u, a) = Calm.loop(t, pe.period, pe.phase, edge: 0.05)
-        let wind = 520 + 160 * sin(t / 40 * Calm.tau)
-        let x = pe.x + wind * u + pe.sway * sin(u * 9 + pe.phase * 7)
+        // A steady drift, and the gusts the garden's chimes ring with (PetalWind, on the scene's clock).
+        let x = pe.x + 520 * u + PetalWind.gust(t, depth: 2 * pe.z) * 2624 + pe.sway * sin(u * 9 + pe.phase * 7)
         let y = -80 + u * 1800
         let size = 26 + 46 * pe.z
         let name = String(format: "petal%02d.png", pe.sprite)
@@ -560,7 +605,8 @@ enum PetalsPaint {
     static func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double) {
         p.draw(&g, "plate.jpg", p.full)
         for tr in trees {
-            p.sway(&g, tr.file, p.standing(tr.file, cx: tr.cx, bottom: tr.bottom, h: tr.h), amp: 5, phase: Calm.tau * (t / tr.period + tr.phase),
+            p.sway(&g, tr.file, p.standing(tr.file, cx: tr.cx, bottom: tr.bottom, h: tr.h), amp: 3 + 4 * PetalWind.strength(t),
+                   phase: Calm.tau * (t / tr.period + tr.phase),
                    wave: 1.5, power: 1.8, tint: Ink.rgb(0.86, 0.8, 0.88))
         }
         p.draw(&g, "hedges.png", p.full)
@@ -570,7 +616,8 @@ enum PetalsPaint {
         var c = g
         let pivot = p.p(-20, 120)
         c.translateBy(x: pivot.x, y: pivot.y)
-        c.rotate(by: .radians(0.011 * sin(t / 11 * Calm.tau) + 0.005 * sin(t / 6.7 * Calm.tau + 1)))
+        let gust = 0.6 + 0.8 * PetalWind.strength(t)
+        c.rotate(by: .radians(gust * (0.009 * sin(t / 11 * Calm.tau) + 0.004 * sin(t / 6.7 * Calm.tau + 1))))
         c.translateBy(x: -pivot.x, y: -pivot.y)
         p.draw(&c, "branch.png", p.r(-30, -30, bw, bh))
         for pe in petals where pe.z >= 0.55 { petal(p, &g, t, pe) }
@@ -585,7 +632,7 @@ enum RainPaint {
     struct Bead { var x, y, r, period, phase: Double }
     static let beads: [Bead] = {
         var s = Scatter(0xB3AD)
-        return (0..<240).map { _ in Bead(x: s.range(glass.x0, glass.x1), y: s.range(glass.y0, glass.y1), r: pow(s.u(), 2.2) * 11 + 3.5,
+        return (0..<240).map { _ in Bead(x: s.range(glass.x0, glass.x1), y: s.range(glass.y0, glass.y1), r: pow(s.u(), 2.0) * 16 + 4.5,
                                           period: s.range(18, 46), phase: s.u()) }
     }()
     struct Runner { var x, period, phase, len, wobble: Double; var rank: Double }
@@ -680,15 +727,19 @@ enum ShorePaint {
         var s = Scatter(0x6117)
         return (0..<70).map { _ in
             let y = s.range(860, 1160), spread = 90 + (y - 860) * 0.9
-            return Glint(x: 2140 + s.range(-spread, spread), y: y, r: s.range(5, 13), period: s.range(2.6, 5.5), phase: s.u())
+            return Glint(x: 2140 + s.range(-spread, spread), y: y, r: s.range(5, 13), period: s.range(4.5, 9), phase: s.u())
         }
     }()
 
     static func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double) {
         p.draw(&g, "plate_a.jpg", p.full)
-        // The two paintings differ in where the waves are: easing between them washes the shore.
-        let wash = Ink.smooth(0.08, 0.92, Calm.breath(t, 11))
-        p.draw(&g, "plate_b.jpg", p.full, alpha: wash)
+        // The wave the sound breaks with (BreakScenes' shore): up the sand over 4 seconds, a rest,
+        // back down; a new one every 10 seconds. The two paintings differ in their foam and wet
+        // sand, so easing between them moves the sea with it.
+        let phase = Ink.frac(t / 10)
+        let reach = phase < 0.4 ? sin(phase / 0.4 * .pi / 2) : 1 - pow((phase - 0.4) / 0.6, 0.8)
+        p.draw(&g, "plate_b.jpg", p.full, alpha: reach)
+        wave(p, &g, t, phase, reach)
         for cl in clouds {
             let span = 2624 + cl.w * 2
             let x = -cl.w + Ink.frac(cl.phase + t * cl.speed / span) * span
@@ -696,10 +747,37 @@ enum ShorePaint {
         }
         p.glow(&g, 2138, 519, 260, Ink.rgb(1, 0.85, 0.6), 0.08 + 0.04 * Calm.breath(t, 9))
         for gl in glints {
-            let a = pow(max(0, sin(Calm.tau * (t / gl.period + gl.phase))), 6)
-            p.glow(&g, gl.x, gl.y, gl.r, Ink.rgb(1, 0.92, 0.75), 0.5 * a)
+            let a = pow(max(0, sin(Calm.tau * (t / gl.period + gl.phase))), 4)
+            p.glow(&g, gl.x, gl.y, gl.r, Ink.rgb(1, 0.92, 0.75), 0.42 * a)
         }
         p.vignette(&g, 0.3)
+    }
+}
+
+extension ShorePaint {
+    /// A sheet of water sliding up the wet sand from the shoreline, its edge foaming.
+    static func wave(_ p: Painter, _ g: inout GraphicsContext, _ t: Double, _ phase: Double, _ reach: Double) {
+        let shore = 930.0, depth = 175.0
+        let edge = shore + depth * reach
+        var pts: [CGPoint] = []
+        for i in 0...120 {
+            let u = Double(i) / 120
+            let y = edge + 12 * sin(u * 9.1 + t * 0.2) + 7 * sin(u * 23.7 - t * 0.15) + 4 * sin(u * 51 + t * 0.3 + phase * 4)
+            pts.append(p.p(-20 + u * 2664, y))
+        }
+        var sheet = Path()
+        sheet.move(to: p.p(-20, shore - 4))
+        for q in pts { sheet.addLine(to: q) }
+        sheet.addLine(to: p.p(2644, shore - 4))
+        sheet.closeSubpath()
+        g.fill(sheet, with: .linearGradient(Gradient(colors: [Ink.rgb(0.55, 0.55, 0.68, 0.22), Ink.rgb(0.75, 0.7, 0.78, 0.12)]),
+                                            startPoint: p.p(0, shore), endPoint: p.p(0, edge)))
+        var foam = Path()
+        for (k, q) in pts.enumerated() { if k == 0 { foam.move(to: q) } else { foam.addLine(to: q) } }
+        let foamA = 0.18 + 0.3 * (phase < 0.45 ? 1 : max(0, 1 - (phase - 0.45) / 0.5))
+        var soft = g
+        soft.addFilter(.blur(radius: p.len(2)))
+        soft.stroke(foam, with: .color(Ink.rgb(0.96, 0.93, 0.95, foamA)), lineWidth: max(1, p.len(5)))
     }
 }
 
