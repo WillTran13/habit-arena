@@ -1200,7 +1200,7 @@ final class FirstSnow: Composer {
              Chord(root: 41, tones: [0, 9, 14, 18])],      // G over F
         ]
         conduct()
-        layers.append(Layer(2) { [unowned self] t in    // the tune: a note, with a third or a sixth beneath, left to ring
+        layers.append(Layer(0) { [unowned self] t in    // the tune: a note, with a third or a sixth beneath, left to ring
             let g = self.grid(t, 4)
             guard let m = self.tune.next(g.now, strong: g.k % 2 == 0, dice: &self.dice) else { return ([], g.next) }
             let v = (0.26 + 0.08 * self.dice.unit()) * self.intensity(t) * (0.5 + 0.5 * self.breath(t))
@@ -1232,7 +1232,9 @@ final class FirstSnow: Composer {
             }
             return (events, t + n.length)
         })
-        layers.append(Layer(20) { [unowned self] t in   // a celesta, like a falling flake
+        // A celesta, like a falling flake. The first one opens the piece at 0:01.5, so a snow break
+        // does not start in near silence (its first 5 s were 20 dB under the rest).
+        layers.append(Layer(1.5) { [unowned self] t in
             let note = self.dice.pick(self.consonant(scale(41, [0, 2, 4, 6, 7, 9, 11], 86, 96), with: self.now(t).chord))
             return ([NoteEvent(at: t, voice: .celesta, freq: hz(note), velocity: 0.28, length: 1, pan: self.dice.range(-0.6, 0.6), reverb: 1.3)],
                     t + self.dice.range(25, 50))
