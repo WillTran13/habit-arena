@@ -45,34 +45,65 @@ func echoed(_ x: [Float], delays: [Double], gains: [Double]) -> [Float] {
 // MARK: - Shore
 
 /// Waves on a beach: each one swells in (its noise gets louder and brighter), breaks, and washes
-/// back with a fizz of foam. A new wave every 8.5 to 11.5 seconds, close to 6 breaths a minute.
+/// back with a fizz of foam. A wave every 10 seconds, the one you see: the scene's wave runs up
+/// the sand in the first 4 seconds of each 10 on the wall clock (ShoreArt), so each wave breaks
+/// half a second into its cycle and its foam fizzes while the water runs up and drains back.
+/// (They came every 8.5 to 11.5 seconds, out of step with the picture.)
 final class Waves: NatureLayer {
-    private var dice: Dice
+    private let seed: UInt64
     private var nl: Noise, nr: Noise
     private var lpL = Biquad(.lowpass, 400, q: 0.6), lpR = Biquad(.lowpass, 400, q: 0.6)
     private var fizzL = Biquad(.bandpass, 3000, q: 0.7), fizzR = Biquad(.bandpass, 3300, q: 0.7)
     private var bedL = Biquad(.lowpass, 170), bedR = Biquad(.lowpass, 180)
     private var hpL = Biquad(.highpass, 45), hpR = Biquad(.highpass, 45)
     private var brownL = 0.0, brownR = 0.0
-    private var nextWave: Int
     private var waves: [(start: Int, length: Int, size: Double)] = []
     private var env = 0.0, bright = 0.0, fizz = 0.0
     private let level: Double
+    /// The scene's clock at sample 0 (seconds), the next wave's cycle (it breaks at
+    /// 10 * cycle + `breaks` on that clock), its first sample, and its length and size.
+    private var clock0 = 0.0
+    private var cycle = 0
+    private var nextWave = 0
+    private var pending = (length: 0, size: 0.0)
+    /// When a wave breaks in its 10-second cycle, and where in a wave it breaks (its loudest).
+    static let breaks = 0.5, crest = 0.32
 
     init(seed: UInt64, level: Double = 1) {
-        dice = Dice(seed)
+        self.seed = seed
         nl = Noise(seed: seed &+ 1)
         nr = Noise(seed: seed &+ 2)
         self.level = level
-        nextWave = Int(dice.range(0.5, 2.5) * soundRate)
+        align(clock: 0)
+    }
+
+    /// Cycle k's wave: its length and size, the same however the break is picked up.
+    private func wave(_ k: Int) -> (length: Int, size: Double) {
+        var d = Dice(seed &+ 0x5EA &+ UInt64(bitPattern: Int64(k)) &* 0x9E37_79B9_7F4A_7C15)
+        return (Int(d.range(9, 12.5) * soundRate), d.range(0.55, 1))
+    }
+
+    private func plan(_ k: Int) {
+        cycle = k
+        pending = wave(k)
+        let breakAt = Double(k) * 10 + Self.breaks - clock0
+        nextWave = Int(((breakAt - Self.crest * Double(pending.length) / soundRate) * soundRate).rounded(.down))
+    }
+
+    /// Starts with the cycle before the stream's first, whose wave may still be washing back.
+    func align(clock: Double) {
+        clock0 = clock
+        waves = []
+        plan(Int((clock / 10).rounded(.down)) - 1)
+        while nextWave + pending.length <= 0 { plan(cycle + 1) }
     }
 
     func add(into l: inout [Float], _ r: inout [Float], start: Int, count: Int) {
         for i in 0..<count {
             let s = start + i
-            if s >= nextWave {
-                waves.append((s, Int(dice.range(9, 12.5) * soundRate), dice.range(0.55, 1)))
-                nextWave = s + Int(dice.range(8.5, 11.5) * soundRate)
+            while s >= nextWave {
+                waves.append((nextWave, pending.length, pending.size))
+                plan(cycle + 1)
             }
             if s % 32 == 0 {
                 env = 0; bright = 0; fizz = 0

@@ -90,6 +90,13 @@ protocol Score: AnyObject {
 protocol NatureLayer: AnyObject {
     /// Adds `count` samples into l and r; `start` is the first sample's index from the beginning.
     func add(into l: inout [Float], _ r: inout [Float], start: Int, count: Int)
+    /// The scene's clock at the first sample, in seconds (the piece's time plus the break's
+    /// phase: see AmbienceStream.breath), for a layer that moves with something on the screen.
+    func align(clock: Double)
+}
+
+extension NatureLayer {
+    func align(clock: Double) {}
 }
 
 // MARK: - The room: a feedback delay network
@@ -214,6 +221,7 @@ public final class AmbienceStream {
         noteSeed = seed &* 0x9E37_79B9 &+ 17
         self.from = max(0, from)
         self.breathPhase = breathPhase.truncatingRemainder(dividingBy: 10)
+        for layer in nature { layer.align(clock: self.from + self.breathPhase) }
         if let ending { score.end(at: ending) }
         if self.from > 0 { score.begin(at: self.from) }
     }

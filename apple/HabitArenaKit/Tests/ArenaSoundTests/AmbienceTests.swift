@@ -317,6 +317,28 @@ final class AmbienceTests: XCTestCase {
         XCTAssertLessThan(energy(a, at: lightDown) * 1.15, energy(b, at: lightDown))
     }
 
+    /// The shore's waves are the ones on the screen: each breaks half a second into the scene's
+    /// 10-second cycle (the wall clock), however the break began or was picked up.
+    func testTheWavesYouHearAreTheWavesYouSee() {
+        func loudestInCycle(phase: Double, from: Double) -> Double {
+            let s = AmbienceStream(theme: .shore, seed: 3, parts: .nature, from: from, breathPhase: phase).render(seconds: 70)
+            // The level in tenths of a second, folded onto the scene's clock (skip the fade in).
+            var folded = [Double](repeating: 0, count: 100)
+            let hop = Int(soundRate / 10)
+            for k in 100..<(s.count / hop) {
+                var e = 0.0
+                for i in (k * hop)..<((k + 1) * hop) { e += Double(s.left[i] * s.left[i] + s.right[i] * s.right[i]) }
+                let clock = Double(k) / 10 + from + phase
+                folded[Int((clock.truncatingRemainder(dividingBy: 10) * 10).rounded(.down)) % 100] += e
+            }
+            return Double(folded.indices.max { folded[$0] < folded[$1] }!) / 10
+        }
+        for (phase, from) in [(0.0, 0.0), (3.0, 0.0), (7.4, 333.0)] {
+            let at = loudestInCycle(phase: phase, from: from)
+            XCTAssertTrue(at >= 0 && at <= 2.5, "phase \(phase), from \(from): loudest at \(at) s into the cycle")
+        }
+    }
+
     func testThePieceClosesAtHome() {
         for theme in BreakTheme.allCases {
             guard let c = Compositions.make(theme, seed: 4).score as? Composer else { XCTFail("\(theme)"); continue }
