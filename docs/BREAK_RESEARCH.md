@@ -25,7 +25,7 @@ Rules that follow for every scene:
 | Finding | Source | What we do |
 |---|---|---|
 | Across 104 randomized trials, music lowered physiological stress (d = 0.38) and psychological stress. | de Witte et al. 2020, *Health Psychology Review* meta-analysis | Music is the main layer of each sound. |
-| "Weightless" (Marconi Union with the British Academy of Sound Therapy) starts at 60 beats a minute and slows to about 50, uses sustained low tones, and has no repeating melody, so the brain cannot predict it. Its designers say the body needs about 5 minutes to settle into a rhythm. | Lyz Cooper, quoted in reports on the Mindlab study (a marketing study, not peer reviewed) | Tempo starts near 60 and slows to 50 to 54 over the first minutes. Melodies are made fresh from the scale, never looped. Low sustained tones underneath. |
+| "Weightless" (Marconi Union with the British Academy of Sound Therapy) starts at 60 beats a minute and slows to about 50, uses sustained low tones, and has no repeating melody, so the brain cannot predict it. Its designers say the body needs about 5 minutes to settle into a rhythm. | Lyz Cooper, quoted in reports on the Mindlab study (a marketing study, not peer reviewed) | Tempo starts near 60 and slows to 50 to 54 over the first minutes. Low sustained tones underneath. (The first night's melodies were walked fresh from the scale; the second pass gives them motifs that return: section 4.) |
 | Zimmer's "Time" (Inception) is a simple repeating piano idea over a repeating chord cycle, with layers (strings, guitar, brass) added one by one in a slow build. "Romantic minimalism": ostinato plus long crescendo. Around 62 beats a minute. | Ikhsan & Midyanti 2023; Golding's video essay; Zimmer interviews | One theme builds in layers over a repeating 4-chord cycle. Layers enter one at a time, every 30 to 60 seconds, and later leave the same way. |
 | Interstellar puts a pipe organ at the center: a low sustained note as "a foundation" to reach up from; organ arpeggios over slow harmony. | Zimmer interviews (Slate, Den of Geek) | The aurora theme is organ-like: sustained additive tones, a low pedal note, slow arpeggios. |
 | Göransson limits his palette and starts from one unusual solo instrument (a bass recorder for The Mandalorian, a solo violin for Oppenheimer). | Sound on Sound interview; TheWrap | Some themes have one solo voice: a breathy low flute, a solo cello. |
@@ -45,3 +45,16 @@ Rules that follow for every sound:
 Will chose normal audio for the break sounds (November 24, 2026): exact timing for music. The
 cost: AirPods may switch to the Mac during a break. The app's short chimes stay Mac sound
 effects.
+
+## 4. Form and melody (second pass, November 24)
+
+Will asked for more melody, structure and creativity, with layers. What the research says about
+repetition and form, and what the pieces now do:
+
+| Finding | Source | What we do |
+|---|---|---|
+| When repetition was added to contemporary pieces that avoid it, everyday listeners found them more enjoyable and more interesting. Familiarity, built by repetition, is a key part of feeling music. | Margulis 2013, *Frontiers in Psychology*; Margulis, *On Repeat* (2014) | Each melody is built on a motif that comes back: stated, answered, varied, stated again. |
+| A review of 57 studies of music preference found that 50 fit an inverted U: listeners like middle levels of complexity and familiarity best, and the extremes fail. | Chmiel and Schubert 2017, *Psychology of Music* (after Berlyne 1971) | Neither a fixed loop nor a random walk: a motif with variations (moved along the scale, slowed, turned upside down, a new ending), rests between phrases, a long silence now and then. |
+| Pieces rated most relaxing had no accents, legato playing, soft dynamics (very soft to medium soft) and felt familiar; instrumental music with low rhythmic, harmonic and melodic complexity reads as calming. | Rui et al. 2023, 16 compositional elements of relaxation (medRxiv); Tan et al., relaxation music and listener profiles (University of Jyväskylä) | Melodies move mostly by step, hold long notes and play soft. No note rubs a semitone against the harmony, and the tool checks it. |
+| Max Richter built SLEEP (8 hours) as a large set of variations, because variation forms play with identity, memory and repetition: a few simple themes return in slightly different forms, which gives a soothing, vaguely familiar feeling. | Richter's sleeve notes (Drowned in Sound, 2015); ambientblog.net review | The form is a rondo, A B A C B A: the opening returns twice and the second part once, each with its motif. A 5-minute break hears A, B and the return of A. |
+

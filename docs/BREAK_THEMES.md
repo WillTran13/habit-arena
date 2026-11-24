@@ -31,35 +31,78 @@ Every piece is original. The composers named below inspired techniques, not note
 
 | Theme | Scene | Music | Nature |
 |---|---|---|---|
-| Petals at dusk | Pink petals on a slow wind, dusk glows (since November 23) | "Dusk garden": a slow build like a film-score crescendo (Zimmer's "Time" technique): pad, then a soft piano figure over a 4-chord cycle in D-flat (B-flat minor, G-flat, D-flat, A-flat), then low and high strings, then a melody walked from the pentatonic scale | Far birds, glass wind chimes |
+| Petals at dusk | Pink petals on a slow wind, dusk glows (since November 23) | "Dusk garden": a slow build like a film-score crescendo (Zimmer's "Time" technique): pad, then a soft piano figure over a 4-chord cycle in D-flat (B-flat minor, G-flat, D-flat, A-flat), then low and high strings, then a piano melody on a pentatonic motif | Far birds, glass wind chimes |
 | Shore at sunset | A low sun, long clouds, the sun's path glittering on the sea, a wave sliding up the sand every 10 s | "Tide": wide chords in E Lydian (E major 9, C-sharp minor 9, A major 7 sharp 11, B 6/9), 12 beats each; a low swell; high piano notes left to ring; a far glass bell | Waves every 8.5 to 11.5 s (close to 6 breaths a minute), foam |
 | Night rain | City lights out of focus behind a wet window; drops that cling and drops that slide | "Night rain": late-night electric piano in D, rolled ninth chords, a soft bass, a few melody notes | Rain: thousands of tiny drops, a soft sheet of water, heavier drops on the sill |
 | Aurora | Green curtains with a violet edge over a still lake, stars, dark mountains, the lights mirrored | "Aurora": a pipe organ (Interstellar's idea of a low note as a foundation): sustained chords in A minor over a pedal note, a hummed voice, later a slow high figure; glass glints | Lake ice that sings now and then, echoing |
 | Fireflies | A moonlit meadow at the edge of a wood, tall grass swaying, fireflies drifting and glowing | "Summer night": a harp rolling through G (G, E minor 7, C major 9, D sus 4) and one unusual solo voice above it, a breathy low recorder (Göransson's approach: one instrument you do not expect) | Crickets at several pitches and distances |
 | Deep blue | Under the sea: light shafts, jellyfish pulsing, a school of fish, kelp, bubbles | "Deep blue": slow dark chords in B-flat minor, 12 beats each, a low swell, calls that slide like far whales, a glass bell high above | The deep's slow swell, clusters of rising bubbles |
-| Desert stars | The sky turning slowly around the pole, the Milky Way, dunes with moonlit edges, a rare slow shooting star | "Desert stars": generative, after Eno's loops of unequal length: six bell figures repeating every 17.3 to 37.7 s, so they meet in new combinations; a string drone on D and A | Soft desert insects |
+| Desert stars | The sky turning slowly around the pole, the Milky Way, dunes with moonlit edges, a rare slow shooting star | "Desert stars": generative, after Eno's loops of unequal length: six bell figures repeating every 17.3 to 37.7 s, so they meet in new combinations; a string drone on D | Soft desert insects |
 | Koi pond | A pond from above: koi in slow curves, lily pads, lotus flowers, rings spreading on the water | "Water garden": a koto in the yo scale (D, E, G, A, B) in short phrases with rests, a breathy bamboo flute, a singing bowl, a faint drone | A small stream: bubbles over moving water |
 | Campfire | A fire under the stars: flames, rising embers, warm light on the ground, trees at the edges | "Hearth": a guitar fingerpicking in G (G, E minor 7, C add 9, D sus 4), a cello singing long notes, a warm pad | A wood fire: a low roar, a faint hiss, crackles in clusters |
 | First snow | Snow at three depths over pine forests at dusk, a far cabin with a warm window | "First snow": radical minimalism (Shapiro on Severance: a couple of notes left to ring): a felt piano in F Lydian, two notes at a time, a low note now and then, soft strings later, a celesta like a flake | Far owl calls, snow sliding off a branch |
+
+## The form (second pass, the same night)
+
+Will asked for more melody, structure and layers. Every piece is now a rondo, A B A C B A, so a
+short break hears a small journey and a long one the whole round (`Composer.part`, `form`):
+
+| From | Part | What changes |
+|---|---|---|
+| 0:00 | A, the opening | The layers enter one by one in the first minute or so; the melody states the A motif. |
+| 2:30 | B, the second part | A second progression (most start on the key's fourth chord) with its own motif; in some pieces a new voice. |
+| 4:20 (the first breath) | A again | The opening progression and its motif come back. A 5-minute break ends here. |
+| 9:20 (the second breath) | C, the interlude | A held bass note under two chords; the melody rests; the texture thins. |
+| 14:20 (the third breath) | B again | Its motif returns. |
+| 19:20 (the fourth breath) | A, home | A 20-minute break ends at home. |
+
+| Theme | B (from 2:30) | C, the interlude | Melody |
+|---|---|---|---|
+| Petals at dusk | G-flat add 9, A-flat 9 sus 4, B-flat minor 7, D-flat over F; a cello line walks beneath | D-flat add 9 and G-flat over D-flat; the cello and a thinner piano figure | Piano, from 1:10 |
+| Shore at sunset | A major 7 sharp 11, E over G-sharp, F-sharp minor 11, B sus 4 add 9 | E major 9 and A 6/9 over E; the low strings rest | Piano, slow, from 2:30 |
+| Night rain | G major 9, F-sharp minor 11, E minor 9, A 13 sus | D major 9 and G major 9 over D; the chords alone | Electric piano, short phrases, from 0:30 |
+| Aurora | F major 9, C over E, D minor 11, G 6/9 | A sus 2 and A minor 7; the organ alone | The hummed voice sings a slow tune from 2:30 |
+| Fireflies | C major 9, G over B, A minor 7, D sus 4 | G add 9 and C add 9 over G; the recorder rests, small bells blink | Recorder, from 0:45 |
+| Deep blue | G-flat major 7, D-flat over F, E-flat minor 9, F sus 4 | B-flat minor 9 and G-flat over B-flat | A cello deep down, from 2:30 |
+| Desert stars | The drone moves to A (the same bells now sound like A major); new bell figures | A drone on B minor; new figures | The bell figures: each part's return with it |
+| Koi pond | The drone moves to G | The drone on A | Koto phrases on a motif |
+| Campfire | C major 7, B minor 7, A minor 9, D add 9 | G add 9 and C major 7 over G; the guitar alone | Cello, from 0:40 |
+| First snow | D minor 9, G 6/9, A minor 7, F major 7 sharp 11 | F major 7 sharp 11 and G over F (the Lydian rocking) | Piano notes, each with a third or a sixth beneath |
 
 ## Shared musical rules
 
 - Tempo starts near 60 beats a minute and slows over the first six minutes (to 50 to 54), as
   Weightless does.
 - The busy layers enter one by one over the first minutes, and every five minutes (from minute four)
-  they rest for about 40 seconds, a breath, then return.
-- Melodies are walked from the scale (`Melody`): mostly steps, chord tones on strong beats, phrases of
-  a few notes with rests; never a fixed tune.
+  they rest for about 40 seconds, a breath, then return. The parts change in the middle of a breath.
+- Melodies are built on motifs (`Tune`): each part has a motif of 3 to 7 notes made from the seed
+  (mostly steps, at most one leap, rising then falling, the last note longer). The phrases go:
+  statement, answer (ending on the key note), a variation (moved along the scale, slowed, upside
+  down, a new ending, or a turn before the last note), answer; short rests between, a longer one
+  after each answer, a long silence every eight phrases. When a part returns, its motif returns at
+  the same pitch.
+- Nothing rubs: a melody note a semitone from a chord tone moves to the chord tone; on strong beats
+  most notes are chord tones. Held chords never put two neighbours a semitone apart (`voiced`). A
+  note never rings on into a chord it would rub against (`Composer.hold`). Bells and glints only
+  use notes that sit well with the chord (`Composer.consonant`). Inner lines (the petals' cello)
+  walk by small steps (`Line`).
 - Layers on a grid are locked to the chord changes however the tempo moves (`Composer.grid`).
-- Levels (b329, 20 minutes of each, minute by minute): every piece settles near -25 dB RMS once it
-  has built up; the nature sits 7 to 15 dB under the music; peaks stay below -6 dBFS, and a soft
-  limiter guards the rest.
+- Levels (b341, 20 minutes of each, minute by minute): every piece settles near -25 dB RMS once it
+  has built up (minutes 2 to 20 within about 2 dB; the fireflies and campfire interludes about 3 dB
+  softer, by design); the nature sits 7 to 15 dB under the music; peaks stay below -5.5 dBFS, and
+  a soft limiter guards the rest.
 
 ## How to check it
 
 - `./build.sh ambience`: each theme's first minute as WAV in `build-output/ambience/` (listen there),
   measured whole, music only and nature only. With `build-output/ambience-long` present, also 20
   minutes of each, measured minute by minute.
-- `./build.sh breakshots`: each scene at three moments as PNG in `build-output/breakshots/`.
+- The same job writes each theme's score for 20 minutes (seed 7: every note and chord change) as
+  `build-output/ambience/score-<theme>.tsv`. `python3 tools/ambience_scores.py apple/build-output/ambience --png`
+  draws each as a piano roll (the whole 20 minutes and the first five) and counts, per voice, notes
+  that start or ring on against the harmony, and how much the melodies repeat (b341: no note starts
+  against the harmony; only plucked strings ring on past a change, as real ones do).
+- `./build.sh breakshots`: each scene at three moments as PNG in `build-output/breakshots/`, and
+  what each costs to draw.
 - `./build.sh soundtest`: the shuffle and sound tests (AmbienceTests): every theme renders clean,
   the same seed gives the same samples, pieces join with no seam, fades work.

@@ -15,6 +15,8 @@ try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: t
 // --ambience SECONDS [--long]: the break sounds (docs/BREAK_THEMES.md). Each theme's first SECONDS
 // as OUT_DIR/ambience-<theme>.wav, measured whole, music only and nature only (ambience.tsv).
 // --long also renders 20 minutes of each, not written, and reports the level minute by minute.
+// Each theme's score for 20 minutes (seed 7: every note and chord change) goes to
+// OUT_DIR/score-<theme>.tsv, to draw and check (tools/ambience_scores.py).
 if let k = args.firstIndex(of: "--ambience") {
     let seconds = k + 1 < args.count ? (Double(args[k + 1]) ?? 60) : 60
     func rmsDB(_ l: ArraySlice<Float>, _ r: ArraySlice<Float>) -> Double {
@@ -62,6 +64,14 @@ if let k = args.firstIndex(of: "--ambience") {
             let dt = Date().timeIntervalSince(t0)
             rep += String(format: "%@\t%.1f\t%.0f\t", theme.rawValue, 20 * log10(max(1e-9, Double(peak))), 1200 / max(dt, 1e-6)) + minutes.joined(separator: " ") + "\n"
         }
+    }
+    for theme in BreakTheme.allCases {
+        var tsv = "at\tvoice\tmidi\tvelocity\tlength\tpart\ttones\n"
+        for n in AmbienceStream.score(theme: theme, seed: 7, seconds: 1200) {
+            tsv += String(format: "%.3f\t%@\t%.2f\t%.3f\t%.3f\t%d\t", n.at, n.voice, n.midi, n.velocity, n.length, n.part)
+                + n.tones.map { String(Int($0)) }.joined(separator: " ") + "\n"
+        }
+        try tsv.write(to: out.appendingPathComponent("score-\(theme.rawValue).tsv"), atomically: true, encoding: .utf8)
     }
     try rep.write(to: out.appendingPathComponent("ambience.tsv"), atomically: true, encoding: .utf8)
     print(rep)

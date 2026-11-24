@@ -144,4 +144,93 @@ final class AmbienceTests: XCTestCase {
         let first = AmbienceStream(theme: .hearth, seed: 1).render(seconds: 0.1)
         XCTAssertLessThan(first.left.map(abs).max() ?? 1, 0.01)
     }
+
+    // MARK: The music's form and tunes
+
+    /// Every piece moves to its next part at 2:30 and in the middle of each breath, starts that
+    /// part's progression on its first chord, and plays all three sections of its form.
+    func testTheFormMovesOn() {
+        for theme in BreakTheme.allCases {
+            guard let score = Compositions.make(theme, seed: 3).score as? Composer else { XCTFail("\(theme)"); continue }
+            _ = score.notes(until: 1210)
+            let log = score.chordLog
+            for (part, boundary) in [(1, 150.0), (2, 260.0), (3, 560.0), (4, 860.0), (5, 1160.0)] {
+                guard let first = log.first(where: { $0.part == part }) else { XCTFail("\(theme): no part \(part)"); continue }
+                XCTAssertGreaterThanOrEqual(first.start, boundary - 1e-6, "\(theme) part \(part)")
+                XCTAssertLessThan(first.start, boundary + 20, "\(theme) part \(part)")
+                XCTAssertEqual(first.index, 0, "\(theme) part \(part)")
+                XCTAssertEqual(first.section, score.form[part % score.form.count], "\(theme) part \(part)")
+            }
+            XCTAssertEqual(Set(log.map(\.section)), [0, 1, 2], "\(theme): every section plays")
+        }
+    }
+
+    /// A tune states its motif and answers it on the key note; each section has its own motif, and
+    /// when a section returns, its motif returns at the same pitch.
+    func testATuneBringsItsMotifBack() {
+        let pool = scale(60, [0, 2, 4, 7, 9], 60, 84)
+        let all = Chord(root: 60, tones: [0, 2, 4, 7, 9])   // every note of the pool is in it: none is moved
+        let tune = Tune(pool: pool, tonic: 60)
+        var dice = Dice(11)
+        func play(part: Int, section: Int) -> [Double] {
+            let now = Composer.Now(chord: all, start: 0, length: 8, index: 0, part: part, section: section)
+            var out: [Double] = []
+            for _ in 0..<60 {
+                if let m = tune.next(now, strong: true, dice: &dice) { out.append(m.midi) }
+            }
+            return out
+        }
+        let first = play(part: 0, section: 0)
+        let other = play(part: 1, section: 1)
+        let again = play(part: 2, section: 0)
+        guard let n = tune.motifs[0]?.count, first.count >= 2 * n else { return XCTFail("too few notes") }
+        XCTAssertEqual(Array(again.prefix(n)), Array(first.prefix(n)), "the motif returns with its section")
+        XCTAssertEqual(pitchClass(first[2 * n - 1]), 0, "the answer ends on the key note")
+        XCTAssertNotEqual(tune.motifs[0], tune.motifs[1], "each section has its own motif")
+        XCTAssertFalse(other.isEmpty)
+        XCTAssertTrue((first + other + again).allSatisfy { pool.contains($0) }, "the tune stays in its pool")
+    }
+
+    /// A slow inner line moves by small steps through the chords, keeps to its range, and walks
+    /// (it does not rock between two notes, even over two chords).
+    func testALineMovesSmoothly() {
+        let four = [Chord(root: 46, tones: [0, 7, 12, 15, 19]), Chord(root: 42, tones: [0, 7, 11, 16]),
+                    Chord(root: 49, tones: [0, 7, 12, 16]), Chord(root: 44, tones: [0, 7, 12, 17])]
+        let two = [Chord(root: 49, tones: [0, 7, 14, 16, 19]), Chord(root: 49, tones: [0, 5, 9, 12, 17])]
+        for chords in [four, two] {
+            let line = Line(46, 63)
+            var last: Double?
+            var heard = Set<Double>()
+            for k in 0..<40 {
+                let n = line.next(chords[k % chords.count])
+                XCTAssertTrue((46...63).contains(n))
+                XCTAssertTrue(chords[k % chords.count].classes.contains(pitchClass(n)))
+                if let p = last { XCTAssertLessThanOrEqual(abs(n - p), 5, "step \(k)") }
+                last = n
+                heard.insert(n)
+            }
+            XCTAssertGreaterThanOrEqual(heard.count, 4, "it walks")
+        }
+    }
+
+    /// A voicing never puts two neighbours closer than its gap.
+    func testVoicingsDoNotRub() {
+        let low = voiced(Chord(root: 39, tones: [0, 7, 10, 14, 15]).notes(50, 67), 4)   // E-flat minor 9th: F and G-flat close
+        XCTAssertEqual(low.count, 4)
+        for (a, b) in zip(low, low.dropFirst()) { XCTAssertGreaterThanOrEqual(b - a, 2) }
+        let top = voiced(Chord(root: 41, tones: [0, 7, 11, 16, 18]).notes(65, 79), 2, gap: 3, fromTop: true)   // E and F at the top
+        XCTAssertEqual(top, [72, 77])
+    }
+
+    /// A note that would ring on into the next chord and rub against it stops at the change; one
+    /// that sits well in the next chord rings on.
+    func testNotesStopBeforeTheyRub() {
+        guard let c = Compositions.make(.petals, seed: 1).score as? Composer else { return XCTFail("petals") }
+        _ = c.notes(until: 1)
+        let n = c.now(0.5)   // B-flat minor with C; next, G-flat major 7th (D-flat, F)
+        let t = n.start + n.length - 1
+        XCTAssertEqual(c.hold(72, at: t, 4, n), 1.05, accuracy: 1e-9)   // C rubs against D-flat
+        XCTAssertEqual(c.hold(65, at: t, 4, n), 4)                      // F is in the next chord
+        XCTAssertEqual(c.hold(72, at: n.start, 2, n), 2)                // it ends inside its own chord
+    }
 }
