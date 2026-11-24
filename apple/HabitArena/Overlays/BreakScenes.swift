@@ -425,7 +425,8 @@ enum AuroraArt {
             g.stroke(hem, with: .color(Ink.rgb(0.8, 1, 0.85, 0.07 * strength)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             // Fine rays that travel slowly along the curtain.
             for i in 0..<70 {
-                let u = Ink.frac(Double(i) / 70 + t * 0.002 * (k % 2 == 0 ? 1 : -1))
+                // Unevenly spaced, as real rays are (evenly spaced ones read as a barcode).
+                let u = Ink.frac(Double(i) / 70 + 0.011 * sin(Double(i) * 12.9898 + Double(k) * 4.1) + t * 0.002 * (k % 2 == 0 ? 1 : -1))
                 let base = edge(k, u, t) * h
                 let height = tall(k, u, t) * h * 0.85
                 let a = 0.08 * strength * (0.5 + 0.5 * sin(Double(i) * 2.3 + t * 0.5))
@@ -436,7 +437,7 @@ enum AuroraArt {
                 p.addLine(to: CGPoint(x: w * u, y: y1))
                 g.stroke(p, with: .linearGradient(Gradient(colors: [Ink.rgb(0.8, 1, 0.9, 0), Ink.rgb(0.8, 1, 0.9, a)]),
                                                   startPoint: CGPoint(x: 0, y: mirror == nil ? y0 : y1), endPoint: CGPoint(x: 0, y: mirror == nil ? y1 : y0)),
-                         lineWidth: 1.2)
+                         lineWidth: 2)
             }
         }
     }
@@ -448,7 +449,12 @@ enum AuroraArt {
         Ink.sky(&g, size, [(Ink.rgb(0.02, 0.03, 0.08), 0), (Ink.rgb(0.03, 0.07, 0.12), 0.5), (Ink.rgb(0.05, 0.13, 0.16), 0.68), (Ink.rgb(0.02, 0.04, 0.07), 1)])
         Ink.drawStars(&g, size, stars, t, top: 0, bottom: 0.68, alpha: 0.9)
         Ink.glow(&g, CGPoint(x: w * 0.5, y: h * 0.45), max(w, h) * 0.6, Ink.rgb(0.2, 0.75, 0.5), 0.07 + 0.015 * sin(2 * .pi * t / 10))
-        curtains(&g, w, h, t, mirror: nil, fade: 1)
+        // The curtains in a layer with a light blur, so the columns and the rays melt into light
+        // (sharp, they showed as stripes and a barcode).
+        g.drawLayer { layer in
+            layer.addFilter(.blur(radius: max(1, w * 0.0035)))
+            curtains(&layer, w, h, t, mirror: nil, fade: 1)
+        }
         Ink.land(&g, size, far, base: shoreY, height: h * 0.15, fill: .linearGradient(Gradient(colors: [Ink.rgb(0.07, 0.11, 0.15), Ink.rgb(0.03, 0.05, 0.08)]),
                                                                                        startPoint: CGPoint(x: 0, y: shoreY - h * 0.15), endPoint: CGPoint(x: 0, y: shoreY)))
         Ink.land(&g, size, near, base: shoreY + 2, height: h * 0.07, fill: .color(Ink.rgb(0.015, 0.03, 0.045)))
@@ -457,7 +463,10 @@ enum AuroraArt {
             Gradient(colors: [Ink.rgb(0.03, 0.08, 0.11), Ink.rgb(0.01, 0.03, 0.05)]), startPoint: CGPoint(x: 0, y: shoreY), endPoint: CGPoint(x: 0, y: h)))
         var water = g
         water.clip(to: Path(CGRect(x: 0, y: shoreY, width: w, height: h - shoreY)))
-        curtains(&water, w, h, t, mirror: shoreY, fade: 0.45)
+        water.drawLayer { layer in   // softer still in the water
+            layer.addFilter(.blur(radius: max(1, w * 0.008)))
+            curtains(&layer, w, h, t, mirror: shoreY, fade: 0.45)
+        }
         for k in 0..<12 {
             let y = shoreY + (h - shoreY) * (Double(k) + Ink.frac(t / 14)) / 12
             g.fill(Path(CGRect(x: 0, y: y, width: w, height: 1)), with: .color(Ink.rgb(0.6, 0.9, 0.8, 0.02)))
