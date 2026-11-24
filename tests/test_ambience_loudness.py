@@ -1,7 +1,8 @@
 """
 tools/ambience_loudness.py (docs/BREAK_THEMES.md, "How to check it"): the A-weighting curve
 matches its published values, and a low tone measures as loud as a mid one in plain RMS but much
-quieter A-weighted, which is why the themes are levelled by the A-weighted figure.
+quieter A-weighted, which is why the themes are levelled by the A-weighted figure. The LUFS figure
+(BS.1770) reads test tones as the standard says.
 """
 import sys
 import unittest
@@ -45,6 +46,32 @@ class TestAmbienceLoudness(unittest.TestCase):
         self.assertAlmostEqual(a_low, rms_low - 30.2, delta=0.5)  # 50 Hz: 30 dB quieter to the ear
         self.assertGreater(shares_low[0], 0.99)                   # all of it below 100 Hz
         self.assertGreater(shares_mid[3], 0.99)                   # all of it in 1 to 4 kHz
+
+    def test_lufs_reads_a_tone_as_bs1770_says(self):
+        # BS.1770: a 997 Hz tone at full scale in one channel reads -3.01 LUFS, in both 0; so a
+        # tone at -20 dBFS (peak 0.1) reads -20 in both channels and -23 in one. These sample
+        # rates are not the standard's 48 kHz, so the filter is derived for each.
+        for rate in (32000, 48000):
+            t = np.arange(rate * 5) / rate
+            tone = 0.1 * np.sin(2 * np.pi * 997 * t)
+            both = np.stack([tone, tone], axis=1)
+            one = np.stack([tone, 0 * tone], axis=1)
+            self.assertAlmostEqual(loud.lufs(both, rate), -20.0, delta=0.1)
+            self.assertAlmostEqual(loud.lufs(one, rate), -23.0, delta=0.1)
+            # Silence is gated out: ten quiet seconds before the tone barely move it.
+            quiet = np.concatenate([np.zeros((rate * 10, 2)), both])
+            self.assertAlmostEqual(loud.lufs(quiet, rate), -20.0, delta=0.2)
+            self.assertEqual(loud.lufs(np.zeros((rate, 2)), rate), float("-inf"))
+
+    def test_lufs_counts_the_low_mids_that_a_weighting_discounts(self):
+        # Why the two measures can disagree on a theme: at 150 Hz A-weighting takes off about
+        # 14 dB, K-weighting about 1 dB.
+        rate = 32000
+        t = np.arange(rate * 5) / rate
+        low_mid = np.stack([0.1 * np.sin(2 * np.pi * 150 * t)] * 2, axis=1)
+        _, a, _ = loud.levels(low_mid, rate)
+        self.assertLess(a, -23.0 - 12)
+        self.assertAlmostEqual(loud.lufs(low_mid, rate), -20.0 - 1.2, delta=0.3)
 
 
 if __name__ == "__main__":

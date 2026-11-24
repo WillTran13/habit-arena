@@ -119,14 +119,22 @@ short break hears a small journey and a long one the whole round (`Composer.part
   `tools/ambience_loudness.py` prints it; b445): the steady ones sit 8 to 15 dB under it (rain 8,
   birds and chimes 10, stream 12, waves 12, crickets 15, desert insects 15). The rain was 4, so
   close it could cover the electric piano: 4 dB softer since b439, its music a little louder.
+  The sparse ones come and go: lake ice and the owl about 10 dB under at their loudest. The
+  campfire's fire and the deep's sea were 31 to 33 dB under, inaudible: their energy is a rumble
+  under 100 Hz. Their crackles and bubbles are louder now (b429): crackle peaks reach -24 dBFS and
+  bubble peaks -28, against music at about -31 dB A-weighted, soft but there.
 - A correction (b443): the steady minute is rendered as a pick-up at 5:30, and until d9ded38 a
   pick-up restarted each layer's entrance, so the koi's drone and flute and the desert's bells
   were missing from it. The A-weighted levelling above was done on those thin minutes, so the
   desert and the koi pond really played 2.1 and 2.8 dB over the others. Both are down that much
-  now, and all ten sit within 0.4 dB of each other (b445). The sparse ones come and go: lake ice and the owl about 10 dB under at their
-  loudest. The campfire's fire and the deep's sea were 31 to 33 dB under, inaudible: their energy
-  is a rumble under 100 Hz. Their crackles and bubbles are louder now (b429): crackle peaks reach
-  -24 dBFS and bubble peaks -28, against music at about -31 dB A-weighted, soft but there.
+  now, and all ten sit within 0.4 dB of each other (b445).
+- The same minutes in LUFS (ITU-R BS.1770-4, the measure streaming services level songs by; the
+  tool prints it): -23.9 on average (b445), about 8 LU under Apple Music's -16 and 10 under
+  Spotify's -14. LUFS counts 100 to 250 Hz nearly fully, where A-weighting takes off 9 to 16 dB,
+  so it reads the deep (44% of its energy there) 2.8 LU over the mean and the snow (2% there) 2.8
+  under. Zwicker's loudness model (ISO 532-1, stationary, at 40 and 50 dB(A)) ranks them a third
+  way, all within 2 phon of the mean. The measures disagree by about as much as the themes differ;
+  the ear decides.
 
 ## How to check it
 
@@ -135,7 +143,7 @@ short break hears a small journey and a long one the whole round (`Composer.part
   minutes of each, measured minute by minute.
 - The same job writes a steady minute of each theme (5:30 to 6:30) as `steady-<theme>.wav`;
   `python3 tools/ambience_loudness.py apple/build-output/ambience` compares how loud they sound
-  (A-weighted) and where their energy lies, and says how far each is from the others.
+  (A-weighted, and in LUFS) and where their energy lies, and says how far each is from the others.
 - The same job writes the close of a 5-minute break for each theme (from 4:15 to the end, with the
   app's 6-second fade) as `build-output/ambience/ending-<theme>.wav`, measured every 5 seconds. b377:
   the closing bell lifts the level 3.5 to 6.3 dB over the held chord in every theme, peaks -6.6 to
