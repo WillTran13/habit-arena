@@ -344,7 +344,7 @@ struct BreakOverlay: View {
                 .foregroundStyle(over ? p.goldHi.color : Color.white.opacity(0.8))
             Capsule().fill(Color.white.opacity(0.12)).frame(width: 140, height: 2)
                 .overlay(alignment: .leading) {
-                    Capsule().fill(theme == .petals ? Color(red: 1, green: 0.78, blue: 0.86).opacity(0.75) : Color.white.opacity(0.55))
+                    Capsule().fill(BreakScenes.accent(theme))
                         .frame(width: 140 * min(1, max(0, 1 - left / total)), height: 2)
                 }
                 .padding(.top, 10)

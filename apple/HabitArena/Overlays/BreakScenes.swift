@@ -28,6 +28,23 @@ enum BreakScenes {
         case .snow: SnowArt.draw(&g, size, t)
         }
     }
+
+    /// A light from each scene for the break screen's progress line: the petals' pink, the
+    /// sunset's peach, the aurora's green, the campfire's ember, and so on.
+    static func accent(_ theme: BreakTheme) -> Color {
+        switch theme {
+        case .petals: Color(red: 1, green: 0.78, blue: 0.86).opacity(0.75)
+        case .shore: Color(red: 1, green: 0.8, blue: 0.62).opacity(0.7)
+        case .rain: Color(red: 0.78, green: 0.84, blue: 0.96).opacity(0.6)
+        case .aurora: Color(red: 0.5, green: 0.95, blue: 0.7).opacity(0.65)
+        case .fireflies: Color(red: 0.86, green: 1, blue: 0.5).opacity(0.65)
+        case .deep: Color(red: 0.55, green: 0.82, blue: 1).opacity(0.65)
+        case .dunes: Color(red: 0.95, green: 0.86, blue: 0.86).opacity(0.6)
+        case .koi: Color(red: 1, green: 0.85, blue: 0.9).opacity(0.65)
+        case .hearth: Color(red: 1, green: 0.62, blue: 0.32).opacity(0.75)
+        case .snow: Color(red: 0.92, green: 0.94, blue: 1).opacity(0.65)
+        }
+    }
 }
 
 // MARK: - Shared drawing helpers
