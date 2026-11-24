@@ -103,18 +103,25 @@ short break hears a small journey and a long one the whole round (`Composer.part
   use notes that sit well with the chord (`Composer.consonant`). Inner lines (the petals' cello)
   walk by small steps (`Line`).
 - Layers on a grid are locked to the chord changes however the tempo moves (`Composer.grid`).
-- Levels (b359, 20 minutes of each, minute by minute): every piece settles near -25 dB RMS once it
-  has built up (minutes 2 to 20 within about 2 dB; the fireflies and campfire interludes about 3 dB
-  softer, by design). The first minute sits 3 to 6 dB under that (-27.4 to -31 dB), a gentle start
-  that is never near silent: the snow's strings and the campfire's pad now come in by 0:30. The
-  nature sits 7 to 15 dB under the music; peaks stay at -5 dBFS or below, and a soft limiter guards
-  the rest.
+- Levels: the themes sound equally loud. They are levelled by the A-weighted level (the ear's
+  weighting at a break's quiet level), not plain RMS, which counts the low swell as loud although
+  the ear hears little below 100 Hz there and a laptop's speakers play almost none of it. b381, a
+  steady minute of each (5:30 to 6:30): every theme within 0.8 dB of the others A-weighted (before:
+  -2.6 to +4.6 dB); the low swells of the shore, deep and dunes are softer (energy below 100 Hz 22,
+  17 and 25%, was 38, 29 and 47%). In plain RMS they now run from about -23 dB (shore, deep, dunes)
+  to -30 dB (snow, all in the middle of the range), steady minute by minute over 20 minutes; the
+  fireflies and campfire interludes about 3 dB softer, by design. The first minute is gentler
+  still; the snow's strings and the campfire's pad come in by 0:30. The nature sits 7 to 15 dB
+  under the music; peaks stay at -5.3 dBFS or below, and a soft limiter guards the rest.
 
 ## How to check it
 
 - `./build.sh ambience`: each theme's first minute as WAV in `build-output/ambience/` (listen there),
   measured whole, music only and nature only. With `build-output/ambience-long` present, also 20
   minutes of each, measured minute by minute.
+- The same job writes a steady minute of each theme (5:30 to 6:30) as `steady-<theme>.wav`;
+  `python3 tools/ambience_loudness.py apple/build-output/ambience` compares how loud they sound
+  (A-weighted) and where their energy lies, and says how far each is from the others.
 - The same job writes the close of a 5-minute break for each theme (from 4:15 to the end, with the
   app's 6-second fade) as `build-output/ambience/ending-<theme>.wav`, measured every 5 seconds. b377:
   the closing bell lifts the level 3.5 to 6.3 dB over the held chord in every theme, peaks -6.6 to

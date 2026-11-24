@@ -67,6 +67,18 @@ if let k = args.firstIndex(of: "--ambience") {
             rep += String(format: "%@\t%.1f\t%.0f\t", theme.rawValue, 20 * log10(max(1e-9, Double(peak))), 1200 / max(dt, 1e-6)) + minutes.joined(separator: " ") + "\n"
         }
     }
+    // A steady minute of each (5:30 to 6:30: the opening's return, after the first breath), as
+    // OUT_DIR/steady-<theme>.wav, to compare how loud the themes sound (tools/ambience_loudness.py).
+    for theme in BreakTheme.allCases {
+        let s = AmbienceStream(theme: theme, seed: 7, fadeIn: 0.05, from: 330)
+        var l: [Float] = [], r: [Float] = []
+        for _ in 0..<12 {
+            let b = s.render(seconds: 5)
+            l += b.left
+            r += b.right
+        }
+        try WAV.data(StereoBuffer(left: l, right: r)).write(to: out.appendingPathComponent("steady-\(theme.rawValue).wav"))
+    }
     rep += "\ntheme\trms_db every 5 s, a 5-minute break from 4:15 (the close; the bell at 4:59.5)\n"
     for theme in BreakTheme.allCases {
         let s = AmbienceStream(theme: theme, seed: 7, from: 255, ending: 300)

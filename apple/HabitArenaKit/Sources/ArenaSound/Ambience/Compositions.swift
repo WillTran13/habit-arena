@@ -659,7 +659,7 @@ final class Tide: Composer {
         layers.append(Layer(0) { [unowned self] t in    // the low swell
             let n = self.now(t)
             guard t >= 25 else { return ([], t + n.length) }
-            return ([NoteEvent(at: t, voice: .sub, freq: hz(n.chord.bass(28)), velocity: 0.55 * smooth(25, 70, t), length: n.length)], t + n.length)
+            return ([NoteEvent(at: t, voice: .sub, freq: hz(n.chord.bass(28)), velocity: 0.35 * smooth(25, 70, t), length: n.length)], t + n.length)
         })
         layers.append(Layer(9) { [unowned self] t in    // high piano notes left to ring (fewer while the tune plays)
             let n = self.now(t)
@@ -941,7 +941,7 @@ final class DeepBlue: Composer {
         })
         layers.append(Layer(0) { [unowned self] t in    // the low swell
             let n = self.now(t)
-            return ([NoteEvent(at: t, voice: .sub, freq: hz(n.chord.bass(34)), velocity: 0.6 * self.intensity(t), length: n.length + 1)], t + n.length)
+            return ([NoteEvent(at: t, voice: .sub, freq: hz(n.chord.bass(34)), velocity: 0.4 * self.intensity(t), length: n.length + 1)], t + n.length)
         })
         layers.append(Layer(20) { [unowned self] t in   // the calls
             let n = self.now(t)
@@ -1008,7 +1008,7 @@ final class DesertStars: Composer {
                      NoteEvent(at: t + 3, voice: .strings(attack: 6), freq: hz(r + 7), velocity: v * 0.85, length: 32, pan: 0.2, reverb: 0.9)], t + 32)
         })
         layers.append(Layer(5) { [unowned self] t in
-            ([NoteEvent(at: t, voice: .sub, freq: hz(self.now(t).chord.bass(33)), velocity: 0.45 * self.intensity(t), length: 36)], t + 40)
+            ([NoteEvent(at: t, voice: .sub, freq: hz(self.now(t).chord.bass(33)), velocity: 0.28 * self.intensity(t), length: 36)], t + 40)
         })
         layers.append(Layer(90) { [unowned self] t in   // a high shimmer, from 1:30
             let v = 0.18 * self.breath(t) * self.intensity(t)
@@ -1239,24 +1239,25 @@ final class FirstSnow: Composer {
 // MARK: - The ten pieces
 
 enum Compositions {
-    /// A theme's score and its nature, from one seed. The levels put every piece near -25 dB RMS
-    /// once it has built up (minutes 3 to 20, b329), the nature 7 to 15 dB under the music.
+    /// A theme's score and its nature, from one seed. The music's levels make the themes sound
+    /// equally loud (A-weighted, the ear at a break's quiet level: tools/ambience_loudness.py),
+    /// the nature 7 to 15 dB under the music.
     static func make(_ theme: BreakTheme, seed: UInt64) -> (score: Score, nature: [NatureLayer]) {
         let k = UInt64((BreakTheme.allCases.firstIndex(of: theme) ?? 0) + 1)
         let s = seed &* 0x9E37_79B9_7F4A_7C15 &+ k &* 0xD1B5_4A32_D192_ED03
         let made: (score: Composer, nature: [NatureLayer], gain: Double)
         switch theme {
         case .petals:
-            made = (DuskGarden(seed: s), [Birds(seed: s &+ 101, level: 2.5), Chimes(seed: s &+ 102, notes: DuskGarden.chimes, level: 2.5)], 0.72)
-        case .shore: made = (Tide(seed: s), [Waves(seed: s &+ 101, level: 0.155)], 0.63)
-        case .rain: made = (NightRain(seed: s), [Rain(seed: s &+ 101, level: 2.1)], 1.19)
-        case .aurora: made = (Aurora(seed: s), [LakeIce(seed: s &+ 101, level: 4)], 0.97)
-        case .fireflies: made = (SummerNight(seed: s), [Crickets(seed: s &+ 101, level: 6)], 0.84)
-        case .deep: made = (DeepBlue(seed: s), [Undersea(seed: s &+ 101, level: 0.1)], 0.68)
-        case .dunes: made = (DesertStars(seed: s), [NightInsects(seed: s &+ 101, level: 3.6)], 1.37)
-        case .koi: made = (WaterGarden(seed: s), [Brook(seed: s &+ 101, level: 1.6)], 1.47)
+            made = (DuskGarden(seed: s), [Birds(seed: s &+ 101, level: 2.5), Chimes(seed: s &+ 102, notes: DuskGarden.chimes, level: 2.5)], 0.63)
+        case .shore: made = (Tide(seed: s), [Waves(seed: s &+ 101, level: 0.155)], 0.85)
+        case .rain: made = (NightRain(seed: s), [Rain(seed: s &+ 101, level: 2.1)], 0.99)
+        case .aurora: made = (Aurora(seed: s), [LakeIce(seed: s &+ 101, level: 4)], 0.93)
+        case .fireflies: made = (SummerNight(seed: s), [Crickets(seed: s &+ 101, level: 6)], 0.72)
+        case .deep: made = (DeepBlue(seed: s), [Undersea(seed: s &+ 101, level: 0.1)], 0.87)
+        case .dunes: made = (DesertStars(seed: s), [NightInsects(seed: s &+ 101, level: 3.6)], 1.85)
+        case .koi: made = (WaterGarden(seed: s), [Brook(seed: s &+ 101, level: 1.6)], 1.69)
         case .hearth: made = (Hearth(seed: s), [Fire(seed: s &+ 101, level: 0.09)], 0.92)
-        case .snow: made = (FirstSnow(seed: s), [SnowNight(seed: s &+ 101, level: 2.5)], 2.0)
+        case .snow: made = (FirstSnow(seed: s), [SnowNight(seed: s &+ 101, level: 2.5)], 1.18)
         }
         made.score.musicGain = made.gain
         return (made.score, made.nature)
