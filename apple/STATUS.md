@@ -240,6 +240,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       snow, the aurora's lake, campfire smoke, the shore's wet sand), a 10-second breath in every
       scene, the 85% light rule checked (tools/scene_light.py), the timer line in each scene's
       light; the snow's opening, the campfire's and the deep's nature made audible, the rain under
-      the music; a preview page (tools/break_preview.py). Fixes: scenes jumping at midnight UTC
+      the music; a pick-up after Esc that goes on exactly as the piece would have (and the koi and
+      desert levels it had skewed); a preview page (tools/break_preview.py). Fixes: scenes jumping at midnight UTC
       (SceneClock, tested), a crash risk when the audio output changes, a finished free break
       hiding "Take a break", a break's end notice arriving mid-match, pines hanging off slopes.
