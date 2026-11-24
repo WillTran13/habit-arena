@@ -933,6 +933,8 @@ enum HearthArt {
         p.addCurve(to: CGPoint(x: base.x + width / 2, y: base.y),
                    control1: CGPoint(x: base.x + lean * 0.6 + width * 0.15, y: base.y - height * 0.75),
                    control2: CGPoint(x: base.x + width * 0.55, y: base.y - height * 0.45))
+        // A rounded foot, so no flame stands on a ruled line.
+        p.addQuadCurve(to: CGPoint(x: base.x - width / 2, y: base.y), control: CGPoint(x: base.x, y: base.y + width * 0.35))
         p.closeSubpath()
         g.fill(p, with: .linearGradient(Gradient(colors: [color.opacity(a), color.opacity(a * 0.5), color.opacity(0)]),
                                         startPoint: base, endPoint: CGPoint(x: base.x + lean, y: base.y - height)))
@@ -948,7 +950,10 @@ enum HearthArt {
         // The fire's light: a slow, small flicker, never a flash.
         let flick = 1 + 0.05 * sin(t * 1.3) + 0.03 * sin(t * 2.9 + 1) + 0.02 * sin(2 * .pi * t / 10)
         Ink.glow(&g, base, max(w, h) * 0.55 * flick, Ink.rgb(1, 0.45, 0.15), 0.22)
-        g.fill(Path(CGRect(x: 0, y: h * 0.74, width: w, height: h * 0.26)), with: .color(Ink.rgb(0.05, 0.03, 0.03)))
+        let earth = Ink.rgb(0.05, 0.03, 0.03)
+        g.fill(Path(CGRect(x: 0, y: h * 0.7, width: w, height: h * 0.3)),
+               with: .linearGradient(Gradient(stops: [.init(color: earth.opacity(0), location: 0), .init(color: earth, location: 0.16), .init(color: earth, location: 1)]),
+                                     startPoint: CGPoint(x: 0, y: h * 0.7), endPoint: CGPoint(x: 0, y: h)))
         var ground = g
         ground.translateBy(x: base.x, y: base.y + h * 0.03)
         ground.scaleBy(x: 1, y: 0.24)
@@ -956,24 +961,27 @@ enum HearthArt {
         ground.fill(Path(ellipseIn: CGRect(x: -reach, y: -reach, width: 2 * reach, height: 2 * reach)),
                     with: .radialGradient(Gradient(colors: [Ink.rgb(1, 0.5, 0.2, 0.3 * flick), Ink.rgb(1, 0.45, 0.15, 0.08 * flick), Ink.rgb(1, 0.45, 0.15, 0)]),
                                           center: .zero, startRadius: 0, endRadius: reach))
-        // Stones around the fire.
-        for k in 0..<9 {
-            let a = Double(k) / 9 * 2 * .pi
-            let x = base.x + cos(a) * w * 0.075, y = base.y + h * 0.012 + sin(a) * h * 0.022
-            let r = h * (0.016 + 0.004 * sin(Double(k) * 3))
-            g.fill(Path(ellipseIn: CGRect(x: x - r * 1.3, y: y - r, width: r * 2.6, height: r * 2)), with: .color(Ink.rgb(0.12, 0.08, 0.08)))
-            g.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r)), with: .color(Ink.rgb(0.6, 0.3, 0.15, 0.22 * flick)))
+        // Stones around the fire: the far ones now, the near ones after the flames.
+        func stones(near: Bool) {
+            for k in 0..<9 {
+                let a = Double(k) / 9 * 2 * .pi
+                guard (sin(a) >= 0) == near else { continue }
+                let x = base.x + cos(a) * w * 0.075, y = base.y + h * 0.012 + sin(a) * h * 0.022
+                let r = h * (0.016 + 0.004 * sin(Double(k) * 3))
+                g.fill(Path(ellipseIn: CGRect(x: x - r * 1.3, y: y - r, width: r * 2.6, height: r * 2)), with: .color(Ink.rgb(0.12, 0.08, 0.08)))
+                g.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r)), with: .color(Ink.rgb(0.6, 0.3, 0.15, 0.22 * flick)))
+            }
         }
-        // Logs.
-        for (dx, rot) in [(-0.02, -0.25), (0.02, 0.3), (0.0, 0.05)] {
-            var c = g
-            c.translateBy(x: base.x + w * dx, y: base.y - h * 0.008)
-            c.rotate(by: .radians(rot))
-            c.fill(Path(roundedRect: CGRect(x: -w * 0.06, y: -h * 0.012, width: w * 0.12, height: h * 0.024), cornerRadius: h * 0.01), with: .color(Ink.rgb(0.16, 0.08, 0.05)))
-            c.fill(Path(roundedRect: CGRect(x: -w * 0.05, y: -h * 0.012, width: w * 0.1, height: h * 0.006), cornerRadius: h * 0.003),
-                   with: .color(Ink.rgb(1, 0.45, 0.12, 0.35 * flick)))
-        }
-        // Flames: outer red, then orange, then a yellow core; each leans and licks on its own.
+        stones(near: false)
+        // The bed of embers under the fire, glowing and breathing.
+        var bed = g
+        bed.translateBy(x: base.x, y: base.y)
+        bed.scaleBy(x: 1, y: 0.3)
+        let bedR = w * 0.06
+        bed.fill(Path(ellipseIn: CGRect(x: -bedR, y: -bedR, width: 2 * bedR, height: 2 * bedR)),
+                 with: .radialGradient(Gradient(colors: [Ink.rgb(1, 0.78, 0.4, 0.85 * flick), Ink.rgb(1, 0.4, 0.1, 0.5 * flick), Ink.rgb(0.6, 0.15, 0.05, 0)]),
+                                       center: .zero, startRadius: 0, endRadius: bedR))
+        // Flames: a soft halo, then outer red, orange, and a yellow core; each leans and licks on its own.
         let layers: [(Color, Double, Double, Double)] = [(Ink.rgb(0.95, 0.25, 0.08), 0.5, 1.0, 1.0), (Ink.rgb(1, 0.5, 0.12), 0.65, 0.8, 0.78),
                                                          (Ink.rgb(1, 0.82, 0.35), 0.75, 0.55, 0.5)]
         for (k, (color, a, hs, ws)) in layers.enumerated() {
@@ -982,9 +990,20 @@ enum HearthArt {
                 let x = base.x + w * 0.035 * (jj - 1.5) * ws
                 let hh = h * 0.22 * hs * (0.75 + 0.12 * sin(t * (1.1 + 0.3 * jj) + jj * 2 + kk) + 0.08 * sin(t * 2.3 + jj * 5 + kk * 3)) * (1 - 0.18 * abs(jj - 1.5))
                 let lean = w * 0.012 * sin(t * 0.7 + jj + kk) + w * 0.006 * sin(t * 1.9 + jj * 3)
+                if k == 0 { flame(&g, CGPoint(x: x, y: base.y + h * 0.004), w * 0.075, hh * 1.12, lean, Ink.rgb(1, 0.35, 0.1), 0.12) }
                 flame(&g, CGPoint(x: x, y: base.y), w * 0.045 * ws, hh, lean, color, a)
             }
         }
+        // The logs, in front of the flames' feet, lit along their tops.
+        for (dx, rot) in [(-0.02, -0.25), (0.02, 0.3), (0.0, 0.05)] {
+            var c = g
+            c.translateBy(x: base.x + w * dx, y: base.y + h * 0.002)
+            c.rotate(by: .radians(rot))
+            c.fill(Path(roundedRect: CGRect(x: -w * 0.06, y: -h * 0.012, width: w * 0.12, height: h * 0.024), cornerRadius: h * 0.01), with: .color(Ink.rgb(0.16, 0.08, 0.05)))
+            c.fill(Path(roundedRect: CGRect(x: -w * 0.05, y: -h * 0.012, width: w * 0.1, height: h * 0.006), cornerRadius: h * 0.003),
+                   with: .color(Ink.rgb(1, 0.45, 0.12, 0.35 * flick)))
+        }
+        stones(near: true)
         // Embers rising, swaying, fading.
         for e in embers {
             let p = Ink.frac(t / e.life + e.phase)
