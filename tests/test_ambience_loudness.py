@@ -19,6 +19,12 @@ except ImportError:
 
 @unittest.skipIf(np is None, "numpy is not installed")
 class TestAmbienceLoudness(unittest.TestCase):
+    def test_the_parts_stay_out_of_the_themes_comparison(self):
+        names = ["steady-koi.wav", "steady-music-koi.wav", "steady-nature-koi.wav", "ambience-koi.wav", "steady-rain.wav"]
+        themes, parts = loud.split_files(names)
+        self.assertEqual([t for t, _ in themes], ["koi", "rain"])
+        self.assertEqual(parts, {"koi": {"music": "steady-music-koi.wav", "nature": "steady-nature-koi.wav"}})
+
     def test_the_a_curve_matches_its_published_values(self):
         # IEC 61672: 0 dB at 1 kHz, -19.1 dB at 100 Hz, -30.2 dB at 50 Hz, +1.2 dB at 2.5 kHz.
         self.assertAlmostEqual(float(loud.a_weight_db(1000)), 0.0, delta=0.1)

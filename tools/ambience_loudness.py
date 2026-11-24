@@ -63,16 +63,32 @@ def levels(x, rate):
     return rms, a, shares
 
 
+def split_files(names):
+    """The steady minutes in a folder: the whole themes (steady-<theme>.wav), and the music and
+    nature apart (steady-music-<theme>.wav, steady-nature-<theme>.wav) as {theme: {part: name}}."""
+    themes, parts = [], {}
+    for name in sorted(names):
+        if not (name.startswith("steady-") and name.endswith(".wav")):
+            continue
+        stem = name[len("steady-"):-4]
+        kind, _, theme = stem.partition("-")
+        if kind in ("music", "nature") and theme:
+            parts.setdefault(theme, {})[kind] = name
+        else:
+            themes.append((stem, name))
+    return themes, parts
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(2)
     folder = sys.argv[1]
+    themes, parts = split_files(os.listdir(folder))
     rows = []
-    for name in sorted(os.listdir(folder)):
-        if name.startswith("steady-") and name.endswith(".wav"):
-            x, rate = read_wav(os.path.join(folder, name))
-            rows.append((name[len("steady-"):-4], *levels(x, rate)))
+    for theme, name in themes:
+        x, rate = read_wav(os.path.join(folder, name))
+        rows.append((theme, *levels(x, rate)))
     if not rows:
         print("no steady-<theme>.wav here: run ./build.sh ambience first")
         sys.exit(1)
@@ -80,6 +96,14 @@ def main():
     print("theme\trms_db\ta_db\tvs_mean\t" + "\t".join(f"{lo}-{hi}Hz" for lo, hi in BANDS))
     for theme, rms, a, shares in rows:
         print(f"{theme}\t{rms:.1f}\t{a:.1f}\t{a - mean_a:+.1f}\t" + "\t".join(f"{s * 100:.0f}%" for s in shares))
+    # The nature under the music, as the ear weighs them (the same minute, rendered apart).
+    pairs = [(t, p) for t, p in sorted(parts.items()) if "music" in p and "nature" in p]
+    if pairs:
+        print("\ntheme\tmusic_a_db\tnature_a_db\tnature_under_db")
+        for theme, p in pairs:
+            music = levels(*read_wav(os.path.join(folder, p["music"])))[1]
+            nature = levels(*read_wav(os.path.join(folder, p["nature"])))[1]
+            print(f"{theme}\t{music:.1f}\t{nature:.1f}\t{music - nature:.1f}")
 
 
 if __name__ == "__main__":
