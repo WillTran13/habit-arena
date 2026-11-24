@@ -287,6 +287,18 @@ enum ShoreArt {
             let wet = shore + h * 0.13 * (1 - pow(min(1, (phase - 0.4) / 0.35), 2) * 0.4)
             g.fill(Path(CGRect(x: 0, y: edge, width: w, height: max(0, wet - edge))),
                    with: .color(Ink.rgb(0.98, 0.70, 0.55, 0.06 * (1 - (phase - 0.4) / 0.6))))
+            // For a moment the wet sand mirrors the sun: a warm streak below it that fades as
+            // the sand dries.
+            let r = (wet - edge) * 0.5
+            if r > 2 {
+                var mirror = g
+                mirror.translateBy(x: sun.x, y: (edge + wet) / 2)
+                mirror.scaleBy(x: 0.45, y: 1)
+                let a = 0.24 * (1 - (phase - 0.4) / 0.6)
+                mirror.fill(Path(ellipseIn: CGRect(x: -r * 1.6, y: -r, width: r * 3.2, height: 2 * r)),
+                            with: .radialGradient(Gradient(colors: [Ink.rgb(1, 0.84, 0.62, a), Ink.rgb(1, 0.72, 0.52, a * 0.4), Ink.rgb(1, 0.72, 0.52, 0)]),
+                                                  center: .zero, startRadius: 0, endRadius: r * 1.6))
+            }
         }
         Ink.vignette(&g, size, 0.4)
     }
