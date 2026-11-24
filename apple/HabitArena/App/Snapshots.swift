@@ -132,6 +132,14 @@ enum Snapshots {
                 let got = AppModel.doneWrites(Recall(kind: kind, minutes: 5, started: now.addingTimeInterval(-400)))
                 note("\(name)'s Done writes to the log: \(got) -> \(got == want ? "PASS" : "FAIL")")
             }
+            // The break's music after an output change (AirPods in or out) begins again where the
+            // break is, so it keeps time with the picture (BreakMusic.realign). Never started here.
+            let music = BreakMusic(theme: .shore, seed: 3, from: 100, ending: 300, sceneClock: 5_000)
+            let before = music.streamTime
+            music.realign(now: music.zero.addingTimeInterval(130))
+            let after = music.streamTime
+            let aligned = abs(before - 100) < 1e-6 && abs(after - 130) < 1e-6
+            note("break music after an output change: \(before) s -> \(after) s -> \(aligned ? "PASS" : "FAIL")")
             model.recall = kept
             note("done: \(saved) images")
             return

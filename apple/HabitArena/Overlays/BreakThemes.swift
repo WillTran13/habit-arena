@@ -90,8 +90,9 @@ enum BreakAmbience {
         let theme = BreakTheme(rawValue: r.theme ?? "") ?? .petals
         if music == nil {
             // The same break, the same music: the seed comes from when it started, and the music
-            // picks up where the break is (after Esc, or the sound turned off and on again), in
-            // the part of its form that time belongs to, with the same motifs.
+            // picks up where the break is (after Esc, the sound turned off and on again, or a new
+            // output: BreakMusic.realign), in the part of its form that time belongs to, with the
+            // same motifs.
             // It knows when the break ends, so it closes on its home chord there.
             // It runs on the scene's clock (seconds since the start of the UTC day, as SceneClock
             // counts): its bed breathes with the light, the shore's waves and the campfire's pops
@@ -149,8 +150,12 @@ final class BreakMusic: @unchecked Sendable {
     private let player = AVAudioPlayerNode()
     private let format = AVAudioFormat(standardFormatWithSampleRate: soundRate, channels: 2)
     private let queue = DispatchQueue(label: "HabitArena.BreakMusic", qos: .userInitiated)
-    private let stream: AmbienceStream
+    private let seed: UInt64, ending: Double?, sceneClock: Double
+    /// When the piece began on the wall clock (the break's start).
+    let zero: Date
     // Touched on `queue` only.
+    private var stream: AmbienceStream
+    private var streamFrom: Double
     private var running = false
     private var pending = 0
     private var generation = 0
@@ -158,21 +163,40 @@ final class BreakMusic: @unchecked Sendable {
 
     init(theme: BreakTheme, seed: UInt64, from: Double = 0, ending: Double? = nil, sceneClock: Double = 0) {
         self.theme = theme
+        self.seed = seed
+        self.ending = ending
+        self.sceneClock = sceneClock
+        zero = Date().addingTimeInterval(-max(0, from))
+        streamFrom = max(0, from)
         stream = AmbienceStream(theme: theme, seed: seed, from: from, ending: ending, sceneClock: sceneClock)
         engine.attach(player)
         if let format { engine.connect(player, to: engine.mainMixerNode, format: format) }
+    }
+
+    /// Where the music is in its piece, as rendered: seconds from its start (on `queue`).
+    var streamTime: Double { streamFrom + stream.seconds }
+
+    /// Begins the piece again where the break is at `now`, as a break picked up after Esc does
+    /// (on `queue`). After an output change the queued seconds are dropped and the output was
+    /// silent for a moment; going on from the stream ran up to 3 seconds off the picture (the
+    /// waves, the pops, the light) and the break's end.
+    func realign(now: Date) {
+        streamFrom = max(0, now.timeIntervalSince(zero))
+        stream = AmbienceStream(theme: theme, seed: seed, from: streamFrom, ending: ending, sceneClock: sceneClock)
     }
 
     func start() {
         guard format != nil else { return }
         do { try engine.start() } catch { return }
         player.play()
-        // A new output (AirPods in or out) stops the engine: start again with fresh pieces.
+        // A new output (AirPods in or out) stops the engine: start again with fresh pieces, from
+        // where the break is now (realign), so the sound keeps time with the picture.
         observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             guard let self else { return }
             self.queue.async {
                 self.generation += 1
                 self.pending = 0
+                self.realign(now: Date())
                 DispatchQueue.main.async {
                     self.player.stop()
                     // play() on a stopped engine ends the app ("player started when engine not
