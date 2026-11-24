@@ -253,4 +253,5 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       ring with the wind (PetalWind); the deep's bubbles rise as you hear them (DeepBubbles). LUFS in
       tools/ambience_loudness.py (break music about -24 LUFS). Fixes: the break sound button with
       the app's sound off, a free break's Done in shadow mode, a fresh break's first notes, the rain and the
-      petals' wind out of step with their sound after a pickup past 4 PM (midnight UTC).
+      petals' wind out of step with their sound after a pickup past 4 PM (midnight UTC), the music
+      up to 3 seconds off the picture after an output change (AirPods in or out).

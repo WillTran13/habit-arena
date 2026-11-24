@@ -29,7 +29,8 @@ the rules are in SPEC 4v.
 - **Sound and picture move together** (fourth pass). The scene counts seconds since the start of
   the UTC day (`SceneClock`), and the break's sound is told that clock when it starts
   (`AmbienceStream(sceneClock:)`), so what moves on the screen and what you hear keep time, after
-  Esc and across midnight too: the bed of every piece breathes with the scene's 10-second light;
+  Esc, across midnight and after the output changes (AirPods in or out: the music begins again
+  where the break is, `BreakMusic.realign`): the bed of every piece breathes with the scene's 10-second light;
   the shore's waves break as the water starts up the sand; a campfire log pops with a puff of
   sparks (`FirePops`); the night rain falls beyond the glass as hard as it sounds (`RainShower`);
   in the first snow, a near pine sheds the snow from a branch as you hear it slide (`BranchSnow`);
@@ -174,8 +175,8 @@ short break hears a small journey and a long one the whole round (`Composer.part
 - `./build.sh breakshots`: each scene at three moments as PNG in `build-output/breakshots/`, and
   what each costs to draw. The same run checks what "Take a break" does in each state of a break
   (`AppModel.freeBreakStep`), that a free break that is over ends once it is off the screen, that
-  the sound button is dimmed with a note while the app's sound is off, and that a free break's Done
-  works in shadow mode.
+  the sound button is dimmed with a note while the app's sound is off, that a free break's Done
+  works in shadow mode, and that the music begins again where the break is after an output change.
 - `python3 tools/scene_light.py apple/build-output/breakshots`: each scene's brightest area (averaged
   over 20-point squares, so stars do not count) against the 85% limit, and its mean light. November
   24: all pass; the shore's sun is the brightest at 83.5% (it was 89.8%), then the koi's lotus.
