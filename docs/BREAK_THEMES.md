@@ -24,8 +24,8 @@ the rules are in SPEC 4v.
   the break sound off (the speaker button, or the app's sound), the break is silent, its end too:
   the screen says "Break over". When the screen comes
   back after Esc, or the sound is turned off and on, the music picks up where the break is: the
-  same piece, in the part of its form that time belongs to, with the same motifs
-  (`AmbienceStream(from:)`).
+  piece runs to that moment in silence and goes on exactly as it would have, every layer in its
+  place, the long notes still sounding (`AmbienceStream(from:)`, `Composer.begin(at:)`).
 - **Free break**: menu bar panel ("Take a break" with 5, 10, 15, 20), its right-click menu, and the
   Match menu. No points, nothing in the event log. Not during a match; an earned break waiting to
   start starts instead. A free break that is over ends by itself once its screen is hidden (an
