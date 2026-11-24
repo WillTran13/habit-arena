@@ -139,5 +139,9 @@ short break hears a small journey and a long one the whole round (`Composer.part
 - `python3 tools/scene_light.py apple/build-output/breakshots`: each scene's brightest area (averaged
   over 20-point squares, so stars do not count) against the 85% limit, and its mean light. November
   24: all pass; the shore's sun is the brightest at 83.5% (it was 89.8%), then the koi's lotus.
+- `python3 tools/break_preview.py apple/build-output`, after the ambience and breakshots jobs:
+  writes `apple/build-output/break-preview.html`, one page with each scene's still and three of its
+  recordings (the opening, a steady minute, the close and its bell). Nothing plays until you press
+  play.
 - `./build.sh soundtest`: the shuffle and sound tests (AmbienceTests): every theme renders clean,
   the same seed gives the same samples, pieces join with no seam, fades work.
