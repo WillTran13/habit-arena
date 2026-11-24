@@ -391,13 +391,20 @@ enum KoiPaint {
         Fish(file: "koi_gold.png", length: 280, cx: 1460, cy: 690, ax: 720, ay: 250, period: 104, phase: 0.71, dir: 1),
     ]
 
+    /// Where a koi is along its path. Its pace swells and eases between 55% and 145% of the mean
+    /// (glide, then stroke), and never drops to zero, so a koi never drifts backward.
+    static func place(_ f: Fish, _ t: Double) -> Double {
+        // The swell's slope is 0.45 of the mean pace at most: amplitude 0.45 * 31 / period turns.
+        (Calm.tau * (t / f.period + f.phase) + 0.45 * 31 / f.period * sin(Calm.tau * t / 31 + f.phase * 9)) * f.dir
+    }
+
     static func pose(_ f: Fish, _ t: Double) -> (x: Double, y: Double, angle: Double) {
-        // A koi glides, then strokes: its pace along the path swells and eases (about 45 to 155%).
-        let a = (Calm.tau * (t / f.period + f.phase) + 0.25 * f.period / 31 * sin(Calm.tau * t / 31 + f.phase * 9)) * f.dir
-        let x = f.cx + f.ax * sin(a), y = f.cy + f.ay * 0.5 * sin(2 * a)
-        let dx = f.ax * cos(a) * f.dir, dy = f.ay * cos(2 * a) * f.dir
+        func at(_ a: Double) -> (Double, Double) { (f.cx + f.ax * sin(a), f.cy + f.ay * 0.5 * sin(2 * a)) }
+        let (x, y) = at(place(f, t))
+        // It faces the way it actually moves: the step it takes in the next tenth of a second.
+        let (x2, y2) = at(place(f, t + 0.1))
         // The sprite faces up (-y); turn it to face where it swims.
-        return (x, y, atan2(dy, dx) + Double.pi / 2)
+        return (x, y, atan2(y2 - y, x2 - x) + Double.pi / 2)
     }
 
     static func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double) {
@@ -474,7 +481,7 @@ enum KoiPaint {
         c.translateBy(x: at.x, y: at.y)
         c.rotate(by: .radians(ps.angle))
         let rect = CGRect(x: -w / 2, y: -l / 2, width: w, height: l)
-        let beat = t * Calm.tau / (2.2 + f.length / 400) + f.phase * 9 + 2.5 * sin(Calm.tau * t / 31 + f.phase * 9)
+        let beat = t * Calm.tau / (2.2 + f.length / 400) + f.phase * 9 + 1.6 * sin(Calm.tau * t / 31 + f.phase * 9)
         let sh = ShaderLibrary.paintSwim(p.box(rect), .float(w * 0.16), .float(beat))
         c.drawLayer { layer in
             layer.addFilter(.distortionShader(sh, maxSampleOffset: CGSize(width: w * 0.2 + 2, height: 1)))
