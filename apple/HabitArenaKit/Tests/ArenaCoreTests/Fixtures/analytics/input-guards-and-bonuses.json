@@ -1,0 +1,71 @@
+{
+ "today": "2026-11-18",
+ "first": "2026-11-16",
+ "days": [
+  {
+   "day": "2026-11-16",
+   "type": "off",
+   "busy": null,
+   "matches": 4,
+   "wins": 4,
+   "shipped": 1,
+   "warmups": 0,
+   "minutes": 100,
+   "low": 0,
+   "medium": 0,
+   "high": 0,
+   "care": 2,
+   "care_cp": 30
+  },
+  {
+   "day": "2026-11-17",
+   "type": "off",
+   "busy": null,
+   "matches": 1,
+   "wins": 1,
+   "shipped": 0,
+   "warmups": 0,
+   "minutes": 25,
+   "low": 0,
+   "medium": 0,
+   "high": 0,
+   "care": 0,
+   "care_cp": 0
+  },
+  {
+   "day": "2026-11-18",
+   "type": "off",
+   "busy": null,
+   "matches": 2,
+   "wins": 1,
+   "shipped": 1,
+   "warmups": 0,
+   "minutes": 58,
+   "low": 0,
+   "medium": 0,
+   "high": 0,
+   "care": 0,
+   "care_cp": 0
+  }
+ ],
+ "weeks": [
+  {
+   "champion_id": "c1",
+   "week_start": "2026-11-16",
+   "goal": 3,
+   "wins": 6,
+   "met": true,
+   "frozen": false,
+   "in_progress": true
+  },
+  {
+   "champion_id": "vitality",
+   "week_start": "2026-11-16",
+   "goal": 1,
+   "wins": 2,
+   "met": false,
+   "frozen": false,
+   "in_progress": true
+  }
+ ]
+}
