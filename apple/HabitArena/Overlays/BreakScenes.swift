@@ -1341,6 +1341,14 @@ enum SnowArt {
                          sway: 0.006 + 0.014 * g.next(), phase: g.next() * 6.283, depth: depth)
         }
     }()
+    /// A few flakes close to the eye (`size` is a share of the height).
+    static let near: [Flake] = {
+        var g = Seeded(907)
+        return (0..<6).map { _ in
+            Flake(x: g.next(), y: g.next(), size: 0.012 + 0.01 * g.next(), fall: 0.05 + 0.025 * g.next(),
+                  sway: 0.02 + 0.02 * g.next(), phase: g.next() * 6.283, depth: 3)
+        }
+    }()
     static let hills = Ink.ridge(seed: 902, octaves: 5, start: 2)
     static let farPines = Ink.ridge(seed: 903, octaves: 6, start: 9)
     static let nearPines = Ink.ridge(seed: 904, octaves: 6, start: 7)
@@ -1388,6 +1396,17 @@ enum SnowArt {
             let r = f.size
             if f.depth == 2 { Ink.glow(&g, CGPoint(x: x, y: y), r * 2.5, Ink.rgb(1, 1, 1), 0.12) }
             g.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(Ink.rgb(0.97, 0.98, 1, a)))
+        }
+        // A few flakes close to the eye: big, soft, out of focus, and quicker past (about 16
+        // seconds top to bottom, against a minute or more for the far ones).
+        for f in near {
+            let x = Ink.frac(f.x + wind * t * 1.6 + f.sway * sin(t * 0.3 + f.phase)) * w
+            let y = Ink.frac(f.y + f.fall * t) * h * 1.2 - h * 0.1
+            let r = f.size * h
+            g.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)),
+                   with: .radialGradient(Gradient(stops: [.init(color: Ink.rgb(1, 1, 1, 0.16), location: 0), .init(color: Ink.rgb(1, 1, 1, 0.13), location: 0.7),
+                                                          .init(color: Ink.rgb(1, 1, 1, 0), location: 1)]),
+                                         center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r))
         }
         Ink.vignette(&g, size, 0.4)
     }
