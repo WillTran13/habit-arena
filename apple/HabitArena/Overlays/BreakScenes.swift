@@ -15,6 +15,8 @@ import SwiftUI
 /// Draws a theme's scene: the petals (BreakScene.swift) or one of the nine below.
 enum BreakScenes {
     static func draw(_ theme: BreakTheme, _ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
+        // The painted scene (PaintedScenes.swift) when its art is in the app; the drawn one if not.
+        if PaintedScenes.draw(theme, &g, size, t) { return }
         switch theme {
         case .petals: BreakArt.draw(&g, size, t)
         case .shore: ShoreArt.draw(&g, size, t)

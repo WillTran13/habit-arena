@@ -40,6 +40,10 @@ targets:
       - path: ../content
         type: folder
         buildPhase: resources
+      # The painted break scenes' layers and sprites (PaintedScenes.swift), kept in Git LFS.
+      - path: Art/BreakPaint
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: HabitArenaKit
         product: ArenaCore
