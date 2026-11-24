@@ -10,6 +10,10 @@ options:
 packages:
   HabitArenaKit:
     path: HabitArenaKit
+  # Particles for the break scenes' second iteration (Will's yes, November 24, 2026).
+  Vortex:
+    url: https://github.com/twostraws/Vortex
+    from: 1.0.5
 settings:
   base:
     MACOSX_DEPLOYMENT_TARGET: "26.0"
@@ -41,6 +45,7 @@ targets:
         product: ArenaCore
       - package: HabitArenaKit
         product: ArenaSound
+      - package: Vortex
       # Linked by name so Xcode writes Metadata.appintents (the Shortcuts actions).
       - sdk: AppIntents.framework
     info:

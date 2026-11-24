@@ -54,6 +54,10 @@ run_tests() {
 case "$mode" in
   check)
     swift --version; xcrun --show-sdk-version; xcodebuild -version; command -v xcodegen && xcodegen --version; $PY --version
+    # The Metal toolchain (a separate download since Xcode 26): compile one small shader.
+    xcodebuild -showComponent MetalToolchain 2>&1 | head -4
+    printf '#include <metal_stdlib>\nusing namespace metal;\nkernel void k(device float *a [[buffer(0)]]) { a[0] = 1; }\n' > "$OUT/metal-check.metal"
+    xcrun metal -c "$OUT/metal-check.metal" -o "$OUT/metal-check.air" && echo "Metal: a shader compiles"
     ;;
   sounds)
     # Every take of every sound as WAV, with its measurements (docs/SOUND.md).
@@ -116,8 +120,9 @@ case "$mode" in
     run_tests
     ;;
   soundtest)
-    # Only the sound tests (ArenaSoundTests: the cues, the break themes and their sounds).
-    (cd HabitArenaKit && swift test --filter "ArenaSoundTests|AmbienceTests" 2>&1 | grep -E "error:|warning:|failed|passed|Executed" | tail -80)
+    # Only the sound tests (ArenaSoundTests: the cues, the break themes and their sounds;
+    # ArenaVoicesTests: AudioKit's instruments rendered offline).
+    (cd HabitArenaKit && swift test --filter "ArenaSoundTests|AmbienceTests|ArenaVoicesTests" 2>&1 | grep -E "error:|warning:|failed|passed|Executed" | grep -v "/.build/checkouts/" | tail -80)
     ;;
   ambience)
     # The break sounds (docs/BREAK_THEMES.md): each theme's first seconds (build-output/ambience-seconds,
