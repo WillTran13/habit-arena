@@ -89,7 +89,25 @@ enum Snapshots {
             for theme in BreakTheme.allCases {
                 let ready = Painter(theme.rawValue, CGSize(width: 1440, height: 900)).ready
                 note("painted art for \(theme.rawValue): \(ready) -> \(ready ? "PASS" : "FAIL")")
+                // Its preview in Settings is a picture of its own (thumb.jpg), small and kept.
+                let thumb = PaintBank.thumb(theme.rawValue) != nil
+                note("preview picture for \(theme.rawValue): \(thumb) -> \(thumb ? "PASS" : "FAIL")")
             }
+            // The koi swim forward the whole day: each one's pace keeps its sign, every quarter second.
+            let forward = KoiPaint.fish.allSatisfy { f in
+                stride(from: 0.0, to: 86_400, by: 0.25).allSatisfy { t in (KoiPaint.place(f, t + 0.25) - KoiPaint.place(f, t)) * f.dir > 0 }
+            }
+            note("koi swim forward all day: \(forward) -> \(forward ? "PASS" : "FAIL")")
+            // The shaders' phases, wrapped to whole turns (Calm.wrap) against Float steps late in the
+            // day, read the same as unwrapped for every multiple the shaders take of them.
+            var worst = 0.0
+            for (turns, multiples) in [(1.0, [1.0]), (10, [1, 1.4, 0.7]), (10, [1, 1.3, 0.8]), (10, [1, 1.7]), (100, [1, 0.63])] {
+                for x in stride(from: -400_000.0, through: 400_000, by: 97.3) {
+                    let w = Calm.wrap(x, turns: turns)
+                    for k in multiples { worst = max(worst, abs(sin(k * w) - sin(k * x)), abs(cos(k * w) - cos(k * x))) }
+                }
+            }
+            note("shader phases wrap unseen (largest change \(String(format: "%.1e", worst))): \(worst < 1e-6) -> \(worst < 1e-6 ? "PASS" : "FAIL")")
             for theme in BreakTheme.allCases {
                 for t in [47.0, 163.0, 331.0] {
                     shot("break-\(theme.rawValue)-\(Int(t))", BreakScene(theme: theme, still: true, time: t), width: 1440, height: 900)
