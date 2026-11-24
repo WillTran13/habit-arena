@@ -26,6 +26,32 @@ public struct SceneClock: Sendable {
     public func time(_ now: Date) -> Double { now.timeIntervalSinceReferenceDate - day }
 }
 
+/// The campfire's pops: now and then a log pops, a quick flurry of crackles with a puff of
+/// sparks. They come on the scene's clock (seconds since the start of the UTC day, as SceneClock
+/// counts and as a break's sound is told: AmbienceStream's `sceneClock`), so the sound (Fire) and
+/// the picture (HearthArt) pop at the same moment, however the break began or was picked up. About
+/// 6 in 10 of the 10-second stretches have one, at a moment drawn from a seed; the pattern repeats
+/// each day, so a clock counted from the day before gives the same pops.
+public enum FirePops {
+    /// The pop in the 10 seconds from 10 k on the clock, if there is one: when, and how big (0.5 ... 1).
+    public static func pop(_ k: Int) -> (at: Double, size: Double)? {
+        let day = ((k % 8640) + 8640) % 8640
+        var n = Noise(seed: 0xF1_2E_9A_7B &+ UInt64(day) &* 0x9E37_79B9_7F4A_7C15)
+        guard n.unit() < 0.6 else { return nil }
+        return (Double(k) * 10 + 0.5 + 9 * n.unit(), 0.5 + 0.5 * n.unit())
+    }
+
+    /// The pops from `a` up to (not including) `b` seconds on the clock, in order.
+    public static func pops(from a: Double, to b: Double) -> [(at: Double, size: Double)] {
+        guard b > a else { return [] }
+        var out: [(at: Double, size: Double)] = []
+        for k in Int((a / 10).rounded(.down))...Int((b / 10).rounded(.down)) {
+            if let p = pop(k), p.at >= a, p.at < b { out.append(p) }
+        }
+        return out
+    }
+}
+
 /// Themes in random order with no repeat, like a deck of cards: every theme in play comes up
 /// once before any comes up again, and a new round never starts with the one just shown.
 /// A theme turned off is skipped; a theme turned on during a round joins the next round.

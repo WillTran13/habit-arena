@@ -93,10 +93,12 @@ enum BreakAmbience {
             // picks up where the break is (after Esc, or the sound turned off and on again), in
             // the part of its form that time belongs to, with the same motifs.
             // It knows when the break ends, so it closes on its home chord there.
-            // Its bed breathes with the scene's light, which follows the wall clock.
+            // It runs on the scene's clock (seconds since the start of the UTC day, as SceneClock
+            // counts): its bed breathes with the light, the shore's waves and the campfire's pops
+            // come with the picture.
             let m = BreakMusic(theme: theme, seed: UInt64(max(1, started.timeIntervalSinceReferenceDate.rounded())),
                                from: max(0, Date().timeIntervalSince(started)), ending: Double(r.minutes * 60),
-                               breathPhase: started.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10))
+                               sceneClock: started.timeIntervalSinceReferenceDate - SceneClock(started).day)
             m.start()
             music = m
         }
@@ -154,9 +156,9 @@ final class BreakMusic: @unchecked Sendable {
     private var generation = 0
     private var observer: NSObjectProtocol?
 
-    init(theme: BreakTheme, seed: UInt64, from: Double = 0, ending: Double? = nil, breathPhase: Double = 0) {
+    init(theme: BreakTheme, seed: UInt64, from: Double = 0, ending: Double? = nil, sceneClock: Double = 0) {
         self.theme = theme
-        stream = AmbienceStream(theme: theme, seed: seed, from: from, ending: ending, breathPhase: breathPhase)
+        stream = AmbienceStream(theme: theme, seed: seed, from: from, ending: ending, sceneClock: sceneClock)
         engine.attach(player)
         if let format { engine.connect(player, to: engine.mainMixerNode, format: format) }
     }

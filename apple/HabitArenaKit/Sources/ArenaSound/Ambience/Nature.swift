@@ -277,6 +277,11 @@ final class Fire: NatureLayer {
     private var flicker = 1.0, flickerTarget = 1.0
     private var pending: [Int] = []
     private let level: Double
+    /// The scene's clock at sample 0, the next pop (FirePops) as a sample index, and the pops
+    /// fired so far, on the scene's clock (for the tests).
+    private var clock0 = 0.0
+    private var nextPop = Int.max
+    private(set) var fired: [Double] = []
     /// The crackles over the roar. The roar is low (most of it under 100 Hz), and the ear hears
     /// little of that at a break's quiet level: at 1 the crackles sat 33 dB under the music
     /// (A-weighted), so the fire could not be heard at all. At 5 they come through, soft.
@@ -287,6 +292,20 @@ final class Fire: NatureLayer {
         nl = Noise(seed: seed &+ 7)
         nr = Noise(seed: seed &+ 8)
         self.level = level
+    }
+
+    /// The pops come on the scene's clock, with the sparks on the screen (FirePops).
+    func align(clock: Double) {
+        clock0 = clock
+        planPop(after: clock)
+    }
+
+    private func planPop(after c: Double) {
+        if let p = FirePops.pops(from: c, to: c + 120).first {
+            nextPop = Int(((p.at - clock0) * soundRate).rounded(.down))
+        } else {
+            nextPop = Int.max
+        }
     }
 
     private func crackle(_ big: Bool) {
@@ -300,6 +319,14 @@ final class Fire: NatureLayer {
     func add(into l: inout [Float], _ r: inout [Float], start: Int, count: Int) {
         for i in 0..<count {
             let s = start + i
+            if s >= nextPop {
+                // A log pops: a big crackle and a flurry of small ones over a fifth of a second,
+                // no louder than the fire's own big crackles, as the sparks fly up on the screen.
+                crackle(true)
+                for _ in 0..<dice.int(4, 7) { pending.append(s + Int(dice.range(0.01, 0.2) * soundRate)) }
+                fired.append(clock0 + Double(s) / soundRate)
+                planPop(after: clock0 + Double(s + 1) / soundRate)
+            }
             if s % 512 == 0 { flickerTarget = dice.range(0.55, 1.2) }
             flicker += (flickerTarget - flicker) * 0.0004
             if dice.unit() < 9 / soundRate {

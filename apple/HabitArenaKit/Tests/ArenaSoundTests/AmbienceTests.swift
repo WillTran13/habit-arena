@@ -302,8 +302,8 @@ final class AmbienceTests: XCTestCase {
         XCTAssertTrue(Voice.pad(bright: 900).breathes && Voice.strings(attack: 1).breathes && Voice.organ.breathes)
         XCTAssertFalse(Voice.piano.breathes || Voice.celesta.breathes || Voice.flute(breath: 0.3).breathes || Voice.choir.breathes)
         // The petals' music begun at 1:00 with the cycle half a turn apart.
-        let a = AmbienceStream(theme: .petals, seed: 4, parts: .music, from: 60, breathPhase: 0).render(seconds: 40)
-        let b = AmbienceStream(theme: .petals, seed: 4, parts: .music, from: 60, breathPhase: 5).render(seconds: 40)
+        let a = AmbienceStream(theme: .petals, seed: 4, parts: .music, from: 60, sceneClock: 0).render(seconds: 40)
+        let b = AmbienceStream(theme: .petals, seed: 4, parts: .music, from: 60, sceneClock: 5).render(seconds: 40)
         func energy(_ s: StereoBuffer, at centers: [Double]) -> Double {
             var e = 0.0
             for c in centers {
@@ -321,7 +321,7 @@ final class AmbienceTests: XCTestCase {
     /// 10-second cycle (the wall clock), however the break began or was picked up.
     func testTheWavesYouHearAreTheWavesYouSee() {
         func loudestInCycle(phase: Double, from: Double) -> Double {
-            let s = AmbienceStream(theme: .shore, seed: 3, parts: .nature, from: from, breathPhase: phase).render(seconds: 70)
+            let s = AmbienceStream(theme: .shore, seed: 3, parts: .nature, from: from, sceneClock: phase).render(seconds: 70)
             // The level in tenths of a second, folded onto the scene's clock (skip the fade in).
             var folded = [Double](repeating: 0, count: 100)
             let hop = Int(soundRate / 10)
@@ -336,6 +336,30 @@ final class AmbienceTests: XCTestCase {
         for (phase, from) in [(0.0, 0.0), (3.0, 0.0), (7.4, 333.0)] {
             let at = loudestInCycle(phase: phase, from: from)
             XCTAssertTrue(at >= 0 && at <= 2.5, "phase \(phase), from \(from): loudest at \(at) s into the cycle")
+        }
+    }
+
+    /// The campfire pops on the scene's clock (FirePops), and its sound fires each pop at that
+    /// moment however the break began, so the sparks on the screen fly with the sound.
+    func testTheFirePopsWithItsSparks() {
+        let day = FirePops.pops(from: 0, to: 600)   // 60 stretches of 10 seconds, about 6 in 10 with a pop
+        XCTAssertTrue(day.count > 25 && day.count < 50, "\(day.count) pops in 10 minutes")
+        XCTAssertTrue(day.allSatisfy { $0.size >= 0.5 && $0.size <= 1 })
+        XCTAssertTrue(zip(day, day.dropFirst()).allSatisfy { $1.at - $0.at > 1 })
+        func same(_ a: [(at: Double, size: Double)], _ b: [(at: Double, size: Double)], shift: Double) -> Bool {
+            a.count == b.count && zip(a, b).allSatisfy { abs($0.at - $1.at - shift) < 1e-6 && $0.size == $1.size }
+        }
+        XCTAssertTrue(same(FirePops.pops(from: 86_400, to: 87_000), day, shift: 86_400))   // the next day: the same pops
+        XCTAssertTrue(same(FirePops.pops(from: 86_395, to: 86_405), FirePops.pops(from: -5, to: 5), shift: 86_400))
+        for clock in [0.0, 1234.5, 86_390.0] {
+            guard let fire = Compositions.make(.hearth, seed: 5).nature.compactMap({ $0 as? Fire }).first else { return XCTFail("no fire") }
+            fire.align(clock: clock)
+            var l = [Float](repeating: 0, count: Int(soundRate) * 40), r = l
+            fire.add(into: &l, &r, start: 0, count: l.count)
+            let want = FirePops.pops(from: clock, to: clock + 40).map(\.at)
+            XCTAssertEqual(fire.fired.count, want.count, "from \(clock)")
+            for (a, b) in zip(fire.fired, want) { XCTAssertEqual(a, b, accuracy: 2 / soundRate) }
+            XCTAssertTrue(l.allSatisfy(\.isFinite) && r.allSatisfy(\.isFinite))
         }
     }
 

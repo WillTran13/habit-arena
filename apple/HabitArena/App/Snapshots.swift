@@ -66,6 +66,10 @@ enum Snapshots {
                 }
                 // A screen turned on its side (the break covers every screen).
                 shot("portrait-\(theme.rawValue)", BreakScene(theme: theme, still: true, time: 163), width: 900, height: 1440)
+                if theme == .hearth, let pop = FirePops.pops(from: 100, to: 200).first {
+                    // A log popping, half a second on: the sparks the sound pops with.
+                    shot("break-hearth-pop", BreakScene(theme: theme, still: true, time: pop.at + 0.5), width: 1440, height: 900)
+                }
             }
             // What a frame costs, drawn on the processor at 1440 x 900 (the app draws on the graphics
             // card, much faster): only to compare the scenes with each other.

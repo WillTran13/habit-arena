@@ -1329,6 +1329,22 @@ enum HearthArt {
             let c = Ink.rgb(0.55 + 0.4 * warm, 0.55 + 0.02 * warm, 0.62 - 0.27 * warm)
             Ink.glow(&g, CGPoint(x: x, y: y), h * (0.025 + 0.07 * p), c, 0.075 * (1 - p) * min(1, p * 5) * (0.8 + 0.2 * flick))
         }
+        // Pops: now and then a log pops and a puff of sparks flies up, on the moments the fire's
+        // sound pops (FirePops, on the scene's clock).
+        for pop in FirePops.pops(from: t - 3, to: t + 0.001) {
+            let age = t - pop.at
+            var rng = Seeded(UInt64(abs(Int((pop.at * 10).rounded()))) &+ 811)
+            for _ in 0..<Int(5 + 6 * pop.size) {
+                let vx = (rng.next() - 0.5) * 0.05, vy = 0.09 + 0.11 * rng.next(), life = 1.4 + 1.3 * rng.next()
+                guard age < life else { continue }
+                // Quick at first, slowing as they climb; they fade out as they cool.
+                let x = base.x + w * vx * (age - 0.15 * age * age) + w * 0.004 * sin(age * 5 + vy * 40)
+                let y = base.y - h * 0.09 - h * vy * (age - 0.18 * age * age)
+                let a = pow(1 - age / life, 1.5)
+                Ink.glow(&g, CGPoint(x: x, y: y), 7, Ink.rgb(1, 0.62, 0.28), 0.28 * a)
+                g.fill(Path(ellipseIn: CGRect(x: x - 1.3, y: y - 1.3, width: 2.6, height: 2.6)), with: .color(Ink.rgb(1, 0.86, 0.58, 0.95 * a)))
+            }
+        }
         // Embers rising, swaying, fading.
         for e in embers {
             let p = Ink.frac(t / e.life + e.phase)
