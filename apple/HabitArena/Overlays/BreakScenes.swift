@@ -205,6 +205,24 @@ enum ShoreArt {
             g.fill(Path(ellipseIn: rect), with: .linearGradient(Gradient(colors: [Ink.rgb(1, 0.72, 0.62, c.alpha), Ink.rgb(0.6, 0.4, 0.55, c.alpha * 0.6)]),
                                                                startPoint: CGPoint(x: rect.midX, y: rect.maxY), endPoint: CGPoint(x: rect.midX, y: rect.minY)))
         }
+        // Now and then three gulls glide across, far off, their wings beating slowly (in the air
+        // for 42 of every 70 seconds).
+        let flight = Ink.frac(t / 70)
+        if flight < 0.6 {
+            let u = flight / 0.6
+            for k in 0..<3 {
+                let kk = Double(k)
+                let x = w * (-0.1 + 1.2 * u) - w * 0.035 * kk
+                let y = h * (0.2 + 0.03 * kk + 0.015 * sin(u * 6 + kk))
+                let s = h * (0.012 - 0.002 * kk)
+                let flap = sin(t * 2.6 + kk * 1.7)
+                var b = Path()
+                b.move(to: CGPoint(x: x - s * 1.6, y: y - s * 0.5 * flap))
+                b.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: x - s * 0.8, y: y - s * (0.4 + 0.6 * flap)))
+                b.addQuadCurve(to: CGPoint(x: x + s * 1.6, y: y - s * 0.5 * flap), control: CGPoint(x: x + s * 0.8, y: y - s * (0.4 + 0.6 * flap)))
+                g.stroke(b, with: .color(Ink.rgb(0.22, 0.15, 0.24, 0.5)), style: StrokeStyle(lineWidth: max(1, s * 0.22), lineCap: .round, lineJoin: .round))
+            }
+        }
         // The sea, darker toward the shore.
         let shore = h * 0.8
         g.fill(Path(CGRect(x: 0, y: horizon, width: w, height: shore - horizon)), with: .linearGradient(
@@ -333,6 +351,14 @@ enum RainArt {
             g.fill(Path(ellipseIn: CGRect(x: x - r * 0.8, y: y - r, width: 1.6 * r, height: 2 * r)), with: .color(Ink.rgb(0.6, 0.65, 0.78, 0.2)))
             g.fill(Path(ellipseIn: CGRect(x: x - r * 0.4, y: y - r * 0.85, width: r * 0.55, height: r * 0.5)), with: .color(Ink.rgb(1, 0.95, 0.88, 0.35)))
         }
+        // The window's frame: a slim dark cross (off to the side, clear of the break screen's line),
+        // its edges catching a little of the city's light.
+        let mx = w * 0.8, my = h * 0.34, bar = h * 0.02
+        let wood = Ink.rgb(0.025, 0.025, 0.04, 0.94)
+        g.fill(Path(CGRect(x: mx - bar / 2, y: 0, width: bar, height: h)), with: .color(wood))
+        g.fill(Path(CGRect(x: 0, y: my - bar / 2, width: w, height: bar)), with: .color(wood))
+        g.fill(Path(CGRect(x: mx - bar / 2, y: 0, width: 1.5, height: h)), with: .color(Ink.rgb(1, 0.85, 0.7, 0.1)))
+        g.fill(Path(CGRect(x: 0, y: my + bar / 2 - 1.5, width: w, height: 1.5)), with: .color(Ink.rgb(1, 0.85, 0.7, 0.12)))
         Ink.vignette(&g, size, 0.5)
     }
 }
