@@ -68,16 +68,20 @@ if let k = args.firstIndex(of: "--ambience") {
         }
     }
     // A steady minute of each (5:30 to 6:30: the opening's return, after the first breath), as
-    // OUT_DIR/steady-<theme>.wav, to compare how loud the themes sound (tools/ambience_loudness.py).
+    // OUT_DIR/steady-<theme>.wav, to compare how loud the themes sound (tools/ambience_loudness.py);
+    // and the same minute's music and nature apart (steady-music-, steady-nature-), to weigh the
+    // nature against the music as the ear does.
     for theme in BreakTheme.allCases {
-        let s = AmbienceStream(theme: theme, seed: 7, fadeIn: 0.05, from: 330)
-        var l: [Float] = [], r: [Float] = []
-        for _ in 0..<12 {
-            let b = s.render(seconds: 5)
-            l += b.left
-            r += b.right
+        for (parts, name) in [(AmbienceStream.Parts.all, "steady"), (.music, "steady-music"), (.nature, "steady-nature")] {
+            let s = AmbienceStream(theme: theme, seed: 7, fadeIn: 0.05, parts: parts, from: 330)
+            var l: [Float] = [], r: [Float] = []
+            for _ in 0..<12 {
+                let b = s.render(seconds: 5)
+                l += b.left
+                r += b.right
+            }
+            try WAV.data(StereoBuffer(left: l, right: r)).write(to: out.appendingPathComponent("\(name)-\(theme.rawValue).wav"))
         }
-        try WAV.data(StereoBuffer(left: l, right: r)).write(to: out.appendingPathComponent("steady-\(theme.rawValue).wav"))
     }
     rep += "\ntheme\trms_db every 5 s, a 5-minute break from 4:15 (the close; the bell at 4:59.5)\n"
     for theme in BreakTheme.allCases {
