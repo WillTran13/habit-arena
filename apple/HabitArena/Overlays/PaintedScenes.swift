@@ -528,6 +528,7 @@ enum HearthPaint {
         let flick = 0.6 * sin(t * 2.1) + 0.3 * sin(t * 3.7 + 1) + 0.1 * sin(t * 7.3 + 2)
         p.draw(&g, "plate_lit.jpg", p.full, alpha: 0.9 + 0.07 * flick)
         p.glow(&g, fx, base - 90, 620, Ink.rgb(1, 0.55, 0.2), 0.09 + 0.025 * flick)
+        p.glow(&g, fx, base - 70, 170, Ink.rgb(1, 0.6, 0.3), 0.08 + 0.03 * flick)
         // Four painted flames, each melting into the next, licking upward.
         let rate = 1.5, u = t * rate
         let i = Int(u.rounded(.down)) % 4, f = Ink.smooth(0.2, 0.8, Ink.frac(u))
@@ -536,9 +537,10 @@ enum HearthPaint {
             let name = "flame\(k).png"
             let rect = p.standing(name, cx: fx, bottom: base, h: h)
             let sh = ShaderLibrary.paintFlame(p.box(rect), .float(p.len(9)), .float(t * 3.1 + Double(k)), .float(1 + 0.04 * sin(t * 2.7)))
-            p.distort(&g, name, rect, sh, reach: CGSize(width: p.len(16), height: rect.height * 0.08), alpha: a)
+            // Tinted a little warmer and lower, so the white core stays under 85% (tools/scene_light.py).
+            p.distort(&g, name, rect, sh, reach: CGSize(width: p.len(16), height: rect.height * 0.08), alpha: a,
+                      tint: Ink.rgb(0.92, 0.8, 0.66))
         }
-        p.glow(&g, fx, base - 70, 150, Ink.rgb(1, 0.7, 0.35), 0.12 + 0.04 * flick)
         for e in embers {
             let (v, a) = Calm.loop(t, e.life, e.phase, edge: 0.15)
             let x = fx + e.dx + e.sway * sin(v * 6 + e.phase * 9) * v
@@ -805,6 +807,8 @@ enum SnowPaint {
 
     static func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double) {
         p.draw(&g, "plate.jpg", p.full)
+        // Dusk: the snow a shade dimmer, so its brightest field stays under 85% (tools/scene_light.py).
+        g.fill(Path(p.full), with: .color(Ink.rgb(0.05, 0.06, 0.12, 0.09)))
         p.draw(&g, "cloud0.png", p.r(0 + 40 * sin(t / 140 * Calm.tau), 75, 970, p.aspectH("cloud0.png", 970)))
         p.draw(&g, "cloud1.png", p.r(1466 - 50 * sin(t / 170 * Calm.tau + 1), 64, 1158, p.aspectH("cloud1.png", 1158)))
         // Smoke from the cabin's chimney: puffs that rise, widen and thin out.
