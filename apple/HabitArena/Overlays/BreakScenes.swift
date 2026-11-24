@@ -823,6 +823,11 @@ enum KoiArt {
         var g = Seeded(703)
         return (0..<80).map { _ in (g.next(), g.next(), g.next() * 6.283) }
     }()
+    struct Floating { var x, y, turn, spin, size: Double }
+    static let floating: [Floating] = {
+        var g = Seeded(704)
+        return (0..<6).map { _ in Floating(x: g.next(), y: g.next(), turn: g.next() * 6.283, spin: (g.next() - 0.5) * 0.05, size: 0.022 + 0.01 * g.next()) }
+    }()
     /// Body color and two marks for each kind of koi.
     static let looks: [((Double, Double, Double), (Double, Double, Double))] = [
         ((0.96, 0.46, 0.16), (1, 0.95, 0.9)), ((1, 0.96, 0.92), (0.92, 0.32, 0.16)), ((0.95, 0.68, 0.22), (0.14, 0.12, 0.12)), ((0.98, 0.9, 0.78), (0.2, 0.18, 0.2))]
@@ -844,38 +849,19 @@ enum KoiArt {
             let c = CGPoint(x: w * rng.next(), y: h * rng.next())
             Ink.glow(&g, c, m * (0.05 + 0.06 * rng.next()), Ink.rgb(0.2, 0.3, 0.26), 0.12)
         }
-        // Koi under the surface: deeper ones fainter and bluer, each with a soft shadow below.
-        for k in koi.sorted(by: { $0.depth > $1.depth }) {
-            let now = fishPoint(k, t), ahead = fishPoint(k, t + 0.5)
-            let x = now.x * w, y = now.y * h
-            let angle = atan2((ahead.y - now.y) * h, (ahead.x - now.x) * w)
-            let s = k.size * m
-            let wag = 0.2 * sin(t * 2.2 + k.px)
-            let fade = 0.55 + 0.4 * (1 - k.depth)
-            var c = g
-            c.translateBy(x: x + s * 0.18, y: y + s * 0.26)
-            c.rotate(by: .radians(angle))
-            c.fill(koiPath(s, wag), with: .color(Color.black.opacity(0.16 * fade)))
-            var f = g
-            f.translateBy(x: x, y: y)
-            f.rotate(by: .radians(angle))
-            let (main, mark) = looks[k.tint]
-            // Fins first, then the body, then its marks.
-            for side in [-1.0, 1.0] {
-                var fin = Path()
-                fin.move(to: CGPoint(x: s * 0.18, y: side * s * 0.1))
-                fin.addQuadCurve(to: CGPoint(x: -s * 0.02, y: side * s * (0.3 + 0.04 * sin(t * 1.5 + k.py))), control: CGPoint(x: s * 0.2, y: side * s * 0.3))
-                fin.addQuadCurve(to: CGPoint(x: s * 0.06, y: side * s * 0.1), control: CGPoint(x: s * 0.0, y: side * s * 0.18))
-                f.fill(fin, with: .color(Ink.rgb(main.0, main.1, main.2, 0.45 * fade)))
-            }
-            let body = koiPath(s, wag)
-            f.fill(body, with: .linearGradient(Gradient(colors: [Ink.rgb(main.0, main.1, main.2, 0.85 * fade), Ink.rgb(main.0 * 0.85, main.1 * 0.8, main.2 * 0.8, 0.85 * fade)]),
-                                               startPoint: CGPoint(x: 0, y: -s * 0.15), endPoint: CGPoint(x: 0, y: s * 0.15)))
-            var marks = f
-            marks.clip(to: body)
-            marks.fill(Path(ellipseIn: CGRect(x: -s * 0.05, y: -s * 0.16, width: s * 0.38, height: s * 0.22)), with: .color(Ink.rgb(mark.0, mark.1, mark.2, 0.75 * fade)))
-            marks.fill(Path(ellipseIn: CGRect(x: -s * 0.42, y: -s * 0.02, width: s * 0.22, height: s * 0.16)), with: .color(Ink.rgb(mark.0, mark.1, mark.2, 0.6 * fade)))
+        // Koi under the surface, with depth as in a real pond. Their shadows lie on the bottom,
+        // soft, and fall farther from the fish the nearer it swims to the surface. The deep fish
+        // are smaller, softer and take on the water's color; the near ones are sharp.
+        let order = koi.sorted(by: { $0.depth > $1.depth })
+        g.drawLayer { below in
+            below.addFilter(.blur(radius: m * 0.006))
+            for k in order { koiShadow(&below, k, w, h, m, t) }
         }
+        g.drawLayer { deep in
+            deep.addFilter(.blur(radius: m * 0.0026))
+            for k in order where k.depth > 0.5 { koiBody(&deep, k, w, h, m, t) }
+        }
+        for k in order where k.depth <= 0.5 { koiBody(&g, k, w, h, m, t) }
         // Light moving on the water, above the fish.
         for (x0, y0, ph) in lights {
             let x = (x0 + 0.02 * sin(t * 0.2 + ph)) * w, y = (y0 + 0.02 * cos(t * 0.17 + ph)) * h
@@ -899,6 +885,24 @@ enum KoiArt {
                 g.stroke(Path(ellipseIn: CGRect(x: c.x - rad, y: c.y - rad * 0.92, width: 2 * rad, height: 1.84 * rad)),
                          with: .color(Ink.rgb(0.8, 1, 0.95, 0.11 * (1 - p) * (1 - 0.3 * Double(r)))), lineWidth: 1.4)
             }
+        }
+        // Petals fallen from the lotuses, carried across the pond by a slow current, turning.
+        for f in floating {
+            let x = (Ink.frac(f.x + 0.0016 * t + 0.012 * sin(t * 0.031 + f.turn)) * 1.2 - 0.1) * w
+            let y = (Ink.frac(f.y + 0.0005 * t + 0.015 * sin(t * 0.023 + f.turn * 2)) * 1.2 - 0.1) * h
+            let len = f.size * m, wid = len * 0.44
+            var c = g
+            c.translateBy(x: x, y: y)
+            c.rotate(by: .radians(f.turn + f.spin * t))
+            var petal = Path()
+            petal.move(to: CGPoint(x: 0, y: len * 0.5))
+            petal.addQuadCurve(to: CGPoint(x: 0, y: -len * 0.5), control: CGPoint(x: wid, y: 0))
+            petal.addQuadCurve(to: CGPoint(x: 0, y: len * 0.5), control: CGPoint(x: -wid, y: 0))
+            var shade = c
+            shade.translateBy(x: len * 0.08, y: len * 0.12)
+            shade.fill(petal, with: .color(Color.black.opacity(0.18)))
+            c.fill(petal, with: .linearGradient(Gradient(colors: [Ink.rgb(1, 0.93, 0.95, 0.8), Ink.rgb(0.96, 0.68, 0.78, 0.8)]),
+                                                startPoint: CGPoint(x: 0, y: len * 0.5), endPoint: CGPoint(x: 0, y: -len * 0.5)))
         }
         // Lily pads: a shadow on the water, the leaf with its notch, veins, a lighter rim.
         for pad in pads {
@@ -945,6 +949,53 @@ enum KoiArt {
             }
         }
         Ink.vignette(&g, size, 0.55)
+    }
+
+    /// Where a koi is, where it heads, its size (deep fish look smaller) and its tail's sway.
+    static func koiPose(_ k: Koi, _ w: Double, _ h: Double, _ m: Double, _ t: Double) -> (x: Double, y: Double, angle: Double, s: Double, wag: Double) {
+        let now = fishPoint(k, t), ahead = fishPoint(k, t + 0.5)
+        let angle = atan2((ahead.y - now.y) * h, (ahead.x - now.x) * w)
+        return (now.x * w, now.y * h, angle, k.size * m * (0.82 + 0.22 * (1 - k.depth)), 0.2 * sin(t * 2.2 + k.px))
+    }
+
+    /// A koi's shadow on the bottom: the nearer the fish swims to the surface, the farther away
+    /// its shadow falls (the light comes from the upper left).
+    static func koiShadow(_ g: inout GraphicsContext, _ k: Koi, _ w: Double, _ h: Double, _ m: Double, _ t: Double) {
+        let p = koiPose(k, w, h, m, t)
+        let off = p.s * (0.1 + 0.32 * (1 - k.depth))
+        var c = g
+        c.translateBy(x: p.x + off * 0.7, y: p.y + off)
+        c.rotate(by: .radians(p.angle))
+        c.fill(koiPath(p.s, p.wag), with: .color(Color.black.opacity(0.13 + 0.07 * k.depth)))
+    }
+
+    /// A koi: fins, then the body, then its marks. A deep one takes on the water's color.
+    static func koiBody(_ g: inout GraphicsContext, _ k: Koi, _ w: Double, _ h: Double, _ m: Double, _ t: Double) {
+        let p = koiPose(k, w, h, m, t)
+        let s = p.s
+        let fade = 0.6 + 0.35 * (1 - k.depth)
+        let water = (0.08, 0.24, 0.25), mix = 0.45 * k.depth
+        func tone(_ c: (Double, Double, Double)) -> (Double, Double, Double) {
+            (c.0 * (1 - mix) + water.0 * mix, c.1 * (1 - mix) + water.1 * mix, c.2 * (1 - mix) + water.2 * mix)
+        }
+        var f = g
+        f.translateBy(x: p.x, y: p.y)
+        f.rotate(by: .radians(p.angle))
+        let main = tone(looks[k.tint].0), mark = tone(looks[k.tint].1)
+        for side in [-1.0, 1.0] {
+            var fin = Path()
+            fin.move(to: CGPoint(x: s * 0.18, y: side * s * 0.1))
+            fin.addQuadCurve(to: CGPoint(x: -s * 0.02, y: side * s * (0.3 + 0.04 * sin(t * 1.5 + k.py))), control: CGPoint(x: s * 0.2, y: side * s * 0.3))
+            fin.addQuadCurve(to: CGPoint(x: s * 0.06, y: side * s * 0.1), control: CGPoint(x: s * 0.0, y: side * s * 0.18))
+            f.fill(fin, with: .color(Ink.rgb(main.0, main.1, main.2, 0.45 * fade)))
+        }
+        let body = koiPath(s, p.wag)
+        f.fill(body, with: .linearGradient(Gradient(colors: [Ink.rgb(main.0, main.1, main.2, 0.85 * fade), Ink.rgb(main.0 * 0.85, main.1 * 0.8, main.2 * 0.8, 0.85 * fade)]),
+                                           startPoint: CGPoint(x: 0, y: -s * 0.15), endPoint: CGPoint(x: 0, y: s * 0.15)))
+        var marks = f
+        marks.clip(to: body)
+        marks.fill(Path(ellipseIn: CGRect(x: -s * 0.05, y: -s * 0.16, width: s * 0.38, height: s * 0.22)), with: .color(Ink.rgb(mark.0, mark.1, mark.2, 0.75 * fade)))
+        marks.fill(Path(ellipseIn: CGRect(x: -s * 0.42, y: -s * 0.02, width: s * 0.22, height: s * 0.16)), with: .color(Ink.rgb(mark.0, mark.1, mark.2, 0.6 * fade)))
     }
 
     /// A koi from above, nose to the right: a long tapered body and a tail that sways.
