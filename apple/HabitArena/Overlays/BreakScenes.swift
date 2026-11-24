@@ -963,14 +963,14 @@ enum HearthArt {
         Ink.sky(&g, size, [(Ink.rgb(0.02, 0.02, 0.06), 0), (Ink.rgb(0.05, 0.04, 0.09), 0.6), (Ink.rgb(0.07, 0.04, 0.05), 1)])
         Ink.drawStars(&g, size, stars, t, top: 0, bottom: 0.55, alpha: 0.7)
         Ink.pines(&g, size, trees, base: h * 0.66, height: h * 0.12, treeH: h * 0.22, color: Ink.rgb(0.015, 0.015, 0.03), seed: 804)
-        let base = CGPoint(x: w * 0.5, y: h * 0.8)
+        let base = CGPoint(x: w * 0.5, y: h * 0.68)   // above the break screen's line and timer
         // The fire's light: a slow, small flicker, never a flash.
         let flick = 1 + 0.05 * sin(t * 1.3) + 0.03 * sin(t * 2.9 + 1) + 0.02 * sin(2 * .pi * t / 10)
         Ink.glow(&g, base, max(w, h) * 0.55 * flick, Ink.rgb(1, 0.45, 0.15), 0.22)
         let earth = Ink.rgb(0.05, 0.03, 0.03)
-        g.fill(Path(CGRect(x: 0, y: h * 0.7, width: w, height: h * 0.3)),
-               with: .linearGradient(Gradient(stops: [.init(color: earth.opacity(0), location: 0), .init(color: earth, location: 0.16), .init(color: earth, location: 1)]),
-                                     startPoint: CGPoint(x: 0, y: h * 0.7), endPoint: CGPoint(x: 0, y: h)))
+        g.fill(Path(CGRect(x: 0, y: h * 0.6, width: w, height: h * 0.4)),
+               with: .linearGradient(Gradient(stops: [.init(color: earth.opacity(0), location: 0), .init(color: earth, location: 0.14), .init(color: earth, location: 1)]),
+                                     startPoint: CGPoint(x: 0, y: h * 0.6), endPoint: CGPoint(x: 0, y: h)))
         var ground = g
         ground.translateBy(x: base.x, y: base.y + h * 0.03)
         ground.scaleBy(x: 1, y: 0.24)
@@ -1061,7 +1061,7 @@ enum SnowArt {
         Ink.land(&g, size, hills, base: h * 0.64, height: h * 0.12, fill: .color(Ink.rgb(0.55, 0.58, 0.70)))
         Ink.pines(&g, size, farPines, base: h * 0.70, height: h * 0.06, treeH: h * 0.07, color: Ink.rgb(0.30, 0.34, 0.45), seed: 905)
         // A far cabin with a warm window, breathing light.
-        let cabin = CGPoint(x: w * 0.64, y: h * 0.735)
+        let cabin = CGPoint(x: w * 0.79, y: h * 0.735)   // clear of the break screen's line
         let breath = 0.5 + 0.5 * sin(2 * .pi * t / 10)
         Ink.glow(&g, cabin, h * 0.09, Ink.rgb(1, 0.72, 0.4), 0.22 + 0.06 * breath)
         g.fill(Path(CGRect(x: cabin.x - h * 0.022, y: cabin.y - h * 0.012, width: h * 0.044, height: h * 0.024)), with: .color(Ink.rgb(0.18, 0.16, 0.2)))

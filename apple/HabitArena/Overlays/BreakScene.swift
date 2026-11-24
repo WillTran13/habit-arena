@@ -296,6 +296,11 @@ struct BreakOverlay: View {
         ZStack {
             BreakScene(theme: theme, still: reduce || snap)
             if primary, let r = model.recall, r.started != nil {
+                // A soft shade under the line, the timer and the buttons, so they read on every
+                // scene (on the snow's light ground the buttons were nearly invisible).
+                RadialGradient(colors: [Color.black.opacity(0.34), Color.black.opacity(0.16), Color.black.opacity(0)],
+                               center: UnitPoint(x: 0.5, y: 0.86), startRadius: 0, endRadius: 560)
+                    .allowsHitTesting(false)
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     ZStack {
