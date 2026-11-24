@@ -1249,6 +1249,16 @@ enum HearthArt {
                    with: .color(Ink.rgb(1, 0.45, 0.12, 0.35 * flick)))
         }
         stones(near: true)
+        // Smoke above the flames, rising slowly and leaning with a light wind: warm where the fire
+        // lights it from below, grey and thin as it climbs.
+        for k in 0..<9 {
+            let p = Ink.frac(t / 18 + Double(k) / 9)
+            let x = base.x + w * (0.045 * p * p + 0.008 * sin(t * 0.23 + Double(k) * 1.7))
+            let y = base.y - h * 0.16 - h * 0.42 * p
+            let warm = 1 - Ink.smooth(0, 0.45, p)
+            let c = Ink.rgb(0.55 + 0.4 * warm, 0.55 + 0.02 * warm, 0.62 - 0.27 * warm)
+            Ink.glow(&g, CGPoint(x: x, y: y), h * (0.025 + 0.07 * p), c, 0.075 * (1 - p) * min(1, p * 5) * (0.8 + 0.2 * flick))
+        }
         // Embers rising, swaying, fading.
         for e in embers {
             let p = Ink.frac(t / e.life + e.phase)
