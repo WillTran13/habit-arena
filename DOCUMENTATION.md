@@ -7,6 +7,7 @@
 ---
 
 ## Table of Contents
+- [Algorithm research and build plan](#algorithm-research-and-build-plan-november-23-2026)
 - [The menu bar works in place, a new Dock tile, and app sounds as sound effects](#the-menu-bar-works-in-place-a-new-dock-tile-and-app-sounds-as-sound-effects-november-23-2026)
 - [The new logo](#the-new-logo-november-23-2026)
 - [Switch day: the Mac app writes, the web app is retired](#switch-day-the-mac-app-writes-the-web-app-is-retired-november-23-2026)
@@ -31,6 +32,10 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## Algorithm research and build plan (November 23, 2026)
+
+Will asked what new algorithms would make the app better. A deep research run looked at 32 ideas (streak repair, a weekly-goal forecast, a habit meter, a focus load model, planning-bias correction, learned prime hours, records, deadline forecasts and more), with the evidence for each. It is in `docs/ALGORITHM_RESEARCH.md`. The build plan in `docs/ALGORITHM_PLAN.md` maps them onto the code: four stages (F, A, B, C), the exact math, the files, the events and rules, the tests, and 7 decisions for Will. Nothing is built yet.
 
 ## The menu bar works in place, a new Dock tile, and app sounds as sound effects (November 23, 2026)
 

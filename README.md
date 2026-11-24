@@ -134,7 +134,7 @@ cd apple
 | `apple/HabitArena`, `apple/HabitArenaLite` | The Mac app and the iPhone app |
 | [`contract/`](contract/README.md) | The engine contract: event logs and the numbers they must give |
 | `tests/` | Python tests |
-| [`docs/`](docs) | Data and backup, recovery, iPhone, sound design, the Swift transition plan |
+| [`docs/`](docs) | Data and backup, recovery, iPhone, sound design, the Swift transition plan, algorithm research and its build plan |
 | [`DOCUMENTATION.md`](DOCUMENTATION.md) | The build log, revision by revision |
 
 ## Privacy and security
