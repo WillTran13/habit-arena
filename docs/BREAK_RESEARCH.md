@@ -58,3 +58,11 @@ repetition and form, and what the pieces now do:
 | Pieces rated most relaxing had no accents, legato playing, soft dynamics (very soft to medium soft) and felt familiar; instrumental music with low rhythmic, harmonic and melodic complexity reads as calming. | Rui et al. 2023, 16 compositional elements of relaxation (medRxiv); Tan et al., relaxation music and listener profiles (University of Jyväskylä) | Melodies move mostly by step, hold long notes and play soft. No note rubs a semitone against the harmony, and the tool checks it. |
 | Max Richter built SLEEP (8 hours) as a large set of variations, because variation forms play with identity, memory and repetition: a few simple themes return in slightly different forms, which gives a soothing, vaguely familiar feeling. | Richter's sleeve notes (Drowned in Sound, 2015); ambientblog.net review | The form is a rondo, A B A C B A: the opening returns twice and the second part once, each with its motif. A 5-minute break hears A, B and the return of A. |
 
+## 5. What the checks found (second pass)
+
+| Finding | Source | What we do |
+|---|---|---|
+| At quiet listening levels the ear needs far more energy below about 200 Hz to hear a sound as loud as one at 1 kHz (about 30 dB more at 50 Hz); small speakers play little of it at all. Plain RMS counts it fully, so a theme built on a low swell measures loud and sounds quiet. | ISO 226 equal-loudness contours; the A-weighting curve (IEC 61672) | The themes are levelled by their A-weighted level (`tools/ambience_loudness.py`), and the low swells of the shore, deep and dunes are softer. |
+| Text needs contrast with what is behind it (WCAG asks 4.5 to 1 for normal text). On a light part of a scene, white words and ghost buttons nearly vanish. | W3C, WCAG 2.1, success criterion 1.4.3 | A soft shade lies under the break screen's line, timer and buttons; the campfire and the snow cabin stand clear of them. |
+| A minor second held against the harmony sounds like a mistake, most of all in slow music where every note rings. | (the pieces' own rule, section 2: "keys and modes that rest") | `tools/ambience_scores.py` counts notes that rub at their start or ring on into a chord; the nature layers that are tuned (the petals' chimes) and the end bell are checked against every chord in the tests. |
+
