@@ -117,6 +117,7 @@ SCENES = {
         lambda d, k: band(d, k, SHORE),
     ],
     "fireflies": [
+        lambda d, k: crowns(d, k, _r(409, 5, 3), H * 0.53, H * 0.18, H * 0.012, 411),
         lambda d, k: crowns(d, k, _r(403, 4, 3), H * 0.62, H * 0.16, H * 0.04, 406),
         lambda d, k: crowns(d, k, _r(404, 4, 2), H * 0.75, H * 0.12, H * 0.065, 407),
         lambda d, k: band(d, k, H * 0.74),

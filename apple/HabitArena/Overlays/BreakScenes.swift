@@ -569,8 +569,8 @@ enum AuroraArt {
 
 // MARK: - Fireflies
 
-/// A summer night at the edge of a wood: a soft moon, tree lines at two depths, tall grass that
-/// sways, and fireflies drifting and glowing on and off.
+/// A summer night at the edge of a wood: a soft moon, far wooded hills and tree lines at two
+/// depths, tall grass that sways, and fireflies drifting and glowing on and off.
 enum FirefliesArt {
     struct Fly { var x, y, ax, ay, fx, fy, px, py, period, offset, depth: Double }
     static let flies: [Fly] = {
@@ -589,6 +589,7 @@ enum FirefliesArt {
     }()
     static let farTrees = Ink.ridge(seed: 403, octaves: 4, start: 3)
     static let nearTrees = Ink.ridge(seed: 404, octaves: 4, start: 2)
+    static let hills = Ink.ridge(seed: 409, octaves: 5, start: 3)
     static let stars = Ink.stars(seed: 405, count: 90)
     /// A few fireflies close to the eye, out of focus.
     static let near: [Fly] = {
@@ -614,6 +615,10 @@ enum FirefliesArt {
             g.fill(Path(ellipseIn: CGRect(x: moon.x + h * (dx - r), y: moon.y + h * (dy - r * 0.85), width: h * 2 * r, height: h * 1.7 * r)),
                    with: .color(Ink.rgb(0.68, 0.74, 0.86, 0.35)))
         }
+        // A farther plane, paler toward the sky's color: low wooded hills, small crowns along
+        // their ridge. It gives the wood depth, and its edge the fine detail a real one has
+        // (tools/scene_fractal.py: 1.10 to 1.14; about 1.3 relaxes most).
+        Ink.crowns(&g, size, hills, base: h * 0.53, height: h * 0.18, crown: h * 0.012, color: Ink.rgb(0.038, 0.069, 0.094), seed: 411)
         // The moon (up to the right) rims the crowns facing it: a lighter copy, a hair up and to
         // the right, shows only along their edges.
         var farRim = g
