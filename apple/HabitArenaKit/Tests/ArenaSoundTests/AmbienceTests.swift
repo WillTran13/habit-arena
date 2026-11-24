@@ -290,6 +290,33 @@ final class AmbienceTests: XCTestCase {
     /// A break of known length closes on its piece's home chord: it comes before the end and rings
     /// through it, the busy layers let go over the last half minute, and no gesture leads into a
     /// part that will not come.
+    /// The bed (pads, strings, organ) swells and settles every 10 seconds with the scenes'
+    /// breathing light, on the wall clock: the same piece begun half a cycle later breathes the
+    /// other way round, and the rest of it plays the same.
+    func testTheBedBreathesWithTheLight() {
+        let d = AmbienceStream.breathDepth
+        XCTAssertEqual(AmbienceStream.breath(2.5, phase: 0), 1 + d, accuracy: 1e-9)    // the light at its brightest
+        XCTAssertEqual(AmbienceStream.breath(7.5, phase: 0), 1 - d, accuracy: 1e-9)
+        XCTAssertEqual(AmbienceStream.breath(2.5, phase: 5), 1 - d, accuracy: 1e-9)
+        XCTAssertEqual(AmbienceStream.breath(12.5, phase: 0), AmbienceStream.breath(2.5, phase: 0), accuracy: 1e-9)
+        XCTAssertTrue(Voice.pad(bright: 900).breathes && Voice.strings(attack: 1).breathes && Voice.organ.breathes)
+        XCTAssertFalse(Voice.piano.breathes || Voice.celesta.breathes || Voice.flute(breath: 0.3).breathes || Voice.choir.breathes)
+        // The petals' music begun at 1:00 with the cycle half a turn apart.
+        let a = AmbienceStream(theme: .petals, seed: 4, parts: .music, from: 60, breathPhase: 0).render(seconds: 40)
+        let b = AmbienceStream(theme: .petals, seed: 4, parts: .music, from: 60, breathPhase: 5).render(seconds: 40)
+        func energy(_ s: StereoBuffer, at centers: [Double]) -> Double {
+            var e = 0.0
+            for c in centers {
+                let lo = Int((c - 1) * soundRate), hi = Int((c + 1) * soundRate)
+                for i in lo..<hi { e += Double(s.left[i] * s.left[i] + s.right[i] * s.right[i]) }
+            }
+            return e
+        }
+        let lightUp = [12.5, 22.5, 32.5], lightDown = [17.5, 27.5, 37.5]   // for a (60 is a multiple of 10)
+        XCTAssertGreaterThan(energy(a, at: lightUp), energy(b, at: lightUp) * 1.15)
+        XCTAssertLessThan(energy(a, at: lightDown) * 1.15, energy(b, at: lightDown))
+    }
+
     func testThePieceClosesAtHome() {
         for theme in BreakTheme.allCases {
             guard let c = Compositions.make(theme, seed: 4).score as? Composer else { XCTFail("\(theme)"); continue }

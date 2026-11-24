@@ -179,14 +179,30 @@ public final class AmbienceStream {
     private var fadeOutSamples = 1
     private var noteSeed: UInt64
     private let from: Double
+    private let breathPhase: Double
     /// The overall level (1: as composed).
     public var gain: Float = 1
+
+    /// How far the bed swells and settles: 1.3 dB up and 1.5 dB down, felt more than heard.
+    static let breathDepth = 0.16
+
+    /// The bed's breath, `t` seconds into the piece: a slow swell and settle every 10 seconds
+    /// (6 a minute), in step with the scenes' breathing light, which follows the wall clock
+    /// (`phase`: the clock's seconds past a multiple of 10 when the piece began). Music phrased
+    /// at a 10-second period drew heart rate and blood pressure into step with it, and its
+    /// swells and settles moved them up and down (Bernardi et al. 2009, Circulation 119: 3171).
+    static func breath(_ t: Double, phase: Double) -> Double {
+        1 + breathDepth * sin(2 * Double.pi * (t + phase) / 10)
+    }
 
     /// `from`: where in the piece to begin, in seconds (a break picked up again: the music goes
     /// on in the part of the form the break has reached, after its own fade in). The same theme
     /// and seed always have the same motifs, wherever they begin. `ending`: when the break ends,
     /// in seconds into the piece, if known: the piece closes on its home chord there.
-    public init(theme: BreakTheme, seed: UInt64 = 1, fadeIn: Double = 4, parts: Parts = .all, from: Double = 0, ending: Double? = nil) {
+    /// `breathPhase`: the wall clock's seconds past a multiple of 10 when the piece began (a
+    /// break's start), so the bed breathes with the scene's light (`breath`).
+    public init(theme: BreakTheme, seed: UInt64 = 1, fadeIn: Double = 4, parts: Parts = .all, from: Double = 0, ending: Double? = nil,
+                breathPhase: Double = 0) {
         self.theme = theme
         let made = Compositions.make(theme, seed: seed)
         score = made.score
@@ -197,6 +213,7 @@ public final class AmbienceStream {
         fadeInSamples = max(1, Int(fadeIn * soundRate))
         noteSeed = seed &* 0x9E37_79B9 &+ 17
         self.from = max(0, from)
+        self.breathPhase = breathPhase.truncatingRemainder(dividingBy: 10)
         if let ending { score.end(at: ending) }
         if self.from > 0 { score.begin(at: self.from) }
     }
@@ -277,11 +294,18 @@ public final class AmbienceStream {
         grow(offset + len)
         let p = max(-1, min(1, e.pan))
         let send = Float(e.reverb)
+        // The bed breathes with the scene's light (`breath`); the rest plays as written.
+        let breathes = e.voice.breathes
+        let start = Double(done + offset) / soundRate + from
+        func breathAt(_ i: Int) -> Float {
+            breathes ? Float(Self.breath(start + Double(i) / soundRate, phase: breathPhase)) : 1
+        }
         if let right = sound.right {
             // A stereo voice: pan is a balance.
             let gl = Float(e.gain * min(1, 1 - p)), gr = Float(e.gain * min(1, 1 + p))
             for i in 0..<len {
-                let vl = sound.left[i] * gl, vr = right[i] * gr
+                let b = breathAt(i)
+                let vl = sound.left[i] * gl * b, vr = right[i] * gr * b
                 dryL[offset + i] += vl
                 dryR[offset + i] += vr
                 sendL[offset + i] += vl * send
@@ -291,7 +315,7 @@ public final class AmbienceStream {
             let a = (p + 1) * Double.pi / 4
             let gl = Float(cos(a) * 2.0.squareRoot() * e.gain), gr = Float(sin(a) * 2.0.squareRoot() * e.gain)
             for i in 0..<len {
-                let v = sound.left[i]
+                let v = sound.left[i] * breathAt(i)
                 dryL[offset + i] += v * gl
                 dryR[offset + i] += v * gr
                 sendL[offset + i] += v * gl * send

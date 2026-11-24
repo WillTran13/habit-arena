@@ -92,6 +92,12 @@ short break hears a small journey and a long one the whole round (`Composer.part
   the same pitch.
 - Each phrase arches, as a player shapes it: the first note soft, the middle fullest, the last
   let go, an answer a little softer (about 1.5 dB either way, `Tune.Played.lift`).
+- The bed breathes with the light (third pass): the pads, strings and organ swell and settle every
+  10 seconds, six times a minute, in step with each scene's breathing light (both follow the wall
+  clock), 1.3 dB up and 1.5 dB down (`AmbienceStream.breath`). In the whole mix the swell measures
+  0.8 to 1.6 dB either way, at the light's phase (b456). The melodies, bells and nature play as
+  written. Music phrased at a 10-second period drew heart rhythms into step with it (Bernardi et
+  al. 2009; docs/BREAK_RESEARCH.md, section 2).
 - When the opening returns, a second voice answers the head of each statement (`Composer.echo`):
   in the petals the cello an octave below, in the snow a celesta an octave above.
 - A small gesture leads into each new part, so the form is heard (`Composer.herald`): a piano

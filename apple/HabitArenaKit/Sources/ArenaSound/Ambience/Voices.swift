@@ -28,6 +28,15 @@ enum Voice {
     case sub                      // a low sine swell
     case whale(to: Double)        // a sliding call, to `to` times the start pitch
 
+    /// The bed (pads, strings, organ): it swells and settles with the scenes' breathing light,
+    /// six times a minute (AmbienceStream.breath). The lines and the bells over it do not.
+    var breathes: Bool {
+        switch self {
+        case .pad, .strings, .organ: return true
+        default: return false
+        }
+    }
+
     func render(freq f: Double, velocity v: Double, hold: Double, seed: UInt64) -> Rendered {
         let v = max(0.02, min(1, v))
         switch self {
