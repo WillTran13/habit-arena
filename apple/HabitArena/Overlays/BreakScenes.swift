@@ -601,15 +601,30 @@ enum DeepArt {
             let y = (Ink.frac(j.y - j.drift * t * 0.5) * 0.7 + 0.15) * h
             let r = j.size * w
             Ink.glow(&g, CGPoint(x: x, y: y), r * 3, Ink.rgb(0.8, 0.55, 1), 0.10)
-            var bell = Path()
-            bell.addArc(center: CGPoint(x: x, y: y), radius: r, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+            // The bell: a dome whose underside curves up into it, lit from within, a fine bright rim.
+            var dome = Path()
+            dome.addArc(center: CGPoint(x: x, y: y), radius: r, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+            var bell = dome
+            bell.addQuadCurve(to: CGPoint(x: x - r, y: y), control: CGPoint(x: x, y: y - r * 0.45))
             bell.closeSubpath()
             var c = g
             c.translateBy(x: x, y: y)
             c.scaleBy(x: squeeze, y: 1 / squeeze)
             c.translateBy(x: -x, y: -y)
-            c.fill(bell, with: .linearGradient(Gradient(colors: [Ink.rgb(0.9, 0.75, 1, 0.35), Ink.rgb(0.7, 0.55, 0.95, 0.12)]),
-                                               startPoint: CGPoint(x: x, y: y - r), endPoint: CGPoint(x: x, y: y)))
+            c.fill(bell, with: .radialGradient(Gradient(colors: [Ink.rgb(0.97, 0.88, 1, 0.45), Ink.rgb(0.78, 0.62, 0.98, 0.2), Ink.rgb(0.62, 0.46, 0.92, 0.1)]),
+                                               center: CGPoint(x: x, y: y - r * 0.55), startRadius: 0, endRadius: r * 1.15))
+            c.stroke(dome, with: .color(Ink.rgb(0.96, 0.9, 1, 0.32)), lineWidth: max(1, r * 0.04))
+            // Two oral arms, soft ribbons under the bell.
+            for k in 0..<2 {
+                var arm = Path()
+                let x0 = x + r * (k == 0 ? -0.12 : 0.12)
+                arm.move(to: CGPoint(x: x0, y: y - r * 0.2))
+                for i in 1...10 {
+                    let v = Double(i) / 10
+                    arm.addLine(to: CGPoint(x: x0 + r * 0.18 * sin(v * 4 + t * 0.6 + Double(k) * 2), y: y - r * 0.2 + r * 1.9 * v))
+                }
+                c.stroke(arm, with: .color(Ink.rgb(0.9, 0.78, 1, 0.22)), style: StrokeStyle(lineWidth: max(1.5, r * 0.11), lineCap: .round, lineJoin: .round))
+            }
             for k in 0..<5 {
                 var th = Path()
                 let x0 = x + r * (-0.7 + 0.35 * Double(k))
@@ -1055,6 +1070,16 @@ enum SnowArt {
         roof.closeSubpath()
         g.fill(roof, with: .color(Ink.rgb(0.85, 0.88, 0.95)))
         g.fill(Path(CGRect(x: cabin.x - h * 0.008, y: cabin.y - h * 0.006, width: h * 0.01, height: h * 0.008)), with: .color(Ink.rgb(1, 0.8, 0.45, 0.9)))
+        Ink.glow(&g, CGPoint(x: cabin.x - h * 0.003, y: cabin.y - h * 0.002), h * 0.012, Ink.rgb(1, 0.8, 0.5), 0.35)
+        // A chimney, and smoke rising slowly, leaning with the wind, thinning as it goes.
+        let chimney = CGPoint(x: cabin.x + h * 0.013, y: cabin.y - h * 0.025)
+        g.fill(Path(CGRect(x: chimney.x - h * 0.003, y: chimney.y - h * 0.004, width: h * 0.006, height: h * 0.01)), with: .color(Ink.rgb(0.16, 0.14, 0.18)))
+        for k in 0..<7 {
+            let p = Ink.frac(t / 14 + Double(k) / 7)
+            let sx = chimney.x + h * (0.05 * p * p + 0.006 * sin(t * 0.3 + Double(k)))
+            let sy = chimney.y - h * 0.006 - h * 0.11 * p
+            Ink.glow(&g, CGPoint(x: sx, y: sy), h * (0.006 + 0.02 * p), Ink.rgb(0.82, 0.84, 0.9), 0.16 * (1 - p) * min(1, p * 6))
+        }
         Ink.pines(&g, size, nearPines, base: h * 0.84, height: h * 0.07, treeH: h * 0.16, color: Ink.rgb(0.12, 0.15, 0.22), seed: 906)
         // The snowy ground.
         g.fill(Path(CGRect(x: 0, y: h * 0.84, width: w, height: h * 0.16)), with: .linearGradient(
