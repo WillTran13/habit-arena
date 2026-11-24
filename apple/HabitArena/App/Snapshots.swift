@@ -67,6 +67,14 @@ enum Snapshots {
                          BreakScene(theme: theme, still: true, time: 200 + Double(k) / 24), width: 480, height: 300)
                 }
             }
+            // And 30 moments spread over 15 minutes, to check the light at every breath
+            // (tools/scene_light.py on build-output/breakframes: the sweep-* pictures).
+            for theme in BreakTheme.allCases {
+                for k in 0..<30 {
+                    shot("sweep-\(theme.rawValue)-\(String(format: "%02d", k))",
+                         BreakScene(theme: theme, still: true, time: 13 + Double(k) * 31.3), width: 1440, height: 900)
+                }
+            }
             note("done: \(saved) frames")
             return
         }
