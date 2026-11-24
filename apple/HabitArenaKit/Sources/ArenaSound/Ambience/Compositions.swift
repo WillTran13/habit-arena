@@ -503,16 +503,29 @@ class Composer: Score {
     /// The chord changes so far (the tool draws them under the notes).
     var chordLog: [Now] { changes }
 
-    /// Begins `t` seconds in (before any notes are asked for): every layer starts that much later,
-    /// so the piece opens in the part of the form that time belongs to, at its tempo and level.
+    /// Long notes still sounding where a piece was picked up (begin(at:)), to sound on from there.
+    private var carried: [NoteEvent] = []
+
+    /// Begins `t` seconds in (before any notes are asked for): the piece runs to `t` in silence,
+    /// so it goes on exactly as it would have, every layer in its place, and the long notes still
+    /// sounding at `t` sound on from there. (It used to start every layer `t` later, so after Esc
+    /// a piece built itself up again: the koi's drone came back after 30 s, the flute after 60.)
     func begin(at t: Double) {
-        for layer in layers { layer.next += t }
+        carried = notes(until: t).compactMap { e in
+            let left = e.at + e.length - t
+            guard left >= 2 else { return nil }
+            var c = e
+            c.at = t
+            c.length = left
+            return c
+        }
     }
 
     /// The layers step in time order (the earliest first; at a tie, the first layer), so the
     /// dice fall the same way however the sound is cut into pieces.
     func notes(until end: Double) -> [NoteEvent] {
-        var out: [NoteEvent] = []
+        var out = carried
+        carried = []
         for _ in 0..<100_000 {
             var best = -1
             var bestTime = end

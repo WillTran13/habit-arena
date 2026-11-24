@@ -239,13 +239,33 @@ final class AmbienceTests: XCTestCase {
     /// time belongs to, on its first chord; the motifs do not depend on when a tune first plays;
     /// the stream starts with its fade in and is clean.
     func testABreakPicksUpWhereItIs() {
-        guard let late = Compositions.make(.petals, seed: 9).score as? Composer else { return XCTFail("petals") }
+        guard let late = Compositions.make(.petals, seed: 9).score as? Composer,
+              let whole = Compositions.make(.petals, seed: 9).score as? Composer else { return XCTFail("petals") }
         late.begin(at: 300)
         let notes = late.notes(until: 320)
         XCTAssertFalse(notes.isEmpty)
         XCTAssertTrue(notes.allSatisfy { $0.at >= 300 - 1e-9 })
-        XCTAssertEqual(late.chordLog.first?.part, late.part(300))
-        XCTAssertEqual(late.chordLog.first?.index, 0)
+        XCTAssertEqual(late.now(300).part, late.part(300))
+        // It goes on exactly as the piece would have, had it never stopped...
+        let after = notes.filter { $0.at > 300 + 1e-6 }.map { "\($0.at) \($0.freq) \($0.velocity)" }
+        let unbroken = whole.notes(until: 320).filter { $0.at > 300 + 1e-6 }.map { "\($0.at) \($0.freq) \($0.velocity)" }
+        XCTAssertEqual(after, unbroken)
+        XCTAssertFalse(after.isEmpty)
+        // ...and the long notes still sounding (the pad, the strings) sound on from there.
+        XCTAssertTrue(notes.contains { abs($0.at - 300) < 1e-9 && $0.length >= 2 })
+        // The late layers are already in: the koi's drone (it enters at 0:30) sounds at a pick-up
+        // at 4:15, not 30 seconds later.
+        guard let koi = Compositions.make(.koi, seed: 9).score as? Composer else { return XCTFail("koi") }
+        koi.begin(at: 255)
+        let start = koi.notes(until: 262)
+        XCTAssertTrue(start.contains { $0.length >= 10 }, "the drone sounds from the pick-up")
+        // Running to the pick-up is quick, even near the end of a 20-minute break (it happens as
+        // the break screen comes up).
+        for theme in BreakTheme.allCases {
+            let t0 = Date()
+            _ = AmbienceStream(theme: theme, seed: 3, from: 1190, ending: 1200)
+            XCTAssertLessThan(Date().timeIntervalSince(t0), 0.25, "\(theme.rawValue)")
+        }
         let pool = scale(61, [0, 2, 4, 7, 9], 68, 84)
         let a = Tune(pool: pool, tonic: 61, seed: 9), b = Tune(pool: pool, tonic: 61, seed: 9)
         var dice = Dice(1)
