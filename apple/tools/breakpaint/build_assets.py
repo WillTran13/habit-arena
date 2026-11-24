@@ -66,6 +66,8 @@ im=load(IN+'fireflies_fog.jpeg'); c,a=additive_alpha(im); rgba(c,a).resize((1600
 im=load(IN+'fireflies_grass.png'); c,a=key_magenta(im); c,a=edge_clean(c,a,1,0.6)
 # the sheet has a mist band baked into the grass: keep only the dark blades
 L=c.max(2); a=a*(1-sstep(0.2,0.34,L))
+# and no pink left in the blades: dark green-grey, by brightness
+Lm=c.mean(2,keepdims=True); c=np.clip(Lm*np.array([0.78,1.0,0.92]),0,1)
 bot=rgba(c[560:],a[560:])
 for nm,img in [('grass_near',bot)]:
     bb=img.getbbox(); img=img.crop(bb); save_sprite(img.resize((2624,round(2624*img.height/img.width)),Image.LANCZOS),p+nm+'.png')
