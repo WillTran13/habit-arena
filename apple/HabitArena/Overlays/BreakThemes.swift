@@ -162,7 +162,10 @@ final class BreakMusic: @unchecked Sendable {
                 self.pending = 0
                 DispatchQueue.main.async {
                     self.player.stop()
-                    try? self.engine.start()
+                    // play() on a stopped engine ends the app ("player started when engine not
+                    // running"). If no output can start yet, stay quiet: the next change, when
+                    // an output appears, tries again.
+                    guard (try? self.engine.start()) != nil, self.engine.isRunning else { return }
                     self.player.play()
                     self.queue.async { self.fill() }
                 }
