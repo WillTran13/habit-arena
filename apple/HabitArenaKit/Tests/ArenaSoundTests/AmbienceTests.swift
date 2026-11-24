@@ -267,6 +267,22 @@ final class AmbienceTests: XCTestCase {
         XCTAssertEqual(petals.home.root, 49, "the petals close on D-flat")
     }
 
+    /// The petals' wind chimes are tuned to the piece: no chime rubs (a semitone from a chord tone,
+    /// not one itself) against any chord of any part. (F did, over the G-flat chords of B and C.)
+    func testTheChimesSitWellWithEveryChord() {
+        guard let c = Compositions.make(.petals, seed: 1).score as? Composer else { return XCTFail("petals") }
+        for chords in c.progressions {
+            for chord in chords {
+                let tones = chord.classes
+                for note in DuskGarden.chimes {
+                    let pc = pitchClass(note)
+                    let rubs = !tones.contains(pc) && (tones.contains((pc + 1) % 12) || tones.contains((pc + 11) % 12))
+                    XCTAssertFalse(rubs, "chime \(note) over the chord on \(chord.root)")
+                }
+            }
+        }
+    }
+
     /// A gesture leads into each new part (and only there): the next chord's notes, rising, the
     /// last one a step before the change; a strum lands on the change itself.
     func testAHeraldLeadsIntoEachNewPart() {

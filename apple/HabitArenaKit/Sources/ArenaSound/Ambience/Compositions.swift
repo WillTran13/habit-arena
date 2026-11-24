@@ -528,6 +528,9 @@ class Composer: Score {
 /// second part lifts to the fourth chord with its own motif and a cello line beneath; the
 /// interlude rests on D-flat with the cello and a thinner piano. Far birds and glass chimes.
 final class DuskGarden: Composer {
+    /// The wind chimes (a nature layer) in D-flat pentatonic, without F: F rubs against the G-flat
+    /// chords of the second part and the interlude.
+    static let chimes: [Double] = [85, 87, 92, 94, 97]
     private let tune: Tune
     private let line = Line(46, 63)
 
@@ -1235,7 +1238,7 @@ enum Compositions {
         let made: (score: Composer, nature: [NatureLayer], gain: Double)
         switch theme {
         case .petals:
-            made = (DuskGarden(seed: s), [Birds(seed: s &+ 101, level: 2.5), Chimes(seed: s &+ 102, notes: [85, 87, 89, 92, 94, 97], level: 2.5)], 0.72)
+            made = (DuskGarden(seed: s), [Birds(seed: s &+ 101, level: 2.5), Chimes(seed: s &+ 102, notes: DuskGarden.chimes, level: 2.5)], 0.72)
         case .shore: made = (Tide(seed: s), [Waves(seed: s &+ 101, level: 0.155)], 0.63)
         case .rain: made = (NightRain(seed: s), [Rain(seed: s &+ 101, level: 2.1)], 1.19)
         case .aurora: made = (Aurora(seed: s), [LakeIce(seed: s &+ 101, level: 4)], 0.97)
