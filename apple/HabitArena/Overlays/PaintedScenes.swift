@@ -1125,9 +1125,9 @@ enum SnowPaint {
         // Smoke from the cabin's chimney: puffs that rise, widen and thin out.
         for k in 0..<9 {
             let (u, a) = Calm.loop(t, 14, Double(k) / 9, edge: 0.12)
-            let x = chimney.x + 160 * u * u + 14 * sin(u * 7 + Double(k))
+            let x = chimney.x + 70 * u * u + 12 * sin(u * 7 + Double(k))
             let y = chimney.y - 330 * u
-            p.glow(&g, x, y, 18 + 70 * u, Ink.rgb(0.85, 0.86, 0.92), 0.16 * a * (1 - u), blend: .normal)
+            p.glow(&g, x, y, 14 + 60 * u, Ink.rgb(0.94, 0.95, 1), 0.26 * a * (1 - u), blend: .normal)
         }
         // The window's warm light rises and falls, like a fire inside, and spills on the snow.
         let fire = Calm.breath(t, 6.5) * 0.7 + 0.3 * Calm.breath(t, 2.3, 0.4)

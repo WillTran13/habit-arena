@@ -12,7 +12,7 @@ whose art is missing from the app shows its drawn scene.
 | App art: plates, front layers, sprites | `apple/Art/BreakPaint/<theme>/` (Git LFS), copied into the app as `BreakPaint/` |
 | The renderer | `apple/HabitArena/Overlays/PaintedScenes.swift` |
 | The distortions (sway, jellyfish, swim, aurora folds, water) | `apple/HabitArena/Overlays/PaintShaders.metal` |
-| Tools that make the app art | `apple/tools/breakpaint/` |
+| Tools that make the app art | `apple/tools/breakpaint/` (`build_assets.py`, `fronts.py`, `lights.py`) |
 
 Git LFS: on the Mac, run `brew install git-lfs && git lfs install` once. Without it, git shows the
 art as changed (it compares the files with their LFS pointers); the app still builds.
@@ -29,7 +29,10 @@ art as changed (it compares the files with their LFS pointers); the app still bu
    art (the aurora's trees and land, the deep's near rocks, the koi pond's pads and rocks, the
    petals' hedges, the dunes). The masks come from the layer cuts of the first painted references
    (`apple/Art/BreakScenes/<theme>/cut`), which line up with the new plates.
-3. **Motion** (`PaintedScenes.swift`): each scene draws its layers back to front in a Canvas, 30
+3. **Light layers** (`lights.py <BreakScenes> <BreakPaint>`): what glows or twinkles on its own,
+   cut from the plates: the Milky Way's detail, the sun's path on the sea, the aurora's lit peaks,
+   the sky between the campfire's trees (a mask for its stars), the koi pond's caustic net.
+4. **Motion** (`PaintedScenes.swift`): each scene draws its layers back to front in a Canvas, 30
    frames a second. Coordinates are pixels of the 2624 x 1632 painting; the painting fills the
    screen and a wider or taller screen crops its edges.
 
@@ -37,16 +40,20 @@ art as changed (it compares the files with their LFS pointers); the app still bu
 
 | Theme | Motion |
 |---|---|
-| Petals | Four trees sway; the branch rocks from its root; petals turn, flip and fall at two depths. The wind is the one the chimes ring with (`PetalWind`). |
-| Shore | A wave slides up the sand every 10 seconds, the one the sound breaks with; the two paintings ease into each other with it; clouds drift; the sun's path glitters. |
-| Rain | The city's lights breathe; rain falls beyond the glass; beads gather and dry, drops run, more of both as the shower grows (`RainShower`). |
-| Aurora | Two curtains fold and drift and brighten in turn, behind the trees; their reflection ripples on the lake; stars twinkle. |
-| Fireflies | Fireflies wander and blink, some close and out of focus; mist drifts; the near grass sways; the moon's halo breathes. |
-| Deep | Light rays breathe; three jellyfish pulse (the bell squeezes, the arms trail a wave) and drift; kelp sways behind the rocks; bubbles rise with the sound (`DeepBubbles`); specks sink. |
-| Dunes | The moon's glow breathes; stars twinkle; veils and streaks of sand blow over the dunes. |
-| Koi | Three koi swim slow figure-eights, their bodies waving head to tail, the small one deeper; shadows on the floor; the floor shimmers through the water; rings spread; the pads float above. |
-| Hearth | The firelight flickers; four painted flames melt into each other and lick upward; embers climb; logs pop with the sound (`FirePops`). |
-| Snow | Clouds drift; smoke climbs from the chimney; the window glows; snow falls at two depths; the pines sway and shed snow with the sound (`BranchSnow`). |
+| Petals | Four trees sway; the branch rocks from its root; petals turn, flip and fall at two depths, and catch the low sun as they face it. The wind is the one the chimes ring with (`PetalWind`). The sun glows behind the hills; pollen rises; the lake glints; rings spread where petals touch it; two birds glide home now and then. |
+| Shore | A wave slides up the sand every 10 seconds, the one the sound breaks with; the two paintings ease into each other with it; clouds drift; the sun blooms; its path shimmers and glints; three gulls glide far off now and then. |
+| Rain | The city's lights breathe and drift; car lights glide far below; rain falls beyond the glass; beads gather and dry, drops run, more of both as the shower grows (`RainShower`); mist gathers low on each pane; a lamp behind you shows faintly in the glass. |
+| Aurora | Two curtains fold, drift and brighten in turn, with a fine quicker shimmer along the folds, behind the trees; the peaks catch their light; their reflection and the brighter stars ripple on the lake; mist drifts on the water; stars twinkle, a few with a soft flare. |
+| Fireflies | Fireflies wander and blink, their blinks travelling across the meadow; some are close and out of focus; now and then one rises over the trees and fades; mist drifts; the near grass sways; the moon's halo breathes. |
+| Deep | Light rays breathe; the surface ripples; three jellyfish pulse (the bell squeezes, the arms trail a wave) and drift; plankton glints near them; kelp sways behind the rocks; a far school of fish crosses; bubbles rise with the sound (`DeepBubbles`); specks sink. |
+| Dunes | The Milky Way glows and dims; bright stars flare softly; the moon's halo breathes; now and then a slow shooting star; veils and streaks of sand blow over the dunes. |
+| Koi | Three koi swim slow figure-eights, their bodies waving head to tail, the small one deeper; shadows on the floor; caustics move on the floor; the lotus glow; fallen petals drift across; rings spread; the pads float above. |
+| Hearth | The firelight flickers; four painted flames melt into each other and lick upward; the air shimmers above them; smoke climbs; embers climb; logs pop with the sound (`FirePops`); stars between the trees. |
+| Snow | Clouds drift; smoke climbs from the chimney; the window's light rises and falls like a fire inside and spills on the snow; stars twinkle; snow falls at two depths; the ground sparkles; veils of snow lift off the far hills; the pines sway and shed snow with the sound (`BranchSnow`). |
+
+The whole view breathes too: a 1 to 2.2% zoom over 97 seconds. On a screen turned on its side, the
+dunes, fireflies and shore keep their moon or sun in view. A scene's art is decoded off the main
+thread while the screen fades in, and only the last three scenes' art is kept in memory.
 
 The rules of `docs/BREAK_RESEARCH.md` hold: slow motion, soft edges, no flashes. Every loop fades
 in and out, so nothing pops.
@@ -56,6 +63,8 @@ in and out, so nothing pops.
 - `./build.sh breakshots`: each scene at three moments, a portrait screen, and a PASS line per theme
   that its painted art is in the app.
 - `./build.sh breakframes`: 6 seconds of each scene at 24 frames a second, small, in
-  `build-output/breakframes/`. `ffmpeg -framerate 24 -i frames-deep-%03d.png deep.mp4` makes a
+  `build-output/breakframes/`, and each scene at 30 moments over 15 minutes (`sweep-*`). For the
+  light at every breath: link the sweep pictures as `break-<theme>-<n>.png` in a folder and run
+  `tools/scene_light.py` on it (November 24: all ten under 85%, 82.8 to 84.3% at their brightest). `ffmpeg -framerate 24 -i frames-deep-%03d.png deep.mp4` makes a
   video. November 24: the change from frame to frame stays within 1.2 to 2.9 times its mean in
   every scene (no jumps, no flashes).
