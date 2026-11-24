@@ -40,6 +40,8 @@ struct BreakScene: View {
         }
         .drawingGroup(opaque: true)   // drawn on the graphics card: a full screen at 30 frames a second
         .accessibilityHidden(true)
+        // The painted scene's art, decoded off the main thread while the screen fades in.
+        .task(id: theme) { await Task.detached(priority: .userInitiated) { PaintBank.preload(theme.rawValue) }.value }
     }
 }
 

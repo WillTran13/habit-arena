@@ -55,6 +55,13 @@ enum PaintBank {
 
     struct Art { let image: Image; let size: CGSize }
 
+    /// Decodes all of a scene's art ahead of time (off the main thread, while the break fades in),
+    /// so its first frames do not wait on the files.
+    static func preload(_ scene: String) {
+        let urls = Bundle.main.urls(forResourcesWithExtension: nil, subdirectory: "BreakPaint/" + scene) ?? []
+        for u in urls where ["png", "jpg"].contains(u.pathExtension) { _ = get(scene, u.lastPathComponent) }
+    }
+
     /// One layer or sprite from BreakPaint/<scene>/<file> in the app's resources; nil when missing.
     static func get(_ scene: String, _ file: String) -> Art? {
         let key = scene + "/" + file
