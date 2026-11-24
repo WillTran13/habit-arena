@@ -203,7 +203,9 @@ enum ShoreArt {
         let sun = CGPoint(x: w * 0.62, y: horizon - h * 0.03)
         Ink.glow(&g, sun, max(w, h) * 0.5, Ink.rgb(1, 0.62, 0.42), 0.32)
         Ink.glow(&g, sun, h * 0.12, Ink.rgb(1, 0.85, 0.62), 0.55)
-        g.fill(Path(ellipseIn: CGRect(x: sun.x - h * 0.045, y: sun.y - h * 0.045, width: h * 0.09, height: h * 0.09)), with: .color(Ink.rgb(1, 0.9, 0.74, 0.9)))
+        // Its disc stays under 85% white (BREAK_RESEARCH section 1: dark enough for a dim room; it
+        // measured 90%).
+        g.fill(Path(ellipseIn: CGRect(x: sun.x - h * 0.045, y: sun.y - h * 0.045, width: h * 0.09, height: h * 0.09)), with: .color(Ink.rgb(0.96, 0.82, 0.66, 0.88)))
         // Long thin clouds drifting right.
         for c in clouds {
             let x = (Ink.frac(c.x + c.speed * t) * 1.6 - 0.3) * w
