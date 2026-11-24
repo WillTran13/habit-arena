@@ -36,7 +36,7 @@ Rules that follow for every sound:
 - No sudden loud events. Every note has a soft attack; the loudest moment is no more than about 10 dB above the average.
 - Little energy in the harsh band (2 to 5 kHz) and above 8 kHz; warm low-mid weight.
 - Long reverb (2 to 5 seconds) for space, with a dry enough core that the music stays clear.
-- Harmony moves slowly (a chord every 8 to 16 seconds); keys and modes that rest (major, Lydian, Dorian, pentatonic), with suspended chords and added 9ths.
+- Harmony moves slowly: a chord every 8 to 16 seconds in most themes (measured on the 20-minute scores, November 24: the night rain opens at 7.3 s and settles at 8; the desert's drone moves every 17 to 19 s). Keys and modes that rest (major, Lydian, Dorian, pentatonic), with suspended chords and added 9ths.
 - Original music. The composers above inspired the techniques; no melody or progression is copied from their works.
 - Generated, not looped: each break renders new notes from a seed, so 20 minutes can run with no seam and no repeat.
 
