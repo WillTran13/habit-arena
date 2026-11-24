@@ -104,7 +104,7 @@ What the first measurement showed, and what changed:
 |---|---|---|
 | snow | 1.27 | hills, and two pine lines (the far one has many small trees) |
 | aurora | 1.16, now 1.30 | mountains over a bare shore; now a spruce line stands on the near shore, as in most photographs of the northern lights, and the lake mirrors it |
-| fireflies | 1.09 | round crowns |
+| fireflies | 1.09, now 1.14 | two lines of round crowns; now far wooded hills (small crowns along a low ridge) stand behind them, paler and bluer |
 | hearth | 1.09, now 1.17 | one line of large pines; now a paler line of small pines stands far behind them (depth, as in section 6) |
 | deep | 1.03, now 1.08 | a smooth sea floor; now a far reef, nearly the water's own blue, stands behind it (depth: water fades what is far, as haze does) |
 
