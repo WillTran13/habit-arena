@@ -114,14 +114,22 @@ enum Ink {
         let w = size.width
         var p = Path()
         let count = Int(w / (treeH * 0.45))
+        // Where the ground under a tree's foot.
+        func ground(_ x: Double) -> Double {
+            let k = max(0, min(r.count - 1, Int((x / w * Double(r.count - 1)).rounded())))
+            return base - height * r[k] + 2
+        }
         for _ in 0..<count {
             let u = rng.next()
             let j = Int(u * Double(r.count - 1))
             let x = w * u, y = base - height * r[j] + 2
             let th = treeH * (0.6 + 0.6 * rng.next())
+            let half = th * 0.22
+            // Each corner of the foot reaches down to the ground at its own place, so a tree on a
+            // slope stands on it (a flat foot left one corner hanging over the downhill side).
             p.move(to: CGPoint(x: x, y: y - th))
-            p.addLine(to: CGPoint(x: x + th * 0.22, y: y))
-            p.addLine(to: CGPoint(x: x - th * 0.22, y: y))
+            p.addLine(to: CGPoint(x: x + half, y: max(y, ground(x + half))))
+            p.addLine(to: CGPoint(x: x - half, y: max(y, ground(x - half))))
             p.closeSubpath()
         }
         g.fill(p, with: .color(color))
