@@ -374,8 +374,10 @@ enum DeepPaint {
         let rect = p.r(cx - j.w / 2, top, j.w, h)
         p.glow(&g, cx, top + h * bell * 0.55, j.w * 0.95, Ink.rgb(0.75, 0.62, 1), j.alpha * (0.035 + 0.03 * max(0, squeeze)))
         let sh = ShaderLibrary.paintJelly(p.box(rect), .float(bell), .float(pulse), .float(p.len(j.w * 0.05)), .float(t * 1.05 + j.phase * 6))
+        // Its light shifts slowly between lavender and a cooler blue, as living light does.
+        let hue = Calm.breath(t, 17, j.phase)
         p.distort(&g, "jelly.png", rect, sh, reach: CGSize(width: rect.width * 0.2 + 4, height: rect.height * 0.05 + 4),
-                  alpha: j.alpha, blend: .screen)
+                  alpha: j.alpha, blend: .screen, tint: Ink.rgb(1 - 0.18 * hue, 0.92 + 0.04 * hue, 1))
     }
 }
 
@@ -463,9 +465,12 @@ enum KoiPaint {
     static func koi(_ p: Painter, _ g: inout GraphicsContext, _ t: Double, _ f: Fish, shadow: Bool, deep: Bool = false) {
         guard let art = p.art(f.file) else { return }
         let ps = pose(f, t)
-        let l = p.len(f.length), w = l * art.size.width / art.size.height
+        // Each koi rises toward the surface and sinks again: nearer, it looks a little bigger and
+        // its shadow falls farther and darker on the floor.
+        let near = deep ? 0 : Calm.breath(t, 37 + 9 * f.phase, f.phase * 3)
+        let l = p.len(f.length * (0.95 + 0.1 * near)), w = l * art.size.width / art.size.height
         var c = g
-        let at = p.p(ps.x + (shadow ? 26 : 0), ps.y + (shadow ? 38 : 0))
+        let at = p.p(ps.x + (shadow ? 14 + 24 * near : 0), ps.y + (shadow ? 20 + 34 * near : 0))
         c.translateBy(x: at.x, y: at.y)
         c.rotate(by: .radians(ps.angle))
         let rect = CGRect(x: -w / 2, y: -l / 2, width: w, height: l)
@@ -475,8 +480,8 @@ enum KoiPaint {
             layer.addFilter(.distortionShader(sh, maxSampleOffset: CGSize(width: w * 0.2 + 2, height: 1)))
             if shadow {
                 layer.addFilter(.colorMultiply(.black))
-                layer.addFilter(.blur(radius: p.len(9)))
-                layer.opacity = 0.3
+                layer.addFilter(.blur(radius: p.len(7 + 5 * near)))
+                layer.opacity = 0.22 + 0.12 * near
             }
             if deep {
                 layer.addFilter(.blur(radius: p.len(2.5)))
@@ -508,8 +513,11 @@ enum AuroraPaint {
         let a2 = (0.2 + 0.3 * Calm.breath(t, 34, 0.45)) * scale
         p.distort(&g, "curtain.png", rect, sh, reach: CGSize(width: p.len(10), height: p.len(26)), alpha: a1, blend: .screen)
         let sh2 = ShaderLibrary.paintCurtain(.float(p.len(20)), .float(Calm.tau / p.len(800)), .float(-t * 0.17 + 2))
+        // The second curtain turns pinker now and then, as an aurora's lower fringe does.
+        let pink = Ink.smooth(0.55, 1, Calm.breath(t, 73, 0.2))
         p.distort(&g, "curtain_faint.png", rect.offsetBy(dx: p.len(-50 * sin(t / 47 * Calm.tau)), dy: 0), sh2,
-                  reach: CGSize(width: p.len(12), height: p.len(32)), alpha: a2, blend: .screen)
+                  reach: CGSize(width: p.len(12), height: p.len(32)), alpha: a2, blend: .screen,
+                  tint: Ink.rgb(1, 1 - 0.35 * pink, 1 - 0.1 * pink))
         // A fine, quicker shimmer running along the folds: the curtain seen through a fast small ripple.
         let sh3 = ShaderLibrary.paintCurtain(.float(p.len(5)), .float(Calm.tau / p.len(140)), .float(t * 0.9))
         p.distort(&g, "curtain.png", rect, sh3, reach: CGSize(width: p.len(4), height: p.len(9)),
