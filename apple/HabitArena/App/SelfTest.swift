@@ -89,6 +89,10 @@ enum SelfTest {
             model.recallOpen = true
             await wait(2)
             note("open again: shown \(BreakWindow.isShown) -> \(BreakWindow.isShown ? "PASS" : "FAIL")")
+            NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+            await wait(1.5)
+            let redrawn = BreakWindow.isShown && BreakWindow.count == NSScreen.screens.count && model.recall?.started != nil
+            note("screens changed: shown \(BreakWindow.isShown) on \(BreakWindow.count) screen(s), break still running -> \(redrawn ? "PASS" : "FAIL")")
             NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
             await wait(1.5)
             let stepped = !BreakWindow.isShown && model.recall?.started != nil

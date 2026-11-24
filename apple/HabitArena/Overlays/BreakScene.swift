@@ -465,7 +465,9 @@ enum BreakWindow {
                 nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
                     Task { @MainActor in
                         guard isShown else { return }
-                        close(fade: false, giveBack: false)
+                        // Only the windows are drawn again: the music plays on (before, it faded
+                        // out while a new copy started again from the beginning).
+                        close(fade: false, giveBack: false, keepSound: true)
                         show(model)
                     }
                 },
@@ -485,8 +487,9 @@ enum BreakWindow {
 
     /// `giveBack`: hand the keyboard back to the app you were in (Escape, Done). Never when
     /// you already went elsewhere (another app, or another window of this one), and not when
-    /// the screens change and the windows are only drawn again.
-    private static func close(fade: Bool, giveBack: Bool = true) {
+    /// the screens change and the windows are only drawn again. `keepSound`: the music plays on
+    /// (the windows are drawn again at once).
+    private static func close(fade: Bool, giveBack: Bool = true, keepSound: Bool = false) {
         watchTask?.cancel()
         watchTask = nil
         for w in watchers { NotificationCenter.default.removeObserver(w) }
@@ -496,7 +499,7 @@ enum BreakWindow {
         guard !windows.isEmpty else { return }
         let closing = windows
         windows = []
-        BreakAmbience.stop()
+        if !keepSound { BreakAmbience.stop() }
         for w in closing { w.onEscape = nil }
         if giveBack, let back, !back.isTerminated, NSApp.isActive,
            NSApp.keyWindow == nil || NSApp.keyWindow is BreakPanel {
