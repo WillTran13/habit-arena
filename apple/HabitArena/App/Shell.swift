@@ -546,7 +546,7 @@ struct RecallPill: View {
                         if let left {
                             Text(left > 0 ? Fmt.clock(left) : model.t("recall.ready")).font(.body(15, .semibold)).monospacedDigit()
                                 .foregroundStyle(over ? p.goldHi.color : p.ivory.color)
-                            Text(r.kind == "long" ? model.t("recall.long_title") : model.t("recall.title")).font(.body(13)).foregroundStyle(p.slate.color)
+                            Text(model.breakTitle(r)).font(.body(13)).foregroundStyle(p.slate.color)
                         } else {
                             Text(model.t("recall.menu_ready")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
                             Text(model.t("recall.minutes", ["min": r.minutes])).font(.body(13)).foregroundStyle(p.slate.color)

@@ -99,6 +99,45 @@ enum Ink {
         g.fill(p, with: fill)
     }
 
+    /// A pine line: small triangles standing on a ridge, so it reads as forest.
+    static func pines(_ g: inout GraphicsContext, _ size: CGSize, _ r: [Double], base: CGFloat, height: CGFloat, treeH: CGFloat, color: Color, seed: UInt64) {
+        land(&g, size, r, base: base, height: height, fill: .color(color))
+        var rng = Seeded(seed)
+        let w = size.width
+        var p = Path()
+        let count = Int(w / (treeH * 0.45))
+        for _ in 0..<count {
+            let u = rng.next()
+            let j = Int(u * Double(r.count - 1))
+            let x = w * u, y = base - height * r[j] + 2
+            let th = treeH * (0.6 + 0.6 * rng.next())
+            p.move(to: CGPoint(x: x, y: y - th))
+            p.addLine(to: CGPoint(x: x + th * 0.22, y: y))
+            p.addLine(to: CGPoint(x: x - th * 0.22, y: y))
+            p.closeSubpath()
+        }
+        g.fill(p, with: .color(color))
+    }
+
+    /// A wood's edge: round crowns on short trunks along a ridge, so it reads as trees, not rock.
+    static func crowns(_ g: inout GraphicsContext, _ size: CGSize, _ r: [Double], base: CGFloat, height: CGFloat, crown: CGFloat, color: Color, seed: UInt64) {
+        land(&g, size, r, base: base, height: height * 0.5, fill: .color(color))
+        var rng = Seeded(seed)
+        let w = size.width
+        var p = Path()
+        let count = Int(w / (crown * 0.55))
+        for _ in 0..<count {
+            let u = rng.next()
+            let j = Int(u * Double(r.count - 1))
+            let top = base - height * 0.5 * r[j]
+            let rad = crown * (0.5 + 0.7 * rng.next())
+            let cy = top - rad * (0.3 + 0.9 * rng.next())
+            p.addEllipse(in: CGRect(x: w * u - rad, y: cy - rad, width: 2 * rad, height: 2 * rad))
+            p.addRect(CGRect(x: w * u - rad * 0.06, y: cy, width: rad * 0.12, height: top - cy + 2))
+        }
+        g.fill(p, with: .color(color))
+    }
+
     /// Stars that twinkle slowly; `turn` rotates the sky about a point (radians).
     struct Star { var x, y, size, phase, rate, warmth: Double }
 
@@ -201,10 +240,10 @@ enum ShoreArt {
         var front = Path()
         front.move(to: CGPoint(x: 0, y: shore - 2))
         var edgePts: [CGPoint] = []
-        for i in 0...60 {
-            let x = w * Double(i) / 60
-            let y = edge + h * 0.012 * sin(Double(i) * 0.45 + t * 0.2) + h * 0.008 * sin(Double(i) * 1.3 - t * 0.15)
-            edgePts.append(CGPoint(x: x, y: y))
+        for i in 0...140 {
+            let u = Double(i) / 140
+            let y = edge + h * (0.007 * sin(u * 9.1 + t * 0.2) + 0.004 * sin(u * 23.7 - t * 0.15) + 0.0025 * sin(u * 51 + t * 0.3 + phase * 4))
+            edgePts.append(CGPoint(x: w * u, y: y))
         }
         for p in edgePts { front.addLine(to: p) }
         front.addLine(to: CGPoint(x: w, y: shore - 2))
@@ -214,8 +253,9 @@ enum ShoreArt {
         var foam = Path()
         for (k, p) in edgePts.enumerated() { if k == 0 { foam.move(to: p) } else { foam.addLine(to: p) } }
         let foamA = 0.25 + 0.35 * (phase < 0.45 ? 1 : max(0, 1 - (phase - 0.45) / 0.5))
-        g.stroke(foam, with: .color(Ink.rgb(1, 0.94, 0.9, foamA)), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-        g.stroke(foam, with: .color(Ink.rgb(1, 0.9, 0.86, foamA * 0.3)), style: StrokeStyle(lineWidth: 12, lineCap: .round, lineJoin: .round))
+        g.stroke(foam, with: .color(Ink.rgb(1, 0.9, 0.86, foamA * 0.12)), style: StrokeStyle(lineWidth: 22, lineCap: .round, lineJoin: .round))
+        g.stroke(foam, with: .color(Ink.rgb(1, 0.92, 0.88, foamA * 0.3)), style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+        g.stroke(foam, with: .color(Ink.rgb(1, 0.95, 0.92, foamA * 0.8)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
         // The wet sand shines after the water leaves.
         if phase > 0.4 {
             let wet = shore + h * 0.13 * (1 - pow(min(1, (phase - 0.4) / 0.35), 2) * 0.4)
@@ -242,7 +282,7 @@ enum RainArt {
     static let tints: [(Double, Double, Double)] = [(1.0, 0.70, 0.36), (0.98, 0.82, 0.55), (0.45, 0.75, 0.85), (0.95, 0.45, 0.40)]
     static let drops: [Drop] = {
         var g = Seeded(202)
-        return (0..<170).map { _ in Drop(x: g.next(), y: g.next(), r: 1.2 + 4.5 * pow(g.next(), 2.2)) }
+        return (0..<240).map { _ in Drop(x: g.next(), y: g.next(), r: 1.6 + 5.5 * pow(g.next(), 2)) }
     }()
     static let runners: [Runner] = {
         var g = Seeded(203)
@@ -271,8 +311,9 @@ enum RainArt {
         for d in drops {
             let x = d.x * w, y = d.y * h, r = d.r
             g.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r * 1.1, width: 2 * r, height: 2.2 * r)), with: .color(Ink.rgb(0.02, 0.03, 0.06, 0.35)))
-            g.fill(Path(ellipseIn: CGRect(x: x - r * 0.8, y: y - r * 0.9, width: 1.6 * r, height: 1.8 * r)), with: .color(Ink.rgb(0.55, 0.6, 0.72, 0.16)))
-            g.fill(Path(ellipseIn: CGRect(x: x - r * 0.45, y: y - r * 0.75, width: r * 0.6, height: r * 0.5)), with: .color(Ink.rgb(1, 0.95, 0.88, 0.3)))
+            g.fill(Path(ellipseIn: CGRect(x: x - r * 0.8, y: y - r * 0.9, width: 1.6 * r, height: 1.8 * r)), with: .color(Ink.rgb(0.55, 0.6, 0.72, 0.22)))
+            g.fill(Path(ellipseIn: CGRect(x: x - r * 0.45, y: y - r * 0.75, width: r * 0.6, height: r * 0.5)), with: .color(Ink.rgb(1, 0.95, 0.88, 0.45)))
+            g.fill(Path(ellipseIn: CGRect(x: x - r * 0.5, y: y + r * 0.35, width: r, height: r * 0.45)), with: .color(Ink.rgb(1, 0.85, 0.6, 0.1)))
         }
         // Runners: each slides, pauses and slides again, leaving a faint trail.
         for rn in runners {
@@ -296,44 +337,78 @@ enum RainArt {
 
 // MARK: - Aurora
 
-/// The northern lights over a still lake: curtains of green with a violet edge that fold and drift,
-/// stars, dark mountains, and the lights again in the water.
+/// The northern lights over a still lake: soft curtains of green with a violet edge that fold and
+/// drift, fine rays moving along them, stars, dark mountains, and the lights again in the water.
 enum AuroraArt {
-    static let stars = Ink.stars(seed: 301, count: 220)
+    static let stars = Ink.stars(seed: 301, count: 260)
     static let far = Ink.ridge(seed: 302, octaves: 6, start: 3)
     static let near = Ink.ridge(seed: 303, octaves: 5, start: 2)
 
-    static func band(_ k: Int, _ u: Double, _ t: Double) -> Double {
+    /// The lower edge of curtain k at u (0 ... 1 across), as a share of the height.
+    static func edge(_ k: Int, _ u: Double, _ t: Double) -> Double {
         let kk = Double(k)
-        return 0.28 + 0.07 * kk + 0.06 * sin(u * 5.1 + t * 0.05 + kk * 1.7) + 0.035 * sin(u * 11.7 - t * 0.08 + kk) + 0.015 * sin(u * 23 + t * 0.13)
+        return 0.30 + 0.075 * kk + 0.055 * sin(u * 4.6 + t * 0.045 + kk * 1.7) + 0.03 * sin(u * 10.3 - t * 0.07 + kk)
+            + 0.012 * sin(u * 21 + t * 0.11 + kk * 2)
     }
 
-    static func curtains(_ g: inout GraphicsContext, _ w: CGFloat, _ h: CGFloat, _ t: Double, mirror: CGFloat?) {
-        let colors: [(Double, Double, Double)] = [(0.35, 1.0, 0.62), (0.30, 0.95, 0.75), (0.55, 0.9, 0.55)]
+    /// How tall curtain k is at u (share of the height).
+    static func tall(_ k: Int, _ u: Double, _ t: Double) -> Double {
+        let kk = Double(k)
+        return 0.15 + 0.06 * sin(u * 6.3 + t * 0.06 + kk) + 0.04 * sin(u * 13.7 - t * 0.09 + kk * 3)
+    }
+
+    static func curtains(_ g: inout GraphicsContext, _ w: CGFloat, _ h: CGFloat, _ t: Double, mirror: CGFloat?, fade: Double) {
+        let colors: [(Double, Double, Double)] = [(0.32, 1.0, 0.62), (0.28, 0.92, 0.78), (0.5, 0.95, 0.55)]
+        let n = 96
         for k in 0..<3 {
-            let rays = 64
             let (cr, cg, cb) = colors[k]
-            for i in 0..<rays {
-                let u = (Double(i) + 0.5) / Double(rays)
-                let baseY = band(k, u, t) * h
-                let height = h * (0.16 + 0.08 * sin(u * 7 + t * 0.07 + Double(k)) + 0.05 * sin(u * 17 - t * 0.11))
-                let shimmer = 0.5 + 0.5 * sin(u * 40 + t * 0.6 + Double(k) * 2)
-                let a = (0.05 + 0.07 * shimmer) * (0.6 + 0.4 * sin(t * 0.09 + Double(k)))
-                let x = w * (u + 0.01 * sin(t * 0.1 + u * 9))
-                let width = w / Double(rays) * 1.8
-                var rect = CGRect(x: x - width / 2, y: baseY - height, width: width, height: height)
-                var top = Ink.rgb(0.75, 0.45, 0.95, 0), bottom = Ink.rgb(cr, cg, cb, a)
+            let strength = (0.75 + 0.25 * sin(t * 0.08 + Double(k) * 2)) * fade
+            // Soft overlapping columns (three wide), so the light is smooth, not striped.
+            for i in 0..<n {
+                let u = (Double(i) + 0.5) / Double(n)
+                let base = edge(k, u, t) * h
+                let height = tall(k, u, t) * h
+                let pulse = 0.5 + 0.5 * sin(u * 9 + t * 0.35 + Double(k) * 2)
+                let a = (0.04 + 0.032 * pulse) * strength
+                let x = w * u
+                let width = w / Double(n) * 3
+                var rect = CGRect(x: x - width / 2, y: base - height, width: width, height: height * 1.04)
                 var start = CGPoint(x: x, y: rect.minY), end = CGPoint(x: x, y: rect.maxY)
-                if let m = mirror {   // the reflection: upside down below the shore line, fainter
+                if let m = mirror {
                     rect = CGRect(x: rect.minX, y: 2 * m - rect.maxY, width: rect.width, height: rect.height)
-                    top = Ink.rgb(0.75, 0.45, 0.95, 0)
-                    bottom = Ink.rgb(cr, cg, cb, a * 0.45)
                     start = CGPoint(x: x, y: rect.maxY)
                     end = CGPoint(x: x, y: rect.minY)
                 }
-                let mid = Ink.rgb(0.6, 0.5, 0.95, a * 0.35)
-                g.fill(Path(rect), with: .linearGradient(Gradient(stops: [.init(color: top, location: 0), .init(color: mid, location: 0.55), .init(color: bottom, location: 1)]),
-                                                         startPoint: start, endPoint: end))
+                g.fill(Path(rect), with: .linearGradient(Gradient(stops: [
+                    .init(color: Ink.rgb(0.72, 0.45, 0.95, 0), location: 0),
+                    .init(color: Ink.rgb(0.62, 0.5, 0.95, a * 0.5), location: 0.45),
+                    .init(color: Ink.rgb(cr, cg, cb, a), location: 0.86),
+                    .init(color: Ink.rgb(cr, cg, cb, a * 0.2), location: 1)]), startPoint: start, endPoint: end))
+            }
+            // The bright lower hem.
+            var hem = Path()
+            for i in 0...120 {
+                let u = Double(i) / 120
+                var y = edge(k, u, t) * h
+                if let m = mirror { y = 2 * m - y }
+                if i == 0 { hem.move(to: CGPoint(x: 0, y: y)) } else { hem.addLine(to: CGPoint(x: w * u, y: y)) }
+            }
+            g.stroke(hem, with: .color(Ink.rgb(cr, cg, cb, 0.05 * strength)), style: StrokeStyle(lineWidth: h * 0.03, lineCap: .round, lineJoin: .round))
+            g.stroke(hem, with: .color(Ink.rgb(0.8, 1, 0.85, 0.07 * strength)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            // Fine rays that travel slowly along the curtain.
+            for i in 0..<70 {
+                let u = Ink.frac(Double(i) / 70 + t * 0.002 * (k % 2 == 0 ? 1 : -1))
+                let base = edge(k, u, t) * h
+                let height = tall(k, u, t) * h * 0.85
+                let a = 0.08 * strength * (0.5 + 0.5 * sin(Double(i) * 2.3 + t * 0.5))
+                var y0 = base - height, y1 = base
+                if let m = mirror { y0 = 2 * m - base + height; y1 = 2 * m - base }
+                var p = Path()
+                p.move(to: CGPoint(x: w * u, y: y0))
+                p.addLine(to: CGPoint(x: w * u, y: y1))
+                g.stroke(p, with: .linearGradient(Gradient(colors: [Ink.rgb(0.8, 1, 0.9, 0), Ink.rgb(0.8, 1, 0.9, a)]),
+                                                  startPoint: CGPoint(x: 0, y: mirror == nil ? y0 : y1), endPoint: CGPoint(x: 0, y: mirror == nil ? y1 : y0)),
+                         lineWidth: 1.2)
             }
         }
     }
@@ -341,22 +416,23 @@ enum AuroraArt {
     static func draw(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
         let w = size.width, h = size.height
         guard w > 1, h > 1 else { return }
-        let shoreY = h * 0.66
-        Ink.sky(&g, size, [(Ink.rgb(0.02, 0.03, 0.08), 0), (Ink.rgb(0.03, 0.07, 0.12), 0.5), (Ink.rgb(0.05, 0.12, 0.15), 0.66), (Ink.rgb(0.02, 0.04, 0.07), 1)])
-        Ink.drawStars(&g, size, stars, t, top: 0, bottom: 0.66, alpha: 0.9)
-        Ink.glow(&g, CGPoint(x: w * 0.5, y: h * 0.42), max(w, h) * 0.6, Ink.rgb(0.2, 0.7, 0.5), 0.08 + 0.015 * sin(2 * .pi * t / 10))
-        curtains(&g, w, h, t, mirror: nil)
-        Ink.land(&g, size, far, base: shoreY, height: h * 0.16, fill: .color(Ink.rgb(0.05, 0.08, 0.12)))
-        Ink.land(&g, size, near, base: shoreY + 2, height: h * 0.08, fill: .color(Ink.rgb(0.02, 0.04, 0.06)))
-        // The lake: dark water, the lights mirrored, slow ripple lines.
+        let shoreY = h * 0.68
+        Ink.sky(&g, size, [(Ink.rgb(0.02, 0.03, 0.08), 0), (Ink.rgb(0.03, 0.07, 0.12), 0.5), (Ink.rgb(0.05, 0.13, 0.16), 0.68), (Ink.rgb(0.02, 0.04, 0.07), 1)])
+        Ink.drawStars(&g, size, stars, t, top: 0, bottom: 0.68, alpha: 0.9)
+        Ink.glow(&g, CGPoint(x: w * 0.5, y: h * 0.45), max(w, h) * 0.6, Ink.rgb(0.2, 0.75, 0.5), 0.07 + 0.015 * sin(2 * .pi * t / 10))
+        curtains(&g, w, h, t, mirror: nil, fade: 1)
+        Ink.land(&g, size, far, base: shoreY, height: h * 0.15, fill: .linearGradient(Gradient(colors: [Ink.rgb(0.07, 0.11, 0.15), Ink.rgb(0.03, 0.05, 0.08)]),
+                                                                                       startPoint: CGPoint(x: 0, y: shoreY - h * 0.15), endPoint: CGPoint(x: 0, y: shoreY)))
+        Ink.land(&g, size, near, base: shoreY + 2, height: h * 0.07, fill: .color(Ink.rgb(0.015, 0.03, 0.045)))
+        // The lake: dark water, the lights mirrored and softened, slow ripple lines.
         g.fill(Path(CGRect(x: 0, y: shoreY, width: w, height: h - shoreY)), with: .linearGradient(
-            Gradient(colors: [Ink.rgb(0.03, 0.07, 0.10), Ink.rgb(0.01, 0.03, 0.05)]), startPoint: CGPoint(x: 0, y: shoreY), endPoint: CGPoint(x: 0, y: h)))
+            Gradient(colors: [Ink.rgb(0.03, 0.08, 0.11), Ink.rgb(0.01, 0.03, 0.05)]), startPoint: CGPoint(x: 0, y: shoreY), endPoint: CGPoint(x: 0, y: h)))
         var water = g
         water.clip(to: Path(CGRect(x: 0, y: shoreY, width: w, height: h - shoreY)))
-        curtains(&water, w, h, t, mirror: shoreY)
-        for k in 0..<10 {
-            let y = shoreY + (h - shoreY) * (Double(k) + Ink.frac(t / 14)) / 10
-            g.fill(Path(CGRect(x: 0, y: y, width: w, height: 1)), with: .color(Ink.rgb(0.6, 0.9, 0.8, 0.025)))
+        curtains(&water, w, h, t, mirror: shoreY, fade: 0.45)
+        for k in 0..<12 {
+            let y = shoreY + (h - shoreY) * (Double(k) + Ink.frac(t / 14)) / 12
+            g.fill(Path(CGRect(x: 0, y: y, width: w, height: 1)), with: .color(Ink.rgb(0.6, 0.9, 0.8, 0.02)))
         }
         Ink.vignette(&g, size, 0.45)
     }
@@ -382,8 +458,8 @@ enum FirefliesArt {
         return (0..<170).map { _ in Blade(x: g.next(), height: 0.06 + 0.14 * g.next(), lean: (g.next() - 0.5) * 0.4, sway: 0.01 + 0.02 * g.next(),
                                           phase: g.next() * 6.283, shade: g.next()) }
     }()
-    static let farTrees = Ink.ridge(seed: 403, octaves: 6, start: 6)
-    static let nearTrees = Ink.ridge(seed: 404, octaves: 5, start: 4)
+    static let farTrees = Ink.ridge(seed: 403, octaves: 4, start: 3)
+    static let nearTrees = Ink.ridge(seed: 404, octaves: 4, start: 2)
     static let stars = Ink.stars(seed: 405, count: 90)
 
     static func draw(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
@@ -394,13 +470,13 @@ enum FirefliesArt {
         let moon = CGPoint(x: w * 0.78, y: h * 0.17)
         Ink.glow(&g, moon, h * 0.35, Ink.rgb(0.75, 0.85, 1), 0.10)
         g.fill(Path(ellipseIn: CGRect(x: moon.x - h * 0.035, y: moon.y - h * 0.035, width: h * 0.07, height: h * 0.07)), with: .color(Ink.rgb(0.93, 0.95, 1, 0.85)))
-        Ink.land(&g, size, farTrees, base: h * 0.62, height: h * 0.2, fill: .color(Ink.rgb(0.03, 0.06, 0.07)))
+        Ink.crowns(&g, size, farTrees, base: h * 0.62, height: h * 0.16, crown: h * 0.04, color: Ink.rgb(0.035, 0.065, 0.075), seed: 406)
         // Mist over the meadow, breathing slowly.
         let mist = 0.06 + 0.02 * sin(2 * .pi * t / 10)
         g.fill(Path(CGRect(x: 0, y: h * 0.52, width: w, height: h * 0.2)), with: .linearGradient(
             Gradient(colors: [Ink.rgb(0.5, 0.6, 0.65, 0), Ink.rgb(0.5, 0.6, 0.65, mist), Ink.rgb(0.5, 0.6, 0.65, 0)]),
             startPoint: CGPoint(x: 0, y: h * 0.52), endPoint: CGPoint(x: 0, y: h * 0.72)))
-        Ink.land(&g, size, nearTrees, base: h * 0.74, height: h * 0.14, fill: .color(Ink.rgb(0.015, 0.035, 0.035)))
+        Ink.crowns(&g, size, nearTrees, base: h * 0.75, height: h * 0.12, crown: h * 0.065, color: Ink.rgb(0.015, 0.035, 0.035), seed: 407)
         g.fill(Path(CGRect(x: 0, y: h * 0.74, width: w, height: h * 0.26)), with: .color(Ink.rgb(0.015, 0.035, 0.03)))
         // Fireflies: far ones small and dim; each glows for about a second, then rests.
         for f in flies {
@@ -568,59 +644,71 @@ enum DeepArt {
 
 // MARK: - Desert stars
 
-/// A desert at night: the sky turning slowly around the pole, the Milky Way, smooth dunes with
-/// moonlit edges, and once in a while a slow, soft shooting star.
+/// A desert at night: the sky turning slowly around the pole, the Milky Way with its dark lane, a
+/// thin moon low in the west, smooth dunes lit on their crests, and once in a while a slow, soft
+/// shooting star.
 enum DunesArt {
-    static let stars = Ink.stars(seed: 601, count: 320)
+    static let stars = Ink.stars(seed: 601, count: 420)
     static let milky: [(Double, Double, Double)] = {
         var g = Seeded(602)
-        return (0..<260).map { _ in
+        return (0..<520).map { _ in
             let u = g.next()
             let spread = (g.next() + g.next() + g.next() - 1.5) * 0.09
             return (u, spread, 0.3 + 0.9 * pow(g.next(), 3))
         }
     }()
 
+    /// A dune ridge: smooth waves (wind-made, not jagged), lit along the crest.
     static func dune(_ g: inout GraphicsContext, _ w: CGFloat, _ h: CGFloat, base: Double, amp: Double, freq: Double, phase: Double,
-                     fill: Color, rim: Color) {
+                     top: Color, bottom: Color, rim: Color) {
         var p = Path(), edge = Path()
         p.move(to: CGPoint(x: 0, y: h))
-        for i in 0...80 {
-            let u = Double(i) / 80
+        var crest = h
+        for i in 0...90 {
+            let u = Double(i) / 90
             let y = h * (base - amp * (0.5 + 0.5 * sin(u * freq + phase)) - amp * 0.3 * sin(u * freq * 2.3 + phase * 1.7))
+            crest = min(crest, y)
             let pt = CGPoint(x: w * u, y: y)
             p.addLine(to: pt)
             if i == 0 { edge.move(to: pt) } else { edge.addLine(to: pt) }
         }
         p.addLine(to: CGPoint(x: w, y: h))
         p.closeSubpath()
-        g.fill(p, with: .color(fill))
-        g.stroke(edge, with: .color(rim), lineWidth: 1.5)
+        g.fill(p, with: .linearGradient(Gradient(colors: [top, bottom]), startPoint: CGPoint(x: 0, y: crest), endPoint: CGPoint(x: 0, y: h * (base + 0.12))))
+        g.stroke(edge, with: .color(rim.opacity(0.35)), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+        g.stroke(edge, with: .color(rim), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
     }
 
     static func draw(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
         let w = size.width, h = size.height
         guard w > 1, h > 1 else { return }
-        Ink.sky(&g, size, [(Ink.rgb(0.02, 0.02, 0.07), 0), (Ink.rgb(0.05, 0.05, 0.14), 0.55), (Ink.rgb(0.16, 0.11, 0.20), 0.72)])
+        Ink.sky(&g, size, [(Ink.rgb(0.02, 0.02, 0.07), 0), (Ink.rgb(0.05, 0.05, 0.15), 0.45), (Ink.rgb(0.20, 0.13, 0.25), 0.7), (Ink.rgb(0.30, 0.18, 0.28), 0.78)])
         // The sky turns: one turn in about two hours, around a pole above the frame.
         let pivot = CGPoint(x: w * 0.35, y: -h * 0.6)
         let turn = t * 2 * .pi / 7200
-        // The Milky Way: a band of faint light and dust.
         var band = g
         band.translateBy(x: pivot.x, y: pivot.y)
         band.rotate(by: .radians(turn))
         band.translateBy(x: -pivot.x, y: -pivot.y)
-        for k in 0..<6 {
-            let u = Double(k) / 5
-            let c = CGPoint(x: w * (-0.1 + 1.2 * u), y: h * (0.62 - 0.55 * u))
-            Ink.glow(&band, c, max(w, h) * 0.16, Ink.rgb(0.75, 0.72, 0.95), 0.05)
+        // The Milky Way: a band of soft light and dust with a darker lane down its middle.
+        for k in 0..<8 {
+            let u = Double(k) / 7
+            let c = CGPoint(x: w * (-0.1 + 1.2 * u), y: h * (0.66 - 0.6 * u))
+            Ink.glow(&band, c, max(w, h) * (0.15 + 0.03 * sin(Double(k) * 1.7)), Ink.rgb(0.78, 0.74, 0.98), 0.11)
         }
         for (u, spread, b) in milky {
             let x = w * (-0.1 + 1.2 * u) + spread * w * 0.6
-            let y = h * (0.62 - 0.55 * u) + spread * h
-            band.fill(Path(ellipseIn: CGRect(x: x - 0.7, y: y - 0.7, width: 1.4, height: 1.4)), with: .color(Ink.rgb(0.95, 0.93, 1, 0.25 * b)))
+            let y = h * (0.66 - 0.6 * u) + spread * h
+            band.fill(Path(ellipseIn: CGRect(x: x - 0.8, y: y - 0.8, width: 1.6, height: 1.6)), with: .color(Ink.rgb(0.96, 0.94, 1, 0.4 * b)))
         }
-        Ink.drawStars(&g, size, stars, t, top: 0, bottom: 0.72, alpha: 1, pivot: pivot, turn: turn)
+        var lane = Path()
+        for i in 0...30 {
+            let u = Double(i) / 30
+            let pt = CGPoint(x: w * (-0.1 + 1.2 * u) + w * 0.01 * sin(u * 9), y: h * (0.66 - 0.6 * u) + h * 0.012 * sin(u * 7 + 1))
+            if i == 0 { lane.move(to: pt) } else { lane.addLine(to: pt) }
+        }
+        band.stroke(lane, with: .color(Ink.rgb(0.03, 0.03, 0.08, 0.12)), style: StrokeStyle(lineWidth: h * 0.022, lineCap: .round, lineJoin: .round))
+        Ink.drawStars(&g, size, stars, t, top: 0, bottom: 0.78, alpha: 1.1, pivot: pivot, turn: turn)
         // A rare shooting star: slow, soft, about once a minute.
         let cycle = 70.0
         let k = (t / cycle).rounded(.down)
@@ -634,38 +722,51 @@ enum DunesArt {
             var s = Path()
             s.move(to: tail)
             s.addLine(to: head)
-            let a = sin(p * .pi) * 0.5
+            let a = sin(p * .pi) * 0.55
             g.stroke(s, with: .linearGradient(Gradient(colors: [Ink.rgb(1, 1, 1, 0), Ink.rgb(1, 0.97, 0.9, a)]), startPoint: tail, endPoint: head), lineWidth: 1.6)
         }
-        // A low warm glow where the sun went down long ago.
-        Ink.glow(&g, CGPoint(x: w * 0.2, y: h * 0.75), max(w, h) * 0.5, Ink.rgb(0.55, 0.3, 0.45), 0.12)
-        dune(&g, w, h, base: 0.80, amp: 0.10, freq: 4.2, phase: 0.6, fill: Ink.rgb(0.10, 0.08, 0.16), rim: Ink.rgb(0.55, 0.48, 0.72, 0.25))
-        dune(&g, w, h, base: 0.90, amp: 0.12, freq: 3.1, phase: 2.2 + 0.02 * sin(t / 40), fill: Ink.rgb(0.07, 0.05, 0.11), rim: Ink.rgb(0.62, 0.52, 0.78, 0.3))
-        dune(&g, w, h, base: 1.02, amp: 0.14, freq: 2.2, phase: 4.1, fill: Ink.rgb(0.04, 0.03, 0.07), rim: Ink.rgb(0.7, 0.58, 0.85, 0.35))
+        // A thin moon low in the west, and its light.
+        let moon = CGPoint(x: w * 0.82, y: h * 0.56)
+        Ink.glow(&g, moon, max(w, h) * 0.32, Ink.rgb(0.9, 0.82, 0.75), 0.10)
+        let r = h * 0.022
+        var crescent = Path(ellipseIn: CGRect(x: moon.x - r, y: moon.y - r, width: 2 * r, height: 2 * r))
+        crescent = crescent.subtracting(Path(ellipseIn: CGRect(x: moon.x - r * 0.6, y: moon.y - r * 1.1, width: 2 * r, height: 2 * r)))
+        g.fill(crescent, with: .color(Ink.rgb(1, 0.95, 0.85, 0.9)))
+        // Mist on the horizon.
+        g.fill(Path(CGRect(x: 0, y: h * 0.62, width: w, height: h * 0.16)), with: .linearGradient(
+            Gradient(colors: [Ink.rgb(0.6, 0.45, 0.6, 0), Ink.rgb(0.6, 0.45, 0.6, 0.10), Ink.rgb(0.6, 0.45, 0.6, 0)]),
+            startPoint: CGPoint(x: 0, y: h * 0.62), endPoint: CGPoint(x: 0, y: h * 0.78)))
+        dune(&g, w, h, base: 0.80, amp: 0.09, freq: 4.2, phase: 0.6, top: Ink.rgb(0.24, 0.17, 0.27), bottom: Ink.rgb(0.10, 0.07, 0.14), rim: Ink.rgb(0.85, 0.72, 0.78, 0.5))
+        dune(&g, w, h, base: 0.90, amp: 0.11, freq: 3.1, phase: 2.2 + 0.02 * sin(t / 40), top: Ink.rgb(0.18, 0.12, 0.20), bottom: Ink.rgb(0.07, 0.05, 0.10), rim: Ink.rgb(0.9, 0.76, 0.8, 0.55))
+        dune(&g, w, h, base: 1.02, amp: 0.13, freq: 2.2, phase: 4.1, top: Ink.rgb(0.12, 0.08, 0.14), bottom: Ink.rgb(0.04, 0.03, 0.06), rim: Ink.rgb(0.95, 0.8, 0.82, 0.6))
         Ink.vignette(&g, size, 0.4)
     }
 }
 
 // MARK: - Koi pond
 
-/// A pond seen from above: koi gliding in slow curves under the surface, lily pads, a few lotus
-/// flowers, the light moving on the water, and rings that spread when a fish touches the surface.
+/// A pond seen from above: koi gliding in slow curves under the surface (some deeper and fainter),
+/// lily pads with their veins and shadows, a few lotus flowers, light moving on the water, and
+/// rings that spread where a fish touched the surface.
 enum KoiArt {
-    struct Koi { var ax, ay, fx, fy, px, py, size: Double; var tint: Int }
+    struct Koi { var ax, ay, fx, fy, px, py, size, depth: Double; var tint: Int }
     static let koi: [Koi] = {
         var g = Seeded(701)
-        return (0..<7).map { _ in Koi(ax: 0.25 + 0.15 * g.next(), ay: 0.2 + 0.15 * g.next(), fx: 0.012 + 0.012 * g.next(), fy: 0.015 + 0.015 * g.next(),
-                                      px: g.next() * 6.283, py: g.next() * 6.283, size: 0.035 + 0.02 * g.next(), tint: Int(g.next() * 3) % 3) }
+        return (0..<8).map { _ in Koi(ax: 0.22 + 0.16 * g.next(), ay: 0.18 + 0.16 * g.next(), fx: 0.010 + 0.010 * g.next(), fy: 0.013 + 0.012 * g.next(),
+                                      px: g.next() * 6.283, py: g.next() * 6.283, size: 0.055 + 0.03 * g.next(), depth: g.next(), tint: Int(g.next() * 4) % 4) }
     }()
-    struct Pad { var x, y, r, rot: Double }
+    struct Pad { var x, y, r, rot: Double; var flower: Bool }
     static let pads: [Pad] = {
         var g = Seeded(702)
-        return (0..<9).map { _ in Pad(x: g.next(), y: g.next(), r: 0.035 + 0.03 * g.next(), rot: g.next() * 6.283) }
+        return (0..<11).map { i in Pad(x: g.next(), y: g.next(), r: 0.022 + 0.026 * g.next(), rot: g.next() * 6.283, flower: i % 4 == 1) }
     }()
     static let lights: [(Double, Double, Double)] = {
         var g = Seeded(703)
-        return (0..<40).map { _ in (g.next(), g.next(), g.next() * 6.283) }
+        return (0..<80).map { _ in (g.next(), g.next(), g.next() * 6.283) }
     }()
+    /// Body color and two marks for each kind of koi.
+    static let looks: [((Double, Double, Double), (Double, Double, Double))] = [
+        ((0.96, 0.46, 0.16), (1, 0.95, 0.9)), ((1, 0.96, 0.92), (0.92, 0.32, 0.16)), ((0.95, 0.68, 0.22), (0.14, 0.12, 0.12)), ((0.98, 0.9, 0.78), (0.2, 0.18, 0.2))]
 
     static func fishPoint(_ k: Koi, _ t: Double) -> CGPoint {
         CGPoint(x: 0.5 + k.ax * sin(t * k.fx * 2 * .pi + k.px), y: 0.5 + k.ay * sin(t * k.fy * 2 * .pi + k.py))
@@ -674,37 +775,57 @@ enum KoiArt {
     static func draw(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
         let w = size.width, h = size.height
         guard w > 1, h > 1 else { return }
+        let m = min(w, h)
         g.fill(Path(CGRect(origin: .zero, size: size)), with: .radialGradient(
-            Gradient(colors: [Ink.rgb(0.06, 0.20, 0.20), Ink.rgb(0.03, 0.11, 0.12), Ink.rgb(0.01, 0.05, 0.06)]),
+            Gradient(colors: [Ink.rgb(0.07, 0.20, 0.21), Ink.rgb(0.04, 0.12, 0.13), Ink.rgb(0.015, 0.05, 0.06)]),
             center: CGPoint(x: w * 0.5, y: h * 0.45), startRadius: 0, endRadius: max(w, h) * 0.8))
-        // Light moving on the water.
-        for (x0, y0, ph) in lights {
-            let x = (x0 + 0.02 * sin(t * 0.2 + ph)) * w, y = (y0 + 0.02 * cos(t * 0.17 + ph)) * h
-            let a = 0.04 + 0.04 * sin(t * 0.5 + ph)
-            var p = Path()
-            p.move(to: CGPoint(x: x - 30, y: y))
-            p.addQuadCurve(to: CGPoint(x: x + 30, y: y + 6 * sin(ph)), control: CGPoint(x: x, y: y - 14))
-            g.stroke(p, with: .color(Ink.rgb(0.7, 0.95, 0.9, max(0, a))), lineWidth: 2)
+        // Stones on the bottom, far below, blurred by the water.
+        for k in 0..<14 {
+            var rng = Seeded(UInt64(800 + k))
+            let c = CGPoint(x: w * rng.next(), y: h * rng.next())
+            Ink.glow(&g, c, m * (0.05 + 0.06 * rng.next()), Ink.rgb(0.2, 0.3, 0.26), 0.12)
         }
-        // Koi under the surface, with a soft shadow.
-        let tints: [((Double, Double, Double), (Double, Double, Double))] = [((0.98, 0.45, 0.18), (1, 0.95, 0.9)), ((1, 0.95, 0.9), (0.95, 0.35, 0.2)), ((0.95, 0.62, 0.2), (0.15, 0.12, 0.12))]
-        for k in koi {
+        // Koi under the surface: deeper ones fainter and bluer, each with a soft shadow below.
+        for k in koi.sorted(by: { $0.depth > $1.depth }) {
             let now = fishPoint(k, t), ahead = fishPoint(k, t + 0.5)
             let x = now.x * w, y = now.y * h
             let angle = atan2((ahead.y - now.y) * h, (ahead.x - now.x) * w)
-            let s = k.size * min(w, h) * 1.6
-            let wag = 0.22 * sin(t * 2.4 + k.px)
+            let s = k.size * m
+            let wag = 0.2 * sin(t * 2.2 + k.px)
+            let fade = 0.55 + 0.4 * (1 - k.depth)
             var c = g
-            c.translateBy(x: x + 6, y: y + 8)
+            c.translateBy(x: x + s * 0.18, y: y + s * 0.26)
             c.rotate(by: .radians(angle))
-            let body = koiPath(s, wag)
-            c.fill(body, with: .color(Color.black.opacity(0.18)))
+            c.fill(koiPath(s, wag), with: .color(Color.black.opacity(0.16 * fade)))
             var f = g
             f.translateBy(x: x, y: y)
             f.rotate(by: .radians(angle))
-            let (main, mark) = tints[k.tint]
-            f.fill(body, with: .color(Ink.rgb(main.0, main.1, main.2, 0.78)))
-            f.fill(Path(ellipseIn: CGRect(x: -s * 0.1, y: -s * 0.14, width: s * 0.45, height: s * 0.28)), with: .color(Ink.rgb(mark.0, mark.1, mark.2, 0.7)))
+            let (main, mark) = looks[k.tint]
+            // Fins first, then the body, then its marks.
+            for side in [-1.0, 1.0] {
+                var fin = Path()
+                fin.move(to: CGPoint(x: s * 0.18, y: side * s * 0.1))
+                fin.addQuadCurve(to: CGPoint(x: -s * 0.02, y: side * s * (0.3 + 0.04 * sin(t * 1.5 + k.py))), control: CGPoint(x: s * 0.2, y: side * s * 0.3))
+                fin.addQuadCurve(to: CGPoint(x: s * 0.06, y: side * s * 0.1), control: CGPoint(x: s * 0.0, y: side * s * 0.18))
+                f.fill(fin, with: .color(Ink.rgb(main.0, main.1, main.2, 0.45 * fade)))
+            }
+            let body = koiPath(s, wag)
+            f.fill(body, with: .linearGradient(Gradient(colors: [Ink.rgb(main.0, main.1, main.2, 0.85 * fade), Ink.rgb(main.0 * 0.85, main.1 * 0.8, main.2 * 0.8, 0.85 * fade)]),
+                                               startPoint: CGPoint(x: 0, y: -s * 0.15), endPoint: CGPoint(x: 0, y: s * 0.15)))
+            var marks = f
+            marks.clip(to: body)
+            marks.fill(Path(ellipseIn: CGRect(x: -s * 0.05, y: -s * 0.16, width: s * 0.38, height: s * 0.22)), with: .color(Ink.rgb(mark.0, mark.1, mark.2, 0.75 * fade)))
+            marks.fill(Path(ellipseIn: CGRect(x: -s * 0.42, y: -s * 0.02, width: s * 0.22, height: s * 0.16)), with: .color(Ink.rgb(mark.0, mark.1, mark.2, 0.6 * fade)))
+        }
+        // Light moving on the water, above the fish.
+        for (x0, y0, ph) in lights {
+            let x = (x0 + 0.02 * sin(t * 0.2 + ph)) * w, y = (y0 + 0.02 * cos(t * 0.17 + ph)) * h
+            let a = 0.03 + 0.03 * sin(t * 0.5 + ph)
+            var p = Path()
+            let len = m * 0.025
+            p.move(to: CGPoint(x: x - len, y: y))
+            p.addQuadCurve(to: CGPoint(x: x + len, y: y + len * 0.2 * sin(ph)), control: CGPoint(x: x, y: y - len * 0.45))
+            g.stroke(p, with: .color(Ink.rgb(0.75, 0.98, 0.92, max(0, a))), lineWidth: 1.6)
         }
         // Rings where a fish touched the surface: one every few seconds, spreading for six.
         for i in 0..<4 {
@@ -715,30 +836,53 @@ enum KoiArt {
             var rng = Seeded(UInt64(abs(n) * 4 + Double(i) + 3))
             let c = CGPoint(x: w * (0.15 + 0.7 * rng.next()), y: h * (0.15 + 0.7 * rng.next()))
             for r in 0..<3 {
-                let rad = (20 + 160 * p) * (1 - 0.18 * Double(r))
-                g.stroke(Path(ellipseIn: CGRect(x: c.x - rad, y: c.y - rad * 0.9, width: 2 * rad, height: 1.8 * rad)),
-                         with: .color(Ink.rgb(0.8, 1, 0.95, 0.12 * (1 - p) * (1 - 0.3 * Double(r)))), lineWidth: 1.5)
+                let rad = m * (0.015 + 0.13 * p) * (1 - 0.18 * Double(r))
+                g.stroke(Path(ellipseIn: CGRect(x: c.x - rad, y: c.y - rad * 0.92, width: 2 * rad, height: 1.84 * rad)),
+                         with: .color(Ink.rgb(0.8, 1, 0.95, 0.11 * (1 - p) * (1 - 0.3 * Double(r)))), lineWidth: 1.4)
             }
         }
-        // Lily pads and a few lotus flowers, drifting very slowly.
-        for (k, pad) in pads.enumerated() {
-            let x = (pad.x + 0.01 * sin(t * 0.05 + pad.rot)) * w, y = (pad.y + 0.01 * cos(t * 0.04 + pad.rot)) * h
-            let r = pad.r * min(w, h) * 1.4
-            var p = Path()
-            p.move(to: CGPoint(x: x, y: y))
-            p.addArc(center: CGPoint(x: x, y: y), radius: r, startAngle: .radians(pad.rot + 0.25), endAngle: .radians(pad.rot - 0.25 + 2 * .pi), clockwise: false)
-            p.closeSubpath()
-            g.fill(p, with: .radialGradient(Gradient(colors: [Ink.rgb(0.28, 0.48, 0.24, 0.95), Ink.rgb(0.16, 0.34, 0.16, 0.95)]),
-                                            center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r))
-            if k % 4 == 1 {
-                for j in 0..<6 {
-                    let a = Double(j) * .pi / 3 + t * 0.02
-                    var c = g
-                    c.translateBy(x: x + r * 0.2, y: y - r * 0.1)
-                    c.rotate(by: .radians(a))
-                    c.fill(Path(ellipseIn: CGRect(x: -r * 0.12, y: -r * 0.45, width: r * 0.24, height: r * 0.45)), with: .color(Ink.rgb(0.98, 0.86, 0.9, 0.85)))
+        // Lily pads: a shadow on the water, the leaf with its notch, veins, a lighter rim.
+        for pad in pads {
+            let x = (pad.x + 0.008 * sin(t * 0.05 + pad.rot)) * w, y = (pad.y + 0.008 * cos(t * 0.04 + pad.rot)) * h
+            let r = pad.r * m * 1.4
+            let rot = pad.rot + 0.03 * sin(t * 0.07 + pad.rot)
+            var leaf = Path()
+            leaf.move(to: CGPoint(x: x, y: y))
+            leaf.addArc(center: CGPoint(x: x, y: y), radius: r, startAngle: .radians(rot + 0.22), endAngle: .radians(rot - 0.22 + 2 * .pi), clockwise: false)
+            leaf.closeSubpath()
+            var shadow = g
+            shadow.translateBy(x: r * 0.12, y: r * 0.16)
+            shadow.fill(leaf, with: .color(Color.black.opacity(0.25)))
+            g.fill(leaf, with: .radialGradient(Gradient(colors: [Ink.rgb(0.22, 0.40, 0.22), Ink.rgb(0.14, 0.30, 0.16), Ink.rgb(0.11, 0.24, 0.13)]),
+                                               center: CGPoint(x: x - r * 0.2, y: y - r * 0.25), startRadius: 0, endRadius: r * 1.2))
+            var veins = Path()
+            for j in 0..<9 {
+                let a = rot + 0.45 + Double(j) * (2 * .pi - 0.9) / 8
+                veins.move(to: CGPoint(x: x, y: y))
+                veins.addLine(to: CGPoint(x: x + cos(a) * r * 0.92, y: y + sin(a) * r * 0.92))
+            }
+            g.stroke(veins, with: .color(Ink.rgb(0.08, 0.18, 0.1, 0.35)), lineWidth: 1)
+            g.stroke(leaf, with: .color(Ink.rgb(0.35, 0.52, 0.3, 0.35)), lineWidth: 1.2)
+            if pad.flower {
+                let fc = CGPoint(x: x + r * 0.15, y: y - r * 0.1)
+                Ink.glow(&g, fc, r * 0.9, Ink.rgb(1, 0.85, 0.9), 0.18)
+                for layer in 0..<2 {
+                    let count = 8
+                    for j in 0..<count {
+                        let a = Double(j) / Double(count) * 2 * .pi + Double(layer) * .pi / Double(count) + t * 0.015
+                        var c = g
+                        c.translateBy(x: fc.x, y: fc.y)
+                        c.rotate(by: .radians(a))
+                        let len = r * (layer == 0 ? 0.55 : 0.38), wid = r * (layer == 0 ? 0.2 : 0.16)
+                        var petal = Path()
+                        petal.move(to: .zero)
+                        petal.addQuadCurve(to: CGPoint(x: 0, y: -len), control: CGPoint(x: wid, y: -len * 0.55))
+                        petal.addQuadCurve(to: .zero, control: CGPoint(x: -wid, y: -len * 0.55))
+                        c.fill(petal, with: .linearGradient(Gradient(colors: [Ink.rgb(1, 0.95, 0.96, 0.95), Ink.rgb(0.98, 0.7, 0.8, 0.95)]),
+                                                            startPoint: .zero, endPoint: CGPoint(x: 0, y: -len)))
+                    }
                 }
-                Ink.glow(&g, CGPoint(x: x + r * 0.2, y: y - r * 0.1), r * 0.5, Ink.rgb(1, 0.9, 0.6), 0.35)
+                g.fill(Path(ellipseIn: CGRect(x: fc.x - r * 0.09, y: fc.y - r * 0.09, width: r * 0.18, height: r * 0.18)), with: .color(Ink.rgb(1, 0.85, 0.4)))
             }
         }
         Ink.vignette(&g, size, 0.55)
@@ -748,12 +892,12 @@ enum KoiArt {
     static func koiPath(_ s: Double, _ wag: Double) -> Path {
         var p = Path()
         p.move(to: CGPoint(x: s * 0.55, y: 0))
-        p.addCurve(to: CGPoint(x: -s * 0.45, y: s * 0.08 + wag * s * 0.3), control1: CGPoint(x: s * 0.45, y: s * 0.2), control2: CGPoint(x: -s * 0.1, y: s * 0.17))
-        p.addLine(to: CGPoint(x: -s * 0.85, y: s * 0.22 + wag * s))
-        p.addLine(to: CGPoint(x: -s * 0.75, y: wag * s))
-        p.addLine(to: CGPoint(x: -s * 0.85, y: -s * 0.22 + wag * s))
-        p.addLine(to: CGPoint(x: -s * 0.45, y: -s * 0.08 + wag * s * 0.3))
-        p.addCurve(to: CGPoint(x: s * 0.55, y: 0), control1: CGPoint(x: -s * 0.1, y: -s * 0.17), control2: CGPoint(x: s * 0.45, y: -s * 0.2))
+        p.addCurve(to: CGPoint(x: -s * 0.45, y: s * 0.07 + wag * s * 0.3), control1: CGPoint(x: s * 0.5, y: s * 0.17), control2: CGPoint(x: -s * 0.05, y: s * 0.16))
+        p.addCurve(to: CGPoint(x: -s * 0.9, y: s * 0.2 + wag * s), control1: CGPoint(x: -s * 0.62, y: s * 0.04 + wag * s * 0.5), control2: CGPoint(x: -s * 0.8, y: s * 0.12 + wag * s))
+        p.addLine(to: CGPoint(x: -s * 0.78, y: wag * s))
+        p.addLine(to: CGPoint(x: -s * 0.9, y: -s * 0.2 + wag * s))
+        p.addCurve(to: CGPoint(x: -s * 0.45, y: -s * 0.07 + wag * s * 0.3), control1: CGPoint(x: -s * 0.8, y: -s * 0.12 + wag * s), control2: CGPoint(x: -s * 0.62, y: -s * 0.04 + wag * s * 0.5))
+        p.addCurve(to: CGPoint(x: s * 0.55, y: 0), control1: CGPoint(x: -s * 0.05, y: -s * 0.16), control2: CGPoint(x: s * 0.5, y: -s * 0.17))
         p.closeSubpath()
         return p
     }
@@ -771,7 +915,7 @@ enum HearthArt {
                                          life: 4 + 5 * g.next(), size: 1 + 1.8 * g.next()) }
     }()
     static let stars = Ink.stars(seed: 802, count: 110)
-    static let trees = Ink.ridge(seed: 803, octaves: 6, start: 5)
+    static let trees = Ink.ridge(seed: 803, octaves: 5, start: 3)
 
     static func flame(_ g: inout GraphicsContext, _ base: CGPoint, _ width: Double, _ height: Double, _ lean: Double, _ color: Color, _ a: Double) {
         var p = Path()
@@ -792,15 +936,19 @@ enum HearthArt {
         guard w > 1, h > 1 else { return }
         Ink.sky(&g, size, [(Ink.rgb(0.02, 0.02, 0.06), 0), (Ink.rgb(0.05, 0.04, 0.09), 0.6), (Ink.rgb(0.07, 0.04, 0.05), 1)])
         Ink.drawStars(&g, size, stars, t, top: 0, bottom: 0.55, alpha: 0.7)
-        Ink.land(&g, size, trees, base: h * 0.62, height: h * 0.28, fill: .color(Ink.rgb(0.015, 0.015, 0.03)))
+        Ink.pines(&g, size, trees, base: h * 0.66, height: h * 0.12, treeH: h * 0.22, color: Ink.rgb(0.015, 0.015, 0.03), seed: 804)
         let base = CGPoint(x: w * 0.5, y: h * 0.8)
         // The fire's light: a slow, small flicker, never a flash.
         let flick = 1 + 0.05 * sin(t * 1.3) + 0.03 * sin(t * 2.9 + 1) + 0.02 * sin(2 * .pi * t / 10)
         Ink.glow(&g, base, max(w, h) * 0.55 * flick, Ink.rgb(1, 0.45, 0.15), 0.22)
         g.fill(Path(CGRect(x: 0, y: h * 0.74, width: w, height: h * 0.26)), with: .color(Ink.rgb(0.05, 0.03, 0.03)))
-        g.fill(Path(ellipseIn: CGRect(x: base.x - w * 0.4, y: base.y - h * 0.07, width: w * 0.8, height: h * 0.2)),
-               with: .radialGradient(Gradient(colors: [Ink.rgb(1, 0.5, 0.2, 0.3 * flick), Ink.rgb(1, 0.45, 0.15, 0)]),
-                                     center: CGPoint(x: base.x, y: base.y + h * 0.03), startRadius: 0, endRadius: w * 0.4))
+        var ground = g
+        ground.translateBy(x: base.x, y: base.y + h * 0.03)
+        ground.scaleBy(x: 1, y: 0.24)
+        let reach = w * 0.42
+        ground.fill(Path(ellipseIn: CGRect(x: -reach, y: -reach, width: 2 * reach, height: 2 * reach)),
+                    with: .radialGradient(Gradient(colors: [Ink.rgb(1, 0.5, 0.2, 0.3 * flick), Ink.rgb(1, 0.45, 0.15, 0.08 * flick), Ink.rgb(1, 0.45, 0.15, 0)]),
+                                          center: .zero, startRadius: 0, endRadius: reach))
         // Stones around the fire.
         for k in 0..<9 {
             let a = Double(k) / 9 * 2 * .pi
@@ -862,33 +1010,13 @@ enum SnowArt {
     static let farPines = Ink.ridge(seed: 903, octaves: 6, start: 9)
     static let nearPines = Ink.ridge(seed: 904, octaves: 6, start: 7)
 
-    /// A pine line: small triangles along a ridge, so the trees stand up out of it.
-    static func pines(_ g: inout GraphicsContext, _ size: CGSize, _ r: [Double], base: CGFloat, height: CGFloat, treeH: CGFloat, color: Color, seed: UInt64) {
-        Ink.land(&g, size, r, base: base, height: height, fill: .color(color))
-        var rng = Seeded(seed)
-        let w = size.width
-        var p = Path()
-        let count = Int(w / (treeH * 0.45))
-        for _ in 0..<count {
-            let u = rng.next()
-            let j = Int(u * Double(r.count - 1))
-            let x = w * u, y = base - height * r[j] + 2
-            let th = treeH * (0.6 + 0.6 * rng.next())
-            p.move(to: CGPoint(x: x, y: y - th))
-            p.addLine(to: CGPoint(x: x + th * 0.22, y: y))
-            p.addLine(to: CGPoint(x: x - th * 0.22, y: y))
-            p.closeSubpath()
-        }
-        g.fill(p, with: .color(color))
-    }
-
     static func draw(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
         let w = size.width, h = size.height
         guard w > 1, h > 1 else { return }
         Ink.sky(&g, size, [(Ink.rgb(0.10, 0.13, 0.24), 0), (Ink.rgb(0.26, 0.28, 0.42), 0.5), (Ink.rgb(0.45, 0.42, 0.52), 0.68)])
         Ink.glow(&g, CGPoint(x: w * 0.3, y: h * 0.62), max(w, h) * 0.5, Ink.rgb(0.95, 0.7, 0.7), 0.10)
         Ink.land(&g, size, hills, base: h * 0.64, height: h * 0.12, fill: .color(Ink.rgb(0.55, 0.58, 0.70)))
-        pines(&g, size, farPines, base: h * 0.70, height: h * 0.06, treeH: h * 0.07, color: Ink.rgb(0.30, 0.34, 0.45), seed: 905)
+        Ink.pines(&g, size, farPines, base: h * 0.70, height: h * 0.06, treeH: h * 0.07, color: Ink.rgb(0.30, 0.34, 0.45), seed: 905)
         // A far cabin with a warm window, breathing light.
         let cabin = CGPoint(x: w * 0.64, y: h * 0.735)
         let breath = 0.5 + 0.5 * sin(2 * .pi * t / 10)
@@ -901,7 +1029,7 @@ enum SnowArt {
         roof.closeSubpath()
         g.fill(roof, with: .color(Ink.rgb(0.85, 0.88, 0.95)))
         g.fill(Path(CGRect(x: cabin.x - h * 0.008, y: cabin.y - h * 0.006, width: h * 0.01, height: h * 0.008)), with: .color(Ink.rgb(1, 0.8, 0.45, 0.9)))
-        pines(&g, size, nearPines, base: h * 0.84, height: h * 0.07, treeH: h * 0.16, color: Ink.rgb(0.12, 0.15, 0.22), seed: 906)
+        Ink.pines(&g, size, nearPines, base: h * 0.84, height: h * 0.07, treeH: h * 0.16, color: Ink.rgb(0.12, 0.15, 0.22), seed: 906)
         // The snowy ground.
         g.fill(Path(CGRect(x: 0, y: h * 0.84, width: w, height: h * 0.16)), with: .linearGradient(
             Gradient(colors: [Ink.rgb(0.70, 0.74, 0.86), Ink.rgb(0.50, 0.54, 0.68)]), startPoint: CGPoint(x: 0, y: h * 0.84), endPoint: CGPoint(x: 0, y: h)))

@@ -2147,6 +2147,7 @@
     "notify_checkup": "The Weekly Checkup opens",
     "notify_match_body": "Time. How did it go?",
     "notify_recall_body": "Break done. Start the next match when you are ready.",
+    "notify_free_body": "Break done. Welcome back.",
     "tab_data": "Data",
     "tab_mac": "This Mac",
     "data_now": "Data",

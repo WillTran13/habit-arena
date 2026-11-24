@@ -800,6 +800,11 @@ final class AppModel {
 
     func skipRecall() { recall = nil; recallOpen = false; Notifier.recallEnded() }
 
+    /// A break's name: Recall, Long break or Free break.
+    func breakTitle(_ r: Recall) -> String {
+        r.kind == "long" ? t("recall.long_title") : r.kind == "free" ? t("recall.free_title") : t("recall.title")
+    }
+
     /// The free break's lengths (rules match.free_break_minutes).
     var freeBreakMinutes: [Int] {
         let m = rules.at("match.free_break_minutes").list.compactMap(\.int).filter { $0 > 0 }
@@ -818,7 +823,7 @@ final class AppModel {
         recall = r
         recallOpen = true
         Sound.play(.breakStart)
-        Notifier.recallStarted(r, title: t("recall.free_title"), body: t("mac.notify_recall_body"))
+        Notifier.recallStarted(r, title: t("recall.free_title"), body: t("mac.notify_free_body"))
     }
 
     /// A break that was offered but never started goes away after a while.

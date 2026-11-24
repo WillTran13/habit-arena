@@ -30,7 +30,7 @@ struct MenuBarLabel: View {
             // A break shows a petal, not the mark, so it never looks like a match.
             let left = Double(r.minutes * 60) - MenuTicker.shared.now.timeIntervalSince(s)
             Image(nsImage: MenuBarIcon.image(text: left > 0 ? Fmt.clock(left) : "✓", petal: true))
-                .accessibilityLabel("Habit Arena, \(model.t("recall.title")), \(Fmt.clock(max(0, left)))")
+                .accessibilityLabel("Habit Arena, \(model.breakTitle(r)), \(Fmt.clock(max(0, left)))")
         } else if model.recall != nil {
             Image(nsImage: MenuBarIcon.image(text: model.t("recall.menu_ready"), petal: true))
                 .accessibilityLabel("Habit Arena, \(model.t("recall.menu_ready"))")
@@ -292,7 +292,7 @@ struct MenuBarPanel: View {
                     HStack(spacing: 14) {
                         PanelRing(progress: 1 - left / total, color: Color(red: 1, green: 0.76, blue: 0.85), text: left > 0 ? Fmt.clock(left) : model.t("recall.ready"), done: left <= 0)
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(model.t(r.kind == "long" ? "recall.long_title" : "recall.title")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
+                            Text(model.breakTitle(r)).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
                             HStack(spacing: 8) {
                                 if left <= 0 {
                                     Button(model.t("recall.done")) { Task { await model.finishRecall() } }.arenaButton(.gold, .sm).writes(model)

@@ -341,7 +341,7 @@ struct BreakOverlay: View {
                         .frame(width: 140 * min(1, max(0, 1 - left / total)), height: 2)
                 }
                 .padding(.top, 10)
-            Text(r.kind == "long" ? model.t("recall.long_title") : r.kind == "free" ? model.t("recall.free_title") : model.t("recall.title"))
+            Text(model.breakTitle(r))
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(Color.white.opacity(0.45))
                 .padding(.top, 9)
             HStack(spacing: 10) {

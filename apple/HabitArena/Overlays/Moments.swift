@@ -172,7 +172,7 @@ struct RecallView: View {
                     HStack(spacing: 10) {
                         PetalShape().fill(Color(red: 1, green: 0.78, blue: 0.86))
                             .frame(width: 15, height: 18).rotationEffect(.degrees(-24))
-                        Text(r.kind == "long" ? model.t("recall.long_title") : model.t("recall.title"))
+                        Text(model.breakTitle(r))
                             .font(.display(24)).foregroundStyle(Color(red: 0.99, green: 0.94, blue: 0.95))
                     }
                     Text(r.kind == "long" ? model.t("recall.long_body", ["n": model.state["matches_in_row"].i, "min": r.minutes]) : model.t("recall.body", ["min": r.minutes, "cp": cp]))

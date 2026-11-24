@@ -65,6 +65,17 @@ enum Snapshots {
                     shot("break-\(theme.rawValue)-\(Int(t))", BreakScene(theme: theme, still: true, time: t), width: 1440, height: 900)
                 }
             }
+            // What a frame costs, drawn on the processor at 1440 x 900 (the app draws on the graphics
+            // card, much faster): only to compare the scenes with each other.
+            for theme in BreakTheme.allCases {
+                let t0 = Date()
+                for k in 0..<6 {
+                    let r = ImageRenderer(content: BreakScene(theme: theme, still: true, time: 100 + Double(k) * 7).frame(width: 1440, height: 900))
+                    r.scale = 1
+                    _ = r.cgImage
+                }
+                note(String(format: "cost %@: %.1f ms a frame", theme.rawValue, Date().timeIntervalSince(t0) * 1000 / 6))
+            }
             note("done: \(saved) images")
             return
         }
