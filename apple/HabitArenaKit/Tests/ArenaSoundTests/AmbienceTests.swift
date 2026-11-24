@@ -254,13 +254,18 @@ final class AmbienceTests: XCTestCase {
         for theme in BreakTheme.allCases {
             guard let c = Compositions.make(theme, seed: 4).score as? Composer else { XCTFail("\(theme)"); continue }
             c.end(at: 300)
-            _ = c.notes(until: 330)
+            let notes = c.notes(until: 330)
             guard let last = c.chordLog.last else { XCTFail("\(theme): no chords"); continue }
             XCTAssertEqual(last.chord.root, c.home.root, "\(theme)")
             XCTAssertEqual(last.chord.tones, c.home.tones, "\(theme)")
             XCTAssertLessThan(last.start, 297, "\(theme): it comes before the end")
             XCTAssertGreaterThanOrEqual(last.start + last.length, 300, "\(theme): it rings through the end")
             XCTAssertLessThan(c.breath(298), 0.2, "\(theme)")
+            // Its own bell at the end, in its key (the app's A and E rubbed against some home
+            // chords): a singing bowl on the home chord's root, then its fifth.
+            let bell = notes.filter { if case .bowl = $0.voice { return $0.at >= 299 && $0.at <= 300 } else { return false } }
+            let root = pitchClass(c.home.root)
+            XCTAssertEqual(bell.map { pitchClass(69 + 12 * log2($0.freq / 440)) }, [root, (root + 7) % 12], "\(theme)")
             XCTAssertTrue(c.herald(last, voice: .harp, lo: 60, hi: 90, count: 3, gap: 0.1, velocity: 0.3).isEmpty, "\(theme)")
         }
         guard let petals = Compositions.make(.petals, seed: 4).score as? Composer else { return XCTFail("petals") }

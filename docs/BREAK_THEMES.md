@@ -18,7 +18,10 @@ the rules are in SPEC 4v.
   reverb gives the room. Nothing is looped, so a 20-minute break has no seam and no repeat. A
   background queue renders one second at a time and keeps three seconds queued on an
   `AVAudioPlayerNode` (normal audio, Will's choice; AirPods may switch to the Mac during a break).
-  It fades in over 4 seconds and out over 3; the bell still marks the end. When the screen comes
+  It fades in over 4 seconds and out over 3 (6 at the end of a break, so its bell rings out). The end
+  is marked by the piece's own bell, in its key: a singing bowl on its home chord's root, then its
+  fifth (the app's bell, A then E, rubbed against the petals', shore's and deep's home chords). With
+  the break sound off, the app's bell marks it as before. When the screen comes
   back after Esc, or the sound is turned off and on, the music picks up where the break is: the
   same piece, in the part of its form that time belongs to, with the same motifs
   (`AmbienceStream(from:)`).
@@ -58,7 +61,7 @@ short break hears a small journey and a long one the whole round (`Composer.part
 | 9:20 (the second breath) | C, the interlude | A held bass note under two chords; the melody rests; the texture thins. |
 | 14:20 (the third breath) | B again | Its motif returns. |
 | 19:20 (the fourth breath) | A, home | A 20-minute break ends at home. |
-| the break's last moments | The close | Over the last half minute the busy layers let go, and the home chord (D-flat for the petals, the first chord of A for the others) comes 4 to 13 seconds before the end and rings on through it, under the screen's fade and bell. No gesture leads into a part that will not come. |
+| the break's last moments | The close | Over the last half minute the busy layers let go, and the home chord (D-flat for the petals, the first chord of A for the others) comes 4 to 13 seconds before the end and rings on through it; half a second before the end the piece rings its own bell on that chord. No gesture leads into a part that will not come. |
 
 | Theme | B (from 2:30) | C, the interlude | Melody |
 |---|---|---|---|

@@ -93,8 +93,14 @@ enum BreakAmbience {
         endTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(left))
             guard !Task.isCancelled, BreakWindow.isShown else { return }
-            fadeOut()
-            Sound.play(.breakEnd)
+            if let m = music {
+                // The piece closes on its home chord and rings its own bell, in its key (the
+                // app's bell, A and E, rubbed against some of the home chords): let it ring out.
+                m.stop(fade: 6)
+                music = nil
+            } else {
+                Sound.play(.breakEnd)
+            }
         }
     }
 

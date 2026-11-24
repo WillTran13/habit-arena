@@ -397,15 +397,20 @@ class Composer: Score {
             if let last = self.changes.last, last.part == part { index = (last.index + 1) % chords.count }
             var chord = chords[index]
             // Close at home: when the break's end is near, the home chord comes and rings on
-            // through the end (the screen's fade and bell come at the end). It is the last change.
+            // through the end. It is the last change, and the piece rings its own bell at the end,
+            // in its key: a singing bowl on the home chord's root, then its fifth.
             var last = false
+            var bell: [NoteEvent] = []
             if let e = self.ending, e - t <= length * 1.5 {
                 chord = self.home
                 length = max(length, e - t + 6)
                 last = true
+                let root = chord.bass(62)
+                bell = [NoteEvent(at: max(t, e - 0.5), voice: .bowl, freq: hz(root), velocity: 0.6, length: 1, pan: -0.1, reverb: 1.2),
+                        NoteEvent(at: max(t, e - 0.25), voice: .bowl, freq: hz(root + 7), velocity: 0.5, length: 1, pan: 0.1, reverb: 1.2)]
             }
             self.changes.append(Now(chord: chord, start: t, length: length, index: index, part: part, section: section))
-            return ([], last ? .infinity : t + length)
+            return (bell, last ? .infinity : t + length)
         }, at: 0)
     }
 
