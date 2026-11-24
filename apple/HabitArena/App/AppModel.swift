@@ -249,7 +249,7 @@ final class AppModel {
     var victoryActionID: String? = nil
     var layer: Layer? = nil
     var recall: Recall? = nil { didSet { saveRecall(); syncBreakWindow() } }
-    var recallOpen = false { didSet { if recallOpen != oldValue { syncBreakWindow() } } }
+    var recallOpen = false { didSet { if recallOpen != oldValue { syncBreakWindow(); if !recallOpen { expireStaleBreak() } } } }
     var captureOpen = false
     var toasts: [Toast] = []
     var showAllQuests = false
@@ -843,8 +843,16 @@ final class AppModel {
         return .reopen
     }
 
-    /// A break that was offered but never started goes away after a while.
+    /// A break that was offered but never started goes away after a while. A free break that is
+    /// over and off the screen ends by itself (on hiding the screen, or within the minute): it
+    /// earned nothing, and while it stayed, "Take a break" was missing from every menu until
+    /// you pressed its Done.
     func expireStaleBreak(now: Date = Date()) {
+        if let r = recall, r.kind == "free", r.started != nil, !recallOpen, Self.freeBreakStep(r, now: now) == .startNew {
+            recall = nil
+            Notifier.recallEnded()
+            return
+        }
         guard let r = recall, r.started == nil, let made = r.created else { return }
         let hours = Double(rules.at("match.break_ready_hours").int ?? 2)
         if now.timeIntervalSince(made) > hours * 3600, !recallOpen { recall = nil }

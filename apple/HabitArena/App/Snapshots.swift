@@ -90,6 +90,16 @@ enum Snapshots {
                 let got = AppModel.freeBreakStep(r, now: now)
                 note("free break asked with \(name): \(got) -> \(got == want ? "PASS" : "FAIL")")
             }
+            // A free break that is over and off the screen ends by itself; a running one stays.
+            let kept = model.recall
+            model.recall = Recall(kind: "free", minutes: 10, started: now.addingTimeInterval(-60))
+            model.expireStaleBreak(now: now)
+            let running = model.recall != nil
+            model.recall = Recall(kind: "free", minutes: 10, started: now.addingTimeInterval(-700))
+            model.expireStaleBreak(now: now)
+            let ended = model.recall == nil
+            note("a free break off the screen: running stays \(running), over ends \(ended) -> \(running && ended && !model.recallOpen ? "PASS" : "FAIL")")
+            model.recall = kept
             note("done: \(saved) images")
             return
         }
