@@ -259,6 +259,13 @@ final class AmbienceTests: XCTestCase {
         koi.begin(at: 255)
         let start = koi.notes(until: 262)
         XCTAssertTrue(start.contains { $0.length >= 10 }, "the drone sounds from the pick-up")
+        // A fresh break starts a few hundredths of a second in: its first notes still play.
+        guard let fresh = Compositions.make(.hearth, seed: 9).score as? Composer,
+              let first = Compositions.make(.hearth, seed: 9).score as? Composer else { return XCTFail("hearth") }
+        fresh.begin(at: 0.05)
+        let opening = first.notes(until: 0.6).map(\.freq).sorted(), kept = fresh.notes(until: 0.6).map(\.freq).sorted()
+        XCTAssertFalse(opening.isEmpty)
+        XCTAssertEqual(kept, opening)
         // Running to the pick-up is quick, even near the end of a 20-minute break (it happens as
         // the break screen comes up).
         for theme in BreakTheme.allCases {

@@ -512,10 +512,13 @@ class Composer: Score {
     /// a piece built itself up again: the koi's drone came back after 30 s, the flute after 60.)
     func begin(at t: Double) {
         carried = notes(until: t).compactMap { e in
-            let left = e.at + e.length - t
-            guard left >= 2 else { return nil }
             var c = e
             c.at = t
+            // A note due in the last second plays now, a moment late: a fresh break starts a few
+            // hundredths of a second in, and its first notes must not be lost.
+            if e.at >= t - 1 { return c }
+            let left = e.at + e.length - t
+            guard left >= 2 else { return nil }
             c.length = left
             return c
         }
