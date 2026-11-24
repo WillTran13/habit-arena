@@ -80,8 +80,8 @@ short break hears a small journey and a long one the whole round (`Composer.part
 
 ## Shared musical rules
 
-- Tempo starts near 60 beats a minute and slows over the first six minutes (to 50 to 54), as
-  Weightless does.
+- Tempo slows by 4 to 6 beats a minute over the first six minutes, as Weightless does: most
+  pieces from 56 to 60 down to 50 to 54; the night rain from 66 to 60, the deep from 52 to 46.
 - The busy layers enter one by one over the first minutes, and every five minutes (from minute four)
   they rest for about 40 seconds, a breath, then return. The parts change in the middle of a breath.
 - Melodies are built on motifs (`Tune`): each part has a motif of 3 to 7 notes made from the seed
