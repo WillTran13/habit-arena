@@ -1227,6 +1227,7 @@ enum HearthArt {
     }()
     static let stars = Ink.stars(seed: 802, count: 110)
     static let trees = Ink.ridge(seed: 803, octaves: 5, start: 3)
+    static let farTrees = Ink.ridge(seed: 805, octaves: 6, start: 7)
 
     static func flame(_ g: inout GraphicsContext, _ base: CGPoint, _ width: Double, _ height: Double, _ lean: Double, _ color: Color, _ a: Double) {
         var p = Path()
@@ -1249,6 +1250,9 @@ enum HearthArt {
         guard w > 1, h > 1 else { return }
         Ink.sky(&g, size, [(Ink.rgb(0.02, 0.02, 0.06), 0), (Ink.rgb(0.05, 0.04, 0.09), 0.6), (Ink.rgb(0.07, 0.04, 0.05), 1)])
         Ink.drawStars(&g, size, stars, t, top: 0, bottom: 0.55, alpha: 0.7)
+        // A far tree line behind the near pines, paler with the distance: depth, and a finer
+        // skyline (dimension 1.09 to 1.17, tools/scene_fractal.py; docs/BREAK_RESEARCH.md, section 7).
+        Ink.pines(&g, size, farTrees, base: h * 0.63, height: h * 0.06, treeH: h * 0.08, color: Ink.rgb(0.032, 0.027, 0.062), seed: 806)
         Ink.pines(&g, size, trees, base: h * 0.66, height: h * 0.12, treeH: h * 0.22, color: Ink.rgb(0.015, 0.015, 0.03), seed: 804)
         let base = CGPoint(x: w * 0.5, y: h * 0.68)   // above the break screen's line and timer
         // The fire's light: a slow, small flicker, never a flash.

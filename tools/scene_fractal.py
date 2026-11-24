@@ -125,6 +125,7 @@ SCENES = {
         lambda d, k: land(d, k, _r(505, 5, 3), H * 0.97, H * 0.14),
     ],
     "hearth": [
+        lambda d, k: pines(d, k, _r(805, 6, 7), H * 0.63, H * 0.06, H * 0.08, 806),
         lambda d, k: pines(d, k, _r(803, 5, 3), H * 0.66, H * 0.12, H * 0.22, 804),
     ],
     "snow": [

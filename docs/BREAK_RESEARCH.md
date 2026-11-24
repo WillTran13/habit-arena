@@ -102,7 +102,7 @@ What the first measurement showed, and what changed:
 | snow | 1.27 | hills, and two pine lines (the far one has many small trees) |
 | aurora | 1.16, now 1.30 | mountains over a bare shore; now a spruce line stands on the near shore, as in most photographs of the northern lights, and the lake mirrors it |
 | fireflies | 1.09 | round crowns |
-| hearth | 1.09 | one line of large pines |
+| hearth | 1.09, now 1.17 | one line of large pines; now a paler line of small pines stands far behind them (depth, as in section 6) |
 | deep | 1.03 | a smooth sea floor (sand) |
 
 A bare ridge line measures about 1.0 on screen. Its smallest bumps are only a few points tall, so
