@@ -122,6 +122,7 @@ SCENES = {
         lambda d, k: band(d, k, H * 0.74),
     ],
     "deep": [
+        lambda d, k: land(d, k, _r(506, 6, 6), H * 0.9, H * 0.16),
         lambda d, k: land(d, k, _r(505, 5, 3), H * 0.97, H * 0.14),
     ],
     "hearth": [

@@ -105,7 +105,7 @@ What the first measurement showed, and what changed:
 | aurora | 1.16, now 1.30 | mountains over a bare shore; now a spruce line stands on the near shore, as in most photographs of the northern lights, and the lake mirrors it |
 | fireflies | 1.09 | round crowns |
 | hearth | 1.09, now 1.17 | one line of large pines; now a paler line of small pines stands far behind them (depth, as in section 6) |
-| deep | 1.03 | a smooth sea floor (sand) |
+| deep | 1.03, now 1.08 | a smooth sea floor; now a far reef, nearly the water's own blue, stands behind it (depth: water fades what is far, as haze does) |
 
 A bare ridge line measures about 1.0 on screen. Its smallest bumps are only a few points tall, so
 at the screen's scale it is a smooth line. (`Ink.ridge` said its 0.62 step put it in the restful

@@ -669,11 +669,15 @@ enum DeepArt {
         return (0..<11).map { _ in Kelp(x: g.next(), height: 0.2 + 0.25 * g.next(), phase: g.next() * 6.283, width: 4 + 6 * g.next()) }
     }()
     static let floor = Ink.ridge(seed: 505, octaves: 5, start: 3)
+    static let reef = Ink.ridge(seed: 506, octaves: 6, start: 6)
 
     static func draw(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
         let w = size.width, h = size.height
         guard w > 1, h > 1 else { return }
         Ink.sky(&g, size, [(Ink.rgb(0.10, 0.36, 0.48), 0), (Ink.rgb(0.04, 0.17, 0.30), 0.45), (Ink.rgb(0.02, 0.07, 0.16), 1)])
+        // A far reef, nearly the water's own blue, behind the light: water fades what is far
+        // (depth, docs/BREAK_RESEARCH.md section 6; and a finer skyline, section 7).
+        Ink.land(&g, size, reef, base: h * 0.9, height: h * 0.16, fill: .color(Ink.rgb(0.022, 0.085, 0.165)))
         // Shafts of light from the surface, swaying and breathing slowly.
         for k in 0..<7 {
             let kk = Double(k)
@@ -724,8 +728,11 @@ enum DeepArt {
             body.closeSubpath()
             c.fill(body, with: .color(Ink.rgb(0.05, 0.16, 0.26, 0.55)))
         }
-        // Jellyfish: a bell that slowly pulses, trailing threads.
+        // Jellyfish: a bell that slowly pulses, trailing threads. The smaller ones are farther off:
+        // the water fades them.
         for j in jellies {
+            var g = g
+            g.opacity = 0.55 + 0.45 * max(0, min(1, (j.size - 0.035) / 0.03))
             let p = Ink.frac(t / j.period + j.phase)
             let squeeze = 1 - 0.12 * sin(p * 2 * .pi)
             let x = (j.x + 0.03 * sin(t * 0.05 + j.phase * 6)) * w
