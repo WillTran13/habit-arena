@@ -19,6 +19,14 @@ import SwiftUI
 enum PaintedScenes {
     /// Draws the painted scene; false when its art is not in the app.
     static func draw(_ theme: BreakTheme, _ g: inout GraphicsContext, _ size: CGSize, _ t: Double) -> Bool {
+        // A small preview (Settings > Break screen shows all ten) gets a picture of its scene:
+        // ten scenes' art at once would be over a gigabyte decoded.
+        if size.width <= 400, size.height <= 260, let thumb = PaintBank.thumb(theme.rawValue) {
+            let s = max(size.width / thumb.size.width, size.height / thumb.size.height)
+            let w = thumb.size.width * s, h = thumb.size.height * s
+            g.draw(thumb.image, in: CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h))
+            return true
+        }
         // The view breathes: a zoom of 1 to 2.2% over 97 seconds, too slow to see, enough to feel alive.
         let p = Painter(theme.rawValue, size, zoom: 1.012 + 0.01 * sin(Calm.tau * t / 97))
         guard p.ready else { return false }
@@ -49,9 +57,11 @@ enum PaintedScenes {
 enum PaintBank {
     private static let lock = NSLock()
     private static var store: [String: Art?] = [:]
-    /// The scenes whose art is held, most recent last. A painted scene holds about 100 MB once
+    /// The scenes whose art is held, most recent last. A painted scene holds 50 to 120 MB once
     /// decoded, so only the last three stay: the one on screen and the ones just before.
     private static var recent: [String] = []
+    /// Each scene's small picture for previews (thumb.jpg, 576 x 360): kept, they are small.
+    private static var thumbs: [String: Art?] = [:]
 
     struct Art { let image: Image; let size: CGSize }
 
@@ -59,13 +69,15 @@ enum PaintBank {
     /// so its first frames do not wait on the files.
     static func preload(_ scene: String) {
         let urls = Bundle.main.urls(forResourcesWithExtension: nil, subdirectory: "BreakPaint/" + scene) ?? []
-        for u in urls where ["png", "jpg"].contains(u.pathExtension) { _ = get(scene, u.lastPathComponent) }
+        for u in urls where ["png", "jpg"].contains(u.pathExtension) && u.lastPathComponent != "thumb.jpg" {
+            _ = get(scene, u.lastPathComponent)
+        }
     }
 
     /// One layer or sprite from BreakPaint/<scene>/<file> in the app's resources; nil when missing.
     static func get(_ scene: String, _ file: String) -> Art? {
         let key = scene + "/" + file
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
         if recent.last != scene {
             recent.removeAll { $0 == scene }
             recent.append(scene)
@@ -74,16 +86,42 @@ enum PaintBank {
                 store = store.filter { !$0.key.hasPrefix(gone) }
             }
         }
+        if let hit = store[key] { lock.unlock(); return hit }
+        lock.unlock()
+        // Decoded outside the lock, so a frame never waits while another file is being decoded.
+        let made = load(scene, file)
+        lock.lock(); defer { lock.unlock() }
         if let hit = store[key] { return hit }
-        var made: Art?
-        let name = (file as NSString).deletingPathExtension, ext = (file as NSString).pathExtension
-        if let url = Bundle.main.url(forResource: name, withExtension: ext, subdirectory: "BreakPaint/" + scene),
-           let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-           let cg = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) {
-            made = Art(image: Image(decorative: cg, scale: 1), size: CGSize(width: cg.width, height: cg.height))
-        }
         store[key] = .some(made)
         return made
+    }
+
+    /// A scene's preview picture, or nil when the app has none.
+    static func thumb(_ scene: String) -> Art? {
+        lock.lock()
+        if let hit = thumbs[scene] { lock.unlock(); return hit }
+        lock.unlock()
+        let made = load(scene, "thumb.jpg")
+        lock.lock(); defer { lock.unlock() }
+        thumbs[scene] = .some(made)
+        return made
+    }
+
+    /// Lets the scenes' art go when the break screen closes: the app runs all day, and a break's
+    /// art is not needed again until the next break (whose screen fades in while it loads).
+    static func purge() {
+        lock.lock(); defer { lock.unlock() }
+        store.removeAll()
+        recent.removeAll()
+    }
+
+    private static func load(_ scene: String, _ file: String) -> Art? {
+        let name = (file as NSString).deletingPathExtension, ext = (file as NSString).pathExtension
+        guard let url = Bundle.main.url(forResource: name, withExtension: ext, subdirectory: "BreakPaint/" + scene),
+              let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let cg = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        else { return nil }
+        return Art(image: Image(decorative: cg, scale: 1), size: CGSize(width: cg.width, height: cg.height))
     }
 }
 
@@ -93,7 +131,7 @@ enum PaintBank {
 struct Painter {
     static let frameW = 2624.0, frameH = 1632.0
     /// Where a narrow screen looks across the painting (0 its left edge ... 1 its right): toward the moon or the sun.
-    static let focus: [String: Double] = ["dunes": 0.85, "fireflies": 0.8, "shore": 0.8]
+    static let focus: [String: Double] = ["dunes": 0.85, "fireflies": 0.8, "shore": 0.8, "deep": 0.6]
     let scene: String
     let size: CGSize
     let s: CGFloat, ox: CGFloat, oy: CGFloat
@@ -158,7 +196,7 @@ struct Painter {
     func sway(_ g: inout GraphicsContext, _ f: String, _ rect: CGRect, amp: Double, phase: Double, wave: Double = 2.2,
               power: Double = 1.6, alpha: Double = 1, tint: Color? = nil) {
         let sh = ShaderLibrary.paintSway(.float4(rect.minX, rect.minY, rect.width, rect.height), .float(len(amp)),
-                                         .float(phase), .float(wave), .float(power))
+                                         .float(Calm.wrap(phase)), .float(wave), .float(power))
         distort(&g, f, rect, sh, reach: CGSize(width: len(abs(amp)) * 1.6 + 2, height: 1), alpha: alpha, tint: tint)
     }
 
@@ -223,6 +261,14 @@ enum Calm {
     /// 0 ... 1 and back over `period` seconds, smoothly.
     static func breath(_ t: Double, _ period: Double, _ phase: Double = 0) -> Double { 0.5 - 0.5 * cos(tau * (t / period + phase)) }
     static func wave(_ t: Double, _ period: Double, _ phase: Double = 0) -> Double { sin(tau * (t / period + phase)) }
+    /// A phase for a shader, wrapped to a few turns. Shaders count in Float, which near the end of
+    /// a day (the scene clock reaches 86,400 s) steps in 0.008 to 0.03: motion would stutter.
+    /// `turns` is a whole number of turns for every multiple of the phase the shader uses (for a
+    /// shader that also uses 0.63 x phase, 100 turns: 63 is whole too), so the wrap is unseen.
+    static func wrap(_ x: Double, turns: Double = 1) -> Double {
+        let span = tau * turns
+        return x - (x / span).rounded(.down) * span
+    }
     /// A loop's position 0 ... 1 and how visible it is (fades at both ends, so nothing pops).
     static func loop(_ t: Double, _ period: Double, _ phase: Double, edge: Double = 0.08) -> (u: Double, a: Double) {
         let u = Ink.frac(t / period + phase)
@@ -278,7 +324,7 @@ enum DeepPaint {
                                                                           startPoint: p.p(0, 0), endPoint: p.p(0, 320)))
             }
             c.drawLayer { l in
-                l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(5)), .float(Calm.tau / p.len(70)), .float(t * 0.8)),
+                l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(5)), .float(Calm.tau / p.len(70)), .float(Calm.wrap(t * 0.8, turns: 10))),
                                               maxSampleOffset: CGSize(width: p.len(8), height: p.len(3))))
                 l.draw(plate.image, in: p.full)
             }
@@ -324,7 +370,8 @@ enum DeepPaint {
         jelly(p, &g, t, jellies[2])
         // Bubbles from two vents in the floor: a thin trickle, and in most 10 seconds a cluster,
         // heard as it leaves its vent (DeepBubbles, on the scene's clock).
-        func bubble(_ k: Int, _ v: Double, _ wobble: Double, _ a: Double) {
+        func bubble(_ k: Int, _ v: Double, _ wobble: Double, _ a0: Double) {
+            let a = a0 * min(1, v * 12)   // it fades in as it leaves the vent, never pops
             let x = 2624 * (0.3 + 0.45 * Double(k)) + 14 * sin(v * 12 + wobble)
             let y = 1560 - 1500 * v
             let r = 6 + 9 * v
@@ -373,7 +420,7 @@ enum DeepPaint {
         let top = j.top + j.driftY * sin(t / 71 * Calm.tau + j.phase * 5) - 10 * sin(beat - 0.9)
         let rect = p.r(cx - j.w / 2, top, j.w, h)
         p.glow(&g, cx, top + h * bell * 0.55, j.w * 0.95, Ink.rgb(0.75, 0.62, 1), j.alpha * (0.035 + 0.03 * max(0, squeeze)))
-        let sh = ShaderLibrary.paintJelly(p.box(rect), .float(bell), .float(pulse), .float(p.len(j.w * 0.05)), .float(t * 1.05 + j.phase * 6))
+        let sh = ShaderLibrary.paintJelly(p.box(rect), .float(bell), .float(pulse), .float(p.len(j.w * 0.05)), .float(Calm.wrap(t * 1.05 + j.phase * 6, turns: 100)))
         // Its light shifts slowly between lavender and a cooler blue, as living light does.
         let hue = Calm.breath(t, 17, j.phase)
         p.distort(&g, "jelly.png", rect, sh, reach: CGSize(width: rect.width * 0.2 + 4, height: rect.height * 0.05 + 4),
@@ -384,10 +431,15 @@ enum DeepPaint {
 // MARK: - Koi: two koi swim figure-eights under the lily pads; the water moves; rings spread
 
 enum KoiPaint {
-    struct Fish { var file: String; var length, cx, cy, ax, ay, period, phase, dir: Double }
+    /// `lo` ... `hi`: how near the surface it rises (0 deep ... 1 just under it).
+    struct Fish { var file: String; var length, cx, cy, ax, ay, period, phase, dir: Double; var lo = 0.0, hi = 1.0 }
+    /// The two big koi keep to their own halves of the pond (the gold one the upper left, the
+    /// red-and-white one the lower right), so they seldom meet (within 220 px 1.4% of the time,
+    /// against 19% when they shared the middle); when they do, the red-and-white
+    /// one, drawn on top, is also the nearer one, so the picture never contradicts itself.
     static let fish: [Fish] = [
-        Fish(file: "koi_gold.png", length: 390, cx: 1310, cy: 760, ax: 640, ay: 300, period: 68, phase: 0.0, dir: 1),
-        Fish(file: "koi_kohaku.png", length: 410, cx: 1240, cy: 820, ax: 560, ay: 330, period: 86, phase: 0.37, dir: -1),
+        Fish(file: "koi_gold.png", length: 390, cx: 1080, cy: 610, ax: 440, ay: 230, period: 68, phase: 0.0, dir: 1, lo: 0, hi: 0.6),
+        Fish(file: "koi_kohaku.png", length: 410, cx: 1510, cy: 970, ax: 450, ay: 240, period: 86, phase: 0.37, dir: -1, lo: 0.4, hi: 1),
         Fish(file: "koi_gold.png", length: 280, cx: 1460, cy: 690, ax: 720, ay: 250, period: 104, phase: 0.71, dir: 1),
     ]
 
@@ -411,7 +463,7 @@ enum KoiPaint {
         // The pond floor seen through moving water.
         if let plate = p.art("plate.jpg") {
             g.drawLayer { l in
-                l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(2.2)), .float(Calm.tau / p.len(150)), .float(t * 1.1)),
+                l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(2.2)), .float(Calm.tau / p.len(150)), .float(Calm.wrap(t * 1.1, turns: 10))),
                                               maxSampleOffset: CGSize(width: p.len(4), height: p.len(2))))
                 l.draw(plate.image, in: p.full)
             }
@@ -424,7 +476,7 @@ enum KoiPaint {
             c.blendMode = .plusLighter
             c.opacity = 0.1 + 0.06 * Calm.breath(t, 10)
             c.drawLayer { l in
-                l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(9)), .float(Calm.tau / p.len(260)), .float(t * 0.5)),
+                l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(9)), .float(Calm.tau / p.len(260)), .float(Calm.wrap(t * 0.5, turns: 10))),
                                               maxSampleOffset: CGSize(width: p.len(14), height: p.len(5))))
                 l.draw(net.image, in: p.full)
             }
@@ -474,7 +526,7 @@ enum KoiPaint {
         let ps = pose(f, t)
         // Each koi rises toward the surface and sinks again: nearer, it looks a little bigger and
         // its shadow falls farther and darker on the floor.
-        let near = deep ? 0 : Calm.breath(t, 37 + 9 * f.phase, f.phase * 3)
+        let near = deep ? 0 : f.lo + (f.hi - f.lo) * Calm.breath(t, 37 + 9 * f.phase, f.phase * 3)
         let l = p.len(f.length * (0.95 + 0.1 * near)), w = l * art.size.width / art.size.height
         var c = g
         let at = p.p(ps.x + (shadow ? 14 + 24 * near : 0), ps.y + (shadow ? 20 + 34 * near : 0))
@@ -482,7 +534,7 @@ enum KoiPaint {
         c.rotate(by: .radians(ps.angle))
         let rect = CGRect(x: -w / 2, y: -l / 2, width: w, height: l)
         let beat = t * Calm.tau / (2.2 + f.length / 400) + f.phase * 9 + 1.6 * sin(Calm.tau * t / 31 + f.phase * 9)
-        let sh = ShaderLibrary.paintSwim(p.box(rect), .float(w * 0.16), .float(beat))
+        let sh = ShaderLibrary.paintSwim(p.box(rect), .float(w * 0.16), .float(Calm.wrap(beat)))
         c.drawLayer { layer in
             layer.addFilter(.distortionShader(sh, maxSampleOffset: CGSize(width: w * 0.2 + 2, height: 1)))
             if shadow {
@@ -515,18 +567,18 @@ enum AuroraPaint {
         let shift = 40 * sin(t / 60 * Calm.tau)
         // Drawn from above the top edge: the folds pull from above it, and must find light there.
         let rect = p.r(-60 + shift, -80, 2744, p.aspectH("curtain.png", 2744))
-        let sh = ShaderLibrary.paintCurtain(.float(p.len(16)), .float(Calm.tau / p.len(1100)), .float(t * 0.22))
+        let sh = ShaderLibrary.paintCurtain(.float(p.len(16)), .float(Calm.tau / p.len(1100)), .float(Calm.wrap(t * 0.22, turns: 10)))
         let a1 = (0.42 + 0.26 * Calm.breath(t, 26)) * scale
         let a2 = (0.2 + 0.3 * Calm.breath(t, 34, 0.45)) * scale
         p.distort(&g, "curtain.png", rect, sh, reach: CGSize(width: p.len(10), height: p.len(26)), alpha: a1, blend: .screen)
-        let sh2 = ShaderLibrary.paintCurtain(.float(p.len(20)), .float(Calm.tau / p.len(800)), .float(-t * 0.17 + 2))
+        let sh2 = ShaderLibrary.paintCurtain(.float(p.len(20)), .float(Calm.tau / p.len(800)), .float(Calm.wrap(-t * 0.17 + 2, turns: 10)))
         // The second curtain turns pinker now and then, as an aurora's lower fringe does.
         let pink = Ink.smooth(0.55, 1, Calm.breath(t, 73, 0.2))
         p.distort(&g, "curtain_faint.png", rect.offsetBy(dx: p.len(-50 * sin(t / 47 * Calm.tau)), dy: 0), sh2,
                   reach: CGSize(width: p.len(12), height: p.len(32)), alpha: a2, blend: .screen,
                   tint: Ink.rgb(1, 1 - 0.35 * pink, 1 - 0.1 * pink))
         // A fine, quicker shimmer running along the folds: the curtain seen through a fast small ripple.
-        let sh3 = ShaderLibrary.paintCurtain(.float(p.len(5)), .float(Calm.tau / p.len(140)), .float(t * 0.9))
+        let sh3 = ShaderLibrary.paintCurtain(.float(p.len(5)), .float(Calm.tau / p.len(140)), .float(Calm.wrap(t * 0.9, turns: 10)))
         p.distort(&g, "curtain.png", rect, sh3, reach: CGSize(width: p.len(4), height: p.len(9)),
                   alpha: (0.05 + 0.06 * Calm.breath(t, 11)) * scale, blend: .screen)
     }
@@ -547,15 +599,11 @@ enum AuroraPaint {
             c.clipToLayer { m in m.draw(mask.image, in: p.full) }
             c.drawLayer { r in
                 let yh = p.p(0, horizon).y
-                r.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(6)), .float(Calm.tau / p.len(40)), .float(t * 0.9)),
+                r.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(6)), .float(Calm.tau / p.len(40)), .float(Calm.wrap(t * 0.9, turns: 10))),
                                               maxSampleOffset: CGSize(width: p.len(10), height: p.len(3))))
                 r.translateBy(x: 0, y: 2 * yh)
                 r.scaleBy(x: 1, y: -1)
                 curtains(p, &r, t, 0.4)
-                // The brighter stars, mirrored too.
-                for st in stars where st.a > 0.45 {
-                    p.dot(&r, st.x, st.y, st.r, Ink.rgb(0.9, 0.95, 1, 0.35 * st.a * (0.65 + 0.35 * sin(t * st.speed + st.phase))))
-                }
             }
         }
         // Mist drifting low over the water.
@@ -676,8 +724,9 @@ enum FirefliesPaint {
             let (u, a) = Calm.loop(t, 21 + 7 * Double(k), Double(k) * 0.33, edge: 0.2)
             var sr = Scatter(UInt64(abs(Int((t / (21 + 7 * Double(k)) + Double(k) * 0.33).rounded(.down)))) &+ UInt64(k) &* 97)
             let x0 = sr.range(300, 2300)
-            let x = x0 + 120 * sin(u * 5 + Double(k)), y = 1000 - 620 * u
-            p.draw(&g, String(format: "glow%02d.png", (k * 5) % 16), p.r(x - 35, y - 35, 70, 70), alpha: 0.7 * a * (1 - 0.6 * u), blend: .plusLighter)
+            // Only to the treetops: higher, a firefly would read as a star.
+            let x = x0 + 120 * sin(u * 5 + Double(k)), y = 1000 - 420 * u
+            p.draw(&g, String(format: "glow%02d.png", (k * 5) % 16), p.r(x - 35, y - 35, 70, 70), alpha: 0.7 * a * (1 - 0.7 * u), blend: .plusLighter)
         }
         p.draw(&g, "fog.png", p.r(-700 - 260 * sin(t / 123 * Calm.tau), 1250 - fh / 2, fw, fh), alpha: 0.08)
         let nh = p.aspectH("grass_near.png", 2724)
@@ -721,7 +770,7 @@ enum HearthPaint {
                                                                 startRadius: 0, endRadius: p.len(220)))
             }
             c.drawLayer { l in
-                l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(3)), .float(Calm.tau / p.len(46)), .float(-t * 4)),
+                l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(3)), .float(Calm.tau / p.len(46)), .float(Calm.wrap(-t * 4, turns: 10))),
                                               maxSampleOffset: CGSize(width: p.len(5), height: p.len(2))))
                 l.draw(lit.image, in: p.full)
             }
@@ -743,7 +792,7 @@ enum HearthPaint {
         for (k, a) in [(i, 1 - f), ((i + 1) % 4, f)] {
             let name = "flame\(k).png"
             let rect = p.standing(name, cx: fx, bottom: base, h: h)
-            let sh = ShaderLibrary.paintFlame(p.box(rect), .float(p.len(9)), .float(t * 3.1 + Double(k)), .float(1 + 0.04 * sin(t * 2.7)))
+            let sh = ShaderLibrary.paintFlame(p.box(rect), .float(p.len(9)), .float(Calm.wrap(t * 3.1 + Double(k), turns: 10)), .float(1 + 0.04 * sin(t * 2.7)))
             // Tinted a little warmer and lower, so the white core stays under 85% (tools/scene_light.py).
             p.distort(&g, name, rect, sh, reach: CGSize(width: p.len(16), height: rect.height * 0.08), alpha: a,
                       tint: Ink.rgb(0.92, 0.8, 0.66))
@@ -946,24 +995,30 @@ enum RainPaint {
         }
         let heavy = max(0, min(1, (RainShower.intensity(t) - 0.24) / 0.76))
         // Rain falling beyond the glass, heavier as the shower grows (RainShower, on the scene's clock).
-        for st in streaks where st.rank < 0.3 + 0.7 * heavy {
+        for st in streaks {
+            let on = gate(st.rank, 0.3 + 0.7 * heavy)
+            guard on > 0 else { continue }
             let u = Ink.frac(st.y + t * 0.55 * (110 / st.len))
             let y = -120 + u * 1900, x = st.x - 0.16 * y * 0.3
             var path = Path()
             path.move(to: p.p(x, y)); path.addLine(to: p.p(x - st.len * 0.16, y + st.len))
-            g.stroke(path, with: .color(Ink.rgb(0.75, 0.82, 0.95, st.a)), style: StrokeStyle(lineWidth: max(0.5, p.len(1.6)), lineCap: .round))
+            g.stroke(path, with: .color(Ink.rgb(0.75, 0.82, 0.95, st.a * on)), style: StrokeStyle(lineWidth: max(0.5, p.len(1.6)), lineCap: .round))
         }
         // A faint mist on the glass.
         g.fill(Path(p.r(glass.x0, glass.y0, glass.x1 - glass.x0, glass.y1 - glass.y0)), with: .color(Ink.rgb(0.1, 0.12, 0.16, 0.16)))
         // Beads land softly, sit, and dry; more of them in a heavier shower.
         for (n, b) in beads.enumerated() {
-            guard Double(n) / Double(beads.count) < 0.45 + 0.55 * heavy else { continue }
+            let on = gate(Double(n) / Double(beads.count), 0.45 + 0.55 * heavy)
+            guard on > 0 else { continue }
             let (_, a) = Calm.loop(t, b.period, b.phase, edge: 0.06)
-            bead(p, &g, b.x, b.y, b.r, a)
+            bead(p, &g, b.x, b.y, b.r, a * on)
         }
         // Drops that grow heavy run down the glass, leaving a thin trail.
-        for rn in runners where rn.rank < 0.35 + 0.65 * heavy {
-            let (u, a) = Calm.loop(t, rn.period, rn.phase, edge: 0.06)
+        for rn in runners {
+            let on = gate(rn.rank, 0.35 + 0.65 * heavy)
+            guard on > 0 else { continue }
+            let (u, a0) = Calm.loop(t, rn.period, rn.phase, edge: 0.06)
+            let a = a0 * on
             let eased = u * u * (1.6 - 0.6 * u)
             let y = glass.y0 + eased * (glass.y1 - glass.y0)
             let x = rn.x + rn.wobble * sin(y / 90 + rn.phase * 7)
@@ -987,6 +1042,10 @@ enum RainPaint {
         p.draw(&g, "window.png", p.full)
         p.vignette(&g, 0.3)
     }
+
+    /// How much of something ranked `rank` shows while the shower lets in everything under `limit`:
+    /// it fades over a small band, so a drop never pops in or out as the shower changes.
+    static func gate(_ rank: Double, _ limit: Double) -> Double { Ink.smooth(0, 0.05, limit - rank) }
 
     static func bead(_ p: Painter, _ g: inout GraphicsContext, _ x: Double, _ y: Double, _ r: Double, _ a: Double) {
         guard a > 0.01 else { return }
@@ -1014,7 +1073,7 @@ enum ShorePaint {
         Cloud(file: "cloud2.png", y: 300, w: 1000, speed: 5.5, phase: 0.55, alpha: 0.5),
         Cloud(file: "cloud3.png", y: 430, w: 760, speed: 7.0, phase: 0.3, alpha: 0.45),
         Cloud(file: "cloud0.png", y: 230, w: 600, speed: 6.0, phase: 0.8, alpha: 0.45),
-        Cloud(file: "cloud1.png", y: 520, w: 420, speed: 8.0, phase: 0.05, alpha: 0.4),
+        Cloud(file: "cloud1.png", y: 470, w: 420, speed: 8.0, phase: 0.05, alpha: 0.4),
     ]
     struct Glint { var x, y, r, period, phase: Double }
     static let glints: [Glint] = {
@@ -1049,7 +1108,7 @@ enum ShorePaint {
                 c.blendMode = .plusLighter
                 c.opacity = 0.08 + 0.08 * Calm.breath(t, 3.7 + 1.9 * Double(k), Double(k) * 0.5)
                 c.drawLayer { l in
-                    l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(4)), .float(Calm.tau / p.len(18)), .float(t * (1.3 + 0.4 * Double(k)))),
+                    l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(4)), .float(Calm.tau / p.len(18)), .float(Calm.wrap(t * (1.3 + 0.4 * Double(k)), turns: 10))),
                                                   maxSampleOffset: CGSize(width: p.len(7), height: p.len(2))))
                     l.draw(path.image, in: p.full)
                 }

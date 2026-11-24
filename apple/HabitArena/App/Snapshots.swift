@@ -67,6 +67,10 @@ enum Snapshots {
                          BreakScene(theme: theme, still: true, time: 200 + Double(k) / 24), width: 480, height: 300)
                 }
             }
+            // The koi for 40 seconds at 12 frames a second: to check that they always swim head first.
+            for k in 0..<480 {
+                shot("koi40-\(String(format: "%03d", k))", BreakScene(theme: .koi, still: true, time: 300 + Double(k) / 12), width: 480, height: 300)
+            }
             // And 30 moments spread over 15 minutes, to check the light at every breath
             // (tools/scene_light.py on build-output/breakframes: the sweep-* pictures).
             for theme in BreakTheme.allCases {
@@ -92,6 +96,8 @@ enum Snapshots {
                 }
                 // A screen turned on its side (the break covers every screen).
                 shot("portrait-\(theme.rawValue)", BreakScene(theme: theme, still: true, time: 163), width: 900, height: 1440)
+                // Its preview in Settings > Break screen (a picture, thumb.jpg, not the moving scene).
+                shot("preview-\(theme.rawValue)", BreakScene(theme: theme, still: true, time: 120), width: 288, height: 180)
                 if theme == .deep, let cluster = DeepBubbles.clusters(from: 100, to: 200).first {
                     // A cluster of bubbles two seconds after it left its vent.
                     shot("break-deep-bubbles", BreakScene(theme: theme, still: true, time: cluster.at + 2), width: 1440, height: 900)

@@ -40,8 +40,12 @@ struct BreakScene: View {
         }
         .drawingGroup(opaque: true)   // drawn on the graphics card: a full screen at 30 frames a second
         .accessibilityHidden(true)
-        // The painted scene's art, decoded off the main thread while the screen fades in.
-        .task(id: theme) { await Task.detached(priority: .userInitiated) { PaintBank.preload(theme.rawValue) }.value }
+        // The painted scene's art, decoded off the main thread while the screen fades in. Only for
+        // a live scene (no fixed time): not for Settings' previews or snapshots.
+        .task(id: theme) {
+            guard time == nil else { return }
+            await Task.detached(priority: .userInitiated) { PaintBank.preload(theme.rawValue) }.value
+        }
     }
 }
 
@@ -519,13 +523,17 @@ enum BreakWindow {
         }
         guard fade else {
             for w in closing { w.orderOut(nil); w.close() }
+            if !keepSound { PaintBank.purge() }   // the break is over: let its painted art go
             return
         }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.6
             for w in closing { w.animator().alphaValue = 0 }
         }, completionHandler: {
-            Task { @MainActor in for w in closing { w.orderOut(nil); w.close() } }
+            Task { @MainActor in
+                for w in closing { w.orderOut(nil); w.close() }
+                if !keepSound { PaintBank.purge() }   // the break is over: let its painted art go
+            }
         })
     }
 }

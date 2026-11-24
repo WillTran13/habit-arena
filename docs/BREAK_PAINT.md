@@ -43,28 +43,43 @@ art as changed (it compares the files with their LFS pointers); the app still bu
 | Petals | Four trees sway; the branch rocks from its root; petals turn, flip and fall at two depths, and catch the low sun as they face it. The wind is the one the chimes ring with (`PetalWind`). The sun glows behind the hills; pollen rises; the lake glints; rings spread where petals touch it; two birds glide home now and then. |
 | Shore | A wave slides up the sand every 10 seconds, the one the sound breaks with; the two paintings ease into each other with it; clouds drift; the sun blooms; its path shimmers and glints; three gulls glide far off now and then. |
 | Rain | The city's lights breathe and drift; car lights glide far below; rain falls beyond the glass; beads gather and dry, drops run, more of both as the shower grows (`RainShower`); mist gathers low on each pane; a lamp behind you shows faintly in the glass. |
-| Aurora | Two curtains fold, drift and brighten in turn, with a fine quicker shimmer along the folds, behind the trees; the peaks catch their light; their reflection and the brighter stars ripple on the lake; mist drifts on the water; stars twinkle, a few with a soft flare. |
+| Aurora | Two curtains fold, drift and brighten in turn, with a fine quicker shimmer along the folds, behind the trees; the second turns pinker now and then; the peaks catch their light; their reflection ripples on the lake; mist drifts on the water; stars twinkle, a few with a soft flare. |
 | Fireflies | Fireflies wander and blink, their blinks travelling across the meadow; some are close and out of focus; now and then one rises over the trees and fades; mist drifts; the near grass sways; the moon's halo breathes. |
 | Deep | Light rays breathe; the surface ripples; three jellyfish pulse (the bell squeezes, the arms trail a wave) and drift; plankton glints near them; kelp sways behind the rocks; a far school of fish crosses; bubbles rise with the sound (`DeepBubbles`); specks sink. |
 | Dunes | The Milky Way glows and dims; bright stars flare softly; the moon's halo breathes; now and then a slow shooting star; veils and streaks of sand blow over the dunes. |
-| Koi | Three koi swim slow figure-eights, their bodies waving head to tail, the small one deeper; shadows on the floor; caustics move on the floor; the lotus glow; fallen petals drift across; rings spread; the pads float above. |
+| Koi | Three koi swim slow figure-eights head first, gliding and stroking, their bodies waving head to tail; the two big ones keep to their own halves of the pond and rise and sink (nearer, bigger, their shadows farther); the small one swims deeper; shadows on the floor; caustics move on the floor; the lotus glow; fallen petals drift across; rings spread; the pads float above. |
 | Hearth | The firelight flickers; four painted flames melt into each other and lick upward; the air shimmers above them; smoke climbs; embers climb; logs pop with the sound (`FirePops`); stars between the trees. |
 | Snow | Clouds drift; smoke climbs from the chimney; the window's light rises and falls like a fire inside and spills on the snow; stars twinkle; snow falls at two depths; the ground sparkles; veils of snow lift off the far hills; the pines sway and shed snow with the sound (`BranchSnow`). |
 
 The whole view breathes too: a 1 to 2.2% zoom over 97 seconds. On a screen turned on its side, the
-dunes, fireflies and shore keep their moon or sun in view. A scene's art is decoded off the main
-thread while the screen fades in, and only the last three scenes' art is kept in memory.
+dunes, fireflies, shore and deep keep their moon, sun or jellyfish in view.
+
+## Memory and speed
+
+- A scene's art (50 to 120 MB decoded) is decoded off the main thread while the break screen fades
+  in, outside the lock, so a frame never waits on another file. Only the last three scenes' art is
+  held, and all of it is let go when the break screen closes (`PaintBank.purge`): the app runs all
+  day.
+- Settings > Break screen shows all ten scenes as small previews. Those draw `thumb.jpg` (576 x 360,
+  made by `tools/breakpaint/thumbs.py` from the breakshots) instead of the scene; ten scenes' art
+  at once would be over a gigabyte. Run `thumbs.py` again after changing a scene.
+- Shaders count in Float. The scene clock reaches 86,400 s at the end of a UTC day (4 PM in
+  California), where Float steps by up to 0.03: motion would stutter in the afternoon. Every
+  shader phase is wrapped to a few whole turns first (`Calm.wrap`), so it never shows.
+- Drops on the rain's glass come and go with the shower; each fades over a small band of its
+  strength (`RainPaint.gate`), so none pops in or out.
 
 The rules of `docs/BREAK_RESEARCH.md` hold: slow motion, soft edges, no flashes. Every loop fades
 in and out, so nothing pops.
 
 ## How to check it
 
-- `./build.sh breakshots`: each scene at three moments, a portrait screen, and a PASS line per theme
-  that its painted art is in the app.
+- `./build.sh breakshots`: each scene at three moments, a portrait screen, its Settings preview
+  (`preview-*`), and a PASS line per theme that its painted art is in the app.
 - `./build.sh breakframes`: 6 seconds of each scene at 24 frames a second, small, in
   `build-output/breakframes/`, and each scene at 30 moments over 15 minutes (`sweep-*`). For the
   light at every breath: link the sweep pictures as `break-<theme>-<n>.png` in a folder and run
-  `tools/scene_light.py` on it (November 24: all ten under 85%, 82.8 to 84.3% at their brightest). `ffmpeg -framerate 24 -i frames-deep-%03d.png deep.mp4` makes a
+  `tools/scene_light.py` on it (November 24: all ten under 85%, 73.9 to 84.3% at their brightest;
+  rain 70.6%). Also the koi for 40 seconds (`koi40-*`), to see that they swim head first. `ffmpeg -framerate 24 -i frames-deep-%03d.png deep.mp4` makes a
   video. November 24: the change from frame to frame stays within 1.2 to 2.9 times its mean in
   every scene (no jumps, no flashes).
