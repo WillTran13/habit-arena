@@ -406,8 +406,12 @@ class Composer: Score {
                 length = max(length, e - t + 6)
                 last = true
                 let root = chord.bass(62)
-                bell = [NoteEvent(at: max(t, e - 0.5), voice: .bowl, freq: hz(root), velocity: 0.6, length: 1, pan: -0.1, reverb: 1.2),
-                        NoteEvent(at: max(t, e - 0.25), voice: .bowl, freq: hz(root + 7), velocity: 0.5, length: 1, pan: 0.1, reverb: 1.2)]
+                // Clear over the held chord (the busy layers have let go): it tells you the break is
+                // over, as the app's bell did (b375: at velocity 0.6 it was lost under the chord).
+                // The same loudness in every theme: the music's own level does not scale it.
+                let level = 1.6 / max(0.3, self.musicGain)
+                bell = [NoteEvent(at: max(t, e - 0.5), voice: .bowl, freq: hz(root), velocity: 1, length: 1, pan: -0.1, gain: level, reverb: 1.2),
+                        NoteEvent(at: max(t, e - 0.25), voice: .bowl, freq: hz(root + 7), velocity: 1, length: 1, pan: 0.1, gain: level * 0.8, reverb: 1.2)]
             }
             self.changes.append(Now(chord: chord, start: t, length: length, index: index, part: part, section: section))
             return (bell, last ? .infinity : t + length)

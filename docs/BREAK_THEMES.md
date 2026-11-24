@@ -115,6 +115,10 @@ short break hears a small journey and a long one the whole round (`Composer.part
 - `./build.sh ambience`: each theme's first minute as WAV in `build-output/ambience/` (listen there),
   measured whole, music only and nature only. With `build-output/ambience-long` present, also 20
   minutes of each, measured minute by minute.
+- The same job writes the close of a 5-minute break for each theme (from 4:15 to the end, with the
+  app's 6-second fade) as `build-output/ambience/ending-<theme>.wav`, measured every 5 seconds. b377:
+  the closing bell lifts the level 3.5 to 6.3 dB over the held chord in every theme, peaks -6.6 to
+  -10.5 dBFS.
 - The same job writes each theme's score for 20 minutes (seed 7: every note and chord change) as
   `build-output/ambience/score-<theme>.tsv`. `python3 tools/ambience_scores.py apple/build-output/ambience --png`
   draws each as a piano roll (the whole 20 minutes and the first five) and counts, per voice, notes

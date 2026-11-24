@@ -16,7 +16,9 @@ try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: t
 // as OUT_DIR/ambience-<theme>.wav, measured whole, music only and nature only (ambience.tsv).
 // --long also renders 20 minutes of each, not written, and reports the level minute by minute.
 // Each theme's score for 20 minutes (seed 7: every note and chord change) goes to
-// OUT_DIR/score-<theme>.tsv, to draw and check (tools/ambience_scores.py).
+// OUT_DIR/score-<theme>.tsv, to draw and check (tools/ambience_scores.py). And the close of a
+// 5-minute break, picked up at 4:15 (the last 45 seconds and the ring after), as
+// OUT_DIR/ending-<theme>.wav, measured every 5 seconds in ambience.tsv.
 if let k = args.firstIndex(of: "--ambience") {
     let seconds = k + 1 < args.count ? (Double(args[k + 1]) ?? 60) : 60
     func rmsDB(_ l: ArraySlice<Float>, _ r: ArraySlice<Float>) -> Double {
@@ -64,6 +66,21 @@ if let k = args.firstIndex(of: "--ambience") {
             let dt = Date().timeIntervalSince(t0)
             rep += String(format: "%@\t%.1f\t%.0f\t", theme.rawValue, 20 * log10(max(1e-9, Double(peak))), 1200 / max(dt, 1e-6)) + minutes.joined(separator: " ") + "\n"
         }
+    }
+    rep += "\ntheme\trms_db every 5 s, a 5-minute break from 4:15 (the close; the bell at 4:59.5)\n"
+    for theme in BreakTheme.allCases {
+        let s = AmbienceStream(theme: theme, seed: 7, from: 255, ending: 300)
+        var l: [Float] = [], r: [Float] = []
+        var levels: [String] = []
+        for k in 0..<11 {
+            if k == 9 { s.fadeOut(seconds: 6) }   // at the end, as the app does (BreakAmbience)
+            let b = s.render(seconds: 5)
+            levels.append(String(format: "%.1f", rmsDB(b.left[...], b.right[...])))
+            l += b.left
+            r += b.right
+        }
+        try WAV.data(StereoBuffer(left: l, right: r)).write(to: out.appendingPathComponent("ending-\(theme.rawValue).wav"))
+        rep += theme.rawValue + "\t" + levels.joined(separator: " ") + "\n"
     }
     for theme in BreakTheme.allCases {
         var tsv = "at\tvoice\tmidi\tvelocity\tlength\tpart\ttones\n"
