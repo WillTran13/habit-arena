@@ -779,7 +779,7 @@ final class AppModel {
         if r.theme == nil { r.theme = BreakThemes.next(self).rawValue }
         recall = r
         Sound.play(.breakStart)
-        Notifier.recallStarted(r, title: t("recall.title"), body: t("mac.notify_recall_body"))
+        Notifier.recallStarted(r, title: breakTitle(r), body: t("mac.notify_recall_body"))   // a long break's says Long break
     }
 
     func finishRecall() async {
