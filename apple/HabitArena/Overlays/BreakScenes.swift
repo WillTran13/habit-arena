@@ -506,7 +506,10 @@ enum AuroraArt {
         }
         Ink.land(&g, size, far, base: shoreY, height: h * 0.15, fill: .linearGradient(Gradient(colors: [Ink.rgb(0.07, 0.11, 0.15), Ink.rgb(0.03, 0.05, 0.08)]),
                                                                                        startPoint: CGPoint(x: 0, y: shoreY - h * 0.15), endPoint: CGPoint(x: 0, y: shoreY)))
-        Ink.land(&g, size, near, base: shoreY + 2, height: h * 0.07, fill: .color(Ink.rgb(0.015, 0.03, 0.045)))
+        // The near shore wears a spruce line, as in most photographs of the northern lights. Its
+        // small trees give the skyline the fine edge a bare ridge lacks: dimension 1.16 to 1.30
+        // (tools/scene_fractal.py; docs/BREAK_RESEARCH.md, section 7).
+        Ink.pines(&g, size, near, base: shoreY + 2, height: h * 0.07, treeH: h * 0.05, color: Ink.rgb(0.015, 0.03, 0.045), seed: 305)
         // The lake: dark water, the lights mirrored and softened, slow ripple lines.
         g.fill(Path(CGRect(x: 0, y: shoreY, width: w, height: h - shoreY)), with: .linearGradient(
             Gradient(colors: [Ink.rgb(0.03, 0.08, 0.11), Ink.rgb(0.01, 0.03, 0.05)]), startPoint: CGPoint(x: 0, y: shoreY), endPoint: CGPoint(x: 0, y: h)))
@@ -523,7 +526,7 @@ enum AuroraArt {
             layer.translateBy(x: 0, y: 2 * shoreY)
             layer.scaleBy(x: 1, y: -1)
             Ink.land(&layer, size, far, base: shoreY, height: h * 0.15, fill: .color(Ink.rgb(0.045, 0.075, 0.105, 0.85)))
-            Ink.land(&layer, size, near, base: shoreY + 2, height: h * 0.07, fill: .color(Ink.rgb(0.012, 0.025, 0.04, 0.9)))
+            Ink.pines(&layer, size, near, base: shoreY + 2, height: h * 0.07, treeH: h * 0.05, color: Ink.rgb(0.012, 0.025, 0.04, 0.9), seed: 305)
         }
         for k in 0..<12 {
             let y = shoreY + (h - shoreY) * (Double(k) + Ink.frac(t / 14)) / 12

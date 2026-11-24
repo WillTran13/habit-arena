@@ -95,12 +95,12 @@ points wide on a 1440 by 900 screen. A smooth line measures 1.0; a Koch curve (1
 | Silhouettes of fractal dimension 1.3 drew the highest alpha in the frontal lobes (a sign of wakeful rest), more than smoother or rougher ones. They also drew the highest beta over the parietal area, so the response is not simple. People's preference for landscape silhouettes follows the same measure. | Hägerhäll et al. 2008, *Perception* 37(10): 1488-1494; Hägerhäll, Purcell and Taylor 2004, *Journal of Environmental Psychology* 24(2): 247-255 | Each skyline is measured, and about 1.3 is the aim. |
 | Natural (random) fractals raised alpha; exact, repeating ones did not do so in the same way. | Hägerhäll et al. 2015, *Nonlinear Dynamics, Psychology, and Life Sciences* 19(1): 1-12 | The ridges and the trees are random (seeded), never a repeated shape. |
 
-What the first measurement showed:
+What the first measurement showed, and what changed:
 
 | Scene | Dimension | What makes its skyline |
 |---|---|---|
 | snow | 1.27 | hills, and two pine lines (the far one has many small trees) |
-| aurora | 1.16 | mountains over a bare shore |
+| aurora | 1.16, now 1.30 | mountains over a bare shore; now a spruce line stands on the near shore, as in most photographs of the northern lights, and the lake mirrors it |
 | fireflies | 1.09 | round crowns |
 | hearth | 1.09 | one line of large pines |
 | deep | 1.03 | a smooth sea floor (sand) |

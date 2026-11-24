@@ -113,7 +113,7 @@ SHORE = H * 0.68   # AuroraArt's shoreY
 SCENES = {
     "aurora": [
         lambda d, k: land(d, k, _r(302, 6, 3), SHORE, H * 0.15),
-        lambda d, k: land(d, k, _r(303, 5, 2), SHORE + 2, H * 0.07),
+        lambda d, k: pines(d, k, _r(303, 5, 2), SHORE + 2, H * 0.07, H * 0.05, 305),
         lambda d, k: band(d, k, SHORE),
     ],
     "fireflies": [
