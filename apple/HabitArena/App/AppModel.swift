@@ -706,7 +706,9 @@ final class AppModel {
     }
 
     func beginMatch(champion: String, task: String?, deadline: String?, warmup: Bool, energy: String) async {
-        recall = nil   // a new match ends any break
+        // A new match ends any break, and the notice its end would have sent (it came in the
+        // middle of the match).
+        if recall != nil { recall = nil; Notifier.recallEnded() }
         let body: JSON = ["champion_id": .string(champion), "task_id": JSON(task), "deadline_id": JSON(deadline),
                           "is_warmup": .bool(warmup), "energy": .string(energy)]
         if await post("/api/matches/start", body) != nil {
