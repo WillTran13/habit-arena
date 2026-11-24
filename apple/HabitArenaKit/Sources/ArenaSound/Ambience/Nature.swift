@@ -141,7 +141,9 @@ final class Rain: NatureLayer {
     private var drops: [Drop] = []
     private var sheetL = Biquad(.bandpass, 1300, q: 0.45), sheetR = Biquad(.bandpass, 1450, q: 0.45)
     private var lpL = Biquad(.lowpass, 5500), lpR = Biquad(.lowpass, 5500)
-    private var intensity = 0.7
+    /// How hard it rains now (RainShower), and the scene's clock at sample 0.
+    private(set) var intensity = 0.7
+    private var clock0 = 0.0
     private let level: Double
 
     init(seed: UInt64, level: Double = 1) {
@@ -150,6 +152,9 @@ final class Rain: NatureLayer {
         nr = Noise(seed: seed &+ 4)
         self.level = level
     }
+
+    /// The shower grows and eases on the scene's clock, with the rain seen beyond the window.
+    func align(clock: Double) { clock0 = clock }
 
     private func spawn(_ f: Double, _ tau: Double, _ amp: Double) {
         let w = 2 * Double.pi * f / soundRate
@@ -162,10 +167,7 @@ final class Rain: NatureLayer {
     func add(into l: inout [Float], _ r: inout [Float], start: Int, count: Int) {
         for i in 0..<count {
             let s = start + i
-            if s % 256 == 0 {
-                let t = Double(s) / soundRate
-                intensity = 0.62 + 0.25 * sin(2 * Double.pi * t / 97 + 1.3) + 0.13 * sin(2 * Double.pi * t / 41)
-            }
+            if s % 256 == 0 { intensity = RainShower.intensity(clock0 + Double(s) / soundRate) }
             if dice.unit() < 75 * intensity / soundRate {
                 spawn(dice.logRange(1700, 5200), dice.range(0.004, 0.011), 0.004 + 0.03 * pow(dice.unit(), 2.4))
             }

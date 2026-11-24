@@ -363,6 +363,23 @@ final class AmbienceTests: XCTestCase {
         }
     }
 
+    /// The night rain grows and eases on the scene's clock (RainShower): the rain heard on the
+    /// window follows the same curve as the rain the scene shows falling beyond it.
+    func testTheRainYouHearFallsAsHardAsTheRainYouSee() {
+        let curve = stride(from: 0.0, to: 600, by: 0.5).map(RainShower.intensity)
+        XCTAssertGreaterThanOrEqual(curve.min()!, 0.24 - 1e-9)
+        XCTAssertLessThanOrEqual(curve.max()!, 1 + 1e-9)
+        XCTAssertGreaterThan(curve.max()! - curve.min()!, 0.5)   // from a light rain to a heavy one over minutes
+        for clock in [0.0, 4321.0] {
+            guard let rain = Compositions.make(.rain, seed: 2).nature.compactMap({ $0 as? Rain }).first else { return XCTFail("no rain") }
+            rain.align(clock: clock)
+            let n = 256 * 400                                      // 3.2 seconds
+            var l = [Float](repeating: 0, count: n + 1), r = l
+            rain.add(into: &l, &r, start: 0, count: n + 1)
+            XCTAssertEqual(rain.intensity, RainShower.intensity(clock + Double(n) / soundRate), accuracy: 1e-12)
+        }
+    }
+
     func testThePieceClosesAtHome() {
         for theme in BreakTheme.allCases {
             guard let c = Compositions.make(theme, seed: 4).score as? Composer else { XCTFail("\(theme)"); continue }

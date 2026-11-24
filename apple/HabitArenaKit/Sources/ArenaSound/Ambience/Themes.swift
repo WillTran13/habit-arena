@@ -52,6 +52,15 @@ public enum FirePops {
     }
 }
 
+/// The night rain's shower: it grows and eases over minutes, like a real one, on the scene's clock
+/// (as FirePops), so the rain you hear on the window (Rain) and the rain you see falling beyond
+/// it (RainArt) grow heavy and ease together. 0.24 (a light rain) to 1 (a downpour).
+public enum RainShower {
+    public static func intensity(_ clock: Double) -> Double {
+        0.62 + 0.25 * sin(2 * Double.pi * clock / 97 + 1.3) + 0.13 * sin(2 * Double.pi * clock / 41)
+    }
+}
+
 /// Themes in random order with no repeat, like a deck of cards: every theme in play comes up
 /// once before any comes up again, and a new round never starts with the one just shown.
 /// A theme turned off is skipped; a theme turned on during a round joins the next round.

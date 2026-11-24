@@ -248,6 +248,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       and raised with trees: a spruce shore under the aurora, a far tree line behind the campfire,
       a far reef in the deep (and fainter far jellyfish). The music's bed breathes with each
       scene's 10-second light; the shore's waves break with the wave on the screen; the campfire's
-      logs pop, heard and seen at once (FirePops). LUFS in
+      logs pop, heard and seen at once (FirePops); rain falls beyond the window as hard as it
+      sounds (RainShower). LUFS in
       tools/ambience_loudness.py (break music about -24 LUFS). Fixes: the break sound button with
       the app's sound off, a free break's Done in shadow mode, a fresh break's first notes.

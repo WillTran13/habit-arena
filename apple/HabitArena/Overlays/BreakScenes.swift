@@ -355,6 +355,14 @@ enum RainArt {
         var g = Seeded(203)
         return (0..<14).map { _ in Runner(x: g.next(), speed: 0.012 + 0.03 * g.next(), phase: g.next() * 6.283, r: 3 + 3 * g.next(), start: g.next()) }
     }()
+    struct Streak { var x, speed, phase, length, rank: Double }
+    /// The rain falling beyond the glass; `rank` decides how heavy the shower must be for it to show.
+    static let streaks: [Streak] = {
+        var g = Seeded(204)
+        return (0..<110).enumerated().map { i, _ in
+            Streak(x: g.next(), speed: 1.1 + 0.7 * g.next(), phase: g.next(), length: 0.035 + 0.045 * g.next(), rank: Double(i) / 110)
+        }
+    }()
 
     static func draw(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
         let w = size.width, h = size.height
@@ -370,6 +378,27 @@ enum RainArt {
                    with: .radialGradient(Gradient(stops: [.init(color: Ink.rgb(r, gg, b, a * 0.7), location: 0), .init(color: Ink.rgb(r, gg, b, a), location: 0.75),
                                                           .init(color: Ink.rgb(r, gg, b, 0), location: 1)]),
                                          center: c, startRadius: 0, endRadius: rad))
+        }
+        // The rain beyond the glass, out of focus, falling through the city's light: more of it
+        // as the shower grows, less as it eases, as you hear it on the window (RainShower, on
+        // the scene's clock).
+        let heavy = (RainShower.intensity(t) - 0.24) / 0.76
+        g.drawLayer { layer in
+            layer.addFilter(.blur(radius: max(1, w * 0.0012)))
+            var falling = Path()
+            for s in streaks {
+                // Each fall decides at its top whether it falls, by the shower then: a streak
+                // never appears or vanishes in mid-air.
+                let fall = s.phase + s.speed * t
+                let n = fall.rounded(.down)
+                guard (RainShower.intensity((n - s.phase) / s.speed) - 0.24) / 0.76 * 1.05 > s.rank else { continue }
+                let p = fall - n
+                let y = (p * 1.3 - 0.15) * h, x = (s.x + 0.12 * p) * w
+                let len = s.length * h
+                falling.move(to: CGPoint(x: x, y: y))
+                falling.addLine(to: CGPoint(x: x - len * 0.12 * w / (1.3 * h), y: y - len))   // along its fall
+            }
+            layer.stroke(falling, with: .color(Ink.rgb(0.78, 0.82, 0.92, 0.13 * (0.6 + 0.4 * heavy))), lineWidth: 1.5)
         }
         // The breath of fog on the glass, a little stronger low down; it comes and goes on a
         // 10-second cycle (6 breaths a minute, BREAK_RESEARCH section 1).
