@@ -497,6 +497,15 @@ enum AuroraArt {
             layer.addFilter(.blur(radius: max(1, w * 0.008)))
             curtains(&layer, w, h, t, mirror: shoreY, fade: 0.45)
         }
+        // The still water mirrors the mountains too, dim and soft; they hide the lights' mirror
+        // where they stand in front of them, as they do in the sky.
+        water.drawLayer { layer in
+            layer.addFilter(.blur(radius: max(1, w * 0.003)))
+            layer.translateBy(x: 0, y: 2 * shoreY)
+            layer.scaleBy(x: 1, y: -1)
+            Ink.land(&layer, size, far, base: shoreY, height: h * 0.15, fill: .color(Ink.rgb(0.045, 0.075, 0.105, 0.85)))
+            Ink.land(&layer, size, near, base: shoreY + 2, height: h * 0.07, fill: .color(Ink.rgb(0.012, 0.025, 0.04, 0.9)))
+        }
         for k in 0..<12 {
             let y = shoreY + (h - shoreY) * (Double(k) + Ink.frac(t / 14)) / 12
             g.fill(Path(CGRect(x: 0, y: y, width: w, height: 1)), with: .color(Ink.rgb(0.6, 0.9, 0.8, 0.02)))
