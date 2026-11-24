@@ -99,10 +99,12 @@ short break hears a small journey and a long one the whole round (`Composer.part
   use notes that sit well with the chord (`Composer.consonant`). Inner lines (the petals' cello)
   walk by small steps (`Line`).
 - Layers on a grid are locked to the chord changes however the tempo moves (`Composer.grid`).
-- Levels (b341, 20 minutes of each, minute by minute): every piece settles near -25 dB RMS once it
+- Levels (b359, 20 minutes of each, minute by minute): every piece settles near -25 dB RMS once it
   has built up (minutes 2 to 20 within about 2 dB; the fireflies and campfire interludes about 3 dB
-  softer, by design); the nature sits 7 to 15 dB under the music; peaks stay below -5.5 dBFS, and
-  a soft limiter guards the rest.
+  softer, by design). The first minute sits 3 to 6 dB under that (-27.4 to -31 dB), a gentle start
+  that is never near silent: the snow's strings and the campfire's pad now come in by 0:30. The
+  nature sits 7 to 15 dB under the music; peaks stay at -5 dBFS or below, and a soft limiter guards
+  the rest.
 
 ## How to check it
 

@@ -1109,11 +1109,11 @@ final class Hearth: Composer {
             return ([NoteEvent(at: t, voice: .cello, freq: hz(m.midi), velocity: v * m.lift, length: self.hold(m.midi, at: t, g.step * Double(m.steps), g.now),
                                pan: 0.25, reverb: 0.9)], g.next)
         })
-        layers.append(Layer(0) { [unowned self] t in    // a warm pad, from 1:00
+        layers.append(Layer(0) { [unowned self] t in    // a warm pad, from 0:15
             let n = self.now(t)
-            guard t >= 60 else { return ([], t + n.length) }
+            guard t >= 15 else { return ([], t + n.length) }
             let events = voiced(n.chord.notes(52, 66), 3).map {
-                NoteEvent(at: t, voice: .pad(bright: 1100), freq: hz($0), velocity: 0.25 * smooth(60, 120, t), length: n.length + 1, gain: 0.8, reverb: 0.5)
+                NoteEvent(at: t, voice: .pad(bright: 1100), freq: hz($0), velocity: 0.25 * smooth(15, 75, t), length: n.length + 1, gain: 0.8, reverb: 0.5)
             }
             return (events, t + n.length)
         })
@@ -1173,10 +1173,10 @@ final class FirstSnow: Composer {
             return ([NoteEvent(at: t + self.dice.range(0.2, 0.5), voice: .piano, freq: hz(n.chord.bass(29)), velocity: 0.3 * self.intensity(t), length: n.length - 0.5,
                                pan: -0.15, reverb: 0.9)], t + n.length)
         })
-        layers.append(Layer(0) { [unowned self] t in    // soft strings, from 1:40
+        layers.append(Layer(0) { [unowned self] t in    // soft strings, from 0:30
             let n = self.now(t)
-            guard t >= 100 else { return ([], t + n.length) }
-            let v = 0.24 * smooth(100, 180, t) * self.breath(t) * self.intensity(t)
+            guard t >= 30 else { return ([], t + n.length) }
+            let v = 0.24 * smooth(30, 110, t) * self.breath(t) * self.intensity(t)
             let events = voiced(n.chord.notes(65, 79), 2, gap: 3, fromTop: true).map {
                 NoteEvent(at: t, voice: .strings(attack: 4), freq: hz($0), velocity: v, length: n.length + 0.5, reverb: 1)
             }
