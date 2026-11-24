@@ -244,3 +244,9 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       desert levels it had skewed); a preview page (tools/break_preview.py). Fixes: scenes jumping at midnight UTC
       (SceneClock, tested), a crash risk when the audio output changes, a finished free break
       hiding "Take a break", a break's end notice arriving mid-match, pines hanging off slopes.
+- [x] Fourth pass (near dawn): the skylines' fractal dimension measured (tools/scene_fractal.py)
+      and raised with trees: a spruce shore under the aurora, a far tree line behind the campfire,
+      a far reef in the deep (and fainter far jellyfish). The music's bed breathes with each
+      scene's 10-second light; the shore's waves break with the wave on the screen. LUFS in
+      tools/ambience_loudness.py (break music about -24 LUFS). Fixes: the break sound button with
+      the app's sound off, a free break's Done in shadow mode, a fresh break's first notes.
