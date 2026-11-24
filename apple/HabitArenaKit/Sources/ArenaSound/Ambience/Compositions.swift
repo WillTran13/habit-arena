@@ -1277,8 +1277,11 @@ enum Compositions {
         case .aurora: made = (Aurora(seed: s), [LakeIce(seed: s &+ 101, level: 4)], 0.93)
         case .fireflies: made = (SummerNight(seed: s), [Crickets(seed: s &+ 101, level: 6)], 0.72)
         case .deep: made = (DeepBlue(seed: s), [Undersea(seed: s &+ 101, level: 0.1)], 0.87)
-        case .dunes: made = (DesertStars(seed: s), [NightInsects(seed: s &+ 101, level: 3.6)], 1.85)
-        case .koi: made = (WaterGarden(seed: s), [Brook(seed: s &+ 101, level: 1.6)], 1.69)
+        // The desert and the koi pond were levelled on a steady minute that lacked their late
+        // layers (a pick-up restarted them), so they played 2.1 and 2.8 dB over the others: down
+        // that much (b443). The desert's insects, 19 dB under its full music, come up 4 dB.
+        case .dunes: made = (DesertStars(seed: s), [NightInsects(seed: s &+ 101, level: 4.2)], 1.36)
+        case .koi: made = (WaterGarden(seed: s), [Brook(seed: s &+ 101, level: 1.08)], 1.14)
         case .hearth: made = (Hearth(seed: s), [Fire(seed: s &+ 101, level: 0.09)], 0.92)
         case .snow: made = (FirstSnow(seed: s), [SnowNight(seed: s &+ 101, level: 2.5)], 1.18)
         }

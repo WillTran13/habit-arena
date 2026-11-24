@@ -115,10 +115,15 @@ short break hears a small journey and a long one the whole round (`Composer.part
   fireflies and campfire interludes about 3 dB softer, by design. The first minute is gentler
   still; the snow's strings and the campfire's pad come in by 0:30. Peaks stay at -5.3 dBFS or
   below, and a soft limiter guards the rest.
-- The nature under the music, A-weighted (b428, the steady minute's parts apart;
-  `tools/ambience_loudness.py` prints it): the steady ones sit 7 to 16 dB under it (stream 7, rain
-  8, birds and chimes 10, waves 12, crickets 15, desert insects 16; the rain was 4, so close it
-  could cover the electric piano, and is 4 dB softer since b439, its music a little louder). The sparse ones come and go: lake ice and the owl about 10 dB under at their
+- The nature under the music, A-weighted (the steady minute's parts apart;
+  `tools/ambience_loudness.py` prints it; b445): the steady ones sit 8 to 15 dB under it (rain 8,
+  birds and chimes 10, stream 12, waves 12, crickets 15, desert insects 15). The rain was 4, so
+  close it could cover the electric piano: 4 dB softer since b439, its music a little louder.
+- A correction (b443): the steady minute is rendered as a pick-up at 5:30, and until d9ded38 a
+  pick-up restarted each layer's entrance, so the koi's drone and flute and the desert's bells
+  were missing from it. The A-weighted levelling above was done on those thin minutes, so the
+  desert and the koi pond really played 2.1 and 2.8 dB over the others. Both are down that much
+  now, and all ten sit within 0.4 dB of each other (b445). The sparse ones come and go: lake ice and the owl about 10 dB under at their
   loudest. The campfire's fire and the deep's sea were 31 to 33 dB under, inaudible: their energy
   is a rumble under 100 Hz. Their crackles and bubbles are louder now (b429): crackle peaks reach
   -24 dBFS and bubble peaks -28, against music at about -31 dB A-weighted, soft but there.
