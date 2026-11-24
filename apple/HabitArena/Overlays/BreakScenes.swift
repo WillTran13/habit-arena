@@ -37,6 +37,12 @@ enum Ink {
 
     static func frac(_ x: Double) -> Double { x - x.rounded(.down) }
 
+    /// 0 below `a`, 1 above `b`, an S-curve between.
+    static func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {
+        let u = max(0, min(1, (x - a) / (b - a)))
+        return u * u * (3 - 2 * u)
+    }
+
     /// A soft round light.
     static func glow(_ g: inout GraphicsContext, _ c: CGPoint, _ r: CGFloat, _ color: Color, _ a: Double) {
         guard r > 0.5 else { return }
@@ -703,8 +709,9 @@ enum DeepArt {
 // MARK: - Desert stars
 
 /// A desert at night: the sky turning slowly around the pole, the Milky Way with its dark lane, a
-/// thin moon low in the west, smooth dunes lit on their crests, and once in a while a slow, soft
-/// shooting star.
+/// thin moon low in the west, three fields of dunes lit from the moon's side (the far ones paler in
+/// the haze, sand blowing off the near brinks in gusts), and once in a while a slow, soft shooting
+/// star.
 enum DunesArt {
     static let stars = Ink.stars(seed: 601, count: 420)
     static let milky: [(Double, Double, Double)] = {
@@ -716,25 +723,117 @@ enum DunesArt {
         }
     }()
 
-    /// A dune ridge: smooth waves (wind-made, not jagged), lit along the crest.
-    static func dune(_ g: inout GraphicsContext, _ w: CGFloat, _ h: CGFloat, base: Double, amp: Double, freq: Double, phase: Double,
-                     top: Color, bottom: Color, rim: Color) {
-        var p = Path(), edge = Path()
-        p.move(to: CGPoint(x: 0, y: h))
-        var crest = h
-        for i in 0...90 {
-            let u = Double(i) / 90
-            let y = h * (base - amp * (0.5 + 0.5 * sin(u * freq + phase)) - amp * 0.3 * sin(u * freq * 2.3 + phase * 1.7))
-            crest = min(crest, y)
-            let pt = CGPoint(x: w * u, y: y)
-            p.addLine(to: pt)
-            if i == 0 { edge.move(to: pt) } else { edge.addLine(to: pt) }
+    /// One dune seen from the side: a steep slip face on its left, the wind's side long and
+    /// gentle on its right, and a sharp brink between them. Shares of the width; height 0 to 1.
+    struct Crest { var x, height, left, right: Double }
+
+    static func crests(seed: UInt64, count: Int) -> [Crest] {
+        var g = Seeded(seed)
+        let step = 1.3 / Double(count)
+        return (0..<count).map { i in
+            let span = step * (0.95 + 0.7 * g.next())
+            return Crest(x: -0.15 + step * (Double(i) + 0.2 + 0.6 * g.next()), height: 0.42 + 0.58 * g.next(), left: span * (0.24 + 0.14 * g.next()), right: span)
         }
-        p.addLine(to: CGPoint(x: w, y: h))
-        p.closeSubpath()
-        g.fill(p, with: .linearGradient(Gradient(colors: [top, bottom]), startPoint: CGPoint(x: 0, y: crest), endPoint: CGPoint(x: 0, y: h * (base + 0.12))))
-        g.stroke(edge, with: .color(rim.opacity(0.35)), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-        g.stroke(edge, with: .color(rim), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+    }
+
+    /// Far, middle and near.
+    static let fields: [[Crest]] = [crests(seed: 611, count: 6), crests(seed: 612, count: 4), crests(seed: 613, count: 3)]
+
+    /// How high a field of dunes stands at `u` (a share of the width), about 0 to 1.
+    static func height(_ cs: [Crest], _ u: Double, swell: Double) -> Double {
+        var best = 0.0
+        for c in cs {
+            let d = u - c.x
+            if d >= 0 { if d < c.right { best = max(best, c.height * (1 - pow(d / c.right, 1.3))) } }
+            else if -d < c.left { best = max(best, c.height * pow(1 + d / c.left, 1.15)) }
+        }
+        return 0.12 * (0.5 + 0.5 * sin(u * 5.1 + swell)) + 0.88 * best
+    }
+
+    /// A field of dunes in moonlight. The moon is low on the right: the long faces turned to it
+    /// are lit, brightest at the brink and fading down the slope; the slip faces stay in shadow.
+    /// Up close, fine wind ripples follow the slope.
+    static func field(_ g: inout GraphicsContext, _ w: CGFloat, _ h: CGFloat, _ cs: [Crest], base: Double, amp: Double, swell: Double,
+                      shadow: (Color, Color), lit: Color, rim: Color, ripples: Bool) {
+        func y(_ u: Double) -> Double { h * (base - amp * height(cs, u, swell: swell)) }
+        var body = Path(), outline = Path()
+        body.move(to: CGPoint(x: 0, y: h))
+        var top = h
+        for i in 0...160 {
+            let u = Double(i) / 160
+            let pt = CGPoint(x: w * u, y: y(u))
+            top = min(top, pt.y)
+            body.addLine(to: pt)
+            if i == 0 { outline.move(to: pt) } else { outline.addLine(to: pt) }
+        }
+        body.addLine(to: CGPoint(x: w, y: h))
+        body.closeSubpath()
+        g.fill(body, with: .linearGradient(Gradient(colors: [shadow.0, shadow.1]), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: h * (base + 0.1))))
+        var inside = g
+        inside.clip(to: body)
+        for c in cs {
+            // The lit face runs from the brink down to where the ground starts to rise again.
+            let n = 28
+            var slope: [CGPoint] = []
+            for k in 0...n {
+                let u = c.x + c.right * Double(k) / Double(n)
+                if k > 1, y(u) < slope[slope.count - 1].y - 0.5 { break }
+                slope.append(CGPoint(x: w * u, y: y(u)))
+            }
+            guard let brink = slope.first, let foot = slope.last, slope.count > 2 else { continue }
+            let drop = h * amp * c.height * 1.2
+            var face = Path()
+            face.move(to: brink)
+            for pt in slope.dropFirst() { face.addLine(to: pt) }
+            // Down from the foot and back up to the brink: a curved face, narrowing below, so it
+            // meets the next dune's shaded slip face along a curve, not a straight cut.
+            let bottom = CGPoint(x: brink.x + (foot.x - brink.x) * 0.3, y: brink.y + drop)
+            face.addQuadCurve(to: bottom, control: CGPoint(x: foot.x - (foot.x - brink.x) * 0.1, y: foot.y + drop * 0.6))
+            face.addQuadCurve(to: brink, control: CGPoint(x: brink.x + (foot.x - brink.x) * 0.12, y: brink.y + drop * 0.4))
+            face.closeSubpath()
+            inside.fill(face, with: .linearGradient(Gradient(colors: [lit, lit.opacity(0.35), lit.opacity(0)]),
+                                                    startPoint: brink, endPoint: CGPoint(x: brink.x, y: brink.y + drop)))
+            if ripples {
+                for k in 1...5 {
+                    var line = Path()
+                    let off = h * 0.011 * Double(k) * (1 + 0.25 * Double(k))
+                    let end = max(2, slope.count - k * 3)
+                    for (i, pt) in slope.prefix(end).enumerated() {
+                        let q = CGPoint(x: pt.x + w * 0.004 * Double(k), y: pt.y + off)
+                        if i == 0 { line.move(to: q) } else { line.addLine(to: q) }
+                    }
+                    inside.stroke(line, with: .color(Color.white.opacity(0.035)), lineWidth: 1)
+                }
+            }
+            // The brink catches the most light.
+            var edge = Path()
+            for (i, pt) in slope.prefix(max(2, slope.count / 3)).enumerated() {
+                if i == 0 { edge.move(to: pt) } else { edge.addLine(to: pt) }
+            }
+            g.stroke(edge, with: .linearGradient(Gradient(colors: [rim, rim.opacity(0)]), startPoint: brink, endPoint: slope[max(1, slope.count / 3 - 1)]),
+                     style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+        }
+        g.stroke(outline, with: .color(rim.opacity(0.18)), style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
+    }
+
+    /// Sand lifted off a brink by the wind, streaming to the left and settling: faint, in gusts.
+    static func drift(_ g: inout GraphicsContext, _ w: CGFloat, _ h: CGFloat, _ cs: [Crest], base: Double, amp: Double, swell: Double, _ t: Double, _ a: Double) {
+        for (i, c) in cs.enumerated() {
+            let gust = Ink.smooth(0.35, 0.95, 0.5 + 0.5 * sin(t / 23 + Double(i) * 2.3 + c.x * 7))
+            guard gust > 0.01 else { continue }
+            let x0 = w * c.x, y0 = h * (base - amp * height(cs, c.x, swell: swell))
+            for k in 0..<7 {
+                let p = Ink.frac(t / 7 + Double(k) / 7 + c.height)
+                let x = x0 - w * 0.07 * p, y = y0 - h * 0.012 * sin(.pi * p) + h * 0.018 * p * p
+                let alpha = a * gust * sin(.pi * p) * (1 - 0.5 * p)
+                var e = g
+                e.translateBy(x: x, y: y)
+                e.scaleBy(x: 3, y: 1)
+                let r = h * (0.006 + 0.01 * p)
+                e.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r)),
+                       with: .radialGradient(Gradient(colors: [Ink.rgb(0.95, 0.85, 0.85, alpha), Ink.rgb(0.95, 0.85, 0.85, 0)]), center: .zero, startRadius: 0, endRadius: r))
+            }
+        }
     }
 
     static func draw(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
@@ -795,9 +894,19 @@ enum DunesArt {
         g.fill(Path(CGRect(x: 0, y: h * 0.62, width: w, height: h * 0.16)), with: .linearGradient(
             Gradient(colors: [Ink.rgb(0.6, 0.45, 0.6, 0), Ink.rgb(0.6, 0.45, 0.6, 0.10), Ink.rgb(0.6, 0.45, 0.6, 0)]),
             startPoint: CGPoint(x: 0, y: h * 0.62), endPoint: CGPoint(x: 0, y: h * 0.78)))
-        dune(&g, w, h, base: 0.80, amp: 0.09, freq: 4.2, phase: 0.6, top: Ink.rgb(0.24, 0.17, 0.27), bottom: Ink.rgb(0.10, 0.07, 0.14), rim: Ink.rgb(0.85, 0.72, 0.78, 0.5))
-        dune(&g, w, h, base: 0.90, amp: 0.11, freq: 3.1, phase: 2.2 + 0.02 * sin(t / 40), top: Ink.rgb(0.18, 0.12, 0.20), bottom: Ink.rgb(0.07, 0.05, 0.10), rim: Ink.rgb(0.9, 0.76, 0.8, 0.55))
-        dune(&g, w, h, base: 1.02, amp: 0.13, freq: 2.2, phase: 4.1, top: Ink.rgb(0.12, 0.08, 0.14), bottom: Ink.rgb(0.04, 0.03, 0.06), rim: Ink.rgb(0.95, 0.8, 0.82, 0.6))
+        // Three fields of dunes, far to near: the far ones paler in the haze, the near ones dark
+        // with bright brinks; a veil of mist between them; sand blowing off the near brinks.
+        field(&g, w, h, fields[0], base: 0.80, amp: 0.085, swell: 0.6, shadow: (Ink.rgb(0.22, 0.16, 0.26), Ink.rgb(0.12, 0.08, 0.16)),
+              lit: Ink.rgb(0.52, 0.40, 0.48, 0.55), rim: Ink.rgb(0.95, 0.85, 0.86, 0.45), ripples: false)
+        g.fill(Path(CGRect(x: 0, y: h * 0.76, width: w, height: h * 0.12)), with: .linearGradient(
+            Gradient(colors: [Ink.rgb(0.55, 0.42, 0.56, 0), Ink.rgb(0.55, 0.42, 0.56, 0.08), Ink.rgb(0.55, 0.42, 0.56, 0)]),
+            startPoint: CGPoint(x: 0, y: h * 0.76), endPoint: CGPoint(x: 0, y: h * 0.88)))
+        field(&g, w, h, fields[1], base: 0.90, amp: 0.11, swell: 2.2, shadow: (Ink.rgb(0.15, 0.10, 0.19), Ink.rgb(0.07, 0.05, 0.11)),
+              lit: Ink.rgb(0.48, 0.36, 0.42, 0.6), rim: Ink.rgb(0.98, 0.86, 0.86, 0.6), ripples: false)
+        drift(&g, w, h, fields[1], base: 0.90, amp: 0.11, swell: 2.2, t, 0.05)
+        field(&g, w, h, fields[2], base: 1.02, amp: 0.13, swell: 4.1, shadow: (Ink.rgb(0.10, 0.07, 0.13), Ink.rgb(0.03, 0.02, 0.05)),
+              lit: Ink.rgb(0.44, 0.32, 0.37, 0.65), rim: Ink.rgb(1, 0.88, 0.86, 0.7), ripples: true)
+        drift(&g, w, h, fields[2], base: 1.02, amp: 0.13, swell: 4.1, t, 0.07)
         Ink.vignette(&g, size, 0.4)
     }
 }
