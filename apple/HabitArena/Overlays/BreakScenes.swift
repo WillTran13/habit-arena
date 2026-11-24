@@ -360,7 +360,9 @@ enum RainArt {
     static let streaks: [Streak] = {
         var g = Seeded(204)
         return (0..<110).enumerated().map { i, _ in
-            Streak(x: g.next(), speed: 1.1 + 0.7 * g.next(), phase: g.next(), length: 0.035 + 0.045 * g.next(), rank: Double(i) / 110)
+            // Far off across the street, so it crosses the screen in one and a half to three
+            // seconds: soft and slow enough for a calm screen (SPEC 4v), still clearly rain.
+            Streak(x: g.next(), speed: 0.35 + 0.3 * g.next(), phase: g.next(), length: 0.025 + 0.03 * g.next(), rank: Double(i) / 110)
         }
     }()
 
