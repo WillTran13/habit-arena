@@ -91,7 +91,9 @@ enum Ink {
         let n = r.count
         for i in 0..<n {
             let u = Double(i) / Double(n - 1)
-            let j = Int(frac(u + shift) * Double(n - 1))
+            // Unshifted, point i is r[i]. (frac(u) wrapped the last point, u = 1, back to r[0],
+            // and the ridge jumped there: a light sliver at the right edge of every hill line.)
+            let j = shift == 0 ? i : min(n - 1, Int(frac(u + shift) * Double(n - 1)))
             p.addLine(to: CGPoint(x: w * u, y: base - height * r[j]))
         }
         p.addLine(to: CGPoint(x: w, y: h))
