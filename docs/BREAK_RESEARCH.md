@@ -114,3 +114,9 @@ range; that holds for the noise's own proportions, not for a ridge drawn 60 to 1
 The fine edge comes from trees: the snow's far pines, small and many, bring its skyline to 1.27.
 The desert's dunes are smooth by nature and are not measured; the petals, the shore, the rain
 window and the koi pond have no skyline.
+
+Tried and dropped (November 24): more octaves on a ridge (about +0.01: the new bumps are smaller
+than a point); leaf clumps on the fireflies' crowns (+0.015); round coral heads on the deep's
+floor (1.14) or along its far reef (1.12), which read as a pile of balls and as bushes on a hill,
+so the deep keeps its bare rock. Small crowns work where they read as trees far away: the
+fireflies' far wooded hills.
