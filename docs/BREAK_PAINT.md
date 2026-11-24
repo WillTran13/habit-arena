@@ -33,8 +33,10 @@ art as changed (it compares the files with their LFS pointers); the app still bu
    painting differs, `fronts.py` mends them, each mend with its reason: shapes over open water or
    the pond floor taken out (an old weed and three pieces in the deep, three shapes over the koi
    pond's stones; anything passing behind them vanished for no reason), a post in the dunes' sky
-   and a notch in a brink, and the petals' hedges taken from the plate itself from the far shore
-   down (the old cut began 20 to 56 px below their tops: the trees stood in the water).
+   and a notch in a brink, the petals' hedges taken from the plate itself from the far shore down
+   (the old cut began 20 to 56 px below their tops: the trees stood in the water), and the
+   aurora's trees and ridges against the sky taken from the plate's colour (the old cuts' edges
+   strayed a few pixels, which showed as dark halos and pale seams when the aurora lit the sky).
 3. **Light layers** (`lights.py <BreakPaintSource> <BreakPaint>`): what glows or twinkles on its
    own, cut from the plates: the Milky Way's detail, the sun's path on the sea, the aurora's lit
    peaks, the koi pond's caustic net; and where light may fall: the sky between the campfire's

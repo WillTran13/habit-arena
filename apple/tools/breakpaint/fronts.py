@@ -21,13 +21,25 @@ def alpha(scene, names):
     return a
 
 
+def rgb(scene, plate='plate.jpg'):
+    return np.asarray(Image.open(NEW + scene + '/' + plate).convert('RGB')).astype(np.float32) / 255
+
+
 def lum(scene, plate='plate.jpg'):
-    return np.asarray(Image.open(NEW + scene + '/' + plate).convert('RGB')).astype(np.float32).mean(2) / 255
+    return rgb(scene, plate).mean(2)
 
 
 def smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
+
+
+def from_plate(a, m, grow, until):
+    """The layer taken from the plate (`m`: 1 in front ... 0 behind) within `grow` px of the old
+    cut, easing back to the old cut between the rows in `until`."""
+    near = ndi.binary_dilation(a > 0.5, iterations=grow)
+    w = smooth(until[0], until[1], np.arange(H, dtype=np.float32))[:, None]
+    return (1 - w) * near * m + w * a
 
 
 def drop(a, seeds):
@@ -48,9 +60,17 @@ def front(scene, a, out, plate='plate.jpg'):
 
 
 # Aurora: the land (mountains, far trees, the lake) in front of the curtains; the near trees and
-# rocks in front of everything; where the lake is, for the reflection.
-front('aurora', alpha('aurora', ['20_land_mountains_lake.png']), 'land.png')
-front('aurora', alpha('aurora', ['30_near_trees_rocks.png']), 'near.png')
+# rocks in front of everything; where the lake is, for the reflection. Against the sky both are
+# taken from the plate itself: the old cuts' edges strayed a few pixels from the new trees and
+# ridges, so with the aurora lit behind them they wore dark halos and pale seams (the painting's
+# unlit sky drawn over the lit sky). The sky is teal and blue; the land is grey (green minus red
+# under 0.09), the near trees nearly black (blue minus red under 0.08). Below the ridges, the old
+# cuts as they were.
+p = rgb('aurora')
+a = alpha('aurora', ['20_land_mountains_lake.png'])
+front('aurora', from_plate(a, 1 - smooth(0.09, 0.14, p[..., 1] - p[..., 0]), grow=8, until=(975, 995)), 'land.png')
+a = alpha('aurora', ['30_near_trees_rocks.png'])
+front('aurora', from_plate(a, 1 - smooth(0.08, 0.14, p[..., 2] - p[..., 0]), grow=10, until=(860, 900)), 'near.png')
 a = alpha('aurora', ['25_lake_with_reflection.png'])
 Image.fromarray(np.dstack([np.full(a.shape + (3,), 255, np.uint8), (a * 255).astype(np.uint8)]), 'RGBA').save(NEW + 'aurora/lake_mask.png', optimize=True)
 
