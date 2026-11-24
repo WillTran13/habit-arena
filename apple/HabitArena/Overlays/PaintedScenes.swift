@@ -120,23 +120,24 @@ struct Painter {
 
     /// Draws a sprite through a distortion (PaintShaders.metal).
     func distort(_ g: inout GraphicsContext, _ f: String, _ rect: CGRect, _ shader: Shader, reach: CGSize,
-                 alpha: Double = 1, blend: GraphicsContext.BlendMode = .normal) {
+                 alpha: Double = 1, blend: GraphicsContext.BlendMode = .normal, tint: Color? = nil) {
         guard alpha > 0.002, let a = art(f) else { return }
         var c = g
         c.opacity = alpha
         c.blendMode = blend
         c.drawLayer { l in
             l.addFilter(.distortionShader(shader, maxSampleOffset: reach))
+            if let tint { l.addFilter(.colorMultiply(tint)) }
             l.draw(a.image, in: rect)
         }
     }
 
     /// A plant rooted at its bottom edge, bending in the wind. `amp` in frame pixels at the top.
     func sway(_ g: inout GraphicsContext, _ f: String, _ rect: CGRect, amp: Double, phase: Double, wave: Double = 2.2,
-              power: Double = 1.6, alpha: Double = 1) {
+              power: Double = 1.6, alpha: Double = 1, tint: Color? = nil) {
         let sh = ShaderLibrary.paintSway(.float4(rect.minX, rect.minY, rect.width, rect.height), .float(len(amp)),
                                          .float(phase), .float(wave), .float(power))
-        distort(&g, f, rect, sh, reach: CGSize(width: len(abs(amp)) * 1.6 + 2, height: 1), alpha: alpha)
+        distort(&g, f, rect, sh, reach: CGSize(width: len(abs(amp)) * 1.6 + 2, height: 1), alpha: alpha, tint: tint)
     }
 
     func box(_ rect: CGRect) -> Shader.Argument { .float4(rect.minX, rect.minY, rect.width, rect.height) }
@@ -184,9 +185,9 @@ struct Scatter {
 enum DeepPaint {
     struct Jelly { var cx, top, w, alpha, period, phase, driftX, driftY: Double }
     static let jellies: [Jelly] = [
-        Jelly(cx: 1945, top: 365, w: 150, alpha: 0.55, period: 5.8, phase: 0.4, driftX: 26, driftY: 30),
-        Jelly(cx: 1790, top: 360, w: 330, alpha: 0.95, period: 4.6, phase: 0.0, driftX: 40, driftY: 46),
-        Jelly(cx: 762, top: 700, w: 345, alpha: 0.95, period: 5.2, phase: 0.55, driftX: 46, driftY: 52),
+        Jelly(cx: 2290, top: 230, w: 150, alpha: 0.5, period: 5.8, phase: 0.4, driftX: 26, driftY: 30),
+        Jelly(cx: 1760, top: 380, w: 330, alpha: 0.8, period: 4.6, phase: 0.0, driftX: 40, driftY: 46),
+        Jelly(cx: 762, top: 700, w: 345, alpha: 0.8, period: 5.2, phase: 0.55, driftX: 46, driftY: 52),
     ]
     struct Kelp { var file: String; var cx, bottom, h, amp, period, phase: Double }
     static let kelp: [Kelp] = [
@@ -249,10 +250,10 @@ enum DeepPaint {
         let cx = j.cx + j.driftX * sin(t / 53 * Calm.tau + j.phase * 7)
         let top = j.top + j.driftY * sin(t / 71 * Calm.tau + j.phase * 5) - 10 * sin(beat - 0.9)
         let rect = p.r(cx - j.w / 2, top, j.w, h)
-        p.glow(&g, cx, top + h * bell * 0.55, j.w * 0.95, Ink.rgb(0.75, 0.62, 1), j.alpha * (0.07 + 0.05 * max(0, squeeze)))
+        p.glow(&g, cx, top + h * bell * 0.55, j.w * 0.95, Ink.rgb(0.75, 0.62, 1), j.alpha * (0.035 + 0.03 * max(0, squeeze)))
         let sh = ShaderLibrary.paintJelly(p.box(rect), .float(bell), .float(pulse), .float(p.len(j.w * 0.05)), .float(t * 1.05 + j.phase * 6))
         p.distort(&g, "jelly.png", rect, sh, reach: CGSize(width: rect.width * 0.2 + 4, height: rect.height * 0.05 + 4),
-                  alpha: j.alpha, blend: .plusLighter)
+                  alpha: j.alpha, blend: .screen)
     }
 }
 
@@ -283,8 +284,10 @@ enum KoiPaint {
                 l.draw(plate.image, in: p.full)
             }
         }
-        for f in fish { koi(p, &g, t, f, shadow: true) }
-        for f in fish { koi(p, &g, t, f, shadow: false) }
+        // The small koi swims deeper: under the others, a little dimmer and softer.
+        koi(p, &g, t, fish[2], shadow: false, deep: true)
+        for f in fish.prefix(2) { koi(p, &g, t, f, shadow: true) }
+        for f in fish.prefix(2) { koi(p, &g, t, f, shadow: false) }
         p.draw(&g, "pads.png", p.full)
         // Rings now and then where a fish touched the surface: they open and fade, never blink.
         for k in 0..<3 {
@@ -306,7 +309,7 @@ enum KoiPaint {
         p.vignette(&g, 0.35)
     }
 
-    static func koi(_ p: Painter, _ g: inout GraphicsContext, _ t: Double, _ f: Fish, shadow: Bool) {
+    static func koi(_ p: Painter, _ g: inout GraphicsContext, _ t: Double, _ f: Fish, shadow: Bool, deep: Bool = false) {
         guard let art = p.art(f.file) else { return }
         let ps = pose(f, t)
         let l = p.len(f.length), w = l * art.size.width / art.size.height
@@ -323,6 +326,11 @@ enum KoiPaint {
                 layer.addFilter(.colorMultiply(.black))
                 layer.addFilter(.blur(radius: p.len(9)))
                 layer.opacity = 0.3
+            }
+            if deep {
+                layer.addFilter(.blur(radius: p.len(2.5)))
+                layer.addFilter(.colorMultiply(Ink.rgb(0.62, 0.78, 0.74)))
+                layer.opacity = 0.75
             }
             layer.draw(art.image, in: rect)
         }
@@ -342,14 +350,15 @@ enum AuroraPaint {
 
     static func curtains(_ p: Painter, _ g: inout GraphicsContext, _ t: Double, _ scale: Double) {
         let shift = 40 * sin(t / 60 * Calm.tau)
-        let rect = p.r(-60 + shift, 0, 2744, p.aspectH("curtain.png", 2744))
+        // Drawn from above the top edge: the folds pull from above it, and must find light there.
+        let rect = p.r(-60 + shift, -80, 2744, p.aspectH("curtain.png", 2744))
         let sh = ShaderLibrary.paintCurtain(.float(p.len(16)), .float(Calm.tau / p.len(1100)), .float(t * 0.22))
-        let a1 = (0.55 + 0.35 * Calm.breath(t, 26)) * scale
-        let a2 = (0.3 + 0.4 * Calm.breath(t, 34, 0.45)) * scale
-        p.distort(&g, "curtain.png", rect, sh, reach: CGSize(width: p.len(10), height: p.len(26)), alpha: a1, blend: .plusLighter)
+        let a1 = (0.45 + 0.3 * Calm.breath(t, 26)) * scale
+        let a2 = (0.2 + 0.3 * Calm.breath(t, 34, 0.45)) * scale
+        p.distort(&g, "curtain.png", rect, sh, reach: CGSize(width: p.len(10), height: p.len(26)), alpha: a1, blend: .screen)
         let sh2 = ShaderLibrary.paintCurtain(.float(p.len(20)), .float(Calm.tau / p.len(800)), .float(-t * 0.17 + 2))
         p.distort(&g, "curtain_faint.png", rect.offsetBy(dx: p.len(-50 * sin(t / 47 * Calm.tau)), dy: 0), sh2,
-                  reach: CGSize(width: p.len(12), height: p.len(32)), alpha: a2, blend: .plusLighter)
+                  reach: CGSize(width: p.len(12), height: p.len(32)), alpha: a2, blend: .screen)
     }
 
     static func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double) {
@@ -363,18 +372,14 @@ enum AuroraPaint {
         // The reflection: the curtains flipped about the far shore, rippled, only on the water.
         if let mask = p.art("lake_mask.png") {
             var c = g
-            c.blendMode = .plusLighter
-            c.drawLayer { l in
-                l.drawLayer { r in
-                    let yh = p.p(0, horizon).y
-                    r.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(6)), .float(Calm.tau / p.len(40)), .float(t * 0.9)),
-                                                  maxSampleOffset: CGSize(width: p.len(10), height: p.len(3))))
-                    r.translateBy(x: 0, y: 2 * yh)
-                    r.scaleBy(x: 1, y: -1)
-                    curtains(p, &r, t, 0.32)
-                }
-                l.blendMode = .destinationIn
-                l.draw(mask.image, in: p.full)
+            c.clipToLayer { m in m.draw(mask.image, in: p.full) }
+            c.drawLayer { r in
+                let yh = p.p(0, horizon).y
+                r.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(6)), .float(Calm.tau / p.len(40)), .float(t * 0.9)),
+                                              maxSampleOffset: CGSize(width: p.len(10), height: p.len(3))))
+                r.translateBy(x: 0, y: 2 * yh)
+                r.scaleBy(x: 1, y: -1)
+                curtains(p, &r, t, 0.4)
             }
         }
         p.draw(&g, "near.png", p.full)
@@ -403,9 +408,9 @@ enum DunesPaint {
         for st in stars {
             p.dot(&g, st.x, st.y, st.r, Ink.rgb(0.95, 0.95, 1, st.a * (0.65 + 0.35 * sin(t * st.speed + st.phase))))
         }
-        let mx = 2166 + 10 * sin(t / 90 * Calm.tau), my = 897 + 8 * sin(t / 70 * Calm.tau)
-        p.glow(&g, mx, my, 520, Ink.rgb(1, 0.93, 0.78), 0.05 + 0.03 * Calm.breath(t, 10))
-        let mw = 500.0
+        let mx = 2120 + 10 * sin(t / 90 * Calm.tau), my = 560 + 8 * sin(t / 70 * Calm.tau)
+        p.glow(&g, mx, my, 360, Ink.rgb(1, 0.93, 0.78), 0.04 + 0.025 * Calm.breath(t, 10))
+        let mw = 330.0
         p.draw(&g, "moon.png", p.r(mx - mw / 2, my - mw / 2, mw, p.aspectH("moon.png", mw)))
         p.draw(&g, "land.png", p.full)
         // Sand lifted by the wind, streaming over the dunes and settling.
@@ -433,8 +438,8 @@ enum FirefliesPaint {
                 phase: s.u(), sprite: Int(s.u() * 16) % 16)
         }
     }
-    static let far = flies(0xF1F1, 26, y: 860...1320, size: 34...80)
-    static let near = flies(0xF2F2, 6, y: 1150...1560, size: 110...170)
+    static let far = flies(0xF1F1, 34, y: 820...1400, size: 50...110)
+    static let near = flies(0xF2F2, 7, y: 1200...1580, size: 130...200)
 
     static func fly(_ p: Painter, _ g: inout GraphicsContext, _ t: Double, _ f: Fly) {
         let x = f.x + f.ax * sin(Calm.tau * t / f.px + f.phase * 6)
@@ -449,11 +454,9 @@ enum FirefliesPaint {
         p.draw(&g, "plate.jpg", p.full)
         p.glow(&g, 2033, 313, 300, Ink.rgb(0.95, 0.97, 1), 0.05 + 0.04 * Calm.breath(t, 12))
         let fw = 3400.0, fh = p.aspectH("fog.png", fw)
-        p.draw(&g, "fog.png", p.r(-400 + 220 * sin(t / 95 * Calm.tau), 1130 - fh / 2, fw, fh), alpha: 0.3)
-        p.sway(&g, "grass_mid.png", p.r(-40, 1330 - p.aspectH("grass_mid.png", 2704), 2704, p.aspectH("grass_mid.png", 2704)),
-               amp: 10, phase: t * Calm.tau / 7.5, wave: 9, power: 1.3, alpha: 0.95)
+        p.draw(&g, "fog.png", p.r(-400 + 220 * sin(t / 95 * Calm.tau), 1130 - fh / 2, fw, fh), alpha: 0.12)
         for f in far { fly(p, &g, t, f) }
-        p.draw(&g, "fog.png", p.r(-700 - 260 * sin(t / 123 * Calm.tau), 1250 - fh / 2, fw, fh), alpha: 0.18)
+        p.draw(&g, "fog.png", p.r(-700 - 260 * sin(t / 123 * Calm.tau), 1250 - fh / 2, fw, fh), alpha: 0.08)
         let nh = p.aspectH("grass_near.png", 2724)
         p.sway(&g, "grass_near.png", p.r(-50, 1645 - nh, 2724, nh), amp: 14, phase: t * Calm.tau / 6.5 + 1, wave: 7, power: 1.4)
         g.drawLayer { l in
@@ -558,7 +561,7 @@ enum PetalsPaint {
         p.draw(&g, "plate.jpg", p.full)
         for tr in trees {
             p.sway(&g, tr.file, p.standing(tr.file, cx: tr.cx, bottom: tr.bottom, h: tr.h), amp: 5, phase: Calm.tau * (t / tr.period + tr.phase),
-                   wave: 1.5, power: 1.8)
+                   wave: 1.5, power: 1.8, tint: Ink.rgb(0.86, 0.8, 0.88))
         }
         p.draw(&g, "hedges.png", p.full)
         for pe in petals where pe.z < 0.55 { petal(p, &g, t, pe) }
@@ -582,7 +585,7 @@ enum RainPaint {
     struct Bead { var x, y, r, period, phase: Double }
     static let beads: [Bead] = {
         var s = Scatter(0xB3AD)
-        return (0..<220).map { _ in Bead(x: s.range(glass.x0, glass.x1), y: s.range(glass.y0, glass.y1), r: s.range(2.5, 9),
+        return (0..<240).map { _ in Bead(x: s.range(glass.x0, glass.x1), y: s.range(glass.y0, glass.y1), r: pow(s.u(), 2.2) * 11 + 3.5,
                                           period: s.range(18, 46), phase: s.u()) }
     }()
     struct Runner { var x, period, phase, len, wobble: Double; var rank: Double }
@@ -590,6 +593,11 @@ enum RainPaint {
         var s = Scatter(0x7A11)
         return (0..<16).map { _ in Runner(x: s.range(glass.x0 + 20, glass.x1 - 20), period: s.range(7, 16), phase: s.u(),
                                            len: s.range(60, 220), wobble: s.range(4, 14), rank: s.u()) }
+    }()
+    struct Streak { var x, y, len, a: Double; var rank: Double }
+    static let streaks: [Streak] = {
+        var s = Scatter(0x57EA)
+        return (0..<160).map { _ in Streak(x: s.range(-200, 2700), y: s.u(), len: s.range(40, 110), a: s.range(0.05, 0.13), rank: s.u()) }
     }()
     struct Bokeh { var x, y, r, period, phase: Double; var warm: Bool }
     static let bokeh: [Bokeh] = {
@@ -605,6 +613,14 @@ enum RainPaint {
             p.glow(&g, b.x, b.y, b.r, c, 0.12 * Calm.breath(t, b.period, b.phase))
         }
         let heavy = max(0, min(1, (RainShower.intensity(t) - 0.24) / 0.76))
+        // Rain falling beyond the glass, heavier as the shower grows (RainShower, on the scene's clock).
+        for st in streaks where st.rank < 0.3 + 0.7 * heavy {
+            let u = Ink.frac(st.y + t * 0.55 * (110 / st.len))
+            let y = -120 + u * 1900, x = st.x - 0.16 * y * 0.3
+            var path = Path()
+            path.move(to: p.p(x, y)); path.addLine(to: p.p(x - st.len * 0.16, y + st.len))
+            g.stroke(path, with: .color(Ink.rgb(0.75, 0.82, 0.95, st.a)), style: StrokeStyle(lineWidth: max(0.5, p.len(1.6)), lineCap: .round))
+        }
         // A faint mist on the glass.
         g.fill(Path(p.r(glass.x0, glass.y0, glass.x1 - glass.x0, glass.y1 - glass.y0)), with: .color(Ink.rgb(0.1, 0.12, 0.16, 0.16)))
         // Beads land softly, sit, and dry; more of them in a heavier shower.
@@ -625,7 +641,7 @@ enum RainPaint {
             g.stroke(trail, with: .linearGradient(Gradient(colors: [Ink.rgb(0.8, 0.88, 1, 0), Ink.rgb(0.8, 0.88, 1, 0.14 * a)]),
                                                   startPoint: p.p(x, y - rn.len), endPoint: p.p(x, y)),
                      style: StrokeStyle(lineWidth: max(0.7, p.len(2.6)), lineCap: .round))
-            bead(p, &g, x, y, 7.5, a)
+            bead(p, &g, x, y, 10, a)
         }
         p.draw(&g, "window.png", p.full)
         p.vignette(&g, 0.3)
@@ -635,11 +651,14 @@ enum RainPaint {
         guard a > 0.01 else { return }
         let c = p.p(x, y), rr = max(0.6, p.len(r)), ry = rr * 1.12
         let rect = CGRect(x: c.x - rr, y: c.y - ry, width: 2 * rr, height: 2 * ry)
+        // A bead is a small lens: lighter where it gathers the city's light, a dark rim, a glint.
         g.fill(Path(ellipseIn: rect), with: .radialGradient(
-            Gradient(stops: [.init(color: Ink.rgb(0.75, 0.82, 0.95, 0.05 * a), location: 0), .init(color: Ink.rgb(0.05, 0.06, 0.1, 0.32 * a), location: 0.85),
-                             .init(color: Ink.rgb(0.05, 0.06, 0.1, 0), location: 1)]),
-            center: CGPoint(x: c.x, y: c.y + ry * 0.2), startRadius: 0, endRadius: ry))
-        let hr = rr * 0.32
+            Gradient(stops: [.init(color: Ink.rgb(0.8, 0.86, 1, 0.16 * a), location: 0), .init(color: Ink.rgb(0.7, 0.78, 0.95, 0.08 * a), location: 0.55),
+                             .init(color: Ink.rgb(0.02, 0.03, 0.06, 0.45 * a), location: 0.88), .init(color: Ink.rgb(0.02, 0.03, 0.06, 0), location: 1)]),
+            center: CGPoint(x: c.x, y: c.y + ry * 0.25), startRadius: 0, endRadius: ry))
+        g.fill(Path(ellipseIn: CGRect(x: c.x - rr * 0.5, y: c.y + ry * 0.35, width: rr, height: ry * 0.45)),
+               with: .color(Ink.rgb(1, 0.85, 0.65, 0.12 * a)))
+        let hr = rr * 0.34
         g.fill(Path(ellipseIn: CGRect(x: c.x - rr * 0.38 - hr / 2, y: c.y - ry * 0.45 - hr / 2, width: hr, height: hr)),
                with: .color(Ink.rgb(1, 1, 1, 0.55 * a)))
     }

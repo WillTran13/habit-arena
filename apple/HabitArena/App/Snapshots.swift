@@ -58,6 +58,19 @@ enum Snapshots {
         for w in NSApp.windows where w.isVisible && w.styleMask.contains(.titled) && !(w is NSPanel) { w.close() }
         guard model.mode != .real, model.state["champions"].array != nil else { note("refused: not the demo sandbox"); return }
 
+        // The break scenes moving (./build.sh breakframes): each theme for 6 seconds at 10 frames a
+        // second, small, to check that the motion is smooth and calm (build-output/breakframes/).
+        if model.options.only == "breakframes" {
+            for theme in BreakTheme.allCases {
+                for k in 0..<60 {
+                    shot("frames-\(theme.rawValue)-\(String(format: "%03d", k))",
+                         BreakScene(theme: theme, still: true, time: 200 + Double(k) / 10), width: 480, height: 300)
+                }
+            }
+            note("done: \(saved) frames")
+            return
+        }
+
         // Only the break scenes (./build.sh breakshots): each theme at three moments, then done.
         if model.options.only == "break" {
             for theme in BreakTheme.allCases {
