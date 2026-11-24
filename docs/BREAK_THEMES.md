@@ -113,8 +113,14 @@ short break hears a small journey and a long one the whole round (`Composer.part
   17 and 25%, was 38, 29 and 47%). In plain RMS they now run from about -23 dB (shore, deep, dunes)
   to -30 dB (snow, all in the middle of the range), steady minute by minute over 20 minutes; the
   fireflies and campfire interludes about 3 dB softer, by design. The first minute is gentler
-  still; the snow's strings and the campfire's pad come in by 0:30. The nature sits 7 to 15 dB
-  under the music; peaks stay at -5.3 dBFS or below, and a soft limiter guards the rest.
+  still; the snow's strings and the campfire's pad come in by 0:30. Peaks stay at -5.3 dBFS or
+  below, and a soft limiter guards the rest.
+- The nature under the music, A-weighted (b428, the steady minute's parts apart): the steady ones
+  sit 4 to 16 dB under it (rain 4, stream 7, birds and chimes 10, waves 12, crickets 15, desert
+  insects 16). The sparse ones come and go: lake ice and the owl about 10 dB under at their
+  loudest. The campfire's fire and the deep's sea were 31 to 33 dB under, inaudible: their energy
+  is a rumble under 100 Hz. Their crackles and bubbles are louder now (b429): crackle peaks reach
+  -24 dBFS and bubble peaks -28, against music at about -31 dB A-weighted, soft but there.
 
 ## How to check it
 

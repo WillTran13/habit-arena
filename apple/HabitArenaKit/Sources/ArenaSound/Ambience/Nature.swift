@@ -246,6 +246,10 @@ final class Fire: NatureLayer {
     private var flicker = 1.0, flickerTarget = 1.0
     private var pending: [Int] = []
     private let level: Double
+    /// The crackles over the roar. The roar is low (most of it under 100 Hz), and the ear hears
+    /// little of that at a break's quiet level: at 1 the crackles sat 33 dB under the music
+    /// (A-weighted), so the fire could not be heard at all. At 5 they come through, soft.
+    private let crackleGain = 5.0
 
     init(seed: UInt64, level: Double = 1) {
         dice = Dice(seed)
@@ -282,7 +286,7 @@ final class Fire: NatureLayer {
             var k = 0
             while k < crackles.count {
                 var c = crackles[k]
-                let x = c.bp.run(dice.white()) * c.amp
+                let x = c.bp.run(dice.white()) * c.amp * crackleGain
                 vl += x * c.gl
                 vr += x * c.gr
                 c.left -= 1
@@ -453,7 +457,9 @@ final class Undersea: NatureLayer {
 
     func add(into l: inout [Float], _ r: inout [Float], start: Int, count: Int) {
         while start + count > nextBubbles {
-            shots.schedule(bubbles(), at: max(start, nextBubbles), pan: dice.range(-0.6, 0.6), gain: 0.02 * level)
+            // The bubbles carry the deep's nature: its swell is mostly under 100 Hz, which the ear
+            // barely hears at a quiet level (at 0.02 the layer sat 31 dB under the music, A-weighted).
+            shots.schedule(bubbles(), at: max(start, nextBubbles), pan: dice.range(-0.6, 0.6), gain: 0.14 * level)
             nextBubbles += Int(dice.range(6, 15) * soundRate)
         }
         for i in 0..<count {
