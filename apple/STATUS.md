@@ -237,7 +237,9 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       koi, fireflies, campfire, shore, rain, deep, snow). Fixes: a long break's notification
       title, a screen change restarting the music, the music restarting on every reopen.
 - [x] Third pass (the same night, before dawn): depth in the scenes (koi, desert dunes, fireflies,
-      campfire smoke, the shore's wet sand), a 10-second breath in every scene, the 85% light rule
-      checked (tools/scene_light.py), the snow's opening. Fixes: scenes jumping at midnight UTC
+      snow, the aurora's lake, campfire smoke, the shore's wet sand), a 10-second breath in every
+      scene, the 85% light rule checked (tools/scene_light.py), the timer line in each scene's
+      light; the snow's opening, the campfire's and the deep's nature made audible, the rain under
+      the music; a preview page (tools/break_preview.py). Fixes: scenes jumping at midnight UTC
       (SceneClock, tested), a crash risk when the audio output changes, a finished free break
-      hiding "Take a break", a break's end notice arriving mid-match.
+      hiding "Take a break", a break's end notice arriving mid-match, pines hanging off slopes.
