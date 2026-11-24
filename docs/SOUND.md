@@ -81,7 +81,7 @@ Break -30 (-14). Short sounds get a mix trim (`SoundBook.trim`), so a pip never 
 | | story | a story card appears / a number lands | breath + tap / crystal pip | 0.3 s |
 | | new season | season opening | deep gong + choir + drums | 5 s |
 | Break | break ready | a break is offered | soft petal bell (E6) | 1.0 s |
-| | break start | the break screen opens | soft bowl; the wind fades in (its own switch) | 1.0 s |
+| | break start | the break screen opens | soft bowl; the theme's music fades in (its own switch; docs/BREAK_THEMES.md) | 1.0 s |
 | | break end | the break is over | bell (A4, E5) | 2 s |
 
 ## 4. Rules
@@ -99,8 +99,9 @@ Break -30 (-14). Short sounds get a mix trim (`SoundBook.trim`), so a pip never 
    mutes them and they never stop your music. On the Mac, every sound plays as a system sound effect
    (System Sound Services, as Apple asks apps to play chimes): it goes to System Settings > Sound > "Play
    sound effects through", at the Alert volume, and the app opens no audio device of its own, so a sound
-   does not pull AirPods over from the iPhone the way media playback does. The break wind plays the same
-   way: 4-second pieces cut from one endless wind, each fading in over the second the one before fades out.
+   does not pull AirPods over from the iPhone the way media playback does. The break music is the one
+   exception (Will's choice, November 24, 2026): it plays as normal audio, for exact timing, so AirPods may
+   switch to the Mac during a break (docs/BREAK_THEMES.md). The white-noise wind it replaced is gone.
 6. **Made once, played fast:** the app makes every sound when it starts (in the background, well under a
    second), keeps them in memory, writes each one once as a small WAV at the level it plays at, and plays
    it with no delay. Snapshots and the self-test never play

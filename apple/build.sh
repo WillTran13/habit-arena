@@ -14,6 +14,7 @@
 #   ./build.sh gen      generate HabitArena.xcodeproj with XcodeGen
 #   ./build.sh app      build HabitArena.app into build-output/
 #   ./build.sh shots    build, then render every page to PNG in build-output/shots/
+#   ./build.sh breakshots  build, then only the break scenes to PNG in build-output/breakshots/
 #   ./build.sh all      test + parity + app + shots
 #   ./build.sh run      build and open the app
 #   ./build.sh demo     build and open a second copy on the demo data (the dev folder)
@@ -22,6 +23,7 @@
 #   ./build.sh release  build the app in Release into build-output/Release
 #   ./build.sh install  release, then put it in /Applications and open it
 #   ./build.sh sounds   every take of every sound as WAV + measurements in build-output/sounds/
+#   ./build.sh ambience the break sounds as WAV + measurements in build-output/ambience/
 set -uo pipefail
 export NO_COLOR=1 TERM=dumb
 cd "$(dirname "$0")"
@@ -112,6 +114,20 @@ case "$mode" in
     ;;
   test)
     run_tests
+    ;;
+  soundtest)
+    # Only the sound tests (ArenaSoundTests: the cues, the break themes and their sounds).
+    (cd HabitArenaKit && swift test --filter "ArenaSoundTests|AmbienceTests" 2>&1 | grep -E "error:|warning:|failed|passed|Executed" | tail -80)
+    ;;
+  ambience)
+    # The break sounds (docs/BREAK_THEMES.md): each theme's first seconds (build-output/ambience-seconds,
+    # default 60) as WAV in build-output/ambience/, measured whole, music only and nature only.
+    # With build-output/ambience-long present, also 20 minutes of each, measured minute by minute.
+    rm -rf "$OUT/ambience"; mkdir -p "$OUT/ambience"
+    (cd HabitArenaKit && swift build -c release --product arena-sounds 2>&1 | grep -E "error:|warning:|Build complete" | head -80)
+    secs="$(head -c 10 "$OUT/ambience-seconds" 2>/dev/null | tr -cd '0-9.')"; [ -n "$secs" ] || secs=60
+    extra=""; [ -f "$OUT/ambience-long" ] && extra="--long"
+    HabitArenaKit/.build/release/arena-sounds "$OUT/ambience" --ambience "$secs" $extra | tail -60
     ;;
   sim)
     # Only the simulations of the planning algorithms (Tests/ArenaCoreTests/SimulationTests.swift).
@@ -262,7 +278,7 @@ EOF
     command -v xcodegen >/dev/null || { echo "XcodeGen is missing: brew install xcodegen"; exit 1; }
     xcodegen generate --spec project.yml --project . 2>&1 | tail -20
     ;;
-  app|shots|run|all|uitest|perf|demo|selftest)
+  app|shots|breakshots|run|all|uitest|perf|demo|selftest)
     if [ "$mode" = all ]; then
       (cd HabitArenaKit && swift test 2>&1 | grep -E "error:|failed|Executed" | tail -40)
     fi
@@ -276,16 +292,19 @@ EOF
     if ! grep -q "BUILD SUCCEEDED" "$OUT/xcodebuild.log"; then echo "== build failed: nothing to run"; exit 1; fi
     APP="$(find "$OUT/DerivedData/Build/Products/Debug" -maxdepth 1 -name 'HabitArena.app' | head -1)"
     [ -n "$APP" ] && cp -R "$APP" "$OUT/HabitArena.app" && echo "== app: $OUT/HabitArena.app"
-    if [ "$mode" = shots ] || [ "$mode" = all ]; then
-      rm -rf "$OUT/shots"; mkdir -p "$OUT/shots"
+    if [ "$mode" = shots ] || [ "$mode" = all ] || [ "$mode" = breakshots ]; then
+      dir="$OUT/shots"; only=""
+      # breakshots: only the ten break scenes, each at three moments (build-output/breakshots/).
+      if [ "$mode" = breakshots ]; then dir="$OUT/breakshots"; only="--only break"; fi
+      rm -rf "$dir"; mkdir -p "$dir"
       # The app stops itself (a watchdog); this is the second guard, so the helper never waits forever.
-      "$OUT/HabitArena.app/Contents/MacOS/HabitArena" -ApplePersistenceIgnoreState YES --snapshots "$OUT/shots" --repo "$ROOT" > "$OUT/shots-run.txt" 2>&1 &
+      "$OUT/HabitArena.app/Contents/MacOS/HabitArena" -ApplePersistenceIgnoreState YES --snapshots "$dir" --repo "$ROOT" $only > "$OUT/shots-run.txt" 2>&1 &
       pid=$!
       for _ in $(seq 1 400); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
       if kill -0 "$pid" 2>/dev/null; then echo "== shots: still running after 400 s, stopped"; kill -9 "$pid"; fi
       wait "$pid" 2>/dev/null; echo "== shots exit $?"
       tail -60 "$OUT/shots-run.txt"
-      ls "$OUT/shots" | head -80
+      ls "$dir" | head -80
     fi
     if [ "$mode" = run ]; then open "$OUT/HabitArena.app"; fi
     # demo: a second copy of the app on the demo data in the dev folder, never your data

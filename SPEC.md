@@ -668,6 +668,17 @@ Goal: the history outlives any one computer, tool, or service. Full plan: docs/D
 7. Nightly check (added November 23, 2026, at Will's request): once a night (`backup.nightly.hour`:`minute`; a missed run happens at wake) one job copies the event files to the private data repo, runs the restore drill, checks that the newest backup is not more than `backup_stale_hours` behind a log that changed, and pushes code commits to GitHub when `push_code` is true. It never forces a push, never commits for the user, never deletes, and never shows an alert. Settings shows the result and what to fix.
 8. Since switch day (November 23, 2026) the Swift Mac app writes the data. The Python web app gets no new features from then on. It stays as a read-only fallback and as the answer key for tests (docs/SWIFT_TRANSITION.md, section 9).
 
+## 4v. Break themes and free breaks (added November 24, 2026)
+
+Will asked for this on November 24, 2026. The design is in `docs/BREAK_THEMES.md`, the evidence in `docs/BREAK_RESEARCH.md`.
+
+1. **Ten themes.** The full-screen break shows one of ten scenes, each with its own sound: Petals at dusk, Shore at sunset, Night rain, Aurora, Fireflies, Deep blue, Desert stars, Koi pond, Campfire, First snow.
+2. **The shuffle.** Each break draws the next theme like a card from a shuffled deck: every theme in play shows once before any shows again, and a new round never starts with the theme just shown. The deck lives in the app's settings on this Mac, not in the event log.
+3. **The sound.** Original music in the manner of calm film scoring, with a quiet nature layer that fits the scene. It is made while it plays, so it never loops and has no seam, however long the break. It plays as normal audio (exact timing for music; AirPods may switch to the Mac during a break). The break screen's speaker button turns it off. The white-noise wind is gone. The app's short sounds stay Mac sound effects.
+4. **Free break.** When no match runs, "Take a break" (the menu bar panel, its right-click menu, the Match menu) starts the full-screen break for 5, 10, 15 or 20 minutes (rules `match.free_break_minutes`). It earns no points and writes nothing to the event log. A break already running comes back to the screen; an earned break waiting to start starts instead, so its points are not lost.
+5. **Settings > Break screen:** Shuffle (the default) or keep one scene; a switch for each scene, with a still preview. At least one stays on.
+6. Motion is slow and soft, with no flashes; Reduce Motion shows one still frame. Nothing here changes LP, CP, streaks or tables.
+
 ## 5. Screens
 
 1. **Home:** the pinned Checkup card, the Today list (section 4d), the Balance meter (section 4i), and Champion cards. Each card shows the rank crest, marks, mastery level, and weekly streak flame, with a Play button.

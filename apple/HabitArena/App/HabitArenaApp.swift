@@ -161,6 +161,12 @@ struct ArenaCommands: Commands {
             Button(model.t("match.finish")) { if model.state["active_match"].on { model.sheet = .outcome(fromTimer: false) } }
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!model.state["active_match"].on)
+            Menu(model.t("recall.free_start")) {
+                ForEach(model.freeBreakMinutes, id: \.self) { m in
+                    Button(model.t("recall.minutes", ["min": m])) { model.startFreeBreak(minutes: m) }
+                }
+            }
+            .disabled(model.state["active_match"].on || model.recall?.started != nil)
             Divider()
             ForEach(Array(model.activeChampions.prefix(5).enumerated()), id: \.offset) { i, c in
                 Button(c["name"].str) { model.startMatch(champion: c["id"].str) }

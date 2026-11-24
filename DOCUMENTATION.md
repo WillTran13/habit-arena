@@ -7,6 +7,7 @@
 ---
 
 ## Table of Contents
+- [Break themes: ten scenes, ten sounds, a free break](#break-themes-ten-scenes-ten-sounds-a-free-break-november-24-2026)
 - [Algorithm research and build plan](#algorithm-research-and-build-plan-november-23-2026)
 - [The menu bar works in place, a new Dock tile, and app sounds as sound effects](#the-menu-bar-works-in-place-a-new-dock-tile-and-app-sounds-as-sound-effects-november-23-2026)
 - [The new logo](#the-new-logo-november-23-2026)
@@ -32,6 +33,16 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## Break themes: ten scenes, ten sounds, a free break (November 24, 2026)
+
+Will asked for an overnight project: nine more full-screen break scenes like the petals, ten calm sounds that can run a whole break without a seam (no more white noise), a shuffle, and a way to take a break any time. Design: `docs/BREAK_THEMES.md`. Evidence: `docs/BREAK_RESEARCH.md`. Rules: SPEC 4v.
+
+- **Ten themes**, each a scene and its own sound: Petals at dusk, Shore at sunset, Night rain, Aurora, Fireflies, Deep blue, Desert stars, Koi pond, Campfire, First snow. The scenes are drawn in code (`apple/HabitArena/Overlays/BreakScenes.swift`): slow motion, soft light, fractal ridges, one element on a 10-second breathing cycle.
+- **The shuffle** (`ThemeShuffle`): like a deck of cards, every theme once before any repeats, and a new round never starts with the one just shown. Settings > Break screen keeps one scene or turns single scenes off.
+- **The sound** (`ArenaSound/Ambience/`): original music made while it plays (felt piano, electric piano, pads, strings, cello, organ, harp, guitar, koto, glass, bowls, a breathy recorder, a hummed voice) over a quiet nature layer (waves, rain, a stream, a fire, crickets, birds, the deep, desert insects, lake ice, an owl). It never loops. It plays as normal audio, Will's choice. The old white-noise wind is gone.
+- **Free break**: "Take a break" for 5, 10, 15 or 20 minutes from the menu bar panel, its right-click menu, or the Match menu. No points, nothing logged.
+- **Checks**: `./build.sh soundtest` (17 tests), `./build.sh ambience` (WAVs and levels; 20-minute runs minute by minute), `./build.sh breakshots` (each scene at three moments).
 
 ## Algorithm research and build plan (November 23, 2026)
 

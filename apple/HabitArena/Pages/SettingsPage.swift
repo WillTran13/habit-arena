@@ -83,6 +83,7 @@ struct SettingsPage: View {
                 }
             }
             SoundGroup()
+            BreakThemeGroup()
             SettingsGroup(title: model.t("settings.links")) {
                 SettingRow(label: model.t("settings.obsidian"), hint: model.t("settings.obsidian_hint")) {
                     CommitField(value: st["obsidian_vault"].str, placeholder: "~/Obsidian/Vault") { v in save("obsidian_vault", .string(v)) }

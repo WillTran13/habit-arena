@@ -4,6 +4,7 @@
 
 import AppKit
 import ArenaCore
+import ArenaSound
 import Observation
 import SwiftUI
 
@@ -18,6 +19,7 @@ struct LaunchOptions {
     var tz: TimeZone?          // --tz NAME
     var snapshots: URL?        // --snapshots DIR: draw every page to PNG, then quit
     var selftest: URL?         // --selftest DIR: check the real window on the demo data (SelfTest.swift)
+    var only: String?          // --only break: with --snapshots, only the break scenes (./build.sh breakshots)
 
     static func parse(_ args: [String] = CommandLine.arguments) -> LaunchOptions {
         var o = LaunchOptions()
@@ -32,6 +34,7 @@ struct LaunchOptions {
             case "--tz": o.tz = next().flatMap(TimeZone.init(identifier:))
             case "--snapshots": o.snapshots = next().map { URL(fileURLWithPath: $0, isDirectory: true) }
             case "--selftest": o.selftest = next().map { URL(fileURLWithPath: $0, isDirectory: true) }
+            case "--only": o.only = next()
             default: break
             }
             i += 1
@@ -199,12 +202,14 @@ struct Toast: Identifiable, Equatable {
 
 /// A running Recall break lives in the app, not in a sheet: it keeps going when hidden.
 struct Recall: Equatable, Codable {
-    var kind: String          // "recall" or "long"
+    var kind: String          // "recall", "long", or "free" (taken any time: no points, nothing logged)
     var minutes: Int
     var started: Date?
     /// When the match that earned it ended. A break never started is dropped after
     /// rules match.break_ready_hours, so "Break ready" does not stay in the menu bar for days.
     var created: Date? = nil
+    /// The theme it shows (ArenaSound BreakTheme), drawn when it starts (BreakThemes.next).
+    var theme: String? = nil
 }
 
 // MARK: - The store
@@ -771,12 +776,20 @@ final class AppModel {
     func startRecall() {
         guard var r = recall else { return }
         r.started = Date()
+        if r.theme == nil { r.theme = BreakThemes.next(self).rawValue }
         recall = r
         Sound.play(.breakStart)
         Notifier.recallStarted(r, title: t("recall.title"), body: t("mac.notify_recall_body"))
     }
 
     func finishRecall() async {
+        if recall?.kind == "free" {
+            recall = nil
+            recallOpen = false
+            Notifier.recallEnded()
+            toast(t("recall.free_finished"))
+            return
+        }
         guard let res = await post("/api/care/log", ["action_type": "recall_break_finished"]) else { return }
         recall = nil
         recallOpen = false
@@ -786,6 +799,27 @@ final class AppModel {
     }
 
     func skipRecall() { recall = nil; recallOpen = false; Notifier.recallEnded() }
+
+    /// The free break's lengths (rules match.free_break_minutes).
+    var freeBreakMinutes: [Int] {
+        let m = rules.at("match.free_break_minutes").list.compactMap(\.int).filter { $0 > 0 }
+        return m.isEmpty ? [5, 10, 15, 20] : m
+    }
+
+    /// A break taken any time (asked for on November 24, 2026): the full-screen scene and its
+    /// sound for `minutes`, no points, nothing in the log. A break already running comes back to
+    /// the screen; an earned one waiting to start starts instead, so its points are not lost.
+    /// Not during a match.
+    func startFreeBreak(minutes: Int) {
+        if recall?.started != nil { recallOpen = true; return }
+        if recall != nil { startRecall(); recallOpen = true; return }
+        guard !state["active_match"].on else { return }
+        let r = Recall(kind: "free", minutes: max(1, minutes), started: Date(), created: Date(), theme: BreakThemes.next(self).rawValue)
+        recall = r
+        recallOpen = true
+        Sound.play(.breakStart)
+        Notifier.recallStarted(r, title: t("recall.free_title"), body: t("mac.notify_recall_body"))
+    }
 
     /// A break that was offered but never started goes away after a while.
     func expireStaleBreak(now: Date = Date()) {

@@ -556,6 +556,13 @@
     "show": "Show break",
     "sound_on": "Turn the break sound on",
     "sound_off": "Turn the break sound off",
+    "free_start": "Take a break",
+    "free_title": "Free break",
+    "free_hint": "A break any time, with the same scene and sound. No points.",
+    "free_done": "Done",
+    "free_end": "End break",
+    "free_finished": "Welcome back.",
+    "min_unit": "min",
     "tips": [
       "Look at something far away. Let your eyes go soft.",
       "Drop your shoulders. They have been up near your ears.",
@@ -565,7 +572,7 @@
       "Drink a glass of water, slowly.",
       "Blink a few times. Eyes blink less when they watch a screen.",
       "Roll your shoulders back three times, slowly.",
-      "Turn your head to the left, then to the right. Move as slowly as the petals.",
+      "Turn your head to the left, then to the right. Move as slowly as you can.",
       "Find a window. Look at the farthest thing you can see.",
       "Breathe in through your nose. Let the out-breath be longer.",
       "Breathe in for four counts, out for six. Do it three times.",
@@ -584,7 +591,7 @@
       "Tilt one ear slowly toward your shoulder. Then the other side.",
       "Take a few steps. Feel each foot touch the ground.",
       "Refill your water. Notice how cool it is.",
-      "Follow one petal with your eyes until it leaves the screen.",
+      "Follow one slow thing on the screen with your eyes until it leaves.",
       "Sit tall, as if a thread lifts the top of your head.",
       "Put a hand on your chest. Feel it rise and fall.",
       "Sigh out loud once. It is allowed.",
@@ -1646,6 +1653,10 @@
     "tm_none": "No backup found yet",
     "restore_list": "Restore from a backup ({n})",
     "sound_title": "Sound",
+    "break_title": "Break screen",
+    "break_scene": "Scene",
+    "break_scene_hint": "Shuffle shows every scene once before any comes back.",
+    "break_shuffle": "Shuffle",
     "sound_volume": "Volume",
     "sound_preview": "Play",
     "sound_kind": {
@@ -1660,7 +1671,7 @@
       "actions": "Quests, Vitality, mood, saving. Softer during a match.",
       "cues": "A match starts, one minute is left, time is up.",
       "moments": "Victory, rank up, streaks, rewards, a new season.",
-      "rest": "The break’s bells and wind. The same switch as on the break screen."
+      "rest": "The break’s music and bells. The same switch as on the break screen."
     }
   },
   "keys": {
@@ -2322,5 +2333,17 @@
     "reinstall": "Installed with a free Apple ID: open the project in Xcode and run it on the phone again every 7 days.",
     "day_one": "1 day",
     "week_one": "1 week"
+  },
+  "break_themes": {
+    "petals": "Petals at dusk",
+    "shore": "Shore at sunset",
+    "rain": "Night rain",
+    "aurora": "Aurora",
+    "fireflies": "Fireflies",
+    "deep": "Deep blue",
+    "dunes": "Desert stars",
+    "koi": "Koi pond",
+    "hearth": "Campfire",
+    "snow": "First snow"
   }
 }

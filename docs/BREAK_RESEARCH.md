@@ -1,0 +1,47 @@
+# Break timer: research for the scenes and the sounds
+
+November 24, 2026 (overnight session). This is the evidence behind the 10 break themes in
+`docs/BREAK_THEMES.md`. Each finding ends with what it means for the code.
+
+## 1. What a calming moving scene needs
+
+| Finding | Source | What we do |
+|---|---|---|
+| Slow, gently moving nature (water, leaves, clouds, light) holds attention without effort ("soft fascination"), which lets tired directed attention rest. | Kaplan 1995, attention restoration theory (already the basis of the petals scene) | Every scene moves slowly and keeps moving. Nothing asks to be followed. |
+| Watching an aquarium lowered heart rate and blood pressure, and more fish held attention longer and lifted mood. Most of the gain came in the first five minutes. | Cracknell et al. 2016, *Environment and Behavior* (National Marine Aquarium study) | An underwater scene and a koi pond, both with several slow swimmers. |
+| Natural sounds shifted attention outward and raised high-frequency heart-rate variability (rest-and-digest activity) compared with artificial sounds. | Gould van Praag et al. 2017, *Scientific Reports* | Every sound has a quiet nature layer that matches its scene. |
+| People prefer, and recover from stress faster with, fractal patterns of mid-range complexity (dimension about 1.3 to 1.5): clouds, coastlines, trees, waves. | Taylor 2006, *Leonardo*; Taylor & Spehar, fractal fluency | Silhouettes (dunes, pines, mountains, shores) are built from 3 to 5 octaves of smooth noise, not straight lines or busy detail. |
+| Breathing near 6 breaths a minute lowers stress. | Zaccaro et al. 2018 | Each scene has one element on a 10-second cycle (a wave, a glow, a swell). |
+| Brief breaks (10 minutes or less) raise vigor and lower fatigue. | Albulescu et al. 2022 | Breaks stay short; a free break offers 5 to 20 minutes. |
+
+Rules that follow for every scene:
+- Low contrast, soft edges, no flashes, no sudden events. A rare event (a shooting star, a ripple) fades in and out over seconds.
+- Dark enough for a dim room. The brightest area stays below about 85% white.
+- Depth from 3 layers (far, middle, near) that move at different speeds (parallax).
+- A fixed seed, so a scene never jumps between visits; Reduce Motion gets one still frame.
+
+## 2. What calming music needs
+
+| Finding | Source | What we do |
+|---|---|---|
+| Across 104 randomized trials, music lowered physiological stress (d = 0.38) and psychological stress. | de Witte et al. 2020, *Health Psychology Review* meta-analysis | Music is the main layer of each sound. |
+| "Weightless" (Marconi Union with the British Academy of Sound Therapy) starts at 60 beats a minute and slows to about 50, uses sustained low tones, and has no repeating melody, so the brain cannot predict it. Its designers say the body needs about 5 minutes to settle into a rhythm. | Lyz Cooper, quoted in reports on the Mindlab study (a marketing study, not peer reviewed) | Tempo starts near 60 and slows to 50 to 54 over the first minutes. Melodies are made fresh from the scale, never looped. Low sustained tones underneath. |
+| Zimmer's "Time" (Inception) is a simple repeating piano idea over a repeating chord cycle, with layers (strings, guitar, brass) added one by one in a slow build. "Romantic minimalism": ostinato plus long crescendo. Around 62 beats a minute. | Ikhsan & Midyanti 2023; Golding's video essay; Zimmer interviews | One theme builds in layers over a repeating 4-chord cycle. Layers enter one at a time, every 30 to 60 seconds, and later leave the same way. |
+| Interstellar puts a pipe organ at the center: a low sustained note as "a foundation" to reach up from; organ arpeggios over slow harmony. | Zimmer interviews (Slate, Den of Geek) | The aurora theme is organ-like: sustained additive tones, a low pedal note, slow arpeggios. |
+| Göransson limits his palette and starts from one unusual solo instrument (a bass recorder for The Mandalorian, a solo violin for Oppenheimer). | Sound on Sound interview; TheWrap | Some themes have one solo voice: a breathy low flute, a solo cello. |
+| Shapiro on Severance: "radical minimalism"; sometimes a couple of piano notes left to ring did all the work. Piano and strings gave an intimate chamber sound. | IndieWire and Variety interviews | The snow theme is a few piano notes with long rings and space between them. |
+| Eno's Music for Airports layers loops of different lengths (for example 63 and 68 seconds in Discreet Music), so the parts meet in new combinations and never quite repeat. | Eno's own accounts; reverbmachine.com analysis | The generative themes (dunes, koi) run several note loops of unequal lengths. 20 minutes never sounds the same twice. |
+
+Rules that follow for every sound:
+- No sudden loud events. Every note has a soft attack; the loudest moment is no more than about 10 dB above the average.
+- Little energy in the harsh band (2 to 5 kHz) and above 8 kHz; warm low-mid weight.
+- Long reverb (2 to 5 seconds) for space, with a dry enough core that the music stays clear.
+- Harmony moves slowly (a chord every 8 to 16 seconds); keys and modes that rest (major, Lydian, Dorian, pentatonic), with suspended chords and added 9ths.
+- Original music. The composers above inspired the techniques; no melody or progression is copied from their works.
+- Generated, not looped: each break renders new notes from a seed, so 20 minutes can run with no seam and no repeat.
+
+## 3. Sound output
+
+Will chose normal audio for the break sounds (November 24, 2026): exact timing for music. The
+cost: AirPods may switch to the Mac during a break. The app's short chimes stay Mac sound
+effects.

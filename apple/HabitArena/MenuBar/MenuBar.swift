@@ -337,6 +337,7 @@ struct MenuBarPanel: View {
                             }
                         }
                     }
+                    if model.recall == nil { FreeBreakRow() }
                 }
             }
         }
@@ -909,6 +910,14 @@ enum DockMenu {
             menu.addItem(ClosureMenuItem(title: model.t(started ? "recall.show" : "recall.start_short")) {
                 if started { model.recallOpen = true } else { model.startRecall() }
             })
+        } else if !model.state["active_match"].on {
+            let item = NSMenuItem(title: model.t("recall.free_start"), action: nil, keyEquivalent: "")
+            let sub = NSMenu()
+            for m in model.freeBreakMinutes {
+                sub.addItem(ClosureMenuItem(title: model.t("recall.minutes", ["min": m])) { model.startFreeBreak(minutes: m) })
+            }
+            item.submenu = sub
+            menu.addItem(item)
         }
         return menu
     }

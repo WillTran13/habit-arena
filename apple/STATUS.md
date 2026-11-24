@@ -226,3 +226,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       the Swift-only fields. Backups moved to the new schedule in Swift too; the nightly check
       (`tools/nightly.py`) replaced the web app's hourly history copy. Python gets no new features
       from now on (DOCUMENTATION.md, "Switch day").
+- [x] Break themes (November 24, 2026, overnight; docs/BREAK_THEMES.md, SPEC 4v): ten scenes, each with
+      its own generated sound (ArenaSound/Ambience: scores, instruments, nature, an FDN reverb), a
+      shuffle with no repeats, the free break, Settings > Break screen. The white-noise wind is gone;
+      the break music plays as normal audio. New jobs: soundtest, ambience, breakshots.

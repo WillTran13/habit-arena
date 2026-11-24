@@ -8,6 +8,7 @@
 
 import AppKit
 import ArenaCore
+import ArenaSound
 import SwiftUI
 
 @MainActor
@@ -56,6 +57,17 @@ enum Snapshots {
         // second it could fall into an AppKit resize loop and end the run (b313, b314, b318).
         for w in NSApp.windows where w.isVisible && w.styleMask.contains(.titled) && !(w is NSPanel) { w.close() }
         guard model.mode != .real, model.state["champions"].array != nil else { note("refused: not the demo sandbox"); return }
+
+        // Only the break scenes (./build.sh breakshots): each theme at three moments, then done.
+        if model.options.only == "break" {
+            for theme in BreakTheme.allCases {
+                for t in [47.0, 163.0, 331.0] {
+                    shot("break-\(theme.rawValue)-\(Int(t))", BreakScene(theme: theme, still: true, time: t), width: 1440, height: 900)
+                }
+            }
+            note("done: \(saved) images")
+            return
+        }
 
         // 1. The window as it opens, and every page at full length.
         model.show(.today)
@@ -177,7 +189,15 @@ enum Snapshots {
             shot("pill-break-ready", RecallPill().padding(20), width: 320)
             model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-3600))
             shot("recall-over", BreakOverlay(), width: 1440, height: 900)
+            // The ten themes (BreakScenes.swift), and a free break.
+            for theme in BreakTheme.allCases where theme != .petals {
+                model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-95), theme: theme.rawValue)
+                shot("recall-\(theme.rawValue)", BreakOverlay(), width: 1440, height: 900)
+            }
+            model.recall = Recall(kind: "free", minutes: 15, started: Date().addingTimeInterval(-15 * 60 - 5), theme: BreakTheme.koi.rawValue)
+            shot("recall-free-over", BreakOverlay(), width: 1440, height: 900)
             model.recall = nil
+            shot("panel-menubar-free-break", MenuBarPanel(), width: 340)
         }
 
         // 4. The season story (the demo season's recap).

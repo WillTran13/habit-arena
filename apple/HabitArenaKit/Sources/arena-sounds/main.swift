@@ -11,6 +11,62 @@ guard args.count >= 2 else { print("usage: arena-sounds OUT_DIR [--chosen]"); ex
 let out = URL(fileURLWithPath: args[1], isDirectory: true)
 let chosenOnly = args.contains("--chosen")
 try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+
+// --ambience SECONDS [--long]: the break sounds (docs/BREAK_THEMES.md). Each theme's first SECONDS
+// as OUT_DIR/ambience-<theme>.wav, measured whole, music only and nature only (ambience.tsv).
+// --long also renders 20 minutes of each, not written, and reports the level minute by minute.
+if let k = args.firstIndex(of: "--ambience") {
+    let seconds = k + 1 < args.count ? (Double(args[k + 1]) ?? 60) : 60
+    func rmsDB(_ l: ArraySlice<Float>, _ r: ArraySlice<Float>) -> Double {
+        var sq = 0.0
+        for (a, b) in zip(l, r) { sq += Double(a * a + b * b) / 2 }
+        return 20 * log10(max(1e-9, (sq / Double(max(1, l.count))).squareRoot()))
+    }
+    var rep = "theme\tparts\tpeak_db\tloud_db\trms_db\tcentroid_hz\thigh_share\tspeed_x\n"
+    for theme in BreakTheme.allCases {
+        for parts in [AmbienceStream.Parts.all, .music, .nature] {
+            let s = AmbienceStream(theme: theme, seed: 1, parts: parts)
+            let t0 = Date()
+            var l: [Float] = [], r: [Float] = []
+            let want = Int(seconds * soundRate)
+            while l.count < want {
+                let b = s.render(seconds: 2)
+                l += b.left
+                r += b.right
+            }
+            let dt = Date().timeIntervalSince(t0)
+            let buf = StereoBuffer(left: l, right: r)
+            let m = SoundMeter.measure(buf)
+            if parts == .all { try WAV.data(buf).write(to: out.appendingPathComponent("ambience-\(theme.rawValue).wav")) }
+            rep += String(format: "%@\t%@\t%.1f\t%.1f\t%.1f\t%.0f\t%.3f\t%.0f\n", theme.rawValue, "\(parts)", m.peakDB, m.loudDB,
+                          rmsDB(l[...], r[...]), m.centroid, m.highShare, seconds / max(dt, 1e-6))
+        }
+    }
+    if args.contains("--long") {
+        rep += "\ntheme\tpeak_db\tspeed_x\trms_db per minute (20 minutes)\n"
+        for theme in BreakTheme.allCases {
+            let s = AmbienceStream(theme: theme, seed: 7)
+            let t0 = Date()
+            var peak: Float = 0
+            var minutes: [String] = []
+            for _ in 0..<20 {
+                var l: [Float] = [], r: [Float] = []
+                for _ in 0..<15 {
+                    let b = s.render(seconds: 4)
+                    l += b.left
+                    r += b.right
+                }
+                for i in 0..<l.count { peak = max(peak, abs(l[i]), abs(r[i])) }
+                minutes.append(String(format: "%.1f", rmsDB(l[...], r[...])))
+            }
+            let dt = Date().timeIntervalSince(t0)
+            rep += String(format: "%@\t%.1f\t%.0f\t", theme.rawValue, 20 * log10(max(1e-9, Double(peak))), 1200 / max(dt, 1e-6)) + minutes.joined(separator: " ") + "\n"
+        }
+    }
+    try rep.write(to: out.appendingPathComponent("ambience.tsv"), atomically: true, encoding: .utf8)
+    print(rep)
+    exit(0)
+}
 var report = "sound\ttake\tkind\tchosen\tpeak_db\tloud_db\tcentroid_hz\thigh_share\tring_s\tlength_s\trender_ms\n"
 var total = 0.0
 for cue in Cue.allCases {

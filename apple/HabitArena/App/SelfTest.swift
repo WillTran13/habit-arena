@@ -21,6 +21,7 @@
 // even that fails it writes "FAIL: no main window", runs only the break steps, and quits.
 
 import AppKit
+import ArenaSound
 import SwiftUI
 
 @MainActor
@@ -70,7 +71,7 @@ enum SelfTest {
         // 5. The break, as a function: it needs no main window, so it runs even when that is missing.
         func breakSteps() async {
             UserDefaults.standard.set(false, forKey: model.stateKey("break.sound"))
-            note("break wind, rendered offline and not played: \(BreakAmbience.offlineCheck())")
+            for theme in BreakTheme.allCases { note("break sound \(BreakAmbience.offlineCheck(theme)), rendered offline and not played") }
             let minutes = model.breakMinutes("recall")
             model.recall = Recall(kind: "recall", minutes: minutes, started: Date().addingTimeInterval(24 - Double(minutes * 60)), created: Date())
             model.recallOpen = true
