@@ -76,6 +76,20 @@ enum Snapshots {
                 }
                 note(String(format: "cost %@: %.1f ms a frame", theme.rawValue, Date().timeIntervalSince(t0) * 1000 / 6))
             }
+            // Asking for a free break (startFreeBreak): a free break that is over gives way to the
+            // new one; a running break, or an earned one waiting for its Done, comes back instead.
+            let now = Date()
+            let asks: [(String, Recall?, AppModel.FreeBreakStep)] = [
+                ("no break", nil, .startNew),
+                ("an earned break not started", Recall(kind: "recall", minutes: 5, started: nil), .startEarned),
+                ("a free break running", Recall(kind: "free", minutes: 10, started: now.addingTimeInterval(-60)), .reopen),
+                ("a free break that is over", Recall(kind: "free", minutes: 10, started: now.addingTimeInterval(-700)), .startNew),
+                ("an earned break that is over", Recall(kind: "recall", minutes: 5, started: now.addingTimeInterval(-400)), .reopen),
+            ]
+            for (name, r, want) in asks {
+                let got = AppModel.freeBreakStep(r, now: now)
+                note("free break asked with \(name): \(got) -> \(got == want ? "PASS" : "FAIL")")
+            }
             note("done: \(saved) images")
             return
         }

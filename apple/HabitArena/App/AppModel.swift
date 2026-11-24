@@ -813,17 +813,32 @@ final class AppModel {
 
     /// A break taken any time (asked for on November 24, 2026): the full-screen scene and its
     /// sound for `minutes`, no points, nothing in the log. A break already running comes back to
-    /// the screen; an earned one waiting to start starts instead, so its points are not lost.
-    /// Not during a match.
+    /// the screen, and so does an earned one that is over (its Done gives the points); an earned
+    /// one waiting to start starts instead, so its points are not lost. A free break that is over
+    /// gives way to the new one. Not during a match.
     func startFreeBreak(minutes: Int) {
-        if recall?.started != nil { recallOpen = true; return }
-        if recall != nil { startRecall(); recallOpen = true; return }
+        switch Self.freeBreakStep(recall, now: Date()) {
+        case .reopen: recallOpen = true; return
+        case .startEarned: startRecall(); recallOpen = true; return
+        case .startNew: break
+        }
         guard !state["active_match"].on else { return }
         let r = Recall(kind: "free", minutes: max(1, minutes), started: Date(), created: Date(), theme: BreakThemes.next(self).rawValue)
         recall = r
         recallOpen = true
         Sound.play(.breakStart)
         Notifier.recallStarted(r, title: t("recall.free_title"), body: t("mac.notify_free_body"))
+    }
+
+    /// What asking for a free break does, with break `r` at `now`.
+    enum FreeBreakStep: Equatable { case startNew, startEarned, reopen }
+    static func freeBreakStep(_ r: Recall?, now: Date) -> FreeBreakStep {
+        guard let r else { return .startNew }
+        guard let started = r.started else { return .startEarned }
+        // A free break that is over earned nothing and is done: the new one takes its place.
+        // (Before, the old one came back with its Done button, and no new break started.)
+        if r.kind == "free", now.timeIntervalSince(started) >= Double(max(1, r.minutes) * 60) { return .startNew }
+        return .reopen
     }
 
     /// A break that was offered but never started goes away after a while.
