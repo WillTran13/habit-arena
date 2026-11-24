@@ -818,14 +818,25 @@ enum DeepArt {
             }
             g.stroke(p, with: .color(Ink.rgb(0.03, 0.14, 0.12, 0.85)), style: StrokeStyle(lineWidth: k.width, lineCap: .round, lineJoin: .round))
         }
-        // Bubbles rising in two thin streams.
+        // Bubbles from two vents in the floor: a thin trickle, and in most 10 seconds a cluster,
+        // heard as it leaves its vent (DeepBubbles, on the scene's clock).
+        func bubble(_ k: Int, _ p: Double, _ wobble: Double, _ a: Double) {
+            let x = w * (0.3 + 0.45 * Double(k)) + 6 * sin(p * 12 + wobble)
+            let y = h * (0.95 - 0.9 * p)
+            let r = 1.5 + 2.5 * p
+            g.stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(Ink.rgb(0.8, 0.95, 1, a * (1 - p))), lineWidth: 1)
+        }
         for k in 0..<2 {
-            for i in 0..<9 {
-                let p = Ink.frac(t / 9 + Double(i) / 9 + Double(k) * 0.37)
-                let x = w * (0.3 + 0.45 * Double(k)) + 6 * sin(p * 12 + Double(i))
-                let y = h * (0.95 - 0.9 * p)
-                let r = 1.5 + 2.5 * p
-                g.stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(Ink.rgb(0.8, 0.95, 1, 0.25 * (1 - p))), lineWidth: 1)
+            for i in 0..<3 { bubble(k, Ink.frac(t / 9 + Double(i) / 3 + Double(k) * 0.37), Double(i), 0.22) }
+        }
+        for c in DeepBubbles.clusters(from: t - 10.6, to: t + 0.001) {
+            var rng = Seeded(UInt64(abs(Int((c.at * 10).rounded()))) &+ 507)
+            for _ in 0..<c.count {
+                // Over a second and a half, as the sound has them, each rising for 9 seconds.
+                let delay = 1.5 * rng.next(), wobble = rng.next() * 6.283
+                let p = (t - c.at - delay) / 9
+                guard p >= 0, p < 1 else { continue }
+                bubble(c.vent, p, wobble, 0.3)
             }
         }
         Ink.vignette(&g, size, 0.5)

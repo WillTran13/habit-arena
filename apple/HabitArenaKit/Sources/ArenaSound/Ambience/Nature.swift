@@ -485,19 +485,38 @@ final class Undersea: NatureLayer {
     private var lpL = Biquad(.lowpass, 230, q: 0.6), lpR = Biquad(.lowpass, 250, q: 0.6)
     private var hpL = Biquad(.highpass, 40), hpR = Biquad(.highpass, 40)
     private var brownL = 0.0, brownR = 0.0
-    private var nextBubbles: Int
     private let level: Double
+    /// The bubbles rise on the scene's clock (DeepBubbles), from the vent you see them leave: the
+    /// clock at sample 0, the next cluster's first sample, its vent and size, and the clusters
+    /// heard so far on that clock (for the tests).
+    private var clock0 = 0.0
+    private var nextBubbles = Int.max
+    private var vent = 0, size = 8
+    private(set) var heard: [Double] = []
 
     init(seed: UInt64, level: Double = 1) {
         dice = Dice(seed)
         nl = Noise(seed: seed &+ 9)
         nr = Noise(seed: seed &+ 10)
         self.level = level
-        nextBubbles = Int(dice.range(3, 8) * soundRate)
     }
 
-    private func bubbles() -> [Float] {
-        let count = dice.int(5, 14)
+    func align(clock: Double) {
+        clock0 = clock
+        planBubbles(after: clock)
+    }
+
+    private func planBubbles(after c: Double) {
+        if let b = DeepBubbles.clusters(from: c, to: c + 120).first {
+            nextBubbles = Int(((b.at - clock0) * soundRate).rounded(.down))
+            vent = b.vent
+            size = b.count
+        } else {
+            nextBubbles = Int.max
+        }
+    }
+
+    private func bubbles(_ count: Int) -> [Float] {
         let total = Int(1.8 * soundRate)
         var out = [Float](repeating: 0, count: total + Int(0.1 * soundRate))
         for _ in 0..<count {
@@ -519,8 +538,10 @@ final class Undersea: NatureLayer {
         while start + count > nextBubbles {
             // The bubbles carry the deep's nature: its swell is mostly under 100 Hz, which the ear
             // barely hears at a quiet level (at 0.02 the layer sat 31 dB under the music, A-weighted).
-            shots.schedule(bubbles(), at: max(start, nextBubbles), pan: dice.range(-0.6, 0.6), gain: 0.14 * level)
-            nextBubbles += Int(dice.range(6, 15) * soundRate)
+            // From the side of the vent they rise from.
+            shots.schedule(bubbles(size), at: max(start, nextBubbles), pan: vent == 0 ? -0.4 : 0.5, gain: 0.14 * level)
+            heard.append(clock0 + Double(nextBubbles) / soundRate)
+            planBubbles(after: clock0 + Double(nextBubbles + 1) / soundRate)
         }
         for i in 0..<count {
             let t = Double(start + i) / soundRate

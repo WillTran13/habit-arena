@@ -66,6 +66,10 @@ enum Snapshots {
                 }
                 // A screen turned on its side (the break covers every screen).
                 shot("portrait-\(theme.rawValue)", BreakScene(theme: theme, still: true, time: 163), width: 900, height: 1440)
+                if theme == .deep, let cluster = DeepBubbles.clusters(from: 100, to: 200).first {
+                    // A cluster of bubbles two seconds after it left its vent.
+                    shot("break-deep-bubbles", BreakScene(theme: theme, still: true, time: cluster.at + 2), width: 1440, height: 900)
+                }
                 if theme == .snow, let slide = BranchSnow.slides(from: 100, to: 300).first {
                     // Snow sliding off a branch, half a second on.
                     shot("break-snow-slide", BreakScene(theme: theme, still: true, time: slide.at + 0.5), width: 1440, height: 900)

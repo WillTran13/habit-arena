@@ -98,6 +98,28 @@ public enum PetalWind {
     }
 }
 
+/// The deep's bubbles: in most 10-second stretches a cluster rises from one of the two vents on
+/// the sea floor, on the scene's clock (as FirePops), so you hear it (Undersea) as you see it
+/// rise (DeepArt). `vent` 0 is the left one (30% across), 1 the right one (75%).
+public enum DeepBubbles {
+    public static func cluster(_ k: Int) -> (at: Double, vent: Int, count: Int)? {
+        let day = ((k % 8640) + 8640) % 8640
+        var n = Noise(seed: 0xB0_BB1E &+ UInt64(day) &* 0x9E37_79B9_7F4A_7C15)
+        guard n.unit() < 0.85 else { return nil }
+        return (Double(k) * 10 + 0.5 + 9 * n.unit(), n.unit() < 0.5 ? 0 : 1, 5 + min(9, Int(n.unit() * 10)))
+    }
+
+    /// The clusters from `a` up to (not including) `b` seconds on the clock, in order.
+    public static func clusters(from a: Double, to b: Double) -> [(at: Double, vent: Int, count: Int)] {
+        guard b > a else { return [] }
+        var out: [(at: Double, vent: Int, count: Int)] = []
+        for k in Int((a / 10).rounded(.down))...Int((b / 10).rounded(.down)) {
+            if let c = cluster(k), c.at >= a, c.at < b { out.append(c) }
+        }
+        return out
+    }
+}
+
 /// Themes in random order with no repeat, like a deck of cards: every theme in play comes up
 /// once before any comes up again, and a new round never starts with the one just shown.
 /// A theme turned off is skipped; a theme turned on during a round joins the next round.

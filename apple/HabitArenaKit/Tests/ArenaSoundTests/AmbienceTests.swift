@@ -430,6 +430,31 @@ final class AmbienceTests: XCTestCase {
         XCTAssertGreaterThan(atChimes, overall + 0.04, "wind at the chimes \(atChimes), overall \(overall)")
     }
 
+    /// The deep's bubbles rise on the scene's clock (DeepBubbles): each cluster is heard when it
+    /// leaves its vent on the screen, however the break began.
+    func testTheBubblesYouHearAreTheBubblesYouSee() {
+        let hour = DeepBubbles.clusters(from: 0, to: 3600)
+        XCTAssertTrue(hour.count > 250 && hour.count < 350, "\(hour.count) clusters in an hour")
+        XCTAssertTrue(hour.allSatisfy { ($0.vent == 0 || $0.vent == 1) && $0.count >= 5 && $0.count <= 14 })
+        XCTAssertTrue(Set(hour.map(\.vent)).count == 2)
+        for clock in [0.0, 5555.5] {
+            guard let sea = Compositions.make(.deep, seed: 4).nature.compactMap({ $0 as? Undersea }).first else { return XCTFail("no sea") }
+            sea.align(clock: clock)
+            let n = Int(soundRate) * 60
+            var at = 0
+            while at < n {
+                let k = min(Int(soundRate), n - at)
+                var l = [Float](repeating: 0, count: k), r = l
+                sea.add(into: &l, &r, start: at, count: k)
+                XCTAssertTrue(l.allSatisfy(\.isFinite) && r.allSatisfy(\.isFinite))
+                at += k
+            }
+            let want = DeepBubbles.clusters(from: clock, to: clock + 60).map(\.at)
+            XCTAssertEqual(sea.heard.count, want.count, "from \(clock)")
+            for (a, b) in zip(sea.heard, want) { XCTAssertEqual(a, b, accuracy: 2 / soundRate) }
+        }
+    }
+
     func testThePieceClosesAtHome() {
         for theme in BreakTheme.allCases {
             guard let c = Compositions.make(theme, seed: 4).score as? Composer else { XCTFail("\(theme)"); continue }
