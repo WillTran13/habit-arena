@@ -988,6 +988,10 @@ final class DesertStars: Composer {
                         [Chord(root: 45, tones: [0, 7, 12, 16, 19])],   // A
                         [Chord(root: 47, tones: [0, 7, 12, 15, 19])]]   // B minor
         conduct()
+        // Each part's figures are made now, from their own seed, so a break picked up again
+        // (after Esc) hears the same figures.
+        var own = Dice(seed &* 0x2545_F491_4F6C_DD1D &+ 0x5EED)
+        for section in progressions.indices { constellations[section] = makeFigures(progressions[section][0], &own) }
         for k in periods.indices {
             layers.append(Layer(dice.range(2, periods[k])) { [unowned self] t in
                 let loop = self.figures(for: self.now(t))[k]
@@ -1021,21 +1025,25 @@ final class DesertStars: Composer {
         })
     }
 
-    /// The six bell figures of a part's section: made when the section first plays, the same when
-    /// it returns.
+    /// The six bell figures of a part's section (made with the piece; the same when it returns).
     private func figures(for n: Now) -> [(notes: [Double], voice: Voice)] {
         if let made = constellations[n.section] { return made }
-        let high = consonant(scale(38, [0, 2, 4, 6, 7, 9, 11], 74, 93), with: n.chord)
-        let low = n.chord.notes(62, 74)
+        let made = makeFigures(n.chord, &dice)
+        constellations[n.section] = made
+        return made
+    }
+
+    private func makeFigures(_ chord: Chord, _ d: inout Dice) -> [(notes: [Double], voice: Voice)] {
+        let high = consonant(scale(38, [0, 2, 4, 6, 7, 9, 11], 74, 93), with: chord)
+        let low = chord.notes(62, 74)
         var made: [(notes: [Double], voice: Voice)] = []
         for k in periods.indices {
             let voice: Voice = k % 3 == 0 ? .celesta : (k % 3 == 1 ? .glass : .bowl)
             let pool = voice.isBowl ? low : high
-            var notes = [dice.pick(pool)]
-            if dice.chance(0.5) { notes.append(dice.pick(pool)) }
+            var notes = [d.pick(pool)]
+            if d.chance(0.5) { notes.append(d.pick(pool)) }
             made.append((notes, voice))
         }
-        constellations[n.section] = made
         return made
     }
 }
