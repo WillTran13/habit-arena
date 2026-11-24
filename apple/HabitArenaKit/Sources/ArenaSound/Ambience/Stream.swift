@@ -80,6 +80,8 @@ protocol Score: AnyObject {
     var musicGain: Double { get }
     /// The notes that start before `end` seconds, each one once.
     func notes(until end: Double) -> [NoteEvent]
+    /// Begins `t` seconds in, before any notes are asked for (a break picked up again).
+    func begin(at t: Double)
 }
 
 /// A sound that runs underneath the music, sample by sample (rain, waves, crickets).
@@ -174,10 +176,14 @@ public final class AmbienceStream {
     private var fadeOutAt: Int?
     private var fadeOutSamples = 1
     private var noteSeed: UInt64
+    private let from: Double
     /// The overall level (1: as composed).
     public var gain: Float = 1
 
-    public init(theme: BreakTheme, seed: UInt64 = 1, fadeIn: Double = 4, parts: Parts = .all) {
+    /// `from`: where in the piece to begin, in seconds (a break picked up again: the music goes
+    /// on in the part of the form the break has reached, after its own fade in). The same theme
+    /// and seed always have the same motifs, wherever they begin.
+    public init(theme: BreakTheme, seed: UInt64 = 1, fadeIn: Double = 4, parts: Parts = .all, from: Double = 0) {
         self.theme = theme
         let made = Compositions.make(theme, seed: seed)
         score = made.score
@@ -187,6 +193,8 @@ public final class AmbienceStream {
         self.parts = parts
         fadeInSamples = max(1, Int(fadeIn * soundRate))
         noteSeed = seed &* 0x9E37_79B9 &+ 17
+        self.from = max(0, from)
+        if self.from > 0 { score.begin(at: self.from) }
     }
 
     /// Seconds rendered so far.
@@ -209,7 +217,7 @@ public final class AmbienceStream {
 
     /// The next `n` samples.
     public func render(frames n: Int) -> StereoBuffer {
-        let end = Double(done + n) / soundRate
+        let end = Double(done + n) / soundRate + from
         let events = score.notes(until: end)
         if parts != .nature { for e in events { place(e) } }
         grow(n)
@@ -260,7 +268,7 @@ public final class AmbienceStream {
     private func place(_ e: NoteEvent) {
         noteSeed = noteSeed &+ 0x9E37_79B9_7F4A_7C15
         let sound = e.voice.render(freq: e.freq, velocity: e.velocity, hold: e.length, seed: noteSeed)
-        let offset = max(0, Int(e.at * soundRate) - done)
+        let offset = max(0, Int((e.at - from) * soundRate) - done)
         let len = sound.left.count
         grow(offset + len)
         let p = max(-1, min(1, e.pan))

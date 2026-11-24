@@ -18,7 +18,10 @@ the rules are in SPEC 4v.
   reverb gives the room. Nothing is looped, so a 20-minute break has no seam and no repeat. A
   background queue renders one second at a time and keeps three seconds queued on an
   `AVAudioPlayerNode` (normal audio, Will's choice; AirPods may switch to the Mac during a break).
-  It fades in over 4 seconds and out over 3; the bell still marks the end.
+  It fades in over 4 seconds and out over 3; the bell still marks the end. When the screen comes
+  back after Esc, or the sound is turned off and on, the music picks up where the break is: the
+  same piece, in the part of its form that time belongs to, with the same motifs
+  (`AmbienceStream(from:)`).
 - **Free break**: menu bar panel ("Take a break" with 5, 10, 15, 20), its right-click menu, and the
   Match menu. No points, nothing in the event log. Not during a match; an earned break waiting to
   start starts instead.

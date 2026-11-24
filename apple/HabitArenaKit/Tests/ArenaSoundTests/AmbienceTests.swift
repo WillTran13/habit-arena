@@ -222,6 +222,31 @@ final class AmbienceTests: XCTestCase {
         XCTAssertEqual(top, [72, 77])
     }
 
+    /// A break picked up again goes on where it is: the score begins in the part of the form that
+    /// time belongs to, on its first chord; the motifs do not depend on when a tune first plays;
+    /// the stream starts with its fade in and is clean.
+    func testABreakPicksUpWhereItIs() {
+        guard let late = Compositions.make(.petals, seed: 9).score as? Composer else { return XCTFail("petals") }
+        late.begin(at: 300)
+        let notes = late.notes(until: 320)
+        XCTAssertFalse(notes.isEmpty)
+        XCTAssertTrue(notes.allSatisfy { $0.at >= 300 - 1e-9 })
+        XCTAssertEqual(late.chordLog.first?.part, late.part(300))
+        XCTAssertEqual(late.chordLog.first?.index, 0)
+        let pool = scale(61, [0, 2, 4, 7, 9], 68, 84)
+        let a = Tune(pool: pool, tonic: 61, seed: 9), b = Tune(pool: pool, tonic: 61, seed: 9)
+        var dice = Dice(1)
+        let now = Composer.Now(chord: Chord(root: 61, tones: [0, 2, 4, 7, 9]), start: 0, length: 8, index: 0, part: 1, section: 1)
+        for _ in 0..<30 { _ = a.next(now, strong: false, dice: &dice) }   // a plays a while; b has not
+        for section in 0...2 { XCTAssertEqual(a.motifs[section], b.motifs[section], "section \(section)") }
+        let s = AmbienceStream(theme: .petals, seed: 9, from: 300)
+        XCTAssertLessThan(s.render(seconds: 0.1).left.map(abs).max() ?? 1, 0.01, "it fades in")
+        let later = s.render(seconds: 8)
+        XCTAssertTrue(later.left.allSatisfy(\.isFinite) && later.right.allSatisfy(\.isFinite))
+        XCTAssertGreaterThan(SoundMeter.measure(later).loudDB, -60)
+        XCTAssertLessThan(SoundMeter.measure(later).peakDB, -0.3)
+    }
+
     /// A gesture leads into each new part (and only there): the next chord's notes, rising, the
     /// last one a step before the change; a strum lands on the change itself.
     func testAHeraldLeadsIntoEachNewPart() {

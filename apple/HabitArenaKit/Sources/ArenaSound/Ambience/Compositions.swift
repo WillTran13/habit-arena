@@ -84,6 +84,7 @@ final class Tune {
     private let sizes: ClosedRange<Int>
     private let lengths: [Int]
     private let pause: ClosedRange<Int>
+    private var own: Dice
     private(set) var motifs: [Int: [Note]] = [:]
     private var homes: [Int: Int] = [:]
     private var queue: [(index: Int?, length: Int, place: Int, count: Int, answer: Bool)] = []
@@ -93,14 +94,22 @@ final class Tune {
 
     /// pool: the notes the tune may use, low to high; tonic: the key note (any octave); notes: how
     /// many notes a motif has; lengths: how long a note may be (grid steps); pause: the rest after
-    /// each answer (grid steps).
-    init(pool: [Double], tonic: Double, notes: ClosedRange<Int> = 4...6, lengths: [Int] = [1, 1, 1, 2], pause: ClosedRange<Int> = 3...6) {
+    /// each answer (grid steps); seed: the motifs (the three sections' are made at once, so a break
+    /// has the same motifs however it is started or picked up again).
+    init(pool: [Double], tonic: Double, notes: ClosedRange<Int> = 4...6, lengths: [Int] = [1, 1, 1, 2], pause: ClosedRange<Int> = 3...6,
+         seed: UInt64 = 1) {
         self.pool = pool
         self.tonic = pitchClass(tonic)
         perOctave = max(1, Set(pool.map(pitchClass)).count)
         sizes = max(2, notes.lowerBound)...max(2, notes.upperBound)
         self.lengths = lengths
         self.pause = pause
+        own = Dice(seed &* 0x2545_F491_4F6C_DD1D &+ 0x7A11)
+        for section in 0...2 {
+            let m = makeMotif()
+            motifs[section] = m
+            homes[section] = place(m)
+        }
     }
 
     /// A note the tune plays: its pitch, its length in grid steps, its place in its phrase (of
@@ -139,9 +148,9 @@ final class Tune {
 
     /// The next phrase of a section, into the queue.
     private func phrase(_ section: Int, _ dice: inout Dice) {
-        let motif = motifs[section] ?? makeMotif(&dice)
+        let motif = motifs[section] ?? makeMotif()
         motifs[section] = motif
-        let home = homes[section] ?? place(motif, &dice)
+        let home = homes[section] ?? place(motif)
         homes[section] = home
         var notes = motif, start = home
         var rest = dice.int(1, 2)
@@ -161,24 +170,24 @@ final class Tune {
     }
 
     /// A motif: mostly steps, at most one leap, rising then falling; the last note held longer.
-    private func makeMotif(_ dice: inout Dice) -> [Note] {
-        let n = dice.int(sizes.lowerBound, sizes.upperBound)
-        var notes = [Note(step: 0, length: dice.pick(lengths))]
+    private func makeMotif() -> [Note] {
+        let n = own.int(sizes.lowerBound, sizes.upperBound)
+        var notes = [Note(step: 0, length: own.pick(lengths))]
         var s = 0, leapt = false
         for i in 1..<n {
-            var size = dice.pick([1, 1, 1, 2, 2, 3])
+            var size = own.pick([1, 1, 1, 2, 2, 3])
             if size == 3 { if leapt { size = 1 } else { leapt = true } }
-            s += dice.chance(i <= n / 2 ? 0.7 : 0.3) ? size : -size
-            notes.append(Note(step: s, length: dice.pick(lengths)))
+            s += own.chance(i <= n / 2 ? 0.7 : 0.3) ? size : -size
+            notes.append(Note(step: s, length: own.pick(lengths)))
         }
         notes[n - 1].length = max(2, notes[n - 1].length + 1)
         return notes
     }
 
     /// Where a motif starts (a pool index): so that it sits in the middle of the pool.
-    private func place(_ motif: [Note], _ dice: inout Dice) -> Int {
+    private func place(_ motif: [Note]) -> Int {
         let lo = motif.map(\.step).min() ?? 0, hi = motif.map(\.step).max() ?? 0
-        let centre = (pool.count - 1) / 2 - (lo + hi) / 2 + dice.int(-1, 1)
+        let centre = (pool.count - 1) / 2 - (lo + hi) / 2 + own.int(-1, 1)
         return max(-lo, min(pool.count - 1 - hi, centre))
     }
 
@@ -455,6 +464,12 @@ class Composer: Score {
     /// The chord changes so far (the tool draws them under the notes).
     var chordLog: [Now] { changes }
 
+    /// Begins `t` seconds in (before any notes are asked for): every layer starts that much later,
+    /// so the piece opens in the part of the form that time belongs to, at its tempo and level.
+    func begin(at t: Double) {
+        for layer in layers { layer.next += t }
+    }
+
     /// The layers step in time order (the earliest first; at a tie, the first layer), so the
     /// dice fall the same way however the sound is cut into pieces.
     func notes(until end: Double) -> [NoteEvent] {
@@ -483,10 +498,11 @@ class Composer: Score {
 /// second part lifts to the fourth chord with its own motif and a cello line beneath; the
 /// interlude rests on D-flat with the cello and a thinner piano. Far birds and glass chimes.
 final class DuskGarden: Composer {
-    private let tune = Tune(pool: scale(61, [0, 2, 4, 7, 9], 68, 84), tonic: 61)
+    private let tune: Tune
     private let line = Line(46, 63)
 
     init(seed: UInt64) {
+        tune = Tune(pool: scale(61, [0, 2, 4, 7, 9], 68, 84), tonic: 61, seed: seed)
         super.init(room: Room(t60: 3.4, wet: 0.34, damp: 3800, size: 1.15, predelay: 0.025), seed: seed)
         tempoFrom = 60; tempoTo = 54; beatsPerChord = 8
         progressions = [
@@ -571,9 +587,10 @@ final class DuskGarden: Composer {
 /// on water), a low swell under them, high piano notes left to ring, a far glass bell. From the
 /// second part a slow piano tune; the interlude rests on E. Waves.
 final class Tide: Composer {
-    private let tune = Tune(pool: scale(40, [0, 2, 4, 7, 9], 64, 81), tonic: 40, notes: 3...5, lengths: [1, 2, 2, 3], pause: 2...4)
+    private let tune: Tune
 
     init(seed: UInt64) {
+        tune = Tune(pool: scale(40, [0, 2, 4, 7, 9], 64, 81), tonic: 40, notes: 3...5, lengths: [1, 2, 2, 3], pause: 2...4, seed: seed)
         super.init(room: Room(t60: 4.5, wet: 0.4, damp: 3400, size: 1.4, predelay: 0.035), seed: seed)
         tempoFrom = 58; tempoTo = 52; beatsPerChord = 12
         progressions = [
@@ -642,9 +659,10 @@ final class Tide: Composer {
 /// drops. The second part moves to G with its own phrase; the interlude rests on D with the
 /// chords alone. Rain on the window.
 final class NightRain: Composer {
-    private let tune = Tune(pool: scale(50, [0, 2, 4, 7, 9], 74, 88), tonic: 50, notes: 3...5, lengths: [1, 1, 2, 3], pause: 6...10)
+    private let tune: Tune
 
     init(seed: UInt64) {
+        tune = Tune(pool: scale(50, [0, 2, 4, 7, 9], 74, 88), tonic: 50, notes: 3...5, lengths: [1, 1, 2, 3], pause: 6...10, seed: seed)
         super.init(room: Room(t60: 1.9, wet: 0.24, damp: 4200, size: 0.9, predelay: 0.015), seed: seed)
         tempoFrom = 66; tempoTo = 60; beatsPerChord = 8
         progressions = [
@@ -711,9 +729,10 @@ final class NightRain: Composer {
 /// voice above, a slow high figure, glass glints. From the second part the voice sings a slow
 /// tune; the interlude holds A with the organ alone. The lake ice sings now and then.
 final class Aurora: Composer {
-    private let tune = Tune(pool: scale(45, [0, 3, 5, 7, 10], 62, 77), tonic: 45, notes: 3...5, lengths: [1, 1, 2], pause: 2...3)
+    private let tune: Tune
 
     init(seed: UInt64) {
+        tune = Tune(pool: scale(45, [0, 3, 5, 7, 10], 62, 77), tonic: 45, notes: 3...5, lengths: [1, 1, 2], pause: 2...3, seed: seed)
         super.init(room: Room(t60: 5.5, wet: 0.46, damp: 3000, size: 1.6, predelay: 0.04), seed: seed)
         tempoFrom = 56; tempoTo = 50; beatsPerChord = 8
         progressions = [
@@ -784,9 +803,10 @@ final class Aurora: Composer {
 /// (one unusual solo voice), a soft pad. The second part turns to C with its own tune; in the
 /// interlude the recorder rests and small bells blink like fireflies. Crickets.
 final class SummerNight: Composer {
-    private let tune = Tune(pool: scale(43, [0, 2, 4, 7, 9], 62, 79), tonic: 43, notes: 4...6, lengths: [1, 1, 2, 2], pause: 2...4)
+    private let tune: Tune
 
     init(seed: UInt64) {
+        tune = Tune(pool: scale(43, [0, 2, 4, 7, 9], 62, 79), tonic: 43, notes: 4...6, lengths: [1, 1, 2, 2], pause: 2...4, seed: seed)
         super.init(room: Room(t60: 2.8, wet: 0.3, damp: 4000, size: 1.05, predelay: 0.02), seed: seed)
         tempoFrom = 58; tempoTo = 52; beatsPerChord = 8
         progressions = [
@@ -851,9 +871,10 @@ final class SummerNight: Composer {
 /// far whales, a glass bell high above. From the second part a cello sings a slow tune deep down;
 /// the interlude rests on B-flat. Bubbles and the deep's slow pressure.
 final class DeepBlue: Composer {
-    private let tune = Tune(pool: scale(46, [0, 3, 5, 7, 10], 46, 63), tonic: 46, notes: 3...4, lengths: [1, 1, 2], pause: 2...3)
+    private let tune: Tune
 
     init(seed: UInt64) {
+        tune = Tune(pool: scale(46, [0, 3, 5, 7, 10], 46, 63), tonic: 46, notes: 3...4, lengths: [1, 1, 2], pause: 2...3, seed: seed)
         super.init(room: Room(t60: 6.5, wet: 0.5, damp: 2200, size: 1.8, predelay: 0.05), seed: seed)
         tempoFrom = 52; tempoTo = 46; beatsPerChord = 12
         progressions = [
@@ -987,9 +1008,10 @@ extension Voice {
 /// bamboo flute now and then, a singing bowl, a faint drone: on D, in the second part on G, in the
 /// interlude on A. A small stream.
 final class WaterGarden: Composer {
-    private let tune = Tune(pool: scale(50, [0, 2, 5, 7, 9], 62, 86), tonic: 50, notes: 4...7, lengths: [1, 1, 2, 2, 3], pause: 6...12)
+    private let tune: Tune
 
     init(seed: UInt64) {
+        tune = Tune(pool: scale(50, [0, 2, 5, 7, 9], 62, 86), tonic: 50, notes: 4...7, lengths: [1, 1, 2, 2, 3], pause: 6...12, seed: seed)
         super.init(room: Room(t60: 2.6, wet: 0.3, damp: 4000, size: 1.0, predelay: 0.02), seed: seed)
         tempoFrom = 60; tempoTo = 54; beatsPerChord = 8
         progressions = [[Chord(root: 50, tones: [0, 7, 14])],    // over D
@@ -1044,9 +1066,10 @@ final class WaterGarden: Composer {
 /// second part turns to C with its own tune; in the interlude the guitar plays on alone. A wood
 /// fire.
 final class Hearth: Composer {
-    private let tune = Tune(pool: scale(43, [0, 2, 4, 5, 7, 9, 11], 45, 64), tonic: 43, notes: 4...6, lengths: [1, 1, 2, 2], pause: 2...4)
+    private let tune: Tune
 
     init(seed: UInt64) {
+        tune = Tune(pool: scale(43, [0, 2, 4, 5, 7, 9, 11], 45, 64), tonic: 43, notes: 4...6, lengths: [1, 1, 2, 2], pause: 2...4, seed: seed)
         super.init(room: Room(t60: 1.8, wet: 0.2, damp: 4500, size: 0.8, predelay: 0.012), seed: seed)
         tempoFrom = 58; tempoTo = 54; beatsPerChord = 8
         progressions = [
@@ -1108,9 +1131,10 @@ final class Hearth: Composer {
 /// falling flake. The second part turns to D minor; the interlude rocks between F and G over F.
 /// An owl, and snow sliding off a branch.
 final class FirstSnow: Composer {
-    private let tune = Tune(pool: scale(41, [0, 2, 4, 6, 7, 9, 11], 67, 84), tonic: 41, notes: 3...5, lengths: [1, 2, 2, 3], pause: 3...6)
+    private let tune: Tune
 
     init(seed: UInt64) {
+        tune = Tune(pool: scale(41, [0, 2, 4, 6, 7, 9, 11], 67, 84), tonic: 41, notes: 3...5, lengths: [1, 2, 2, 3], pause: 3...6, seed: seed)
         super.init(room: Room(t60: 3.6, wet: 0.36, damp: 3500, size: 1.2, predelay: 0.03), seed: seed)
         tempoFrom = 56; tempoTo = 50; beatsPerChord = 8
         progressions = [
