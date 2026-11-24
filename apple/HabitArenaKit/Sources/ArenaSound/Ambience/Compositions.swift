@@ -1223,10 +1223,10 @@ final class FirstSnow: Composer {
             return ([NoteEvent(at: t + self.dice.range(0.2, 0.5), voice: .piano, freq: hz(n.chord.bass(29)), velocity: 0.3 * self.intensity(t), length: n.length - 0.5,
                                pan: -0.15, reverb: 0.9)], t + n.length)
         })
-        layers.append(Layer(0) { [unowned self] t in    // soft strings, from 0:30
+        layers.append(Layer(0) { [unowned self] t in    // soft strings, from 0:08 (the first half minute was near silent, b388)
             let n = self.now(t)
-            guard t >= 30 else { return ([], t + n.length) }
-            let v = 0.24 * smooth(30, 110, t) * self.breath(t) * self.intensity(t)
+            guard t >= 8 else { return ([], t + n.length) }
+            let v = 0.24 * smooth(8, 70, t) * self.breath(t) * self.intensity(t)
             let events = voiced(n.chord.notes(65, 79), 2, gap: 3, fromTop: true).map {
                 NoteEvent(at: t, voice: .strings(attack: 4), freq: hz($0), velocity: v, length: n.length + 0.5, reverb: 1)
             }
