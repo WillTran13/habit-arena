@@ -101,6 +101,18 @@ enum Snapshots {
             model.expireStaleBreak(now: now)
             let ended = model.recall == nil
             note("a free break off the screen: running stays \(running), over ends \(ended) -> \(running && ended && !model.recallOpen ? "PASS" : "FAIL")")
+            // The break screen's sound button: with the app's sound off it shows off and cannot
+            // be pressed (it used to show "on" when pressed while the break stayed silent).
+            let buttons: [(String, Bool, Bool, (Bool, Bool, String))] = [
+                ("app sound off, break sound on", false, true, (false, false, "recall.sound_app_off")),
+                ("app sound off, break sound off", false, false, (false, false, "recall.sound_app_off")),
+                ("both on", true, true, (true, true, "recall.sound_off")),
+                ("break sound off", true, false, (false, true, "recall.sound_on")),
+            ]
+            for (name, app, brk, want) in buttons {
+                let got = BreakAmbience.control(appSound: app, breakSound: brk)
+                note("break sound button, \(name): \(got) -> \(got == want ? "PASS" : "FAIL")")
+            }
             model.recall = kept
             note("done: \(saved) images")
             return
@@ -226,6 +238,13 @@ enum Snapshots {
             shot("pill-break-ready", RecallPill().padding(20), width: 320)
             model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-3600))
             shot("recall-over", BreakOverlay(), width: 1440, height: 900)
+            // With the app's sound off, the sound button is dim and cannot be pressed (dev keys:
+            // never the real app's settings).
+            let appSound = SoundPlayer.shared.isOn
+            SoundPlayer.shared.isOn = false
+            model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-95))
+            shot("recall-app-sound-off", BreakOverlay(), width: 1440, height: 900)
+            SoundPlayer.shared.isOn = appSound
             // The ten themes (BreakScenes.swift), and a free break.
             for theme in BreakTheme.allCases where theme != .petals {
                 model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-95), theme: theme.rawValue)

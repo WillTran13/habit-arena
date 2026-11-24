@@ -556,6 +556,7 @@
     "show": "Show break",
     "sound_on": "Turn the break sound on",
     "sound_off": "Turn the break sound off",
+    "sound_app_off": "The app's sound is off (Settings > Sound)",
     "free_start": "Take a break",
     "free_title": "Free break",
     "free_hint": "A break any time, with the same scene and sound. No points.",

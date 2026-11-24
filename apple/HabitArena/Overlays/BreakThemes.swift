@@ -73,6 +73,15 @@ enum BreakAmbience {
         if on { start(model) } else { stop() }
     }
 
+    /// The break screen's sound button for these switches: whether it shows the sound on, whether
+    /// it can be pressed, and its label (a recall.* key). With the app's sound off (Settings >
+    /// Sound) a break plays nothing, so the button shows the sound off, cannot be pressed, and
+    /// says why. (It could be pressed: it then showed the sound on while the break stayed silent.)
+    static func control(appSound: Bool, breakSound: Bool) -> (on: Bool, enabled: Bool, label: String) {
+        guard appSound else { return (false, false, "recall.sound_app_off") }
+        return (breakSound, true, breakSound ? "recall.sound_off" : "recall.sound_on")
+    }
+
     /// Starts the music (if the break is not over and sound is on) and plans the bell.
     static func start(_ model: AppModel) {
         guard isOn(model), let r = model.recall, let started = r.started else { return }

@@ -337,7 +337,8 @@ struct BreakOverlay: View {
         let over = left <= 0
         let awake = snap || over || now.timeIntervalSince(lastMove) < 4
         let cp = model.rules.at("care_points.recall_break_finished").int ?? 2
-        let sound = model.t(soundOn ? "recall.sound_off" : "recall.sound_on")
+        let control = BreakAmbience.control(appSound: SoundPlayer.shared.isOn, breakSound: soundOn)
+        let sound = model.t(control.label)
         return VStack(spacing: 0) {
             Text(over ? model.t("recall.over") : Fmt.clock(left))
                 .font(.system(size: 26, weight: .light)).monospacedDigit()
@@ -371,8 +372,9 @@ struct BreakOverlay: View {
                 Button {
                     soundOn.toggle()
                     BreakAmbience.set(soundOn, model)
-                } label: { Image(systemName: soundOn ? "speaker.wave.2" : "speaker.slash").frame(width: 16) }
+                } label: { Image(systemName: control.on ? "speaker.wave.2" : "speaker.slash").frame(width: 16) }
                     .arenaButton(.ghost, .sm).help(sound).accessibilityLabel(sound)
+                    .disabled(!control.enabled)
             }
             .padding(.top, 22)
             .opacity(awake ? 1 : 0.25)
