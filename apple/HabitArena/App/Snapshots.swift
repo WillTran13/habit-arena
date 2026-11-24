@@ -64,6 +64,8 @@ enum Snapshots {
                 for t in [47.0, 163.0, 331.0] {
                     shot("break-\(theme.rawValue)-\(Int(t))", BreakScene(theme: theme, still: true, time: t), width: 1440, height: 900)
                 }
+                // A screen turned on its side (the break covers every screen).
+                shot("portrait-\(theme.rawValue)", BreakScene(theme: theme, still: true, time: 163), width: 900, height: 1440)
             }
             // What a frame costs, drawn on the processor at 1440 x 900 (the app draws on the graphics
             // card, much faster): only to compare the scenes with each other.
