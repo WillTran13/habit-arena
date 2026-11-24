@@ -86,7 +86,7 @@ final class Tune {
     private let pause: ClosedRange<Int>
     private(set) var motifs: [Int: [Note]] = [:]
     private var homes: [Int: Int] = [:]
-    private var queue: [(index: Int?, length: Int)] = []
+    private var queue: [(index: Int?, length: Int, place: Int, count: Int, answer: Bool)] = []
     private var hold = 0
     private var part = -1
     private var phrases = 0
@@ -103,21 +103,38 @@ final class Tune {
         self.pause = pause
     }
 
-    /// Called on every grid step: the note to start now (MIDI) and how many grid steps it lasts,
-    /// or nil (a rest, or the last note still sounding). A new part starts a new round of phrases.
-    func next(_ now: Composer.Now, strong: Bool, dice: inout Dice) -> (midi: Double, steps: Int)? {
+    /// A note the tune plays: its pitch, its length in grid steps, its place in its phrase (of
+    /// `count` notes), and whether the phrase is an answer.
+    struct Played {
+        var midi: Double
+        var steps: Int
+        var place: Int
+        var count: Int
+        var answer: Bool
+
+        /// The phrase's arch: its first note soft, the middle fullest, the last let go (an answer
+        /// a little softer still), within about 1.5 dB either way. Players shape a phrase so.
+        var lift: Double {
+            let x = count > 1 ? Double(place) / Double(count - 1) : 0
+            return 0.86 + 0.22 * sin(Double.pi * x) - (count > 1 && place == count - 1 ? 0.06 : 0) - (answer ? 0.04 : 0)
+        }
+    }
+
+    /// Called on every grid step: the note to start now, or nil (a rest, or the last note still
+    /// sounding). A new part starts a new round of phrases.
+    func next(_ now: Composer.Now, strong: Bool, dice: inout Dice) -> Played? {
         if now.part != part {
             part = now.part
             phrases = 0
             hold = 0
-            queue = [(nil, 1), (nil, 1)]
+            queue = [(nil, 1, 0, 0, false), (nil, 1, 0, 0, false)]
         }
         if hold > 0 { hold -= 1; return nil }
         if queue.isEmpty { phrase(now.section, &dice) }
-        let (index, length) = queue.removeFirst()
-        guard let i = index else { return nil }
-        hold = length - 1
-        return (fit(i, now.chord, strong, &dice), length)
+        let q = queue.removeFirst()
+        guard let i = q.index else { return nil }
+        hold = q.length - 1
+        return Played(midi: fit(i, now.chord, strong, &dice), steps: q.length, place: q.place, count: q.count, answer: q.answer)
     }
 
     /// The next phrase of a section, into the queue.
@@ -128,6 +145,7 @@ final class Tune {
         homes[section] = home
         var notes = motif, start = home
         var rest = dice.int(1, 2)
+        let answering = phrases % 2 == 1
         switch phrases % 4 {
         case 0: break                                     // the motif as it is
         case 1, 3:                                        // the answer, and a longer rest
@@ -138,8 +156,8 @@ final class Tune {
         }
         phrases += 1
         if phrases % 8 == 0 { rest += dice.int(4, 8) }    // now and then a long silence
-        for n in notes { queue.append((wrap(start + n.step), n.length)) }
-        for _ in 0..<rest { queue.append((nil, 1)) }
+        for (k, n) in notes.enumerated() { queue.append((wrap(start + n.step), n.length, k, notes.count, answering)) }
+        for _ in 0..<rest { queue.append((nil, 1, 0, 0, false)) }
     }
 
     /// A motif: mostly steps, at most one leap, rising then falling; the last note held longer.
@@ -393,6 +411,36 @@ class Composer: Score {
         return rub ? max(0.2, end - t + 0.05) : wanted
     }
 
+    /// A small gesture into each new part, so the form is heard: the next chord's notes rising
+    /// over the last moments before it (`down`: falling; `onBeat`: a strum on its first beat),
+    /// soft, swelling a little, and softer still inside a breath. Nothing when the chord playing
+    /// now does not end its part. Only notes that sit well with the chord they sound over.
+    func herald(_ n: Now, voice: Voice, lo: Double, hi: Double, count: Int, gap: Double, velocity: Double,
+                down: Bool = false, onBeat: Bool = false) -> [NoteEvent] {
+        guard count > 0, part(n.start + n.length) != n.part else { return [] }
+        let next = upcoming(n)
+        let pool = consonant(next.notes(lo, hi), with: onBeat ? next : n.chord).filter { next.classes.contains(pitchClass($0)) }
+        guard !pool.isEmpty else { return [] }
+        let k = min(count, pool.count)
+        var notes = (0..<k).map { pool[k == 1 ? 0 : Int((Double($0) * Double(pool.count - 1) / Double(k - 1)).rounded())] }
+        if down { notes.reverse() }
+        let end = n.start + n.length
+        let first = onBeat ? end : end - gap * Double(k)
+        return notes.enumerated().map { j, m in
+            let at = first + gap * Double(j)
+            let swell = 0.6 + 0.4 * Double(j + 1) / Double(k)
+            return NoteEvent(at: at, voice: voice, freq: hz(m), velocity: velocity * swell * breath(at), length: 1.5,
+                             pan: k == 1 ? 0 : -0.4 + 0.8 * Double(j) / Double(k - 1), reverb: 1.3)
+        }
+    }
+
+    /// A note answering another a moment later in a second voice (a canon on a motif's head),
+    /// only while the same chord still sounds, held no longer than it sits well.
+    func echo(_ midi: Double, at t: Double, voice: Voice, velocity: Double, length: Double, pan: Double, _ n: Now) -> NoteEvent? {
+        guard t + 0.3 < n.start + n.length else { return nil }
+        return NoteEvent(at: t, voice: voice, freq: hz(midi), velocity: velocity, length: hold(midi, at: t, length, n), pan: pan, reverb: 1)
+    }
+
     /// The notes of a pool that sit well with a chord: its own tones, and notes not a semitone
     /// from any of them (so a bell or a glint never rubs against the harmony).
     func consonant(_ pool: [Double], with chord: Chord) -> [Double] {
@@ -494,8 +542,14 @@ final class DuskGarden: Composer {
             let g = self.grid(t, 4)
             guard t >= 70, g.now.section != 2, let m = self.tune.next(g.now, strong: g.k % 2 == 0, dice: &self.dice) else { return ([], g.next) }
             let v = 0.42 * smooth(70, 100, t) * self.breath(t) * self.intensity(t)
-            return ([NoteEvent(at: t, voice: .piano, freq: hz(m.midi), velocity: v, length: self.hold(m.midi, at: t, g.step * (Double(m.steps) + 0.8), g.now),
-                               pan: 0.22, reverb: 1)], g.next)
+            var events = [NoteEvent(at: t, voice: .piano, freq: hz(m.midi), velocity: v * m.lift, length: self.hold(m.midi, at: t, g.step * (Double(m.steps) + 0.8), g.now),
+                                    pan: 0.22, reverb: 1)]
+            // When the opening returns, the cello answers the head of each statement an octave below.
+            if g.now.part >= 2, g.now.section == 0, !m.answer, m.place < 3,
+               let e = self.echo(m.midi - 12, at: t + g.step * 2, voice: .cello, velocity: v * 0.85 * m.lift, length: g.step * Double(m.steps), pan: -0.28, g.now) {
+                events.append(e)
+            }
+            return (events, g.next)
         })
         layers.append(Layer(0) { [unowned self] t in    // after the opening, a cello line through the chords
             let n = self.now(t)
@@ -503,6 +557,10 @@ final class DuskGarden: Composer {
             let v = 0.36 * self.breath(t) * self.intensity(t)
             return ([NoteEvent(at: t + 0.2, voice: .cello, freq: hz(self.line.next(n.chord)), velocity: v, length: n.length - 0.3, pan: -0.28, reverb: 0.9)],
                     t + n.length)
+        })
+        layers.append(Layer(0) { [unowned self] t in    // a soft piano sweep into each new part
+            let n = self.now(t)
+            return (self.herald(n, voice: .piano, lo: 68, hi: 86, count: 5, gap: n.length / 16, velocity: 0.3 * self.intensity(t)), t + n.length)
         })
     }
 }
@@ -557,7 +615,7 @@ final class Tide: Composer {
             guard g.now.part >= 1, g.now.section != 2,
                   let m = self.tune.next(g.now, strong: g.k % 3 == 0, dice: &self.dice) else { return ([], g.next) }
             let v = 0.36 * self.breath(t) * self.intensity(t)
-            return ([NoteEvent(at: t, voice: .piano, freq: hz(m.midi), velocity: v, length: self.hold(m.midi, at: t, g.step * Double(m.steps) + 1.5, g.now),
+            return ([NoteEvent(at: t, voice: .piano, freq: hz(m.midi), velocity: v * m.lift, length: self.hold(m.midi, at: t, g.step * Double(m.steps) + 1.5, g.now),
                                pan: 0.12, reverb: 1.1)], g.next)
         })
         layers.append(Layer(30) { [unowned self] t in   // a far glass bell
@@ -570,6 +628,10 @@ final class Tide: Composer {
             guard t >= 120, n.section != 2 else { return ([], t + n.length) }
             let v = 0.3 * smooth(120, 200, t) * self.breath(t) * self.intensity(t)
             return ([NoteEvent(at: t, voice: .strings(attack: 3.5), freq: hz(n.chord.bass(45)), velocity: v, length: n.length, reverb: 0.9)], t + n.length)
+        })
+        layers.append(Layer(0) { [unowned self] t in    // glass bells rising into each new part
+            let n = self.now(t)
+            return (self.herald(n, voice: .glass, lo: 79, hi: 95, count: 3, gap: n.length / 12, velocity: 0.3), t + n.length)
         })
     }
 }
@@ -625,7 +687,7 @@ final class NightRain: Composer {
             let g = self.grid(t, 8)
             guard t >= 30, g.now.section != 2, let m = self.tune.next(g.now, strong: g.k % 4 == 0, dice: &self.dice) else { return ([], g.next) }
             let v = 0.3 * smooth(30, 70, t) * self.breath(t) * self.intensity(t)
-            return ([NoteEvent(at: t, voice: .rhodes, freq: hz(m.midi), velocity: v, length: self.hold(m.midi, at: t, g.step * (Double(m.steps) + 0.5), g.now),
+            return ([NoteEvent(at: t, voice: .rhodes, freq: hz(m.midi), velocity: v * m.lift, length: self.hold(m.midi, at: t, g.step * (Double(m.steps) + 0.5), g.now),
                                pan: 0.3, reverb: 1)], g.next)
         })
         layers.append(Layer(0) { [unowned self] t in    // a faint pad, from 1:00
@@ -635,6 +697,10 @@ final class NightRain: Composer {
                 NoteEvent(at: t, voice: .pad(bright: 1200), freq: hz($0), velocity: 0.22 * smooth(60, 120, t), length: n.length + 1, gain: 0.8, reverb: 0.6)
             }
             return (events, t + n.length)
+        })
+        layers.append(Layer(0) { [unowned self] t in    // electric piano notes rising into each new part
+            let n = self.now(t)
+            return (self.herald(n, voice: .rhodes, lo: 69, hi: 86, count: 4, gap: n.length / 16, velocity: 0.26 * self.intensity(t)), t + n.length)
         })
     }
 }
@@ -686,7 +752,7 @@ final class Aurora: Composer {
             guard g.now.part >= 1, g.now.section != 2,
                   let m = self.tune.next(g.now, strong: g.k == 0, dice: &self.dice) else { return ([], g.next) }
             let v = 0.5 * self.breath(t) * self.intensity(t)
-            return ([NoteEvent(at: t, voice: .choir, freq: hz(m.midi), velocity: v, length: self.hold(m.midi, at: t, g.step * Double(m.steps) + 0.6, g.now),
+            return ([NoteEvent(at: t, voice: .choir, freq: hz(m.midi), velocity: v * m.lift, length: self.hold(m.midi, at: t, g.step * Double(m.steps) + 0.6, g.now),
                                pan: 0.15, reverb: 1.3)], g.next)
         })
         layers.append(Layer(0) { [unowned self] t in    // the high figure, from 1:10 (not in the interlude)
@@ -704,6 +770,10 @@ final class Aurora: Composer {
             let note = self.dice.pick(self.consonant(scale(45, [0, 3, 5, 7, 10], 88, 100), with: self.now(t).chord))
             return ([NoteEvent(at: t, voice: .glass, freq: hz(note), velocity: 0.3, length: 1, pan: self.dice.range(-0.7, 0.7), reverb: 1.5)],
                     t + self.dice.range(12, 30))
+        })
+        layers.append(Layer(0) { [unowned self] t in    // glass glints rising into each new part
+            let n = self.now(t)
+            return (self.herald(n, voice: .glass, lo: 81, hi: 96, count: 4, gap: n.length / 16, velocity: 0.3), t + n.length)
         })
     }
 }
@@ -758,7 +828,7 @@ final class SummerNight: Composer {
             let g = self.grid(t, 4)
             guard t >= 45, g.now.section != 2, let m = self.tune.next(g.now, strong: g.k % 2 == 0, dice: &self.dice) else { return ([], g.next) }
             let v = 0.55 * smooth(45, 90, t) * self.breath(t) * self.intensity(t)
-            return ([NoteEvent(at: t, voice: .flute(breath: 0.75), freq: hz(m.midi), velocity: v, length: self.hold(m.midi, at: t, g.step * Double(m.steps) * 0.95, g.now),
+            return ([NoteEvent(at: t, voice: .flute(breath: 0.75), freq: hz(m.midi), velocity: v * m.lift, length: self.hold(m.midi, at: t, g.step * Double(m.steps) * 0.95, g.now),
                                pan: 0.2, reverb: 1.1)], g.next)
         })
         layers.append(Layer(0) { [unowned self] t in    // in the interlude, small bells blinking like fireflies
@@ -767,6 +837,10 @@ final class SummerNight: Composer {
             let note = self.dice.pick(self.consonant(scale(43, [0, 2, 4, 7, 9], 79, 91), with: n.chord))
             return ([NoteEvent(at: t, voice: .celesta, freq: hz(note), velocity: 0.22 * self.breath(t), length: 1, pan: self.dice.range(-0.7, 0.7), reverb: 1.3)],
                     t + self.dice.range(2.5, 7))
+        })
+        layers.append(Layer(0) { [unowned self] t in    // a harp glissando into each new part
+            let n = self.now(t)
+            return (self.herald(n, voice: .harp, lo: 62, hi: 86, count: 7, gap: 0.11, velocity: 0.3 * self.intensity(t)), t + n.length)
         })
     }
 }
@@ -818,13 +892,17 @@ final class DeepBlue: Composer {
             guard g.now.part >= 1, g.now.section != 2,
                   let m = self.tune.next(g.now, strong: g.k == 0, dice: &self.dice) else { return ([], g.next) }
             let v = 0.42 * self.breath(t) * self.intensity(t)
-            return ([NoteEvent(at: t, voice: .cello, freq: hz(m.midi), velocity: v, length: self.hold(m.midi, at: t, g.step * Double(m.steps) - 0.3, g.now),
+            return ([NoteEvent(at: t, voice: .cello, freq: hz(m.midi), velocity: v * m.lift, length: self.hold(m.midi, at: t, g.step * Double(m.steps) - 0.3, g.now),
                                pan: -0.15, reverb: 1.2)], g.next)
         })
         layers.append(Layer(40) { [unowned self] t in   // a glass bell far above
             let note = self.dice.pick(self.consonant(self.now(t).chord.notes(82, 94), with: self.now(t).chord))
             return ([NoteEvent(at: t, voice: .glass, freq: hz(note), velocity: 0.32, length: 1, pan: self.dice.range(-0.5, 0.5), reverb: 1.5)],
                     t + self.dice.range(18, 35))
+        })
+        layers.append(Layer(0) { [unowned self] t in    // glass bells rising into each new part
+            let n = self.now(t)
+            return (self.herald(n, voice: .glass, lo: 79, hi: 94, count: 3, gap: n.length / 12, velocity: 0.28), t + n.length)
         })
     }
 }
@@ -874,6 +952,10 @@ final class DesertStars: Composer {
             return ([NoteEvent(at: t, voice: .strings(attack: 8), freq: hz(81), velocity: v, length: 28, pan: -0.3, reverb: 1.2),
                      NoteEvent(at: t + 6, voice: .strings(attack: 8), freq: hz(85), velocity: v * 0.8, length: 24, pan: 0.3, reverb: 1.2)], t + 46)
         })
+        layers.append(Layer(0) { [unowned self] t in    // a singing bowl on the new drone note as each part begins
+            let n = self.now(t)
+            return (self.herald(n, voice: .bowl, lo: 50, hi: 61, count: 1, gap: 0, velocity: 0.42, onBeat: true), t + n.length)
+        })
     }
 
     /// The six bell figures of a part's section: made when the section first plays, the same when
@@ -919,7 +1001,7 @@ final class WaterGarden: Composer {
             let g = self.grid(t, 16)
             guard self.breath(t) > 0.5, let m = self.tune.next(g.now, strong: false, dice: &self.dice) else { return ([], g.next) }
             let v = self.dice.range(0.35, 0.5) * self.intensity(t)
-            var events = [NoteEvent(at: t, voice: .koto, freq: hz(m.midi), velocity: v, length: 1, pan: self.dice.range(-0.25, 0.25), reverb: 0.9)]
+            var events = [NoteEvent(at: t, voice: .koto, freq: hz(m.midi), velocity: v * m.lift, length: 1, pan: self.dice.range(-0.25, 0.25), reverb: 0.9)]
             if self.dice.chance(0.15), self.tune.pool.contains(where: { pitchClass($0) == pitchClass(m.midi - 7) }) {   // the fifth below, plucked with it
                 events.append(NoteEvent(at: t + 0.02, voice: .koto, freq: hz(m.midi - 7), velocity: v * 0.7, length: 1, pan: -0.2, reverb: 0.9))
             }
@@ -948,6 +1030,10 @@ final class WaterGarden: Composer {
             let r = self.now(t).chord.bass(48)
             return ([NoteEvent(at: t, voice: .pad(bright: 1100), freq: hz(r), velocity: 0.24, length: 22, gain: 0.8, reverb: 0.6),
                      NoteEvent(at: t, voice: .pad(bright: 1100), freq: hz(r + 7), velocity: 0.2, length: 22, gain: 0.8, reverb: 0.6)], t + 24)
+        })
+        layers.append(Layer(0) { [unowned self] t in    // a koto glissando falling into each new part
+            let n = self.now(t)
+            return (self.herald(n, voice: .koto, lo: 62, hi: 81, count: 5, gap: 0.09, velocity: 0.34 * self.intensity(t), down: true), t + n.length)
         })
     }
 }
@@ -980,7 +1066,10 @@ final class Hearth: Composer {
             let g = self.grid(t, 16)
             let root = g.now.chord.bass(40)
             if g.k % 2 == 0 {
-                let note = (g.k / 2) % 2 == 0 ? root : root + 7
+                // Root, fifth, octave, fifth; over a chord without the fifth (C major 7 on G), its
+                // nearest tone above instead.
+                let fifth = g.now.chord.classes.contains(pitchClass(root + 7)) ? root + 7 : (g.now.chord.notes(root + 3, root + 9).first ?? root + 7)
+                let note = [root, fifth, root + 12, fifth][(g.k / 2) % 4]
                 return ([NoteEvent(at: t, voice: .guitar, freq: hz(note), velocity: 0.42 * self.intensity(t), length: 1, pan: -0.1, reverb: 0.6)], g.next)
             }
             let tones = g.now.chord.notes(59, 74)
@@ -994,7 +1083,7 @@ final class Hearth: Composer {
             let g = self.grid(t, 4)
             guard t >= 40, g.now.section != 2, let m = self.tune.next(g.now, strong: g.k % 2 == 0, dice: &self.dice) else { return ([], g.next) }
             let v = 0.5 * smooth(40, 90, t) * self.breath(t) * self.intensity(t)
-            return ([NoteEvent(at: t, voice: .cello, freq: hz(m.midi), velocity: v, length: self.hold(m.midi, at: t, g.step * Double(m.steps), g.now),
+            return ([NoteEvent(at: t, voice: .cello, freq: hz(m.midi), velocity: v * m.lift, length: self.hold(m.midi, at: t, g.step * Double(m.steps), g.now),
                                pan: 0.25, reverb: 0.9)], g.next)
         })
         layers.append(Layer(0) { [unowned self] t in    // a warm pad, from 1:00
@@ -1004,6 +1093,10 @@ final class Hearth: Composer {
                 NoteEvent(at: t, voice: .pad(bright: 1100), freq: hz($0), velocity: 0.25 * smooth(60, 120, t), length: n.length + 1, gain: 0.8, reverb: 0.5)
             }
             return (events, t + n.length)
+        })
+        layers.append(Layer(0) { [unowned self] t in    // a slow strum on the first chord of each new part
+            let n = self.now(t)
+            return (self.herald(n, voice: .guitar, lo: 52, hi: 71, count: 5, gap: 0.05, velocity: 0.3 * self.intensity(t), onBeat: true), t + n.length)
         })
     }
 }
@@ -1038,10 +1131,15 @@ final class FirstSnow: Composer {
             guard let m = self.tune.next(g.now, strong: g.k % 2 == 0, dice: &self.dice) else { return ([], g.next) }
             let v = (0.26 + 0.08 * self.dice.unit()) * self.intensity(t) * (0.5 + 0.5 * self.breath(t))
             let ring = g.step * Double(m.steps) + 2
-            var events = [NoteEvent(at: t + self.dice.range(0.04, 0.08), voice: .piano, freq: hz(m.midi), velocity: v,
+            var events = [NoteEvent(at: t + self.dice.range(0.04, 0.08), voice: .piano, freq: hz(m.midi), velocity: v * m.lift,
                                     length: self.hold(m.midi, at: t, ring, g.now), pan: 0.1, reverb: 1)]
             if self.dice.chance(0.75), let below = g.now.chord.notes(55, 84).last(where: { m.midi - $0 >= 3 && m.midi - $0 <= 9 }) {
-                events.append(NoteEvent(at: t, voice: .piano, freq: hz(below), velocity: v * 0.8, length: self.hold(below, at: t, ring, g.now), pan: -0.1, reverb: 1))
+                events.append(NoteEvent(at: t, voice: .piano, freq: hz(below), velocity: v * 0.8 * m.lift, length: self.hold(below, at: t, ring, g.now), pan: -0.1, reverb: 1))
+            }
+            // When the opening returns, a celesta echoes the head of each statement an octave up.
+            if g.now.part >= 2, g.now.section == 0, !m.answer, m.place < 2,
+               let e = self.echo(m.midi + 12, at: t + g.step, voice: .celesta, velocity: 0.22 * m.lift, length: 1, pan: 0.35, g.now) {
+                events.append(e)
             }
             return (events, g.next)
         })
@@ -1064,6 +1162,10 @@ final class FirstSnow: Composer {
             let note = self.dice.pick(self.consonant(scale(41, [0, 2, 4, 6, 7, 9, 11], 86, 96), with: self.now(t).chord))
             return ([NoteEvent(at: t, voice: .celesta, freq: hz(note), velocity: 0.28, length: 1, pan: self.dice.range(-0.6, 0.6), reverb: 1.3)],
                     t + self.dice.range(25, 50))
+        })
+        layers.append(Layer(0) { [unowned self] t in    // celesta notes rising into each new part
+            let n = self.now(t)
+            return (self.herald(n, voice: .celesta, lo: 84, hi: 98, count: 3, gap: n.length / 8, velocity: 0.24), t + n.length)
         })
     }
 }

@@ -222,6 +222,25 @@ final class AmbienceTests: XCTestCase {
         XCTAssertEqual(top, [72, 77])
     }
 
+    /// A gesture leads into each new part (and only there): the next chord's notes, rising, the
+    /// last one a step before the change; a strum lands on the change itself.
+    func testAHeraldLeadsIntoEachNewPart() {
+        guard let c = Compositions.make(.fireflies, seed: 2).score as? Composer else { return XCTFail("fireflies") }
+        _ = c.notes(until: 400)
+        let log = c.chordLog
+        guard let last = log.last(where: { $0.part == 0 }), let first = log.first else { return XCTFail("no chords") }
+        XCTAssertTrue(c.herald(first, voice: .harp, lo: 62, hi: 86, count: 7, gap: 0.11, velocity: 0.3).isEmpty, "not inside a part")
+        let h = c.herald(last, voice: .harp, lo: 62, hi: 86, count: 7, gap: 0.11, velocity: 0.3)
+        XCTAssertGreaterThanOrEqual(h.count, 3)
+        let end = last.start + last.length
+        XCTAssertEqual((h.last?.at ?? 0) + 0.11, end, accuracy: 1e-9)
+        let next = c.upcoming(last).classes
+        XCTAssertTrue(h.allSatisfy { next.contains(pitchClass(69 + 12 * log2($0.freq / 440))) }, "the next chord's notes")
+        XCTAssertEqual(h.map(\.freq), h.map(\.freq).sorted(), "rising")
+        let strum = c.herald(last, voice: .guitar, lo: 52, hi: 71, count: 5, gap: 0.05, velocity: 0.3, onBeat: true)
+        XCTAssertEqual(strum.first?.at ?? 0, end, accuracy: 1e-9)
+    }
+
     /// A note that would ring on into the next chord and rub against it stops at the change; one
     /// that sits well in the next chord rings on.
     func testNotesStopBeforeTheyRub() {

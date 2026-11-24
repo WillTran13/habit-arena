@@ -469,7 +469,13 @@ enum FirefliesArt {
         Ink.drawStars(&g, size, stars, t, top: 0, bottom: 0.45, alpha: 0.6)
         let moon = CGPoint(x: w * 0.78, y: h * 0.17)
         Ink.glow(&g, moon, h * 0.35, Ink.rgb(0.75, 0.85, 1), 0.10)
+        Ink.glow(&g, moon, h * 0.10, Ink.rgb(0.85, 0.9, 1), 0.2)   // the halo close around it
         g.fill(Path(ellipseIn: CGRect(x: moon.x - h * 0.035, y: moon.y - h * 0.035, width: h * 0.07, height: h * 0.07)), with: .color(Ink.rgb(0.93, 0.95, 1, 0.85)))
+        // Its seas, faint.
+        for (dx, dy, r) in [(-0.012, -0.008, 0.012), (0.01, 0.006, 0.009), (-0.004, 0.014, 0.007)] {
+            g.fill(Path(ellipseIn: CGRect(x: moon.x + h * (dx - r), y: moon.y + h * (dy - r * 0.85), width: h * 2 * r, height: h * 1.7 * r)),
+                   with: .color(Ink.rgb(0.68, 0.74, 0.86, 0.35)))
+        }
         Ink.crowns(&g, size, farTrees, base: h * 0.62, height: h * 0.16, crown: h * 0.04, color: Ink.rgb(0.035, 0.065, 0.075), seed: 406)
         // Mist over the meadow, breathing slowly.
         let mist = 0.06 + 0.02 * sin(2 * .pi * t / 10)
@@ -694,12 +700,13 @@ enum DunesArt {
         for k in 0..<8 {
             let u = Double(k) / 7
             let c = CGPoint(x: w * (-0.1 + 1.2 * u), y: h * (0.66 - 0.6 * u))
-            Ink.glow(&band, c, max(w, h) * (0.15 + 0.03 * sin(Double(k) * 1.7)), Ink.rgb(0.78, 0.74, 0.98), 0.11)
+            Ink.glow(&band, c, max(w, h) * (0.15 + 0.03 * sin(Double(k) * 1.7)), Ink.rgb(0.78, 0.74, 0.98), 0.14)
         }
+        Ink.glow(&band, CGPoint(x: w * 0.26, y: h * 0.48), max(w, h) * 0.12, Ink.rgb(1, 0.9, 0.92), 0.09)   // its brighter core
         for (u, spread, b) in milky {
             let x = w * (-0.1 + 1.2 * u) + spread * w * 0.6
             let y = h * (0.66 - 0.6 * u) + spread * h
-            band.fill(Path(ellipseIn: CGRect(x: x - 0.8, y: y - 0.8, width: 1.6, height: 1.6)), with: .color(Ink.rgb(0.96, 0.94, 1, 0.4 * b)))
+            band.fill(Path(ellipseIn: CGRect(x: x - 0.8, y: y - 0.8, width: 1.6, height: 1.6)), with: .color(Ink.rgb(0.96, 0.94, 1, 0.55 * b)))
         }
         var lane = Path()
         for i in 0...30 {

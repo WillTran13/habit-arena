@@ -66,7 +66,7 @@ short break hears a small journey and a long one the whole round (`Composer.part
 | Deep blue | G-flat major 7, D-flat over F, E-flat minor 9, F sus 4 | B-flat minor 9 and G-flat over B-flat | A cello deep down, from 2:30 |
 | Desert stars | The drone moves to A (the same bells now sound like A major); new bell figures | A drone on B minor; new figures | The bell figures: each part's return with it |
 | Koi pond | The drone moves to G | The drone on A | Koto phrases on a motif |
-| Campfire | C major 7, B minor 7, A minor 9, D add 9 | G add 9 and C major 7 over G; the guitar alone | Cello, from 0:40 |
+| Campfire | C major 7, B minor 7, A minor 9, D add 9 | G add 9 and C major 7 over G; the guitar alone | Cello, from 0:40; the guitar's bass walks root, fifth, octave, fifth |
 | First snow | D minor 9, G 6/9, A minor 7, F major 7 sharp 11 | F major 7 sharp 11 and G over F (the Lydian rocking) | Piano notes, each with a third or a sixth beneath |
 
 ## Shared musical rules
@@ -81,6 +81,15 @@ short break hears a small journey and a long one the whole round (`Composer.part
   down, a new ending, or a turn before the last note), answer; short rests between, a longer one
   after each answer, a long silence every eight phrases. When a part returns, its motif returns at
   the same pitch.
+- Each phrase arches, as a player shapes it: the first note soft, the middle fullest, the last
+  let go, an answer a little softer (about 1.5 dB either way, `Tune.Played.lift`).
+- When the opening returns, a second voice answers the head of each statement (`Composer.echo`):
+  in the petals the cello an octave below, in the snow a celesta an octave above.
+- A small gesture leads into each new part, so the form is heard (`Composer.herald`): a piano
+  sweep (petals), glass bells (shore, deep), electric piano notes (rain), glass glints (aurora), a
+  harp glissando (fireflies), a singing bowl on the new drone note (dunes), a falling koto
+  glissando (koi), a slow guitar strum (campfire), celesta notes (snow). Inside a breath it is
+  softer still.
 - Nothing rubs: a melody note a semitone from a chord tone moves to the chord tone; on strong beats
   most notes are chord tones. Held chords never put two neighbours a semitone apart (`voiced`). A
   note never rings on into a chord it would rub against (`Composer.hold`). Bells and glints only
