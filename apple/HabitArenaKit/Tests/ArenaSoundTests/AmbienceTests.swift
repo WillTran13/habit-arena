@@ -93,6 +93,19 @@ final class AmbienceTests: XCTestCase {
         XCTAssertEqual(s1.draw(from: all, using: &g1), s2.draw(from: all, using: &g2))
     }
 
+    /// The scenes move by a clock that keeps counting past midnight UTC (4 PM in California in
+    /// winter). It used to be the time of day, which went back to 0 there, and every scene on a
+    /// break screen jumped at once.
+    func testTheSceneClockNeverJumps() {
+        let midnight = Date(timeIntervalSinceReferenceDate: 9_445 * 86_400)   // a midnight UTC
+        let clock = SceneClock(midnight.addingTimeInterval(-60))               // the screen came up a minute before
+        let before = clock.time(midnight.addingTimeInterval(-0.5)), after = clock.time(midnight.addingTimeInterval(0.5))
+        XCTAssertEqual(after - before, 1, accuracy: 1e-6)
+        // Before midnight it is the time of day, as it was: the same scenes, only no jump.
+        XCTAssertEqual(before, 86_399.5, accuracy: 1e-6)
+        XCTAssertEqual(SceneClock(midnight.addingTimeInterval(3_600)).time(midnight.addingTimeInterval(3_600)), 3_600, accuracy: 1e-6)
+    }
+
     // MARK: The sounds
 
     /// Every theme's sound renders: finite, not silent, under the ceiling, the same samples for

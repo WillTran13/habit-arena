@@ -10,6 +10,22 @@ public enum BreakTheme: String, CaseIterable, Sendable, Codable {
     public static var ids: [String] { allCases.map(\.rawValue) }
 }
 
+/// The clock a break scene moves by: seconds since the start of the day (UTC) on which the screen
+/// came up. Within that day it is the time of day, so each break shows another moment of its
+/// scene; past midnight it keeps counting. (It was the time of day itself, which went back to 0
+/// at midnight UTC, 4 or 5 PM in California, and every scene on the screen jumped at once.)
+public struct SceneClock: Sendable {
+    /// The start of the day the screen came up, in seconds since 2001 (Date's reference).
+    public let day: Double
+
+    public init(_ start: Date = Date()) {
+        day = (start.timeIntervalSinceReferenceDate / 86_400).rounded(.down) * 86_400
+    }
+
+    /// The scene's time at `now`, in seconds.
+    public func time(_ now: Date) -> Double { now.timeIntervalSinceReferenceDate - day }
+}
+
 /// Themes in random order with no repeat, like a deck of cards: every theme in play comes up
 /// once before any comes up again, and a new round never starts with the one just shown.
 /// A theme turned off is skipped; a theme turned on during a round joins the next round.
