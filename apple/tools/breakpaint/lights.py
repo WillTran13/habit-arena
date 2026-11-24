@@ -1,11 +1,12 @@
 # Light layers for the painted break scenes: what can glow or twinkle on its own, cut from the
-# plates (and the koi pond's caustic net from the first references). Additive art: colour with
-# alpha from brightness. usage: python3 lights.py <BreakScenes folder> <BreakPaint folder>
+# plates (and the koi pond's caustic net from the first references), and where light may fall.
+# Additive art: colour with alpha from brightness.
+# usage: python3 lights.py <BreakPaintSource folder> <BreakPaint folder>   (after fronts.py)
 import sys, os
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
-OLD = os.path.join(sys.argv[1], ''); NEW = os.path.join(sys.argv[2], '')
+SRC = os.path.join(sys.argv[1], 'masks', ''); NEW = os.path.join(sys.argv[2], '')
 W, H = 2624, 1632
 
 def load(p): return np.asarray(Image.open(p).convert('RGB')).astype(np.float32) / 255
@@ -29,10 +30,8 @@ sp = np.clip((L - ndi.gaussian_filter(L, 6)) * 6, 0, 1)
 m = np.zeros_like(L); m[860:1180, 1850:2450] = 1; m = ndi.gaussian_filter(m, 25)
 save_light(np.ones_like(p) * np.array([1, 0.93, 0.8]), sp * m, NEW + 'shore/glitter.png')
 
-# Koi: the caustic net of light on the pond floor.
-o = Image.open(OLD + 'koi/cut/50_light_caustic_net.png').convert('RGBA').resize((W, H), Image.LANCZOS)
-o = np.asarray(o).astype(np.float32) / 255
-L = o[..., :3].max(2) * o[..., 3]
+# Koi: the caustic net of light on the pond floor (masks/koi: its brightest channel).
+L = np.asarray(Image.open(SRC + 'koi/50_light_caustic_net.png').convert('L').resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
 save_light(np.ones((H, W, 3)) * np.array([0.85, 1, 0.95]), np.clip(L * 2.2, 0, 1), NEW + 'koi/caustics.png')
 
 # Aurora: the snow on the mountains, lit by the aurora (bright pixels of the land layer).
@@ -50,3 +49,15 @@ m[420:] = False
 m = ndi.binary_opening(m, iterations=3); m = ndi.binary_erosion(m, iterations=6)
 a = ndi.gaussian_filter(m.astype(np.float32), 4)
 Image.fromarray(np.dstack([np.full(a.shape + (3,), 255, np.uint8), (a * 255).astype(np.uint8)]), 'RGBA').save(NEW + 'hearth/sky.png', optimize=True)
+
+# Petals: where the lake shows (the far strip, between the hedges, in front of them), so its
+# glints and the rings of falling petals stay on the water: not the hedges (hedges.png, from
+# fronts.py), not the dark bushes.
+p = load(NEW + 'petals/plate.jpg'); L = p.mean(2)
+front = np.asarray(Image.open(NEW + 'petals/hedges.png'))[..., 3] / 255.
+t = np.clip((L - 0.21) / 0.05, 0, 1)
+water = (1 - front) * t * t * (3 - 2 * t)
+water[:1264] = 0
+m = ndi.binary_erosion(water > 0.5, iterations=4)
+a = ndi.gaussian_filter(m.astype(np.float32), 2)
+Image.fromarray(np.dstack([np.full(a.shape + (3,), 255, np.uint8), (a * 255).round().astype(np.uint8)]), 'RGBA').save(NEW + 'petals/water.png', optimize=True)
