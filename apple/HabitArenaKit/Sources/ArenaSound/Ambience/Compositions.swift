@@ -1260,7 +1260,7 @@ enum Compositions {
         case .petals:
             made = (DuskGarden(seed: s), [Birds(seed: s &+ 101, level: 2.5), Chimes(seed: s &+ 102, notes: DuskGarden.chimes, level: 2.5)], 0.63)
         case .shore: made = (Tide(seed: s), [Waves(seed: s &+ 101, level: 0.155)], 0.85)
-        case .rain: made = (NightRain(seed: s), [Rain(seed: s &+ 101, level: 2.1)], 0.99)
+        case .rain: made = (NightRain(seed: s), [Rain(seed: s &+ 101, level: 1.33)], 1.03)   // rain 8 dB under the music (A-weighted), was 4
         case .aurora: made = (Aurora(seed: s), [LakeIce(seed: s &+ 101, level: 4)], 0.93)
         case .fireflies: made = (SummerNight(seed: s), [Crickets(seed: s &+ 101, level: 6)], 0.72)
         case .deep: made = (DeepBlue(seed: s), [Undersea(seed: s &+ 101, level: 0.1)], 0.87)
