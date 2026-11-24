@@ -1250,8 +1250,8 @@ final class FirstSnow: Composer {
 
 enum Compositions {
     /// A theme's score and its nature, from one seed. The music's levels make the themes sound
-    /// equally loud (A-weighted, the ear at a break's quiet level: tools/ambience_loudness.py),
-    /// the nature 7 to 15 dB under the music.
+    /// equally loud (A-weighted, the ear at a break's quiet level: tools/ambience_loudness.py);
+    /// the nature sits under the music, soft but audible (docs/BREAK_THEMES.md, "Levels").
     static func make(_ theme: BreakTheme, seed: UInt64) -> (score: Score, nature: [NatureLayer]) {
         let k = UInt64((BreakTheme.allCases.firstIndex(of: theme) ?? 0) + 1)
         let s = seed &* 0x9E37_79B9_7F4A_7C15 &+ k &* 0xD1B5_4A32_D192_ED03
