@@ -55,9 +55,13 @@ public enum FirePops {
 /// The night rain's shower: it grows and eases over minutes, like a real one, on the scene's clock
 /// (as FirePops), so the rain you hear on the window (Rain) and the rain you see falling beyond
 /// it (RainArt) grow heavy and ease together. 0.24 (a light rain) to 1 (a downpour).
+/// It swells 891 and 2107 times a day (every 97 and 41 seconds): whole numbers, so the shower is
+/// the same each day, as the pops are, and a break picked up past midnight UTC (its sound counted
+/// from the day it began, its new screen from today) hears the rain it sees.
 public enum RainShower {
     public static func intensity(_ clock: Double) -> Double {
-        0.62 + 0.25 * sin(2 * Double.pi * clock / 97 + 1.3) + 0.13 * sin(2 * Double.pi * clock / 41)
+        let turn = 2 * Double.pi * clock / 86_400
+        return 0.62 + 0.25 * sin(891 * turn + 1.3) + 0.13 * sin(2107 * turn)
     }
 }
 
@@ -86,15 +90,22 @@ public enum BranchSnow {
 /// The petals' wind: slow gusts carry the petals across the dusk (BreakArt), and the garden's wind
 /// chimes (Chimes) ring more while it blows and less in the calm, on the scene's clock.
 public enum PetalWind {
+    /// The two sways' speeds in radians a second: 619 and 1513 turns a day (every 140 and 57
+    /// seconds), whole numbers, so the wind is the same each day, as RainShower is.
+    static let slow = 2 * Double.pi * 619 / 86_400, quick = 2 * Double.pi * 1513 / 86_400
+
     /// The gusts' sway across the screen (a share of its width) for a depth of petals (0 far ... 2 near).
     public static func gust(_ t: Double, depth: Double = 1) -> Double {
-        0.05 * sin(t * 0.045 + depth) + 0.02 * sin(t * 0.11)
+        0.05 * sin(t * slow + depth) + 0.02 * sin(t * quick)
     }
 
     /// How hard the wind carries the middle petals now: 0 (the calm between gusts) ... 1 (a gust).
+    /// It is how fast the gusts move them (gust's slope), from its slowest to its fastest; on top
+    /// of the petals' steady drift, the wind never stops or turns back.
     public static func strength(_ t: Double) -> Double {
-        let v = 0.05 * 0.045 * cos(t * 0.045 + 1) + 0.02 * 0.11 * cos(t * 0.11)
-        return (v + 0.00445) / 0.0089
+        let top = 0.05 * slow + 0.02 * quick
+        let v = 0.05 * slow * cos(t * slow + 1) + 0.02 * quick * cos(t * quick)
+        return (v + top) / (2 * top)
     }
 }
 

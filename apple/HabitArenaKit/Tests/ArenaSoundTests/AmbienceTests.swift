@@ -413,7 +413,10 @@ final class AmbienceTests: XCTestCase {
         let strengths = stride(from: 0.0, to: 3000, by: 1).map(PetalWind.strength)
         XCTAssertGreaterThanOrEqual(strengths.min()!, -1e-9)
         XCTAssertLessThanOrEqual(strengths.max()!, 1 + 1e-9)
-        XCTAssertEqual(PetalWind.gust(12.3, depth: 2), 0.05 * sin(12.3 * 0.045 + 2) + 0.02 * sin(12.3 * 0.11), accuracy: 1e-12)
+        // The petals move as they did before the wind was shared: the sways' speeds within 0.1%.
+        XCTAssertEqual(PetalWind.slow, 0.045, accuracy: 0.045e-3)
+        XCTAssertEqual(PetalWind.quick, 0.11, accuracy: 0.11e-3)
+        XCTAssertEqual(PetalWind.gust(12.3, depth: 2), 0.05 * sin(12.3 * PetalWind.slow + 2) + 0.02 * sin(12.3 * PetalWind.quick), accuracy: 1e-12)
         guard let chimes = Compositions.make(.petals, seed: 8).nature.compactMap({ $0 as? Chimes }).first else { return XCTFail("no chimes") }
         chimes.align(clock: 500)
         let n = Int(soundRate) * 900                           // 15 minutes, a second at a time
@@ -428,6 +431,21 @@ final class AmbienceTests: XCTestCase {
         let overall = stride(from: 500.0, to: 1400, by: 1).map(PetalWind.strength).reduce(0, +) / 900
         XCTAssertGreaterThan(chimes.rung.count, 50)
         XCTAssertGreaterThan(atChimes, overall + 0.04, "wind at the chimes \(atChimes), overall \(overall)")
+    }
+
+    /// The rain's shower and the petals' wind are the same each day, as the pops, slides and bubbles
+    /// are. A break picked up past midnight UTC (4 PM in California) counts its sound from the day
+    /// it began and its new screen from today, a day apart; the rain heard and seen, and the wind
+    /// the chimes ring with, must still agree.
+    func testTheRainAndTheWindAreTheSameEachDay() {
+        for clock in [0.0, 37.5, 1234.5, 50_000.25, 86_390.0] {
+            XCTAssertEqual(RainShower.intensity(clock + 86_400), RainShower.intensity(clock), accuracy: 1e-9, "rain at \(clock)")
+            XCTAssertEqual(PetalWind.strength(clock + 86_400), PetalWind.strength(clock), accuracy: 1e-9, "wind at \(clock)")
+            for depth in [0.0, 1, 2] {
+                XCTAssertEqual(PetalWind.gust(clock + 86_400, depth: depth), PetalWind.gust(clock, depth: depth), accuracy: 1e-9,
+                               "gust at \(clock), depth \(depth)")
+            }
+        }
     }
 
     /// The deep's bubbles rise on the scene's clock (DeepBubbles): each cluster is heard when it
