@@ -66,3 +66,16 @@ repetition and form, and what the pieces now do:
 | Text needs contrast with what is behind it (WCAG asks 4.5 to 1 for normal text). On a light part of a scene, white words and ghost buttons nearly vanish. | W3C, WCAG 2.1, success criterion 1.4.3 | A soft shade lies under the break screen's line, timer and buttons; the campfire and the snow cabin stand clear of them. |
 | A minor second held against the harmony sounds like a mistake, most of all in slow music where every note rings. | (the pieces' own rule, section 2: "keys and modes that rest") | `tools/ambience_scores.py` counts notes that rub at their start or ring on into a chord; the nature layers that are tuned (the petals' chimes) and the end bell are checked against every chord in the tests. |
 
+
+## 6. Depth in the scenes (third pass, November 24, before dawn)
+
+Will asked what would add depth or calm to each scene. A flat picture shows depth through a
+handful of cues that painters and the visual system both use. The third pass gave the flattest
+scenes more of them.
+
+| Finding | Source | What we do |
+|---|---|---|
+| The eye reads layout from several sources at once: occlusion (what covers what), relative size, height in the picture, aerial perspective (far things paler and bluer), and motion (far things move slower). Several weak cues together give a firm sense of depth. | Cutting and Vishton 1995, "Perceiving layout and knowing distances" (in Epstein and Rogers, *Perception of Space and Motion*); Bruno and Cutting 1988 | Koi: the deep fish are smaller and take on the water's color, and the lily pads cover the fish. Dunes: three fields overlap, the far one paler in the haze with a veil of mist between. Fireflies: a few near ones are much larger. |
+| Pictures also show depth with cast shadows, shading, and shadows that move as an object moves. | Heeger, NYU perception lecture notes, "Depth, size, and shape" | Each koi's shadow lies on the bottom and falls farther from its fish the nearer the fish swims to the surface. Each dune is lit on the face turned to the moon and dark on its slip face. |
+| A camera, like the eye, shows only one distance sharp: what is much nearer or farther looks soft. | (photography and film practice; no study cited) | The deep koi and the near fireflies are softly out of focus; the scene's middle stays sharp. |
+| Silhouettes of natural landforms against the sky have a mid-range fractal complexity (dimension about 1.3 to 1.5). People prefer it, and in Taylor's lab viewing it went with less physiological stress. | Taylor 2006, *Leonardo* 39(3); Taylor 2021, *Sustainability* 13(2): 823; Hägerhäll and Taylor's skyline studies | The ridges and tree lines are built from several octaves of noise, coarse to fine, never a smooth wave or a jagged random line. We did not measure their fractal dimension. |
