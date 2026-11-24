@@ -838,7 +838,7 @@ final class AppModel {
         guard let r else { return .startNew }
         guard let started = r.started else { return .startEarned }
         // A free break that is over earned nothing and is done: the new one takes its place.
-        // (Before, the old one came back with its Done button, and no new break started.)
+        // (Mostly it is gone already: expireStaleBreak ends it once its screen is hidden.)
         if r.kind == "free", now.timeIntervalSince(started) >= Double(max(1, r.minutes) * 60) { return .startNew }
         return .reopen
     }
