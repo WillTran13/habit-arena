@@ -353,7 +353,7 @@ struct BreakOverlay: View {
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(Color.white.opacity(0.45))
                 .padding(.top, 9)
             HStack(spacing: 10) {
-                if over && r.kind == "free" {
+                if over && !AppModel.doneWrites(r) {
                     // A free break earns nothing and writes nothing: it works in read-only mode too.
                     Button { Task { await model.finishRecall() } } label: {
                         HStack(spacing: 6) { Image(systemName: "checkmark"); Text(model.t("recall.free_done")) }

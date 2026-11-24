@@ -807,6 +807,10 @@ final class AppModel {
         r.kind == "long" ? t("recall.long_title") : r.kind == "free" ? t("recall.free_title") : t("recall.title")
     }
 
+    /// Whether a break's Done writes to the log (the care points): an earned break's does; a free
+    /// break's does not, so it works in shadow mode too.
+    static func doneWrites(_ r: Recall) -> Bool { r.kind != "free" }
+
     /// The free break's lengths (rules match.free_break_minutes).
     var freeBreakMinutes: [Int] {
         let m = rules.at("match.free_break_minutes").list.compactMap(\.int).filter { $0 > 0 }

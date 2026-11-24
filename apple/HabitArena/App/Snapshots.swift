@@ -113,6 +113,13 @@ enum Snapshots {
                 let got = BreakAmbience.control(appSound: app, breakSound: brk)
                 note("break sound button, \(name): \(got) -> \(got == want ? "PASS" : "FAIL")")
             }
+            // A break's Done: an earned break's writes (the care points), so shadow mode turns it
+            // off; a free break's writes nothing, so it works there too (the break screen and the
+            // menu bar panel both ask doneWrites).
+            for (name, kind, want) in [("an earned break", "recall", true), ("a long break", "long", true), ("a free break", "free", false)] {
+                let got = AppModel.doneWrites(Recall(kind: kind, minutes: 5, started: now.addingTimeInterval(-400)))
+                note("\(name)'s Done writes to the log: \(got) -> \(got == want ? "PASS" : "FAIL")")
+            }
             model.recall = kept
             note("done: \(saved) images")
             return

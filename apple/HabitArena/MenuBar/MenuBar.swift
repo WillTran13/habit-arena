@@ -295,7 +295,10 @@ struct MenuBarPanel: View {
                             Text(model.breakTitle(r)).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
                             HStack(spacing: 8) {
                                 if left <= 0 {
-                                    Button(model.t("recall.done")) { Task { await model.finishRecall() } }.arenaButton(.gold, .sm).writes(model)
+                                    // A free break's Done writes nothing: it works in shadow mode too (it was
+                                    // disabled there, with the shadow-mode tip).
+                                    Button(model.t("recall.done")) { Task { await model.finishRecall() } }.arenaButton(.gold, .sm)
+                                        .modifier(WritesModifier(canWrite: model.canWrite || !AppModel.doneWrites(r), tip: model.t("mac.shadow_tip")))
                                 }
                                 Button(model.t("recall.show")) { model.recallOpen = true }.arenaButton(.plain, .sm)
                             }
