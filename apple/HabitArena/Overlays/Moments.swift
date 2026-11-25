@@ -134,7 +134,8 @@ struct VictoryView: View {
     private func start() {
         appearAt = Date()
         let target = victory["lp_earned"].i
-        if reduce || !victory["is_win"].on { shown = target; final = true; return }
+        // Nothing to count (0 LP): no point pips; the result sound already said "no points".
+        if reduce || !victory["is_win"].on || target <= 0 { shown = target; final = true; return }
         Task {
             try? await Task.sleep(for: .milliseconds(300))
             let steps = 30

@@ -786,7 +786,8 @@ final class AppModel {
         victoryActionID = res["action"]["id"].string
         withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.3)) { victory = res["victory"] }
         let v = res["victory"]
-        Sound.play(v["is_promoted"].on ? .rankUp : v["is_win"].on ? .win : .care)
+        // A win with 0 LP (a daily limit, bedtime) gets the calm no-points sound, not the fanfare.
+        Sound.play(v["is_promoted"].on ? .rankUp : !v["is_win"].on ? .care : v["lp_earned"].i > 0 ? .win : .noPoints)
     }
 
     /// After the result: a win earns a break. `showBreak`: open its card in the window (the

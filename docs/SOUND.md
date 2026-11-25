@@ -69,6 +69,7 @@ Break -30 (-14). Short sounds get a mix trim (`SoundBook.trim`), so a pip never 
 | | time's up | planned time is over | two bell strikes (D4, then A4) | 2.5 s |
 | | pause / resume | Pause, Resume (an action sound) | damped bell / short rising bowl | 0.5 s |
 | | end early | match cancelled (an action sound) | soft falling breath | 0.4 s |
+| | no points | a match that counted but earned 0 LP (daily limit, bedtime): it replaces the Victory fanfare and the LP pips (November 25, 2026) | two soft low bowl taps falling a fourth, no shine | 1.0 s |
 | Big moments | win | Victory | low drum + choir swell (D, A, F#) + bell | 2.5 s |
 | | points | LP counting up | tiny crystal pips (at most 12 a second) | 0.06 s |
 | | mark | a mark fills | crystal note, higher for each mark | 0.6 s |

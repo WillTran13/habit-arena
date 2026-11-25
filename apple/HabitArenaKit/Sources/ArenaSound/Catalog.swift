@@ -26,6 +26,8 @@ public enum Cue: String, CaseIterable, Sendable {
          steps, restDay, shutdown, checkup, claim, unlock
     // Match cues
     case matchFound, matchStart, lastMinute, timesUp, pause, resume, endEarly
+    // A match that counted but earned 0 LP (a daily limit, bedtime): calm, never a fanfare.
+    case noPoints
     // Big moments
     case win, points, mark1, mark2, mark3, mark4, rankUp, rankDown, streak, shield, deadlineDone, clash,
          storyCard, storyStat, season
@@ -36,7 +38,8 @@ public enum Cue: String, CaseIterable, Sendable {
         switch self {
         case .tap, .toggleOn, .toggleOff, .select, .page, .sheetOpen, .sheetClose, .undo, .error: .interface
         case .questAdded, .questDone, .mainQuest, .care, .mood1, .mood2, .mood3, .mood4, .mood5, .saved,
-             .deadlineAdded, .steps, .restDay, .shutdown, .checkup, .claim, .unlock, .pause, .resume, .endEarly: .actions
+             .deadlineAdded, .steps, .restDay, .shutdown, .checkup, .claim, .unlock, .pause, .resume, .endEarly,
+             .noPoints: .actions
         case .matchFound, .matchStart, .lastMinute, .timesUp: .cues
         case .win, .points, .mark1, .mark2, .mark3, .mark4, .rankUp, .rankDown, .streak, .shield, .deadlineDone,
              .clash, .storyCard, .storyStat, .season: .moments
@@ -91,7 +94,7 @@ public enum SoundBook {
         case .mark1, .mark2, .mark3, .mark4: -6
         case .lastMinute: -4
         case .questAdded, .select: -3
-        case .saved, .error, .pause, .resume, .endEarly: -2
+        case .saved, .error, .pause, .resume, .endEarly, .noPoints: -2
         default: 0
         }
     }
@@ -341,6 +344,15 @@ public enum SoundBook {
             }]
         case .endEarly:
             return [{ _ in mono(Synth.air(820, 240, seconds: 0.42, attack: 0.05, release: 0.3, q: 1.0, seed: seed)) }]
+        case .noPoints:
+            // 0 LP: two soft, low bowl taps that fall a fourth, with no shine and no swell. It says
+            // "counted, no points this time", never "you lost" (November 25, 2026).
+            return [{ _ in
+                var b = StereoBuffer(seconds: 1.3)
+                b.add(Instrument.bowl(Note.A3, t60: 0.6, mallet: 1300, seed: seed), gain: 0.55)
+                b.add(Instrument.bowl(Note.E3, t60: 0.8, mallet: 1100, seed: seed &+ 1), at: 0.22, gain: 0.5)
+                return Reverb.apply(b, Reverb.room, tail: 0.5)
+            }]
 
         // Big moments: drums, choir and bells in a temple.
         case .win:
