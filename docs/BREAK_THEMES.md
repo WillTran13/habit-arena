@@ -132,6 +132,13 @@ short break hears a small journey and a long one the whole round (`Composer.part
   (`Composer.sings`): the petals' piano figure, the night rain's second chord touch, the aurora's
   high figure. In the petals' and the night rain's interludes the opening's first notes return
   once, alone: a memory of it.
+- **A soft surprise** (`Composer.surprise`; Cheung et al. 2019: pleasure from a clear pattern and
+  one well-placed surprise; Sloboda 1991: shivers at an unprepared harmony): in each return of the
+  opening, never its first hearing, the first cycle with no theme borrows one chord at one place,
+  once, and comes home. Most borrow the minor fourth, nostalgia's chord: A minor for the shore, G
+  minor for the night rain, C minor for the fireflies and the campfire, B-flat minor for the first
+  snow (falling home to F); the aurora borrows E major (A minor's raised seventh), the deep F major
+  (light from above). The notes before it know it is coming (`Composer.upcoming`), so nothing rubs.
 - The bed breathes with the light (fourth pass): the pads, strings and organ swell and settle every
   10 seconds, six times a minute, in step with each scene's breathing light (both follow the scene's
   clock), 1.3 dB up and 1.5 dB down (`AmbienceStream.breath`). In the whole mix the swell measures

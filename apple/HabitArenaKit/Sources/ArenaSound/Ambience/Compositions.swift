@@ -417,6 +417,11 @@ class Composer: Score {
     var beatsPerChord = 8.0
     /// The home chord, where the piece closes: the first chord of A unless a piece says otherwise.
     var homeIndex = 0
+    /// A soft surprise (docs/BREAK_MUSIC_RESEARCH.md, section 1: a clear pattern, then one chord
+    /// that turns somewhere unexpected, and home): in each return of the opening (not its first
+    /// hearing), the first cycle without a theme borrows this chord at this place in the
+    /// progression, once. Most pieces borrow the minor fourth, the chord of nostalgia.
+    var surprise: (index: Int, chord: Chord)?
     /// When the break ends (seconds into the piece), when it is known.
     private(set) var ending: Double?
     private var changes: [Now] = []
@@ -481,7 +486,7 @@ class Composer: Score {
                 index = (last.index + 1) % chords.count
                 count = last.count + 1
             }
-            var chord = chords[index]
+            var chord = self.isSurprise(part: part, section: section, index: index, count: count) ? (self.surprise?.chord ?? chords[index]) : chords[index]
             // Close at home: when the break's end is near, the home chord comes and rings on
             // through the end. It is the last change, and the piece rings its own bell at the end,
             // in its key: a singing bowl on the home chord's root, then its fifth.
@@ -529,9 +534,19 @@ class Composer: Score {
         let p = part(n.start + n.length)
         if p == n.part {
             let chords = progressions[n.section]
-            return chords[(n.index + 1) % chords.count]
+            let i = (n.index + 1) % chords.count
+            if isSurprise(part: p, section: n.section, index: i, count: n.count + 1), let s = surprise { return s.chord }
+            return chords[i]
         }
         return progressions[form[p % form.count] % progressions.count][0]
+    }
+
+    /// Whether the chord at this place is the surprise: in a return of the opening (part 2 on),
+    /// at the surprise's place in the first cycle (after the first) with nothing written to sing.
+    func isSurprise(part: Int, section: Int, index: Int, count: Int) -> Bool {
+        guard let s = surprise, section == 0, part >= 2, index == s.index else { return false }
+        let cycle = count / max(1, progressions[0].count)
+        return cycle >= 1 && cycle == (1..<64).first(where: { cues(part: part, cycle: $0).isEmpty })
     }
 
     /// How long a note started at t may be held: as long as wanted, unless it would ring on into
@@ -913,6 +928,7 @@ final class Tide: Composer {
                 "- - V0 - - - V1 - - -",
                 "- V0 D1 - P1 -",
                 "- P0 V1 - D0 -"]
+        surprise = (2, Chord(root: 45, tones: [0, 3, 7, 9, 14]))       // A minor 6, added 9th, for the A major 7th: the borrowed minor fourth
         conduct()
         layers.append(Layer(0) { [unowned self] t in    // the chords
             let n = self.now(t)
@@ -1005,6 +1021,7 @@ final class NightRain: Composer {
                 "- V0 P1 - D0 V1 - - -",
                 "- P0 P1 - V0 D1 - - -"]
         mottoBeats = 4
+        surprise = (2, Chord(root: 43, tones: [0, 3, 7, 9, 14]))  // G minor 6, added 9th, for the G major 13th: the borrowed minor fourth
         conduct()
         layers.append(Layer(0) { [unowned self] t in    // rolled chords, a second touch halfway
             let g = self.grid(t, 2)
@@ -1086,6 +1103,7 @@ final class Aurora: Composer {
                 "- - - - V0 - - - - - - - - - -",
                 "- V0 V1 - D0 P1 - - -",
                 "- P0 P1 - V0 D1 - - -"]
+        surprise = (3, Chord(root: 40, tones: [0, 7, 14, 16, 19]))   // E major, added 9th, for the G 6th: the dominant of A minor, the raised seventh
         conduct()
         layers.append(Layer(0) { [unowned self] t in    // organ chords
             let n = self.now(t)
@@ -1169,6 +1187,7 @@ final class SummerNight: Composer {
                 "- V0 V1 - P0 D1 - -",
                 "- P0 P1 - V0 D1 - -"]
         mottoBeats = 6
+        surprise = (2, Chord(root: 48, tones: [0, 3, 7, 9, 14]))  // C minor 6, added 9th, for the C major 9th: the borrowed minor fourth
         conduct()
         layers.append(Layer(0) { [unowned self] t in    // the harp: after each bar's low note, up and down the chord in eighths
             let g = self.grid(t, 24)
@@ -1259,6 +1278,7 @@ final class DeepBlue: Composer {
                 "- - V0 - - - V0 - - -",
                 "- B0 - B0 -",
                 "- B0 - B1 -"]
+        surprise = (3, Chord(root: 41, tones: [0, 7, 14, 16, 19]))   // F major, added 9th, for F suspended: the dominant of B-flat minor, light from above
         conduct()
         layers.append(Layer(0) { [unowned self] t in    // the chords
             let n = self.now(t)
@@ -1534,6 +1554,7 @@ final class Hearth: Composer {
                 "-",
                 "- V0 V1 - P0 D1 - - -",
                 "- P0 P1 - V0 D1 - - -"]
+        surprise = (2, Chord(root: 48, tones: [0, 3, 7, 9, 14]))       // C minor 6, added 9th, for the C added 9th: the borrowed minor fourth
         conduct()
         layers.append(Layer(0) { [unowned self] t in    // fingerpicking: a bass on every beat, the treble between
             let g = self.grid(t, 16)
@@ -1609,6 +1630,7 @@ final class FirstSnow: Composer {
                 "- P0 V1 - D0 P1 - - -",
                 "- P0 P1 - V0 D1 - - -"]
         mottoBeats = 8
+        surprise = (3, Chord(root: 46, tones: [0, 3, 7, 9]))        // B-flat minor 6 for the G 6th: the minor fourth, falling home to F
         conduct()
         // The theme: a note, with a third or a sixth beneath, left to ring.
         sing(violin: ViolinPart(level: 0.22, pan: -0.25, reverb: 1.35, line: (60, 72)), ring: 2) { [unowned self] m, at, length, lift, n in

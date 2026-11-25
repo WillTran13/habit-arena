@@ -391,6 +391,35 @@ final class AmbienceTests: XCTestCase {
         }
     }
 
+    /// The soft surprise: in each return of the opening (never its first hearing, never the other
+    /// parts) one chord of the first cycle without a theme is borrowed, once, at its place; nothing
+    /// written sings over it, and a note before it knows it is coming (it stops before it rubs).
+    func testASurpriseComesOnceInEachReturn() {
+        var pieces = 0
+        for theme in BreakTheme.allCases {
+            guard let c = Compositions.make(theme, seed: 6).score as? Composer else { XCTFail("\(theme)"); continue }
+            guard let s = c.surprise else { continue }
+            pieces += 1
+            _ = c.notes(until: 1210)
+            let log = c.chordLog
+            let found = log.enumerated().filter { $0.element.chord.root == s.chord.root && $0.element.chord.tones == s.chord.tones && $0.element.section == 0 }
+            XCTAssertFalse(found.isEmpty, "\(theme): a surprise")
+            var parts = Set<Int>()
+            for (k, n) in found {
+                XCTAssertGreaterThanOrEqual(n.part, 2, "\(theme): only in a return")
+                XCTAssertEqual(n.index, s.index, "\(theme)")
+                XCTAssertTrue(parts.insert(n.part).inserted, "\(theme): once a part")
+                XCTAssertTrue(c.cues(part: n.part, cycle: n.count / c.progressions[0].count).isEmpty, "\(theme): nothing written sings over it")
+                if k > 0 {
+                    let before = c.upcoming(log[k - 1])
+                    XCTAssertTrue(before.root == s.chord.root && before.tones == s.chord.tones, "\(theme): the chord before knows it is coming")
+                }
+            }
+            XCTAssertTrue(parts.contains(2), "\(theme): in the first return")
+        }
+        XCTAssertGreaterThanOrEqual(pieces, 5)
+    }
+
     /// A voicing never puts two neighbours closer than its gap.
     func testVoicingsDoNotRub() {
         let low = voiced(Chord(root: 39, tones: [0, 7, 10, 14, 15]).notes(50, 67), 4)   // E-flat minor 9th: F and G-flat close
