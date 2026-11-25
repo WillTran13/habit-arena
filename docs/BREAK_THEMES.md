@@ -160,8 +160,9 @@ short break hears a small journey and a long one the whole round (`Composer.part
   most notes are chord tones. Held chords never put two neighbours a semitone apart (`voiced`). A
   note never rings on into a chord it would rub against (`Composer.hold`); a plucked string or a
   bowl, which rings freely however long its note, is stopped at the change instead, as a harpist
-  or a guitarist damps a string (`Composer.damp`, `NoteEvent.damp`): the fireflies' harp and
-  plucked violin, the campfire's guitar, the desert's bowl. Bells and glints only
+  or a guitarist damps a string (`Composer.damp`, `NoteEvent.damp`): the fireflies' harp, bells
+  and plucked violin, the campfire's guitar, the desert's bell figures (a note of a figure that
+  would begin over a new drone and rub is left out), the koi pond's bowl. Bells and glints only
   use notes that sit well with the chord (`Composer.consonant`). Inner lines (the petals' cello)
   walk by small steps (`Line`).
 - Layers on a grid are locked to the chord changes however the tempo moves (`Composer.grid`).
