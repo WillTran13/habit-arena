@@ -339,15 +339,36 @@ final class AppModel {
     }
 
     /// The dev folder starts as a copy of the demo contract case (when the repo is known).
+    /// When the demo gets new examples (case.json "demo_version", 2 since the rank revamp), a dev
+    /// folder made from an older demo moves its events and database aside (before-demo-N) and
+    /// starts from the new demo. Nothing is deleted, and your real data is never here.
     private func seedDevFolder(_ f: Folders) {
         let fm = FileManager.default
         try? fm.createDirectory(at: f.events, withIntermediateDirectories: true)
+        guard let repo = options.repo else { return }
+        let demo = repo.appendingPathComponent("contract/cases/demo-three-months")
+        let caseText = (try? String(contentsOf: demo.appendingPathComponent("case.json"), encoding: .utf8)) ?? ""
+        let want = (try? JSON.parse(caseText))?["demo_version"].int ?? 1
+        let root = f.events.deletingLastPathComponent()
+        let marker = root.appendingPathComponent(".demo-version")
+        let have = Int(((try? String(contentsOf: marker, encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 1
         let existing = ((try? fm.contentsOfDirectory(atPath: f.events.path)) ?? []).filter { $0.hasSuffix(".jsonl") }
-        guard existing.isEmpty, let repo = options.repo else { return }
-        let src = repo.appendingPathComponent("contract/cases/demo-three-months/events")
+        if !existing.isEmpty {
+            guard have < want else { return }
+            var aside = root.appendingPathComponent("before-demo-\(want)", isDirectory: true)
+            var n = 2
+            while fm.fileExists(atPath: aside.path) { aside = root.appendingPathComponent("before-demo-\(want)-\(n)", isDirectory: true); n += 1 }
+            try? fm.createDirectory(at: aside, withIntermediateDirectories: true)
+            for dir in [f.events, f.data] where fm.fileExists(atPath: dir.path) {
+                try? fm.moveItem(at: dir, to: aside.appendingPathComponent(dir.lastPathComponent))
+            }
+            try? fm.createDirectory(at: f.events, withIntermediateDirectories: true)
+        }
+        let src = demo.appendingPathComponent("events")
         for n in (try? fm.contentsOfDirectory(atPath: src.path)) ?? [] where n.hasSuffix(".jsonl") {
             try? fm.copyItem(at: src.appendingPathComponent(n), to: f.events.appendingPathComponent(n))
         }
+        try? "\(want)\n".write(to: marker, atomically: true, encoding: .utf8)
     }
 
     func refresh(force: Bool = false) async {
