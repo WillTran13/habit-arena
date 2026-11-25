@@ -314,6 +314,10 @@ struct DialCenter: View {
                 }
             }
             .shadow(color: final ? Color(hex: "#F0C86E", 0.6) : Color(hex: "#C8AA6E", 0.25), radius: final ? 26 : 14, y: 2)
+            // On the graphics card: each second the digits roll for 0.42 s, and every frame of it
+            // drew the gold digits and their glow again on the processor (about half of the
+            // arena's cost, self-test November 25, 2026).
+            .drawingGroup()
             Text(model.t("match.left_of", ["min": n?.m["planned_minutes"].i ?? 0]).uppercased())
                 .font(.body(11.5, .semibold)).tracking(1.8).foregroundStyle(A_GREY.color).padding(.top, 8)
             HStack(spacing: 8) {
