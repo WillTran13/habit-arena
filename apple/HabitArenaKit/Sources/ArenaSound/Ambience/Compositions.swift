@@ -1253,7 +1253,8 @@ final class SummerNight: Composer {
         })
         layers.append(Layer(0) { [unowned self] t in    // a soft pad
             let n = self.now(t)
-            let events = voiced(n.chord.notes(52, 67), 3).map {
+            // From E-flat 3: a C minor chord (the second part's, the borrowed one) voices its minor third.
+            let events = voiced(n.chord.notes(51, 67), 3).map {
                 NoteEvent(at: t, voice: .pad(bright: 1300), freq: hz($0), velocity: 0.32 * self.intensity(t), length: n.length + 1.5, gain: 0.8, reverb: 0.6)
             }
             return (events, t + n.length)
@@ -1639,7 +1640,8 @@ final class Hearth: Composer {
         layers.append(Layer(0) { [unowned self] t in    // a warm pad, from 0:15
             let n = self.now(t)
             guard t >= 15 else { return ([], t + n.length) }
-            let events = voiced(n.chord.notes(52, 66), 3).map {
+            // From E-flat 3: a C minor chord (the second part's, the borrowed one) voices its minor third.
+            let events = voiced(n.chord.notes(51, 66), 3).map {
                 NoteEvent(at: t, voice: .pad(bright: 1100), freq: hz($0), velocity: 0.25 * smooth(15, 75, t), length: n.length + 1, gain: 0.8, reverb: 0.5)
             }
             return (events, t + n.length)
