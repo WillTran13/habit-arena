@@ -242,7 +242,7 @@ class PhoneScripts(unittest.TestCase):
         self.run_phone(150, "care meal_outside_people", notDownloaded=[str(self.file)], downloadFails=True)
         self.assertEqual(self.file.read_bytes(), before)
         self.assertEqual(len(self.phone_state()["outbox"]), 1)
-        self.run_phone(151, "care water", failWrite=True)       # a write that fails keeps both waiting
+        self.run_phone(151, "care run", failWrite=True)         # a write that fails keeps both waiting
         self.assertEqual(self.file.read_bytes(), before)
         self.assertEqual(len(self.phone_state()["outbox"]), 2)
         # iOS lists the file only as ".iphone.jsonl.icloud" and the download fails: no new file
@@ -261,9 +261,24 @@ class PhoneScripts(unittest.TestCase):
         self.assertEqual(self.phone_state()["outbox"], [])
         care = [e for e in self.lines() if e["event_type"] == "care_action_logged"]
         self.assertEqual([c["data"]["action_type"] for c in care[-3:]],
-                         ["meal_outside_people", "recall_break_finished", "sleep_in_window"],
-                         "in order; water is an alias of the break")
+                         ["meal_outside_people", "workout_or_run", "sleep_in_window"],
+                         "in order; run is a word for a workout (rules.json care_aliases)")
         self.assertEqual(len({e["event_id"] for e in self.lines()}), len(self.lines()), "no event twice")
+
+        # 8b. A recall break and a planned rest day count by themselves: the phone says so and
+        #     writes nothing (the Mac's engine refuses them by hand too).
+        n = len(self.lines())
+        for word, says in (("water", "finish a break"), ("recall_break_finished", "finish a break"),
+                           ("rest", "counts by itself"), ("swim", "Unknown care action")):
+            r = self.run_phone(152.5, "care " + word)
+            self.assertIn(says, json.dumps(r["log"]), word)
+        r = self.run_phone(152.6, None, [1])                   # the menu (no match): Start, Log care; then Cancel
+        sheet = r["log"][1]["actions"]
+        self.assertEqual(len(sheet), 3, sheet)
+        for label in ("Workout or run", "Meal, outside, or people", "Slept in my window"):
+            self.assertTrue(any(x.startswith(label) for x in sheet), (label, sheet))
+        self.assertEqual(len(self.lines()), n)
+        self.assertEqual(self.phone_state()["outbox"], [])
 
         # 9. Siri can't show choices: "start" without a name only answers.
         n = len(self.lines())

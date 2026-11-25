@@ -259,16 +259,18 @@ The Codex is one screen that explains every rule in the app. The user opens it w
 The target split is 70% pursuit and 30% self-care. Self-care earns points too, so taking care of yourself also moves you forward.
 
 1. **Vitality Champion:** a fixed Champion that cannot be benched or retired. It earns Care points (CP) instead of LP and uses the same ranks, marks, and seasons.
-2. **Care actions:** one tap to log, or optional Apple Health import in a later stage. Daily cap: 60 CP.
+2. **Care actions:** one tap to log the ones only you can know; the app counts the rest by itself, so nothing is logged twice. Daily cap: 60 CP.
 
-| Care action | CP |
-| --- | --- |
-| Recall break finished | +2 each |
-| Sleep started inside the planned sleep window | +15 |
-| Workout or run | +20 |
-| Planned rest day | +10 |
-| Meal away from the desk, time outside, or time with people | +10 |
-| Shutdown note done before the cutoff | +5 |
+> **Change (November 25, 2026).** The Recall break and Planned rest day buttons are gone: both happen inside the app, so a button was a second way to log the same thing. The care-log command takes only the care in `care_manual` (rules.json) and the break screen's recall break; a planned rest day counts by itself (`care_auto`). Both engines do it the same way (`tests/test_care_auto.py`, the parity case `care-auto`).
+
+| Care action | CP | How it counts |
+| --- | --- | --- |
+| Recall break finished | +2 each | By itself, when you press Done on the break screen |
+| Sleep started inside the planned sleep window | +15 | One tap |
+| Workout or run | +20 | One tap |
+| Planned rest day | +10 | By itself, from the start of a day you marked as rest on or before the day. A match that day ends the rest day and its CP. |
+| Meal away from the desk, time outside, or time with people | +10 | One tap |
+| Shutdown note done before the cutoff | +5 | By itself, when you save the note |
 
 3. **Balance meter:** a thin two-color bar on Home shows this week's split of LP and CP. The target is 30% CP. A CP share of 25% or more = Balanced Week. There is no upper limit, because extra rest is never a problem. A Balanced Week gives +20 LP to every Champion that met its weekly goal, and counts toward the Vitality weekly streak.
 4. **Account level:** total LP + total CP. Work and care both raise the account level.

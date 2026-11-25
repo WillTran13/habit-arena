@@ -565,12 +565,48 @@ extension Arena {
         return res
     }
 
+    static let autoRestPrefix = "care_rest_auto_"
+
+    /// refresh_auto_rest_days() (core/ledger.py): a planned rest day counts by itself (rules.json
+    /// care_auto, from November 25, 2026). A day marked as rest on or before the day, with no match
+    /// that day, gets one planned_rest_day care action at the day's start; it replaces the button.
+    /// A match that day ends the rest day and its CP. A day that already has one (the old button,
+    /// the overload card) gets no second. Derived, like the ledger: never an event.
+    func refreshAutoRestDays(today: LocalDay) throws {
+        try db.run("DELETE FROM care_actions WHERE id LIKE ?", [.string(Self.autoRestPrefix + "%")])
+        guard let firstText = rules.get("care_auto", [:])["planned_rest_day_from"].string,
+              let first = LocalDay(iso: firstText) else { return }
+        let alias = rules.get("care_aliases", [:])
+        var played = Set<LocalDay>()
+        for r in try db.rows("SELECT start_time FROM matches UNION ALL SELECT start_time FROM active_matches") {
+            if let st = parseLocal(r.v("start_time")) { played.insert(logicalDayOf(st)) }
+        }
+        var tapped = Set<LocalDay>()
+        for r in try db.rows("SELECT action_type, created_at FROM care_actions") {
+            let kind = pyStr(r.v("action_type").or(""))
+            if (alias[kind].string ?? kind) == "planned_rest_day", let at = parseLocal(r.v("created_at")) {
+                tapped.insert(logicalDayOf(at))
+            }
+        }
+        let base = rules["care_points"]["planned_rest_day"].int ?? 10
+        for r in try db.rows("SELECT date, reason, created_at FROM busy_days ORDER BY date") {
+            guard pyStr(r.v("reason").or("")).lowercased() == "rest",   // the Schedule's own test (today_rest)
+                  let day = LocalDay(iso: String(pyStr(r.v("date")).prefix(10))),
+                  let marked = parseLocal(r.v("created_at")) else { continue }
+            if day < first || today < day || played.contains(day) || tapped.contains(day) { continue }
+            if day < logicalDayOf(marked) { continue }   // marked after the day: not planned
+            try db.run("INSERT OR REPLACE INTO care_actions (id, action_type, base_cp, cp_earned, device, created_at) VALUES (?, 'planned_rest_day', ?, 0, 'auto', ?)",
+                       [.string(Self.autoRestPrefix + day.iso), .int(base), .string(clock.utcISO(.naive(dayStart(day))))])
+        }
+    }
+
     /// recompute_ledger(): compute, then write the derived tables.
     @discardableResult
     func recomputeLedger(today todayIn: LocalDay? = nil, now nowIn: WallTime? = nil) throws -> LedgerResult {
-        let result = try computeLedger(today: todayIn, now: nowIn)
         let now = nowIn ?? nowLocal()
         let today = todayIn ?? logicalDayOf(now)
+        try db.transaction { try refreshAutoRestDays(today: today) }
+        let result = try computeLedger(today: today, now: now)
         let currentWeek = today.weekStart
         try db.transaction {
             try db.run("DELETE FROM lp_ledger")

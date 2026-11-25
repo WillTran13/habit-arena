@@ -45,7 +45,7 @@ Name the shortcut what you will say to Siri; it can also go on the Action button
 | `pause`, `resume` | Pauses or resumes this phone's match |
 | `finish progress` | Finishes the running match as Progress (`shipped`, `stuck` too) |
 | `cancel` | Ends the match without logging, under 10 minutes |
-| `care workout_or_run` | Logs care (also the words in rules.json care_aliases: `run`, `walk`, `water`...) |
+| `care workout_or_run` | Logs care you log by hand: a workout or run, a meal or time outside or with people, sleep in your window (also their words in rules.json care_aliases: `run`, `walk`, `sleep`...). A recall break and a planned rest day count by themselves on the Mac, so the phone says so instead. |
 | `mood 4` | Today's mood, 1 (very low) to 5 (great); a second one today replaces it |
 | `capture Read chapter 3 #reading tomorrow` | Adds a quest, read like the Mac's capture bar |
 | `status` | Gives back the running match or the daily streak as text |

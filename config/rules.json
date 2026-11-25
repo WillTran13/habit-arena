@@ -408,6 +408,16 @@
   "care_cap_exempt": [
     "weekly_checkup"
   ],
+  "_care_manual_note": "The care actions you log by hand (Today, the menu bar, the Dock, Shortcuts, the phone). The others count by themselves: a recall break when you finish a break (the break screen's Done sends source \"break\"), a planned rest day on its day (care_auto), the shutdown note when you save it, the Weekly Checkup when you finish it. The care-log command refuses the others (November 25, 2026).",
+  "care_manual": [
+    "workout_or_run",
+    "meal_outside_people",
+    "sleep_in_window"
+  ],
+  "care_auto": {
+    "_note": "A day marked as rest (Schedule), on or before the day, with no match that day, gets one planned_rest_day care action at the day's start: no button. A match that day ends the rest day and its CP. A day that already has one (the old button, the overload card) gets no second. Days before planned_rest_day_from keep the old rule (only a tap counted).",
+    "planned_rest_day_from": "2026-11-25"
+  },
   "care_aliases": {
     "water": "recall_break_finished",
     "stretch": "recall_break_finished",

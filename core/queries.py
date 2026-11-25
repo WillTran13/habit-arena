@@ -193,6 +193,13 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
     schedule_state["today_rest"] = any(r["date"] == today.isoformat() and (r["reason"] or "").lower() == "rest"
                                        for r in conn.execute("SELECT date, reason FROM busy_days WHERE date = ?",
                                                              (today.isoformat(),)))
+    # The CP today's rest day gave (it counts by itself; 0 after a match today). Swift: State.swift.
+    _alias = rules.get("care_aliases", {})
+    schedule_state["today_rest_cp"] = sum(
+        int(r["cp_earned"] or 0) for r in conn.execute("SELECT action_type, cp_earned, created_at FROM care_actions")
+        if _alias.get(r["action_type"], r["action_type"]) == "planned_rest_day"
+        and parse_local(r["created_at"]) is not None
+        and to_logical_day(parse_local(r["created_at"])) == today)
 
     # ---------------------------------------------------------------- matches
     matches = [dict(r) for r in conn.execute("SELECT * FROM matches ORDER BY start_time DESC")]

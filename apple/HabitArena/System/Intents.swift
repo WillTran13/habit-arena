@@ -43,14 +43,14 @@ enum MatchOutcome: String, AppEnum {
     ]
 }
 
-/// The care actions on Today (CARE_ACTIONS), by their rules.json keys.
+/// The care actions you log by hand (rules.json care_manual), by their keys. A recall break and a
+/// planned rest day count by themselves (November 25, 2026), so a Shortcut cannot log them.
 enum CareChoice: String, AppEnum {
-    case workout_or_run, meal_outside_people, sleep_in_window, planned_rest_day, recall_break_finished
+    case workout_or_run, meal_outside_people, sleep_in_window
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Care action"
     static let caseDisplayRepresentations: [CareChoice: DisplayRepresentation] = [
         .workout_or_run: "Workout or run", .meal_outside_people: "Meal away from desk, outside, or people",
-        .sleep_in_window: "Slept in my sleep window", .planned_rest_day: "Planned rest day",
-        .recall_break_finished: "Recall break",
+        .sleep_in_window: "Slept in my sleep window",
     ]
 }
 

@@ -443,7 +443,7 @@ struct MenuBarPanel: View {
                     .help(model.t("board.balance"))
             }
             HStack(spacing: 6) {
-                ForEach(CARE_ACTIONS, id: \.0) { key, symbol in
+                ForEach(model.careActions, id: \.0) { key, symbol in
                     PanelCareTile(symbol: symbol, points: model.rules.at("care_points.\(key)").i, name: model.t("care_actions.\(key)"),
                                   hover: Binding(get: { careHover == key }, set: { careHover = $0 ? key : (careHover == key ? nil : careHover) })) {
                         Task { await model.logCare(key) }
@@ -928,7 +928,7 @@ enum DockMenu {
         menu.addItem(ClosureMenuItem(title: model.t("nav.capture")) { CapturePanel.shared.show(model) })
         let care = NSMenuItem(title: model.t("vitality.title"), action: nil, keyEquivalent: "")
         let sub = NSMenu()
-        for (key, _) in CARE_ACTIONS { sub.addItem(ClosureMenuItem(title: model.t("care_actions.\(key)")) { Task { await model.logCare(key) } }) }
+        for (key, _) in model.careActions { sub.addItem(ClosureMenuItem(title: model.t("care_actions.\(key)")) { Task { await model.logCare(key) } }) }
         care.submenu = sub
         menu.addItem(care)
         if let r = model.recall {

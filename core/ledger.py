@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from core.clock import now_local, parse_local
+from core.clock import now_local, parse_local, utc_iso
 from core.guards import is_in_sleep_window, parse_hhmm
 from core.schedule import ScheduleHistory, plan_day, prefs_from
 from core.scoring import load_rules, node_bonus, preset_name, session_lp, tier_table
@@ -647,16 +647,63 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
     return res
 
 
+AUTO_REST_PREFIX = "care_rest_auto_"
+
+
+def refresh_auto_rest_days(conn: sqlite3.Connection, rules: Dict[str, Any], today: date, dsh: int) -> None:
+    """
+    A planned rest day counts by itself (rules.json care_auto, from November 25, 2026). A day marked
+    as rest on or before the day, with no match that day, gets one planned_rest_day care action at
+    the day's start; it replaces the button. A match that day ends the rest day and its CP. A day
+    that already has one (the old button, the overload card) gets no second. Derived, like the
+    ledger: refreshed before every ledger run, never an event. (Swift: refreshAutoRestDays.)
+    """
+    conn.execute("DELETE FROM care_actions WHERE id LIKE ?", (AUTO_REST_PREFIX + "%",))
+    first = (rules.get("care_auto") or {}).get("planned_rest_day_from")
+    if not first:
+        return
+    first_day = date.fromisoformat(first)
+    alias = rules.get("care_aliases", {})
+    played = set()
+    for (start,) in conn.execute("SELECT start_time FROM matches UNION ALL SELECT start_time FROM active_matches"):
+        st = parse_local(start)
+        if st is not None:
+            played.add(logical_day_of(st, dsh))
+    tapped = set()
+    for kind, at in conn.execute("SELECT action_type, created_at FROM care_actions"):
+        lt = parse_local(at)
+        if lt is not None and alias.get(kind, kind) == "planned_rest_day":
+            tapped.add(logical_day_of(lt, dsh))
+    base = int(rules["care_points"]["planned_rest_day"])
+    for day_text, reason, marked in conn.execute("SELECT date, reason, created_at FROM busy_days ORDER BY date"):
+        if str(reason or "").lower() != "rest":   # the Schedule's own test (queries.py today_rest)
+            continue
+        try:
+            day = date.fromisoformat(str(day_text)[:10])
+        except ValueError:
+            continue
+        marked_at = parse_local(marked)
+        if day < first_day or day > today or day in played or day in tapped or marked_at is None:
+            continue
+        if logical_day_of(marked_at, dsh) > day:
+            continue   # marked after the day: not planned
+        conn.execute("INSERT OR REPLACE INTO care_actions (id, action_type, base_cp, cp_earned, device, created_at) "
+                     "VALUES (?, 'planned_rest_day', ?, 0, 'auto', ?)",
+                     (AUTO_REST_PREFIX + day.isoformat(), base, utc_iso(day_start_dt(day, dsh))))
+
+
 def recompute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                      now: Optional[datetime] = None) -> LedgerResult:
     """Compute the ledger and write it into the derived tables."""
-    result = compute_ledger(conn, today=today, now=now)
     rules = load_rules()
     dsh = rules.get("day_start_hour", 4)
     if now is None:
         now = now_local()
     if today is None:
         today = logical_day_of(now, dsh)
+    with conn:
+        refresh_auto_rest_days(conn, rules, today, dsh)
+    result = compute_ledger(conn, today=today, now=now)
     current_week = week_start_of(today)
 
     with conn:

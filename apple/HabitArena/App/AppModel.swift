@@ -910,7 +910,8 @@ final class AppModel {
             toast(t("recall.free_finished"))
             return
         }
-        guard let res = await post("/api/care/log", ["action_type": "recall_break_finished"]) else { return }
+        // The break screen's Done is the one way a recall break counts (source "break", checkManualCare).
+        guard let res = await post("/api/care/log", ["action_type": "recall_break_finished", "source": "break"]) else { return }
         recall = nil
         recallOpen = false
         Notifier.recallEnded()
@@ -1015,6 +1016,12 @@ final class AppModel {
     func makeMain(_ id: String) async {
         if let r = await post("/api/tasks/main", ["id": .string(id)]) { toast(t("quests.main_set"), undo: r["action"]["id"].string) }
     }
+    /// The care actions you log by hand, with their symbols (rules.json care_manual). The others
+    /// count by themselves, so they have no button anywhere: Today, the menu bar, the Dock, Shortcuts.
+    var careActions: [(String, String)] {
+        rules.at("care_manual").list.map { ($0.str, CARE_SYMBOLS[$0.str] ?? "heart") }
+    }
+
     func logCare(_ type: String) async {
         guard let r = await post("/api/care/log", ["action_type": .string(type)]) else { return }
         let cp = r["care_action"]["cp_awarded"].i

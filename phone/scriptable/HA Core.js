@@ -413,10 +413,12 @@ function moodEvents(value) {
   return [makeEvent("mood_logged", { date: logicalDay(), value: value })]
 }
 
-/** Care types the phone offers: every type with points, except the ones the Mac logs itself. */
+/**
+ * Care types the phone offers: the ones you log by hand (rules.json care_manual). A recall break
+ * counts when you finish a break, a planned rest day on its day: the Mac's engine refuses them by hand.
+ */
 function careTypes() {
-  const exempt = rules().care_cap_exempt || []
-  return Object.keys(rules().care_points).filter(k => !exempt.includes(k))
+  return rules().care_manual || []
 }
 
 // ── Formatting ──────────────────────────────────────────────────────────────

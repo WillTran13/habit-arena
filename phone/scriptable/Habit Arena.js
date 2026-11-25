@@ -176,8 +176,12 @@ async function logCare(state, type) {
     type = types[i]
   }
   const aliases = HA.config().rules.care_aliases || {}
-  type = aliases[String(type).toLowerCase()] || type                  // "run", "walk", "water" (rules.json)
-  if (!HA.careTypes().includes(type)) type = "recall_break_finished"   // as the engine does
+  type = aliases[String(type).toLowerCase()] || String(type)          // "run", "walk", "sleep" (rules.json)
+  if (!HA.careTypes().includes(type)) {
+    // The rest count by themselves (the Mac's engine refuses them by hand: checkManualCare).
+    const known = HA.config().rules.care_points[type] != null
+    return await say(known ? t("care_auto_" + type) : t("care_unknown"))
+  }
   const result = await HA.record(state, HA.careEvents(type), careLabel(type))
   await say(t("care_logged", { what: careLabel(type) }), synced(result))
 }

@@ -82,7 +82,9 @@ extension Arena {
             ("meal_outside_people", "Meal away from desk, outside, or people"), ("shutdown_note", "Shutdown note"),
         ]
         let cp = r["care_points"]
-        let care = names.filter { cp.has($0.0) }.map { "\($0.1) (+\(pyStr(cp[$0.0])) CP) -> action_type \"\($0.0)\"" }
+        // Only the care you log by hand: the rest count by themselves (rules.json care_manual).
+        let manual = r["care_manual"].arrayValue.compactMap { $0.string }
+        let care = names.filter { cp.has($0.0) && (manual.isEmpty || manual.contains($0.0)) }.map { "\($0.1) (+\(pyStr(cp[$0.0])) CP) -> action_type \"\($0.0)\"" }
         let start: JSON = [
             "id": "start_match", "name": "Start Match",
             "description": "Asks which Champion, writes a match-started event, and starts an iPhone timer.",

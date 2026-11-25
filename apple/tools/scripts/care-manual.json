@@ -1,0 +1,145 @@
+{
+ "name": "care-manual",
+ "about": "Care that counts by itself (November 25, 2026): the care-log command takes only the care you log by hand and the break screen's recall break; a planned rest day counts at its start, a match ends it (canceled, it never counted as one), odd values.",
+ "tz": "America/Los_Angeles",
+ "start": "2026-11-26T15:00:00Z",
+ "steps": [
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Reading"
+   },
+   "save": "rd"
+  },
+  {
+   "post": "/api/care/log",
+   "body": {
+    "action_type": "workout_or_run"
+   }
+  },
+  {
+   "post": "/api/care/log",
+   "body": {
+    "action_type": "recall_break_finished"
+   }
+  },
+  {
+   "post": "/api/care/log",
+   "body": {
+    "action_type": "recall_break_finished",
+    "source": "break"
+   }
+  },
+  {
+   "post": "/api/care/log",
+   "body": {
+    "action_type": "recall_break_finished",
+    "source": "menu"
+   }
+  },
+  {
+   "post": "/api/care/log",
+   "body": {
+    "action_type": "planned_rest_day"
+   }
+  },
+  {
+   "post": "/api/care/log",
+   "body": {
+    "action_type": "rest"
+   }
+  },
+  {
+   "post": "/api/care",
+   "body": {
+    "action_type": "water"
+   }
+  },
+  {
+   "post": "/api/care",
+   "body": {
+    "action_type": "walk"
+   }
+  },
+  {
+   "post": "/api/care",
+   "body": {
+    "action_type": "shutdown_note"
+   }
+  },
+  {
+   "post": "/api/care",
+   "body": {
+    "action_type": "weekly_checkup"
+   }
+  },
+  {
+   "post": "/api/care",
+   "body": {
+    "action_type": "swim"
+   }
+  },
+  {
+   "post": "/api/care",
+   "body": {
+    "action_type": 7
+   }
+  },
+  {
+   "post": "/api/care",
+   "body": {
+    "action_type": null
+   }
+  },
+  {
+   "post": "/api/care",
+   "body": {}
+  },
+  {
+   "event": "busy_day_marked",
+   "data": {
+    "date": "2026-11-27",
+    "reason": "rest"
+   }
+  },
+  {
+   "event": "busy_day_marked",
+   "data": {
+    "date": "2026-11-28",
+    "reason": " Rest "
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "advance": 1440
+  },
+  {
+   "read": "state"
+  },
+  {
+   "post": "/api/matches/start",
+   "body": {
+    "champion_id": "$ref:rd.champion.id",
+    "energy": "medium"
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "post": "/api/matches/cancel",
+   "body": {}
+  },
+  {
+   "read": "state"
+  },
+  {
+   "advance": 1440
+  },
+  {
+   "read": "state"
+  }
+ ]
+}

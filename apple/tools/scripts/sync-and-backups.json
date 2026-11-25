@@ -18,7 +18,7 @@
     {"post": "/api/sync/pull", "body": {}},
     {"post": "/api/backups/create", "body": {}, "save": "b1"},
     {"advance": 10},
-    {"post": "/api/care/log", "body": {"action_type": "recall_break_finished"}},
+    {"post": "/api/care/log", "body": {"action_type": "recall_break_finished", "source": "break"}},
     {"post": "/api/backups/create", "body": {}},
     {"read": "backups"},
     {"post": "/api/backups/restore", "body": {"file_name": "$ref:b1.file_name"}},

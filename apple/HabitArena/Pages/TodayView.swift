@@ -4,9 +4,11 @@
 import ArenaCore
 import SwiftUI
 
-let CARE_ACTIONS: [(String, String)] = [
-    ("workout_or_run", "figure.run"), ("meal_outside_people", "person.2"), ("sleep_in_window", "moon.stars"),
-    ("planned_rest_day", "leaf"), ("recall_break_finished", "cup.and.saucer"),
+/// The symbol of each care action. Only the ones you log by hand get a button (AppModel.careActions,
+/// rules.json care_manual): a recall break counts when you finish a break, a planned rest day on its day.
+let CARE_SYMBOLS: [String: String] = [
+    "workout_or_run": "figure.run", "meal_outside_people": "person.2", "sleep_in_window": "moon.stars",
+    "planned_rest_day": "leaf", "recall_break_finished": "cup.and.saucer",
 ]
 
 struct TodayView: View {
@@ -153,12 +155,10 @@ struct TodayNotices: View {
         let sc = s["schedule"]
         let week = sc.at("health.this_week")
         if sc["today_rest"].on {
-            let logged = s["today_actions"].list.contains { $0["kind"].str == "care" && !$0["undone"].on && $0.at("vars.type").str == "planned_rest_day" }
-            out.append(AnyView(Notice(tone: .sage, symbol: "leaf", title: model.t("schedule.notice.rest_title"), bodyText: model.t("schedule.notice.rest_body")) {
-                if !logged {
-                    Button(model.t("schedule.notice.rest_log", ["cp": rules.at("care_points.planned_rest_day").i])) { Task { await model.logCare("planned_rest_day") } }
-                        .arenaButton(.plain, .sm).writes(model)
-                }
+            // The rest day's CP counts by itself (the ledger's refresh_auto_rest_days); a match ends it.
+            let cp = sc["today_rest_cp"].i
+            let body = cp > 0 ? model.t("schedule.notice.rest_counted", ["cp": cp]) : model.t("schedule.notice.rest_ended")
+            out.append(AnyView(Notice(tone: .sage, symbol: "leaf", title: model.t("schedule.notice.rest_title"), bodyText: body) {
                 Button(model.t("schedule.notice.move_rest")) { model.show(.schedule) }.arenaButton(.ghost, .sm)
             }))
         } else if !week.at("rest.ok").on, week.at("rest_plan.best").str == model.today {
@@ -845,8 +845,9 @@ struct VitalitySection: View {
                     Text(model.t("vitality.recovery", ["date": Fmt.shortDate(s.at("recovery.end").str)])).font(.body(12.5)).foregroundStyle(p.faint.color).padding(.bottom, 6)
                 }
                 VStack(spacing: 4) {
-                    ForEach(CARE_ACTIONS, id: \.0) { key, symbol in CareButton(key: key, symbol: symbol) }
+                    ForEach(model.careActions, id: \.0) { key, symbol in CareButton(key: key, symbol: symbol) }
                 }
+                Text(model.t("vitality.auto_hint")).font(.body(12)).foregroundStyle(p.faint.color).padding(.top, 8)
             }
             .padding(.vertical, 18)
         }

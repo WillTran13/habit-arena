@@ -5,9 +5,9 @@ import SwiftUI
 
 struct LogTab: View {
     @Environment(LiteModel.self) private var model
-    private let actions: [(String, String)] = [("workout_or_run", "figure.run"), ("meal_outside_people", "person.2"),
-                                               ("sleep_in_window", "moon.stars"), ("planned_rest_day", "leaf"),
-                                               ("recall_break_finished", "cup.and.saucer")]
+    // The care you log by hand (rules.json care_manual): a recall break and a planned rest day count by themselves.
+    private let symbols = ["workout_or_run": "figure.run", "meal_outside_people": "person.2", "sleep_in_window": "moon.stars"]
+    private var actions: [(String, String)] { model.rules["care_manual"].list.map { ($0.str, symbols[$0.str] ?? "heart") } }
     var body: some View {
         let b = model.state["balance"]
         NavigationStack {

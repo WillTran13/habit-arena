@@ -357,9 +357,8 @@ class TestRewardsOverHttp(TestApiFlow):
 
     def test_odd_values_get_the_answers_swift_gives(self):
         """Odd values where Python gave a 500 and Swift a clear answer (November 23, 2026)."""
-        res = self.post("/api/care", {"action_type": ["a"]})       # unknown care: a recall break
-        self.assertEqual(res["care_action"]["action_type"], "recall_break_finished")
-        self.post("/api/actions/undo", {"action_id": res["action"]["id"]})  # the classes below share this data
+        res = self.post("/api/care", {"action_type": ["a"]}, expect_ok=False)   # unknown care (November 25, 2026)
+        self.assertEqual(res.get("code"), "care_unknown")
         res = self.post("/api/schedule/week", {"days": 3.7}, expect_ok=False)
         self.assertEqual(res.get("code"), "schedule_empty")
         res = self.post("/api/schedule/preview", {"week_start": True}, expect_ok=False)

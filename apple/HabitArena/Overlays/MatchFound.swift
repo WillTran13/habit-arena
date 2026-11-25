@@ -99,6 +99,12 @@ struct MatchFoundView: View {
                     .font(.body(12.5)).foregroundStyle(energy == "low" ? p.sageInk : p.faint.color)
                     .frame(height: 18).padding(.top, 10)
 
+                // Today's planned rest day counted: a match ends it and its CP (refresh_auto_rest_days).
+                if model.state.at("schedule.today_rest").on, model.state.at("schedule.today_rest_cp").i > 0 {
+                    Text(model.t("match.rest_day_note", ["cp": model.state.at("schedule.today_rest_cp").i]))
+                        .font(.body(12.5)).foregroundStyle(p.sageInk).padding(.top, 4)
+                }
+
                 if energy != "low" { stretchRow(c) }
 
                 AcceptButton(title: model.t("match.accept"), sub: energy == "low"

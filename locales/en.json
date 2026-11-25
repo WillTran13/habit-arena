@@ -226,7 +226,8 @@
     "daily_streak": "{n} days of care in a row",
     "daily_streak_one": "1 day of care",
     "recovery": "Recovery week: care counts double until {date}.",
-    "log": "Care log"
+    "log": "Care log",
+    "auto_hint": "Recall breaks and planned rest days count by themselves."
   },
   "care_actions": {
     "recall_break_finished": "Recall break",
@@ -552,7 +553,8 @@
     "stretch": "Stretch goal",
     "stretch_hint": "a goal a bit past your level. Hit or miss, this match earns {x}x LP.",
     "stretch_placeholder": "What would make this match a stretch?",
-    "stretch_needed": "Write the stretch goal to start."
+    "stretch_needed": "Write the stretch goal to start.",
+    "rest_day_note": "Today is your rest day. A match ends it, with its +{cp} CP."
   },
   "outcome": {
     "title": "Match done. How did it go?",
@@ -1366,7 +1368,7 @@
         "one_line": "Aim for about 70% pursuit and 30% self-care. Self-care earns points too.",
         "how_it_works": [
           "Vitality is a fixed Champion. It earns Care points (CP) and uses the same ranks and seasons.",
-          "Care actions: Recall break +{cp_recall}, sleep in your window +{cp_sleep}, workout or run +{cp_workout}, planned rest day +{cp_rest}, meal away from the desk, time outside, or time with people +{cp_meal}, shutdown note before bedtime +{cp_shutdown}.",
+          "Log by hand: workout or run +{cp_workout}, a meal away from the desk, time outside, or time with people +{cp_meal}, sleep in your window +{cp_sleep}. These count by themselves, with no button: a finished Recall break +{cp_recall}, a planned rest day +{cp_rest} from the start of the day (a match that day ends it), a shutdown note before bedtime +{cp_shutdown}, the Weekly Checkup +{cp_checkup}.",
           "You can earn up to {max_cp} CP a day. The Weekly Checkup adds +{cp_checkup} CP outside this cap.",
           "The Balance meter shows this week's split. {balanced_min}% CP or more is a Balanced Week. It counts reward points, not LP, so a long match does not push your CP share down.",
           "If CP stays under {overload_cp}% for {overload_weeks} weeks, Home asks: \"Heavy two weeks. Plan a rest day?\" Yes gives a free shield.",
@@ -1998,7 +2000,9 @@
       "rest_suggest_body": "The rest planner picked today. A rest day is a day with no matches.",
       "rest_today": "Rest today",
       "pick_day": "Pick another day",
-      "move_rest": "Move rest day"
+      "move_rest": "Move rest day",
+      "rest_counted": "No matches needed today. Your streak is safe, and the rest day gives +{cp} CP by itself. A match today ends it.",
+      "rest_ended": "You played today, so today no longer counts as a rest day. Its CP is gone; your other care still counts."
     },
     "left_unsaved": "Schedule: {n} unsaved changes. They stay until you save or discard them.",
     "back_to": "Back to Schedule",
@@ -2550,6 +2554,11 @@
     "mood_bad": "A mood is a number from 1 to 5.",
     "undo_mood": "Mood: {name}",
     "quests_today": "Today's quests",
-    "champions": "Champions"
+    "champions": "Champions",
+    "care_auto_recall_break_finished": "A recall break counts when you finish a break in the Mac app.",
+    "care_auto_planned_rest_day": "A planned rest day counts by itself on the day. Mark it on the Mac's Schedule page.",
+    "care_auto_shutdown_note": "The shutdown note counts when you save it on the Mac.",
+    "care_auto_weekly_checkup": "The Weekly Checkup counts when you finish it on the Mac.",
+    "care_unknown": "Unknown care action. Log a workout or run (run), a meal, time outside or with people (walk), or sleep in your window (sleep)."
   }
 }

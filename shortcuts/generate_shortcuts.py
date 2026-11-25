@@ -26,7 +26,9 @@ def _care_choices() -> List[str]:
         "meal_outside_people": "Meal away from desk, outside, or people",
         "shutdown_note": "Shutdown note",
     }
-    return [f"{names[k]} (+{cp[k]} CP) -> action_type \"{k}\"" for k in names if k in cp]
+    # Only the care you log by hand: the rest count by themselves (rules.json care_manual).
+    manual = rules.get("care_manual", list(names))
+    return [f"{names[k]} (+{cp[k]} CP) -> action_type \"{k}\"" for k in names if k in cp and k in manual]
 
 
 def get_shortcut_recipes() -> List[Dict[str, Any]]:

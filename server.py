@@ -50,7 +50,7 @@ from core.sync import (export_summary_json, generate_summary_json, get_sync_stat
                        pull_if_changed, sync_device_events)
 from core.tree import parse_quick_capture, update_node_state  # noqa: E402
 from core.trello import fetch_trello_in_progress_cards, import_trello_cards  # noqa: E402
-from core.vitality import accept_overload_rest_day, log_care_action  # noqa: E402
+from core.vitality import CareRefused, accept_overload_rest_day, log_care_action, manual_care_type  # noqa: E402
 from shortcuts.generate_shortcuts import get_shortcut_recipes, simulate_shortcut_event  # noqa: E402
 
 STATIC_DIR = ROOT_DIR / "static"
@@ -804,7 +804,13 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
 
     # ------------------------------------------------------ care & tree
     def log_care(self, body):
-        res = log_care_action(body.get("action_type", "recall_break_finished"))
+        # Only the care you log by hand, and the break screen's recall break (manual_care_type).
+        kind = body.get("action_type", "recall_break_finished")
+        try:
+            manual_care_type(kind, body.get("source"))
+        except CareRefused as e:
+            raise ApiError(str(e), code=e.code)
+        res = log_care_action(kind)
         return {"care_action": res}
 
     def rest_day(self, body):

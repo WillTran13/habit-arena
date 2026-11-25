@@ -27,6 +27,7 @@ def make() -> dict:
                                         "energy_length", "long_match_max_minutes")},
             "care_points": rules["care_points"],
             "care_aliases": rules.get("care_aliases", {}),
+            "care_manual": rules.get("care_manual", []),
             "phone": {k: v for k, v in rules["phone"].items() if not k.startswith("_")},
             "care_cap_exempt": rules.get("care_cap_exempt", []),
         },

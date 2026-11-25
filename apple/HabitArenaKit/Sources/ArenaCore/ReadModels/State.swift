@@ -137,6 +137,16 @@ extension Arena {
         schedule["health"] = ["this_week": health.first ?? .null, "next_week": health.count > 1 ? health[1] : .null]
         schedule["today_rest"] = .bool(try db.rows("SELECT date, reason FROM busy_days WHERE date = ?", [.string(t.iso)])
             .contains { $0.v("date").string == t.iso && pyStr($0.v("reason").or("")).lowercased() == "rest" })
+        // The CP today's rest day gave (it counts by itself; 0 after a match today). Python: queries.py.
+        let careAlias = rules.get("care_aliases", [:])
+        var restCP = 0
+        for r in try db.rows("SELECT action_type, cp_earned, created_at FROM care_actions") {
+            let kind = pyStr(r.v("action_type").or(""))
+            guard (careAlias[kind].string ?? kind) == "planned_rest_day", let at = parseLocal(r.v("created_at")),
+                  logicalDayOf(at) == t else { continue }
+            restCP += r.v("cp_earned").int ?? 0
+        }
+        schedule["today_rest_cp"] = .int(restCP)
 
         // matches
         let matches = try db.rows("SELECT * FROM matches ORDER BY start_time DESC")

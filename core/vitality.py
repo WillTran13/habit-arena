@@ -27,6 +27,42 @@ def get_daily_cp_total(logical_d: Optional[date] = None, db_path: Optional[str] 
     return int(row["p"] or 0)
 
 
+# What the care-log command says for a care action that counts by itself (as Swift checkManualCare).
+CARE_AUTOMATIC = {
+    "recall_break_finished": "A recall break counts when you finish a break in the app.",
+    "planned_rest_day": "A planned rest day counts by itself on the day. Mark it on the Schedule page.",
+    "shutdown_note": "The shutdown note counts when you save it.",
+    "weekly_checkup": "The Weekly Checkup counts when you finish it.",
+}
+CARE_UNKNOWN = "Unknown care action. Log a workout or run, a meal, time outside or with people, or sleep in your window."
+
+
+class CareRefused(ValueError):
+    def __init__(self, message: str, code: str):
+        super().__init__(message)
+        self.code = code
+
+
+def manual_care_type(action_type: Any, source: Any = None) -> str:
+    """
+    The care-log command (section 4i, November 25, 2026): it takes the care actions you log by
+    hand (rules.json care_manual, or one of their words in care_aliases), and the recall break that
+    the break screen's Done sends (source "break"). The others count by themselves: refused with
+    code "care_automatic"; anything else with "care_unknown". Returns the care key.
+    """
+    rules = load_rules()
+    if not isinstance(action_type, str):
+        raise CareRefused(CARE_UNKNOWN, "care_unknown")
+    key = rules.get("care_aliases", {}).get(action_type, action_type)
+    if key in rules.get("care_manual", []):
+        return key
+    if key == "recall_break_finished" and source == "break":
+        return key
+    if key in rules["care_points"]:
+        raise CareRefused(CARE_AUTOMATIC.get(key, CARE_UNKNOWN), "care_automatic")
+    raise CareRefused(CARE_UNKNOWN, "care_unknown")
+
+
 def log_care_action(action_type: str, events_dir: Optional[str] = None, db_path: Optional[str] = None,
                     device: str = "mac") -> Dict[str, Any]:
     """Record one care action. The ledger decides the CP (daily cap 60)."""

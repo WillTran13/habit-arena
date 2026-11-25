@@ -1,0 +1,6 @@
+{
+  "name": "care-auto",
+  "now": "2026-11-30T20:00:00Z",
+  "tz": "America/Los_Angeles",
+  "about": "Planned rest days that count by themselves (tests/test_care_auto.py)."
+}

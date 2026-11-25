@@ -131,7 +131,8 @@ extension Arena {
         case "/api/tasks/archive": return { b in try self.event("task_updated", ["id": b["id"], "is_archived": true]); return [:] }
         case "/api/tasks/main": return { b in try self.event("main_quest_set", ["id": b["id"]]); return [:] }
         case "/api/care", "/api/care/log": return { b in
-            ["care_action": try self.logCareAction(b.get("action_type", "recall_break_finished"))]
+            try self.checkManualCare(b)
+            return ["care_action": try self.logCareAction(b.get("action_type", "recall_break_finished"))]
         }
         case "/api/care/rest-day": return { _ in ["rest_day": try self.acceptOverloadRestDay()] }
         case "/api/overload/dismiss": return { _ in
@@ -618,6 +619,30 @@ extension Arena {
     // MARK: - Care (core/vitality.py)
 
     /// log_care_action(): the ledger decides the CP (daily cap 60).
+    /// What the care-log command says for a care action that counts by itself (core/vitality.py).
+    static let careAutomatic: [String: String] = [
+        "recall_break_finished": "A recall break counts when you finish a break in the app.",
+        "planned_rest_day": "A planned rest day counts by itself on the day. Mark it on the Schedule page.",
+        "shutdown_note": "The shutdown note counts when you save it.",
+        "weekly_checkup": "The Weekly Checkup counts when you finish it.",
+    ]
+    static let careUnknown = "Unknown care action. Log a workout or run, a meal, time outside or with people, or sleep in your window."
+
+    /// manual_care_type() (core/vitality.py, November 25, 2026): the care-log command takes the
+    /// care you log by hand (rules.json care_manual, or one of its words in care_aliases) and the
+    /// recall break that the break screen's Done sends (source "break"). The others count by
+    /// themselves ("care_automatic"); anything else is "care_unknown".
+    func checkManualCare(_ b: JSON) throws {
+        guard let kind = b.get("action_type", "recall_break_finished").string else {
+            throw APIError(Self.careUnknown, code: "care_unknown")
+        }
+        let key = rules.get("care_aliases", [:])[kind].string ?? kind
+        if rules.get("care_manual", []).arrayValue.contains(where: { $0.string == key }) { return }
+        if key == "recall_break_finished" && b["source"].string == "break" { return }
+        if rules["care_points"].has(key) { throw APIError(Self.careAutomatic[key] ?? Self.careUnknown, code: "care_automatic") }
+        throw APIError(Self.careUnknown, code: "care_unknown")
+    }
+
     func logCareAction(_ requested: JSON) throws -> JSON {
         var type = requested
         let known = (requested.string.map { rules["care_points"].has($0) || rules.get("care_aliases", [:]).has($0) }) ?? false
