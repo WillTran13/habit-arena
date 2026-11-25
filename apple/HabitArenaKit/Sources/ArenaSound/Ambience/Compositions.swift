@@ -1249,7 +1249,8 @@ final class SummerNight: Composer {
 /// Being held (docs/BREAK_SCORES.md, page 6). Slow, dark chords in B-flat minor far below the
 /// surface, a low swell, calls that slide like far whales, a glass bell high above. A mother and
 /// her calf: the cello sings a low phrase over two chords; the violin answers over the next two,
-/// high, sliding into its first note like a call; in the second part they sing together. The
+/// high, sliding into its first note like a call; in the second part they sing together, and when
+/// it returns the calf leads, higher, over the mother's slower line. The
 /// interlude rests on B-flat with the violin now and then. Bubbles and the deep's slow pressure.
 final class DeepBlue: Composer {
     init(seed: UInt64) {
@@ -1269,17 +1270,19 @@ final class DeepBlue: Composer {
         ]
         leadPhrases = [[Phrase("F3:4 | Bb3:3 Ab3:1 | F3:4 | Gb3:2 Bb3:2 | Db4:4 | Bb3:4 | -:24"),
                         Phrase("Db4:4 | C4:3 Bb3:1 | Ab3:4 | Bb3:3 Db4:1 | F4:4 | Db4:4 | -:24")],
-                       [Phrase("Bb3:4 | Db4:4 | F4:2 Eb4:2 | Db4:4 | F4:3 Eb4:1 | Db4:4 | Eb4:4 | Gb4:2 F4:2 | Eb4:4 | C4:4 | Bb3:4 | C4:2 -:2")],
+                       [Phrase("Bb3:4 | Db4:4 | F4:2 Eb4:2 | Db4:4 | F4:3 Eb4:1 | Db4:4 | Eb4:4 | Gb4:2 F4:2 | Eb4:4 | C4:4 | Bb3:4 | C4:2 -:2"),
+                        Phrase("Db4:4 | Bb3:4 | Db4:2 F4:2 | Ab3:4 | Db4:3 F4:1 | Ab4:4 | Gb4:4 | Eb4:2 Db4:2 | Bb3:4 | C4:4 | F3:6 -:2")],
                        []]
         violinPhrases = [[Phrase("-:24 | ~Bb5:4 | Gb5:3 F5:1 | Eb5:4 | F5:4 | ~C6:3 Bb5:1 | F5:4"),
                           Phrase("-:24 | ~Db6:4 | Bb5:3 Gb5:1 | F5:4 | Bb5:4 | ~C6:2 Bb5:2 | F5:4")],
-                         [Phrase("Db5:4 | F5:3 Gb5:1 | Bb5:4 | Ab5:4 | F5:2 Db5:2 | ~Ab5:4 | Gb5:4 | Bb5:3 Gb5:1 | F5:4 | ~C6:4 | Bb5:4 | F5:4")],
+                         [Phrase("Db5:4 | F5:3 Gb5:1 | Bb5:4 | Ab5:4 | F5:2 Db5:2 | ~Ab5:4 | Gb5:4 | Bb5:3 Gb5:1 | F5:4 | ~C6:4 | Bb5:4 | F5:4"),
+                          Phrase("F5:4 | ~Bb5:3 Ab5:1 | Gb5:2 F5:2 | ~Ab5:4 | F5:3 Db5:1 | ~Db6:4 | Bb5:4 | Gb5:3 F5:1 | Eb5:4 | ~F5:4 | Bb5:2 C6:2 | F5:4")],
                          [Phrase("~F5:8 Ab5:4 | ~Gb5:8 -:4")]]
         plan = ["- B0 -",
                 "B0 -",
                 "- B0 - B1 -",
                 "- - V0 - - - V0 - - -",
-                "- B0 - B0 -",
+                "- B0 - B1 -",
                 "- B0 - B1 -"]
         surprise = (3, Chord(root: 41, tones: [0, 7, 14, 16, 19]))   // F major, added 9th, for F suspended: the dominant of B-flat minor, light from above
         conduct()
