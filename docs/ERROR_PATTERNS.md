@@ -71,6 +71,9 @@ features (section 2). Written on November 25, 2026, from the fixes of the past w
     tonight's own season self-test; the mark was put back (`./build.sh seenrepair`), so the
     2027-S1 opening still plays on its day. The seen marks and the notification switches of the
     test copies are kept apart now, and the self-test checks it.
+11. **Today said the week's whisper twice in every campaign season.** The day line drew it, and
+    the whisper line under it drew it again (the web app draws it once). It would have shown from
+    January 1, 2027. Found by drawing the seasons ahead of time.
 
 The checks are in the shots run (`./build.sh shots`, shots.txt): the same care action twice in
 a row, twice at once, another one after it, and a break's Done twice. The light-season screens
@@ -83,5 +86,6 @@ are checked by drawing them (`./build.sh lookshots`, see P16).
 | A match keeps running while the Mac sleeps | SPEC section 4 says the clock uses start and end times, so a closed lid counts as match time. Its LP is capped by the planned time. | Fine by the spec. If it ever feels wrong, pause a running match when the Mac sleeps. |
 | The first campaign season starts on January 1, 2027, 04:00 | The palette, the season look and the season opening all change on one refresh. | The look is drawn for all thirty seasons (`./build.sh lookshots`). Open the app that morning and look once. |
 | An iPhone write and a Mac write at the same moment | Both logs merge; each device writes its own file. | The parity cases cover the merge. Watch for a quest done on both. |
+| Anything that shows only in a campaign season | It cannot be seen before January 1, 2027 in daily use: the whisper twice (fixed above) hid there for a month. | Before changing a page, draw it in a season: `./build.sh lookshots` (all thirty), or the self-test with `build-output/selftest-now`. |
 | A season recap with exactly 1 match won says "1 matches won" | The recap text is made by the engine (Python and Swift, parity-tested), not the app. | Rare in real use. Change both engines and the parity cases together if it shows. |
 | A text field in a sheet and Space | Space types in the field (right). A field that keeps the cursor after its sheet closes would eat Space. | The self-test covers the Codex search. Add any new page field to it. |

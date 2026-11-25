@@ -92,14 +92,9 @@ struct DayLine: View {
             Button(d["is_set"].on ? model.t("common.edit") : model.t("schedule.set_link")) { model.show(.schedule) }
                 .buttonStyle(.plain).font(.body(13.5)).foregroundStyle(d["is_set"].on ? p.faint.color : p.goldHi.color)
         }
-        let cur = model.state.at("campaign.current")
-        if cur["whisper"].on {
-            HStack(spacing: 8) {
-                Image(systemName: "pencil.line").font(.system(size: 12)).foregroundStyle(p.accent2.color)
-                Text(cur["whisper"].str).font(.body(13)).italic().foregroundStyle(p.slate.color)
-            }
-            .padding(.top, 6)
-        }
+        // The week's whisper is WhisperLine's alone (today.js dayLine has none). It showed here
+        // too, so in every campaign season Today said the whisper twice (found November 25, 2026,
+        // drawing the seasons ahead of time).
     }
 }
 
