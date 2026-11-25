@@ -313,9 +313,10 @@ struct BreakThemeGroup: View {
             ForEach(BreakTheme.allCases, id: \.self) { t in
                 SettingRow(label: BreakThemes.name(t, model)) {
                     HStack(spacing: 12) {
-                        // Drawn at four times the size and scaled down, so stars and flakes keep
-                        // their proportions.
-                        BreakScene(theme: t, still: true, time: 120)
+                        // The scene's picture (thumb.jpg), never its live art: ten scenes at once.
+                        // A drawn scene (no painted art) is drawn at four times the size and scaled
+                        // down, so stars and flakes keep their proportions.
+                        BreakScene(theme: t, still: true, time: 120, picture: true)
                             .frame(width: 288, height: 180)
                             .scaleEffect(0.25)
                             .frame(width: 72, height: 45)
