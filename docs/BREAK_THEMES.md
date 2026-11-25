@@ -166,6 +166,11 @@ short break hears a small journey and a long one the whole round (`Composer.part
   use notes that sit well with the chord (`Composer.consonant`). Inner lines (the petals' cello)
   walk by small steps (`Line`).
 - Layers on a grid are locked to the chord changes however the tempo moves (`Composer.grid`).
+- How a break begins (`AmbienceStream.entrance`): the app's start bowl rings; the bed and the
+  nature come in over 4 seconds and the lines (melodies, plucks, bells) over the first 1.2, so each
+  piece's first notes are heard as written (`docs/BREAK_MUSIC_RESEARCH.md`, rule 9: a first sound
+  worth hearing, not a slow fade out of nothing). A break picked up later (after Esc, a new
+  output) fades in as a whole over 4 seconds, since it begins in the middle of the music.
 - Levels: the themes sound equally loud. They are levelled by the A-weighted level (the ear's
   weighting at a break's quiet level), not plain RMS, which counts the low swell as loud although
   the ear hears little below 100 Hz there and a laptop's speakers play almost none of it. b381, a

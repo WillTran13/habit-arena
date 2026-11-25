@@ -158,6 +158,27 @@ final class AmbienceTests: XCTestCase {
         XCTAssertLessThan(first.left.map(abs).max() ?? 1, 0.01)
     }
 
+    /// A fresh break's lines come in over its first 1.2 seconds, while the app's start bowl rings,
+    /// and the bed and the nature over 4: the petals' first notes (2 and 3 seconds in) are heard at
+    /// their own level. A break picked up later fades in as a whole.
+    func testAFreshBreaksFirstNotesAreHeard() {
+        let s = AmbienceStream(theme: .petals, seed: 1)
+        XCTAssertEqual(s.entrance(0, bed: false), 0)
+        XCTAssertEqual(s.entrance(0.6, bed: false), 0.5, accuracy: 1e-6)
+        XCTAssertEqual(s.entrance(1.2, bed: false), 1)
+        XCTAssertEqual(s.entrance(2, bed: true), 0.5, accuracy: 1e-6)
+        XCTAssertEqual(s.entrance(4, bed: true), 1)
+        XCTAssertEqual(AmbienceStream(theme: .petals, seed: 1, from: 0.4).entrance(2, bed: false), 1)
+        XCTAssertEqual(AmbienceStream(theme: .petals, seed: 1, from: 300).entrance(0, bed: false), 1, "a pick-up fades as a whole")
+        // The petals' first note comes 2 seconds in, after the lines have come in.
+        guard let c = Compositions.make(.petals, seed: 1).score as? Composer else { return XCTFail("petals") }
+        let first = c.notes(until: 6).filter { !$0.voice.breathes }.map(\.at).min() ?? 0
+        XCTAssertGreaterThanOrEqual(first, AmbienceStream.linesIn)
+        let all = AmbienceStream(theme: .petals, seed: 1).render(seconds: 6)
+        XCTAssertTrue(all.left.allSatisfy(\.isFinite) && all.right.allSatisfy(\.isFinite))
+        XCTAssertLessThan(SoundMeter.measure(all).peakDB, -0.3)
+    }
+
     // MARK: The music's form and tunes
 
     /// Every piece moves to its next part at 2:30 and in the middle of each breath, starts that

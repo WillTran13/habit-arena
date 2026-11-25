@@ -191,6 +191,10 @@ public final class AmbienceStream {
     private var done = 0
     private var dryL: [Float] = [], dryR: [Float] = [], sendL: [Float] = [], sendR: [Float] = []
     private let fadeInSamples: Int
+    private let fadeIn: Double
+    /// A break that has just begun (the app starts its music a moment after the start bowl),
+    /// not one picked up later.
+    private let fresh: Bool
     private var fadeOutAt: Int?
     private var fadeOutSamples = 1
     private var noteSeed: UInt64
@@ -229,6 +233,8 @@ public final class AmbienceStream {
         reverb = FDN(made.score.room)
         self.parts = parts
         fadeInSamples = max(1, Int(fadeIn * soundRate))
+        self.fadeIn = max(0.001, fadeIn)
+        fresh = max(0, from) < 3
         noteSeed = seed &* 0x9E37_79B9 &+ 17
         self.from = max(0, from)
         self.sceneClock = sceneClock
@@ -275,12 +281,23 @@ public final class AmbienceStream {
             r[i] = (r[i] + rr[i] * w) * mg
         }
         if parts != .music {
-            for layer in nature { layer.add(into: &l, &r, start: done, count: n) }
+            let t0 = Double(done) / soundRate + from
+            if !fresh || t0 >= fadeIn {
+                for layer in nature { layer.add(into: &l, &r, start: done, count: n) }
+            } else {
+                var nl = [Float](repeating: 0, count: n), nr = nl
+                for layer in nature { layer.add(into: &nl, &nr, start: done, count: n) }
+                for i in 0..<n {
+                    let g = entrance(t0 + Double(i) / soundRate, bed: true)
+                    l[i] += nl[i] * g
+                    r[i] += nr[i] * g
+                }
+            }
         }
         for i in 0..<n {
             let s = done + i
             var g = gain
-            if s < fadeInSamples {
+            if !fresh && s < fadeInSamples {
                 let x = Float(s) / Float(fadeInSamples)
                 g *= x * x * (3 - 2 * x)
             }
@@ -305,6 +322,20 @@ public final class AmbienceStream {
         }
     }
 
+    /// How a fresh break comes in, at break time t: the bed (pads, strings, organ) and the nature
+    /// over the fade in (4 seconds), the lines (melodies, plucks, bells) over its first 1.2 while
+    /// the app's start bowl rings, so a piece's first notes are heard, soft but clear, not drawn
+    /// slowly out of nothing (docs/BREAK_MUSIC_RESEARCH.md, rule 9). A break picked up later fades
+    /// in as a whole instead (1 here).
+    func entrance(_ t: Double, bed: Bool) -> Float {
+        guard fresh else { return 1 }
+        let x = Float(max(0, min(1, t / (bed ? fadeIn : min(Self.linesIn, fadeIn)))))
+        return x * x * (3 - 2 * x)
+    }
+
+    /// Seconds the lines take to come in at a fresh break (`entrance`).
+    static let linesIn = 1.2
+
     /// Renders one note and adds it at its time (a late note starts now).
     private func place(_ e: NoteEvent) {
         noteSeed = noteSeed &+ 0x9E37_79B9_7F4A_7C15
@@ -318,8 +349,11 @@ public final class AmbienceStream {
         // The bed breathes with the scene's light (`breath`); the rest plays as written.
         let breathes = e.voice.breathes
         let start = Double(done + offset) / soundRate + from
+        let enters = fresh && start < fadeIn   // it begins while a fresh break comes in
         func breathAt(_ i: Int) -> Float {
-            breathes ? Float(Self.breath(start + Double(i) / soundRate, phase: sceneClock)) : 1
+            let t = start + Double(i) / soundRate
+            let b: Float = breathes ? Float(Self.breath(t, phase: sceneClock)) : 1
+            return enters ? b * entrance(t, bed: breathes) : b
         }
         if let right = sound.right {
             // A stereo voice: pan is a balance.

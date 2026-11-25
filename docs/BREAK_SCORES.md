@@ -326,6 +326,15 @@ Refinements made the same evening, once the scores were written and rendered (de
   would rub against it.
 - **A second duet for the deep.** When B returns, the calf leads: the violin sings higher and moves
   more, over the cello's slower line. It has learned the song, and now it sings first.
+- **The first notes, heard.** A fresh break faded in as a whole over four seconds, so the first
+  notes of half the pieces (the koi's koto, the snow's piano, the rain's chord, the fireflies'
+  ocarina, even the petals' rising fifth) came in at a half or less, drawn out of nothing. Now the
+  bed and the nature still come in over four seconds, but the melodies, plucks and bells over the
+  first 1.2, while the app's start bowl rings: every first note after that is heard as written.
+- **Nothing rubs, now for plucked strings too.** A harp, guitar or plucked violin note rings on by
+  itself, so one struck just before a chord change could ring into a chord it clashes with (about
+  45 times in 20 minutes across the fireflies, the campfire and the desert). Such a note is now
+  stopped at the change, as a player's hand stops a string.
 - **Room for the melody.** The petals' piano figure, the rain's second chord touch and the aurora's
   high figure play lighter while a theme sings.
 - **A breath before the cadence.** Each phrase's last note comes a moment late, as a player's does.
