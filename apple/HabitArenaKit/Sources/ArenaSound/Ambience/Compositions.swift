@@ -1258,7 +1258,10 @@ final class SummerNight: Composer {
         layers.append(Layer(1) { [unowned self] t in    // and plucked violin notes blinking with them
             let n = self.now(t)
             guard n.section == 2 else { return ([], t + 2) }
-            let note = self.dice.pick(n.chord.notes(67, 84))
+            // Just before a change, only a note that sits with the next chord too.
+            let tones = n.chord.notes(67, 84)
+            let near = tones.filter { n.start + n.length - t > 0.3 || self.sits($0, with: self.upcoming(n)) }
+            let note = self.dice.pick(near.isEmpty ? tones : near)
             return ([NoteEvent(at: t, voice: .pizz, freq: hz(note), velocity: 0.32 * self.breath(t), length: 1, pan: self.dice.range(-0.6, 0.6), reverb: 1.1,
                                 damp: self.damp(note, at: t, n, rings: 1))],
                     t + self.dice.range(3, 8))
@@ -1388,8 +1391,13 @@ final class DesertStars: Composer {
                 let lift = self.dice.chance(0.08) ? 12.0 : 0
                 var events: [NoteEvent] = []
                 for (j, n) in loop.notes.enumerated() {
-                    events.append(NoteEvent(at: t + Double(j) * 0.9, voice: loop.voice, freq: hz(n + lift), velocity: 0.42 * self.intensity(t),
-                                            length: 1, pan: -0.6 + 1.2 * Double(k) / 5, reverb: 1.3))
+                    // A figure made for one drone may run past a change of part: a note that would
+                    // begin over the new drone and rub is left out, and one that would ring on into
+                    // it is stopped at the change.
+                    let at = t + Double(j) * 0.9, c = self.now(at)
+                    guard self.sits(n + lift, with: at < c.start + c.length - 0.05 ? c.chord : self.upcoming(c)) else { continue }
+                    events.append(NoteEvent(at: at, voice: loop.voice, freq: hz(n + lift), velocity: 0.42 * self.intensity(t),
+                                            length: 1, pan: -0.6 + 1.2 * Double(k) / 5, reverb: 1.3, damp: self.damp(n + lift, at: at, c, rings: 3)))
                 }
                 return (events, t + self.periods[k])
             })
