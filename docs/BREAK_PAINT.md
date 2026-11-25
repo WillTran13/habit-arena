@@ -108,5 +108,5 @@ in and out, so nothing pops.
   light at every breath: link the sweep pictures as `break-<theme>-<n>.png` in a folder and run
   `tools/scene_light.py` on it (November 24: all ten under 85%, 73.9 to 84.3% at their brightest;
   rain 70.6%). Also the koi for 40 seconds (`koi40-*`), to see that they swim head first. `ffmpeg -framerate 24 -i frames-deep-%03d.png deep.mp4` makes a
-  video. November 24: the change from frame to frame stays within 1.2 to 2.9 times its mean in
-  every scene (no jumps, no flashes).
+  video. November 24, evening: the change from frame to frame stays within 1.06 to 1.83 times
+  its mean in every scene (no jumps, no flashes).
