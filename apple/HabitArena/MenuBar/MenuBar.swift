@@ -472,7 +472,10 @@ struct MenuBarPanel: View {
                 Text("⌥⌘K").font(.body(11.5, .medium)).foregroundStyle(p.faint.color).help(model.t("mac.key_global"))
             }
             ArenaField(placeholder: model.t("capture.placeholder"), text: $capture) {
-                let text = capture
+                let text = capture.trimmingCharacters(in: .whitespacesAndNewlines)
+                // Return in an empty field does nothing (it used to bring a red "Type a quest
+                // first." toast, in the main window, away from the panel).
+                guard !text.isEmpty else { return }
                 capture = ""
                 Task { _ = await model.capture(text) }
             }

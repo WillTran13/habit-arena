@@ -623,8 +623,9 @@ final class AppModel {
         if Self.oneShotWrites.contains(path) {
             let key = path + " " + body.dumps(sortKeys: true)
             let now = Date()
-            if oneShotRunning.contains(key) { return nil }
-            if let at = oneShotSent[key], now.timeIntervalSince(at) < 1 { return nil }
+            // Dropped quietly; a Shortcuts action that asked says why (lastError).
+            if oneShotRunning.contains(key) { lastError = t("errors.same_write"); return nil }
+            if let at = oneShotSent[key], now.timeIntervalSince(at) < 1 { lastError = t("errors.same_write"); return nil }
             oneShotSent = oneShotSent.filter { now.timeIntervalSince($0.value) < 1 }
             oneShotSent[key] = now
             oneShotRunning.insert(key)

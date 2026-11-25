@@ -1785,7 +1785,8 @@
     "done": "This deadline is done already.",
     "bad_date": "Pick a day for this.",
     "no_due_date": "Give this deadline a due date first.",
-    "wip_branch": "This branch already has a node In Progress. Finish that one first."
+    "wip_branch": "This branch already has a node In Progress. Finish that one first.",
+    "same_write": "Already done a moment ago. The same action twice in a second counts once."
   },
   "recaps": {
     "season_1_title": "Season Summary",
