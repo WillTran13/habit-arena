@@ -746,6 +746,16 @@ enum FirefliesPaint {
     static let near = flies(0xF2F2, 7, y: 1200...1580, size: 130...200)
     static let glowNames = (0..<16).map { String(format: "glow%02d.png", $0) }
 
+    /// Where the trees behind the meadow meet the sky, in painting pixels (measured on the plate;
+    /// between about x 700 and 1800 only low hills, near row 1000).
+    static func treetops(_ x: Double) -> Double {
+        let at: [(x: Double, y: Double)] = [(100, 580), (250, 640), (400, 688), (550, 818), (700, 885), (850, 996), (1750, 872),
+                                            (1900, 777), (2050, 768), (2200, 669), (2350, 673), (2500, 584)]
+        guard x > at[0].x else { return at[0].y }
+        for (a, b) in zip(at, at.dropFirst()) where x <= b.x { return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x) }
+        return at[at.count - 1].y
+    }
+
     static func fly(_ p: Painter, _ g: inout GraphicsContext, _ t: Double, _ f: Fly) {
         let x = f.x + f.ax * sin(Calm.tau * t / f.px + f.phase * 6)
         let y = f.y + f.ay * sin(Calm.tau * t / f.py + f.phase * 4)
@@ -764,13 +774,13 @@ enum FirefliesPaint {
         let fw = 3400.0, fh = p.aspectH("fog.png", fw)
         p.draw(&g, "fog.png", p.r(-400 + 220 * sin(t / 95 * Calm.tau), 1130 - fh / 2, fw, fh), alpha: 0.12)
         for f in far { fly(p, &g, t, f) }
-        // Now and then one rises over the trees, slowly, and fades into the night.
+        // Now and then one rises over the trees at the meadow's sides, slowly, and fades into the
+        // night. Only to their tops: higher, or over the low hills between them, it would read as a star.
         for k in 0..<3 {
             let (u, a) = Calm.loop(t, 21 + 7 * Double(k), Double(k) * 0.33, edge: 0.2)
             var sr = Scatter(UInt64(abs(Int((t / (21 + 7 * Double(k)) + Double(k) * 0.33).rounded(.down)))) &+ UInt64(k) &* 97)
-            let x0 = sr.range(300, 2300)
-            // Only to the treetops: higher, a firefly would read as a star.
-            let x = x0 + 120 * sin(u * 5 + Double(k)), y = 1000 - 420 * u
+            let x0 = sr.u() < 0.5 ? sr.range(150, 480) : sr.range(1950, 2450)
+            let x = x0 + 50 * sin(u * 5 + Double(k)), y = 1000 - (1000 - treetops(x0) - 30) * u
             p.draw(&g, glowNames[(k * 5) % 16], p.r(x - 35, y - 35, 70, 70), alpha: 0.7 * a * (1 - 0.7 * u), blend: .plusLighter)
         }
         p.draw(&g, "fog.png", p.r(-700 - 260 * sin(t / 123 * Calm.tau), 1250 - fh / 2, fw, fh), alpha: 0.08)
