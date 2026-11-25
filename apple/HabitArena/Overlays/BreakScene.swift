@@ -314,17 +314,26 @@ struct BreakOverlay: View {
                     .allowsHitTesting(false)
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
+                    // The line has a fixed place two lines tall. A line of one and a line of two
+                    // used to cross-fade in a box as tall as the taller, so when a long line gave
+                    // way to a short one the short one jumped down half a line as the fade ended
+                    // (and a long one pushed the short one up as it began). The fade is also its
+                    // own animation now, not one wrapped around the whole screen.
                     ZStack {
                         Text(tip ?? (snap ? BreakTips.sample(model) : " "))
                             .font(.system(size: 21, weight: .regular, design: .serif))
                             .foregroundStyle(Color(red: 1, green: 0.94, blue: 0.95).opacity(0.88))
                             .multilineTextAlignment(.center)
                             .lineSpacing(5)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.85)
                             .frame(maxWidth: 640)
                             .shadow(color: .black.opacity(0.4), radius: 14)
                             .id(tip ?? "")
                             .transition(.opacity)
                     }
+                    .frame(height: 62)
+                    .animation(.easeInOut(duration: 2.5), value: tip)
                     .padding(.horizontal, 40)
                     .padding(.bottom, 34)
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in controls(r, ctx.date) }
@@ -396,8 +405,7 @@ struct BreakOverlay: View {
         guard primary, !snap else { return }
         let every = Double(max(10, model.rules.at("match.break_tip_seconds").int ?? 45))
         while !Task.isCancelled {
-            let next = BreakTips.next(model)
-            withAnimation(.easeInOut(duration: 2.5)) { tip = next }
+            tip = BreakTips.next(model)   // it fades across by the line's own animation
             try? await Task.sleep(for: .seconds(every))
         }
     }
@@ -424,6 +432,9 @@ enum BreakWindow {
     /// The app you were in when the break screen came up. It gets the keyboard back when the
     /// screen closes, so this app's main window does not land on top of your work.
     private static var previous: NSRunningApplication?
+    /// The screens' frames when the windows were made: a screen-parameters notice that changes
+    /// none of them (it also comes when the Dock or the menu bar changes) leaves the windows be.
+    private static var frames: [CGRect] = []
     static var isShown: Bool { !windows.isEmpty }
 
     static func show(_ model: AppModel) {
@@ -440,6 +451,7 @@ enum BreakWindow {
         let main = NSScreen.main ?? NSScreen.screens.first
         let palette = model.palette.isLight ? Palette.base : model.palette
         var key: BreakPanel?
+        frames = NSScreen.screens.map(\.frame)
         for screen in NSScreen.screens {
             let primary = screen == main
             let w = BreakPanel(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -482,7 +494,9 @@ enum BreakWindow {
                 },
                 nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
                     Task { @MainActor in
-                        guard isShown else { return }
+                        // Drawn again only when a screen came, went or changed size: each time
+                        // the screen goes dark and fades back in over a second.
+                        guard isShown, NSScreen.screens.map(\.frame) != frames else { return }
                         // Only the windows are drawn again: the music plays on (before, it faded
                         // out while a new copy started again from the beginning).
                         close(fade: false, giveBack: false, keepSound: true)
