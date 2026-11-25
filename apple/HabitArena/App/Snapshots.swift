@@ -211,6 +211,8 @@ enum Snapshots {
                 model.show(page)
                 await model.reloadPageData()
                 shot("window-\(page.rawValue)", SnapshotWindow(page: page), width: 1440, height: 900)
+                // The page in the smallest window (980 wide, less the sidebar): titles must wrap.
+                shot("narrow-\(page.rawValue)", PageBody(page: page), width: 744, height: 1100)
             }
             note("done: \(saved) images")
             return
