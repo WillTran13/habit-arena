@@ -8,8 +8,8 @@
     "week_number": 12
   },
   "account": {
-    "level": 157,
-    "points": 15625
+    "level": 158,
+    "points": 15785
   },
   "daily_streak": {
     "current": 81,
@@ -77,7 +77,7 @@
     },
     {
       "id": "c_read",
-      "season_lp": 8192,
+      "season_lp": 8642,
       "carry_lp": 0,
       "placements_left": 0,
       "rank": {
@@ -163,7 +163,7 @@
   "ledger_by_source": {
     "care": 2110,
     "match": 25220,
-    "node": 1140,
+    "node": 1590,
     "weekly_goal": 2640
   },
   "match_lp": [
@@ -1917,9 +1917,9 @@
     }
   ],
   "embers": {
-    "earned": 15625,
+    "earned": 15785,
     "spent": 0,
-    "balance": 15625
+    "balance": 15785
   },
   "wishes": {
     "open": [],

@@ -7,7 +7,7 @@ long ones) fill the season.
 What the demo then shows (Python is the answer key; see tests/test_rank_revamp.py):
   Deep Learning   Standard  a finished branch opens Platinum
   Site Manager    Intense   many hours, still a low tier on the biggest scale
-  Reading         Light     no skill tree, so the rank waits at Gold I and the LP banks
+  Reading         Light     books on shelves; no shelf finished yet, so the rank waits at Gold I
   Product Sense   Standard  a small tree in progress, early tiers
 
 Run from the repo root:  python3 tools/demo_rank_revamp.py
@@ -59,7 +59,23 @@ TREES = {
         ("Reporting", "Weekly dashboard", "medium", None, None),
         ("Reporting", "Data quality checks", "large", None, None),
     ],
+    # Reading: a branch is a shelf (a theme), a node is one book, and the size is the book's
+    # length (Small under 250 pages, Medium 250 to 450, Large over 450). No shelf is finished
+    # yet, so the tree still holds the rank at Gold I: one finished shelf opens Platinum.
+    "c_read": [
+        ("AI and Data", "Hands-On Machine Learning", "large", "2026-10-10", None),
+        ("AI and Data", "Designing Data-Intensive Applications", "large", None, None),
+        ("Product", "The Mom Test", "small", "2026-09-12", None),
+        ("Product", "Inspired", "medium", "2026-10-24", None),
+        ("Product", "Escaping the Build Trap", "medium", None, None),
+        ("Mind and Habits", "Atomic Habits", "medium", "2026-10-05", None),
+        ("Mind and Habits", "Deep Work", "medium", None, None),
+        ("Mind and Habits", "Thinking, Fast and Slow", "large", None, None),
+    ],
 }
+# A quest linked to a book node: the book you read next, with the first step.
+READ_QUEST = {"id": "rr_t_read1", "champion_id": "c_read", "title": "Read chapters 5 and 6 of Designing Data-Intensive Applications",
+              "size": "small", "physical_action": "Open the book at chapter 5", "due_date": None}
 
 # Hours a week, match lengths, outcome mix, and how often a match has a stretch goal.
 PLANS = {
@@ -143,6 +159,10 @@ def main() -> int:
                 if j + 1 < len(chain):         # the next node unlocks
                     add("tree_node_updated", at + timedelta(seconds=1), {"id": chain[j + 1][0], "champion_id": cid, "state": "ready"})
 
+    # The Reading quest points at its book node (the second node of "AI and Data").
+    read_nodes = [f"rr_{'read'}_{i}" for i in range(k - len(TREES["c_read"]) + 1, k + 1)]
+    add("task_created", datetime(2026, 11, 18, 3, 0, tzinfo=timezone.utc), dict(READ_QUEST, node_id=read_nodes[1]))
+
     # 4. Matches in the free hours of each day (the demo's own matches stay where they are).
     busy = {}
     minutes_day = {}
@@ -197,6 +217,8 @@ def main() -> int:
                     "duration_minutes": length, "planned_minutes": length, "outcome": outcome, "note": ""}
             if outcome == "stuck":
                 data["blocker_note"] = "Lost the thread"
+            if outcome == "shipped" and cid == "c_read":
+                data["note"] = "Finished a chapter"
             if rng.random() < plan["stretch"] and cid in GOALS:
                 data.update({"stretch": True, "stretch_goal": rng.choice(GOALS[cid]),
                              "stretch_result": "hit" if rng.random() < 0.55 else "missed"})

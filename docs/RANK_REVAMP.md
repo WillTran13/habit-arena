@@ -197,7 +197,7 @@ Everything above is built, in Python (the answer key) and in Swift, with parity 
 - Frozen Season Recaps and Year Wrapped keep the rank names they had when they were made.
 - On the first start after the update, the app saves each Champion's old rank before the rebuild and shows a one-time card on Today: old rank, arrow, new rank, and a line that the event log did not change.
 
-**Demo (demo_version 2):** `tools/demo_rank_revamp.py` adds rank scales, node sizes, two new trees, and about 345 matches (some with stretch goals, a few 90 and 120 minutes) to the demo log. The original 297 lines are unchanged. It shows Deep Learning (Standard) in Platinum with one finished branch, Reading (Light, no tree) held at Gold I with LP banked, Site Manager (Intense) in Bronze after 37 hours, and Product Sense (Standard) in Bronze with a tree in progress. A dev folder made from the old demo moves its events and database aside (`before-demo-2`) and starts from the new demo.
+**Demo (demo_version 2):** `tools/demo_rank_revamp.py` adds rank scales, node sizes, two new trees, and about 345 matches (some with stretch goals, a few 90 and 120 minutes) to the demo log. The original 297 lines are unchanged. It shows Deep Learning (Standard) in Platinum with one finished branch, Reading (Light) with books on three shelves, held at Gold I until one shelf is finished, Site Manager (Intense) in Bronze after 37 hours, and Product Sense (Standard) in Bronze with a tree in progress. A dev folder made from the old demo moves its events and database aside (`before-demo-2`) and starts from the new demo.
 
 **Not built yet:** the calm "idle days left" note before decay (11.5). The Codex explains the rule instead.
 
