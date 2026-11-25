@@ -31,10 +31,12 @@ struct MatchFoundView: View {
     @Environment(\.snapshotting) private var snap
     @Environment(\.accessibilityReduceMotion) private var reduce
 
-    init(found: MatchFound, energy: String = "medium") {
+    init(found: MatchFound, energy: String = "medium", stretch: String? = nil) {
         self.found = found
         _champion = State(initialValue: found.champion)
         _energy = State(initialValue: energy)
+        _stretchOn = State(initialValue: stretch != nil)
+        _stretchGoal = State(initialValue: stretch ?? "")
     }
 
     var body: some View {

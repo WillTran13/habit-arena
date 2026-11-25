@@ -554,6 +554,8 @@ extension Arena {
         let m = try db.row("SELECT * FROM matches WHERE id = ?", [matchID])
         let bonus = try db.rows("SELECT source, points FROM lp_ledger WHERE ref_id = ? AND source != 'match'", [matchID])
             .map { JSON.object($0) }
+        // Rank revamp: Embers follow reward points, not rank LP.
+        let reward = try db.row("SELECT COALESCE(SUM(reward_points), 0) AS p FROM lp_ledger WHERE ref_id = ?", [matchID])?.v("p").int ?? 0
         let breakdown: JSON = m.map { (try? JSON.parse($0.v("lp_breakdown").truthy ? $0.v("lp_breakdown").stringValue : "{}")) ?? [:] } ?? [:]
         let rb = b.get("rank") ?? rankProgress(0), ra = a.get("rank") ?? rankProgress(0)
         let tierUp = (ra["tier_index"].int ?? 0) > (rb["tier_index"].int ?? 0)
@@ -568,7 +570,7 @@ extension Arena {
             "match_id": matchID, "champion_id": cid, "champion_name": a.get("name") ?? .null,
             "champion_color": a.get("color") ?? .null, "is_win": .bool(m?.v("is_win").truthy ?? false),
             "duration_minutes": m?.v("duration_minutes") ?? 0, "outcome": m?.v("outcome") ?? .null,
-            "lp_earned": .int(lpTotal), "match_lp": m?.v("lp_earned") ?? 0, "breakdown": breakdown,
+            "lp_earned": .int(lpTotal), "reward_points": .int(reward), "match_lp": m?.v("lp_earned") ?? 0, "breakdown": breakdown,
             "bonuses": .array(bonus), "guard": m?.v("guard") ?? .null,
             "prev_rank": rb, "new_rank": ra, "prev_lp": b.get("season_lp", 0), "new_lp": a.get("season_lp", 0),
             "marks_before": rb["marks"], "marks_after": ra["marks"], "marks_gained": .int(marksGained),

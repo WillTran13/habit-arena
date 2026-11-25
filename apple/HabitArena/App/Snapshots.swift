@@ -243,6 +243,14 @@ enum Snapshots {
         let firstQuest = model.state["open_tasks"].list.first { $0["champion_id"].str == first }?["id"].string
         shot("match-found", MatchFoundView(found: MatchFound(champion: first, task: firstQuest, deadline: nil)), width: 1440, height: 900)
         shot("match-found-low", MatchFoundView(found: MatchFound(champion: first, task: nil, deadline: nil), energy: "low"), width: 1440, height: 900)
+        // Rank revamp: a stretch goal on Match Found, and the one-time note on how ranks moved.
+        shot("match-found-stretch", MatchFoundView(found: MatchFound(champion: first, task: nil, deadline: nil), stretch: "Derive the GRU update by hand"),
+             width: 1440, height: 900)
+        let sampleRanks = ["Gold II", "Silver I", "Platinum IV", "Bronze III"]
+        let recal: JSON = ["season_key": "2026-S3", "champions": .array(model.activeChampions.enumerated().map { i, c in
+            ["id": c["id"], "name": c["name"], "rank": .string(sampleRanks[i % sampleRanks.count]), "lp": .int(1000 + 300 * i)]
+        })]
+        shot("note-recalibration", RankRecalibrationNote(note: recal).padding(20), width: 860)
         if let preset = await CheckupSheet.preset(model) {
             for i in 0..<4 { shot("sheet-checkup-\(i + 1)", CheckupSheet(step: i, preset: preset), width: 760) }
         }
@@ -280,7 +288,8 @@ enum Snapshots {
 
         // 3. The match loop, in the sandbox: start, the arena, then 30 minutes later, the win.
         if let c = first {
-            await model.beginMatch(champion: c, task: nil, deadline: nil, warmup: false, energy: "medium")
+            await model.beginMatch(champion: c, task: nil, deadline: nil, warmup: false, energy: "medium",
+                                   stretchGoal: "Derive the GRU update by hand")
             model.arenaOpen = false
             note("match started: \(model.state["active_match"].on)")
             shot("arena-start", ArenaView(), width: 1440, height: 900)

@@ -112,7 +112,7 @@ struct Medallion: View {
                 Text(r["is_master_ready"].on ? "Diamond I" : r["display_name"].str).font(.display(15)).foregroundStyle(p.goldHi.color)
                 if r["marks_total"].i > 0 { Marks(on: r["marks"].i, total: r["marks_total"].i, partial: r["mark_progress"].n) }
                 Text(dim ? model.t("champion_card.ready_when") : rankHint(model, r)).font(.body(12)).foregroundStyle(p.faint.color)
-                    .multilineTextAlignment(.center).lineLimit(3)
+                    .multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
                 Rectangle().fill(p.lineSoft).frame(height: 1).padding(.vertical, 2)
                 HStack(alignment: .firstTextBaseline) {
                     Button(c["name"].str) { model.showProfile(c["id"].str) }.buttonStyle(.plain).font(.body(15, .semibold)).foregroundStyle(p.ivory.color)

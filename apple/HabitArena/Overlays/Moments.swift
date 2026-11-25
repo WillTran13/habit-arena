@@ -75,13 +75,19 @@ struct VictoryView: View {
             Text.join(Text("+\(shown) ").font(.display(56, bold: true)), Text("LP").font(.display(24, bold: true)))
                 .foregroundStyle(p.goldHi.color).monospacedDigit()
                 .contentTransition(.numericText(value: Double(shown)))
-            if v["lp_earned"].i > 0 {
+            // Rank revamp: Embers follow reward points (today's fixed values), not rank LP.
+            let embers = (v.has("reward_points") ? v["reward_points"].i : v["lp_earned"].i) * (model.rules.at("shop.embers_per_point").int ?? 1)
+            if embers > 0 {
                 HStack(spacing: 6) {
                     EmberGem(size: 18)
-                    Text(model.t("rewards.victory_embers", ["n": v["lp_earned"].i * (model.rules.at("shop.embers_per_point").int ?? 1)]))
+                    Text(model.t("rewards.victory_embers", ["n": embers]))
                 }.font(.body(13.5)).foregroundStyle(p.slate.color)
             }
             if let why { Text(why).font(.body(13.5)).foregroundStyle(p.slate.color).multilineTextAlignment(.center).frame(maxWidth: 440) }
+            if v["breakdown"]["over_limit_minutes"].i > 0 {
+                Text(model.t("victory.over_limit", ["min": v["breakdown"]["over_limit_minutes"].i]))
+                    .font(.body(13.5)).foregroundStyle(p.slate.color).multilineTextAlignment(.center).frame(maxWidth: 440)
+            }
             if !lines.isEmpty {
                 VStack(spacing: 4) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { i, l in
@@ -113,7 +119,10 @@ struct VictoryView: View {
     private func victoryLines(_ v: JSON) -> [(String, Int)] {
         var out: [(String, Int)] = []
         let b = v["breakdown"]
-        if b.has("base") { out.append((model.t("victory.base", ["outcome": model.t("outcomes.\(v["outcome"].str)")]), b["base"].i)) }
+        if b.has("base") {
+            let key = b["stretch"].on ? "victory.base_stretch" : "victory.base"
+            out.append((model.t(key, ["outcome": model.t("outcomes.\(v["outcome"].str)")]), b["base"].i))
+        }
         if b["first_win"].on { out.append((model.t("victory.first_win"), b["first_win"].i)) }
         if b["placement"].on { out.append((model.t("victory.placement"), b["placement"].i)) }
         for x in v["bonuses"].list {

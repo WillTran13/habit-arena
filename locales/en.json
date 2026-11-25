@@ -340,7 +340,7 @@
       "standard": "Standard",
       "intense": "Intense"
     },
-    "preset_line": "Hours a week, kept up all season, to end it in Gold: {gold}. Diamond: {diamond}. Challenger: {challenger}.",
+    "preset_line": "End a season in Gold with {gold} hours a week, in Diamond with {diamond}, in Challenger with {challenger}.",
     "preset_desc": {
       "light": "For a side skill or a habit.",
       "standard": "For a main project or a class.",
@@ -383,7 +383,9 @@
     "node": "Skill tree nodes",
     "clash_victory": "Clash Victory",
     "season_carry": "Carry-over",
-    "care": "Care actions"
+    "care": "Care actions",
+    "rested": "Rested bonus",
+    "decay": "Decay"
   },
   "outcomes": {
     "shipped": "Shipped",
@@ -577,7 +579,9 @@
     "streak": "Daily streak: {n} days",
     "banked": "Added to Banked.md",
     "continue": "Continue",
-    "not_win": "Under 10 minutes, so this match does not count. No penalty."
+    "not_win": "Under 10 minutes, so this match does not count. No penalty.",
+    "base_stretch": "{outcome} win, stretch goal",
+    "over_limit": "{min} min past today's LP time earned no LP. They still count for streaks and stats."
   },
   "recall": {
     "title": "Recall",

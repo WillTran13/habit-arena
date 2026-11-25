@@ -704,6 +704,9 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         m = conn.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone()
         bonus_rows = conn.execute("SELECT source, points FROM lp_ledger WHERE ref_id = ? AND source != 'match'",
                                   (match_id,)).fetchall()
+        # Rank revamp: Embers follow reward points, not rank LP.
+        reward = conn.execute("SELECT COALESCE(SUM(reward_points), 0) FROM lp_ledger WHERE ref_id = ?",
+                              (match_id,)).fetchone()[0]
         conn.close()
         breakdown = json.loads(m["lp_breakdown"] or "{}") if m else {}
         rb, ra = b.get("rank", rank_progress(0)), a.get("rank", rank_progress(0))
@@ -725,6 +728,7 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             "duration_minutes": m["duration_minutes"] if m else 0,
             "outcome": m["outcome"] if m else None,
             "lp_earned": lp_total,
+            "reward_points": int(reward or 0),
             "match_lp": m["lp_earned"] if m else 0,
             "breakdown": breakdown,
             "bonuses": [dict(r) for r in bonus_rows],
