@@ -34,6 +34,13 @@ enum SelfTest {
             if let h = try? FileHandle(forWritingTo: log) { h.seekToEndOfFile(); h.write(Data((s + "\n").utf8)); try? h.close() }
         }
         func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+        /// The app's CPU over the next three seconds.
+        func cpuNote(_ label: String) async {
+            let c0 = cpuSeconds(), t0 = Date()
+            await wait(3)
+            let pct = 100 * (cpuSeconds() - c0) / Date().timeIntervalSince(t0)
+            note(String(format: "cpu %@: %.0f%% of one core -> %@", label, pct, pct < 5 ? "PASS" : "FAIL"))
+        }
         /// Waits for <dir>/next (then removes it), at most `limit` seconds.
         func step(_ name: String, limit: Double = 240) async {
             note("waiting: \(name)")
@@ -270,11 +277,13 @@ enum SelfTest {
         await step("look at Champions in full screen")
         if w.styleMask.contains(.fullScreen) { w.toggleFullScreen(nil); await wait(2.5) }
         // How much the window itself costs while it is open on Today (its animations).
-        model.show(.today)
-        await wait(1.5)
-        let c0 = cpuSeconds(), t0 = Date()
-        await wait(4)
-        note(String(format: "cpu with the window open on Today: %.0f%% of one core", 100 * (cpuSeconds() - c0) / Date().timeIntervalSince(t0)))
+        // After a page's first moments (its flames and crests play for ten seconds, then rest):
+        // the window open all day must cost next to nothing.
+        for pg in [Page.today, .champions] {
+            model.show(pg)
+            await wait(11)
+            await cpuNote("resting on \(pg.rawValue)")
+        }
         await breakSteps()
         note("done")
         NSApp.terminate(nil)

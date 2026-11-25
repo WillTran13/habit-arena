@@ -48,6 +48,15 @@ struct Crest: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.snapshotting) private var snap
     @Environment(\.palette) private var palette
+    /// The lights play when the crest comes into view and when the pointer comes onto it, for
+    /// `liveFor` seconds, then rest on a still moment between two sweeps. They played without end:
+    /// a page of crests kept the window drawing 30 times a second, about half of one core on
+    /// Champions (found November 25, 2026).
+    @State private var live = true
+    @State private var wake = 0
+    private static let liveFor = 10.0
+    /// The still moment: after a sweep, before the next one.
+    private static let rest = 3.6
 
     /// The ring's share of the emblem picture (RING in apple/Art/rank_emblems.py).
     private static let ringInPicture: CGFloat = 0.56
@@ -66,12 +75,23 @@ struct Crest: View {
                 layers(t, picture, side, now: at, aura: true)
             } else if small || reduce || snap {
                 layers(t, picture, side, now: nil, aura: !small)
+            } else if !live {
+                layers(t, picture, side, now: Crest.rest, aura: true)
             } else {
                 TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
                     // each rank starts a little later, so a row of crests does not flash as one
                     layers(t, picture, side, now: tl.date.timeIntervalSinceReferenceDate + Double(TIER_ORDER.firstIndex(of: t) ?? 0) * 0.6, aura: true)
                 }
             }
+        }
+        .animation(.easeInOut(duration: 0.8), value: live)
+        .onHover { inside in
+            if inside, at == nil, !(small || reduce || snap) { live = true; wake += 1 }
+        }
+        .task(id: wake) {
+            guard at == nil, !(small || reduce || snap) else { return }
+            try? await Task.sleep(for: .seconds(Crest.liveFor))
+            if !Task.isCancelled { live = false }
         }
         .frame(width: side, height: side)
         .frame(width: size, height: (size * 140 / 120).rounded())
@@ -360,7 +380,10 @@ struct Flame: View {
         .scaleEffect(x: flicker ? 0.97 : 1, y: flicker ? 1.04 : 1, anchor: UnitPoint(x: 0.5, y: 0.9))
         .onAppear {
             guard weeks > 0, !reduce else { return }
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { flicker = true }
+            // A few breaths when it comes into view, then it rests (an odd count ends where the
+            // state is, so it never jumps). It flickered without end: the window drew 60 to 120
+            // times a second for it, about a third of one core on Today (found November 25, 2026).
+            withAnimation(.easeInOut(duration: 1.6).repeatCount(5, autoreverses: true)) { flicker = true }
         }
         .accessibilityHidden(true)
     }

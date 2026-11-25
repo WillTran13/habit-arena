@@ -22,7 +22,10 @@ features (section 2). Written on November 25, 2026, from the fixes of the past w
 | P12 | **Stale state after a wait** | Code reads `state` or `recall` after an `await`, and it changed in the wait. | Check again after every `await` that can take time. Drop a read that a write overtook (`refresh`, see 3.2). |
 | P13 | **Text that no longer fits** | The DEMO chip pushed "HABIT ARENA" onto two lines. | Look at the shot at the smallest window size (980 x 680). Long Champion and season names must wrap or shorten, never overlap. |
 | P14 | **A generated asset that is wrong** | ComfyUI made iron as tiles, then with flowers; gold leaf as real leaves; glass with seams. | Look at every generated asset in a contact sheet before use. Keep the seed and the tool (`tools/season_art.py`). |
-| P15 | **A tool that fails quietly** | A replacement that was not found stopped the whole edit; a test suite failed for the machine's small disk, not the code. | Tools stop loudly on a miss. Read the failing test's reason before you trust a red or a green. |
+| P15 | **A tool that fails quietly** | A replacement that was not found stopped the whole edit; a test suite failed for the machine's small disk, not the code. The shots run set its own clock back to 2026 halfway, so a run for a 2028 date showed 2026 in half its images. | Tools stop loudly on a miss. Read the failing test's reason before you trust a red or a green. A tool takes its clock from the run, never a date written in it. |
+| P16 | **A screen made for dark only** | Match Found, Victory, the recap story and the wish moment draw their own dark screen, but took a light season's colors: dark text on dark. | Draw every overlay in a light season: `./build.sh lookshots` with a date in `build-output/look-dates` and `build-output/look-full` not empty. |
+| P17 | **Counts of one** | "Daily streak: 1 days". | `AppModel.t` picks a key's `_one` form when `n` is 1. Give every new count text a `_one` form. |
+| P18 | **Decoration that never stops** | The streak flames flickered forever and the rank crests' lights played forever: the window drew up to 120 times a second, a third of one core on Today and half on Champions, all day. | A moving thing plays for a few seconds (or while the pointer is on it), then rests. The self-test measures a page at rest (`cpu resting on today`, must be under 5%). |
 
 ## 2. The three most used features, and their doors
 
@@ -52,9 +55,21 @@ features (section 2). Written on November 25, 2026, from the fixes of the past w
 4. **The season opening after its wait (P8).** `maybeReveal` checks again after it loads the
    season. A match or a break can start in that wait.
 5. **The Outcome sheet's Save** now ignores a second press while the first runs.
+6. **Light seasons (from May 2028): the dark moments were hard to read (P16).** Match Found,
+   Victory, the recap story and the wish moment now draw in the tower's dark colors when the
+   season is light, as the break screen already did. Found by drawing a light season's every
+   screen.
+7. **"1 days", "1 matches" (P17).** 28 count texts got a "one" form, and `t` uses it.
+8. **The app used a third of a core while it sat open (P18).** The flames now flicker a few
+   times when they come into view; the crests' lights play for ten seconds and again when the
+   pointer is on them. At rest: 0% on Today and on Champions (was 31% and 48%). The break
+   scene went back from 44% to 18%.
+9. **Return in the menu bar's empty capture field** brought a red error toast. Now it does
+   nothing.
 
 The checks are in the shots run (`./build.sh shots`, shots.txt): the same care action twice in
-a row, twice at once, another one after it, and a break's Done twice.
+a row, twice at once, another one after it, and a break's Done twice. The light-season screens
+are checked by drawing them (`./build.sh lookshots`, see P16).
 
 ### Watch list (not changed: each needs your decision or a real case)
 
@@ -63,4 +78,5 @@ a row, twice at once, another one after it, and a break's Done twice.
 | A match keeps running while the Mac sleeps | SPEC section 4 says the clock uses start and end times, so a closed lid counts as match time. Its LP is capped by the planned time. | Fine by the spec. If it ever feels wrong, pause a running match when the Mac sleeps. |
 | The first campaign season starts on January 1, 2027, 04:00 | The palette, the season look and the season opening all change on one refresh. | The look is drawn for all thirty seasons (`./build.sh lookshots`). Open the app that morning and look once. |
 | An iPhone write and a Mac write at the same moment | Both logs merge; each device writes its own file. | The parity cases cover the merge. Watch for a quest done on both. |
+| A season recap with exactly 1 match won says "1 matches won" | The recap text is made by the engine (Python and Swift, parity-tested), not the app. | Rare in real use. Change both engines and the parity cases together if it shows. |
 | A text field in a sheet and Space | Space types in the field (right). A field that keeps the cursor after its sheet closes would eat Space. | The self-test covers the Codex search. Add any new page field to it. |

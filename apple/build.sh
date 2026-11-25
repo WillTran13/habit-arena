@@ -343,6 +343,21 @@ EOF
     # selftest: the same, running SelfTest.swift (typing, shortcuts, full screen); results in selftest/
     if [ "$mode" = selftest ]; then mkdir -p "$OUT/selftest"; open -n "$OUT/HabitArena.app" --args -ApplePersistenceIgnoreState YES --demo --repo "$ROOT" --selftest "$OUT/selftest"; fi
     ;;
+  cpusample)
+    # How busy the demo copy is while it sits open on Today: its CPU, then 5 seconds of samples
+    # (build-output/cpu-sample.txt), the heaviest functions first. Demo data only. Run after app.
+    APP="$OUT/HabitArena.app"
+    [ -d "$APP" ] || { echo "no app: run ./build.sh app first"; exit 1; }
+    open -n "$APP" --args -ApplePersistenceIgnoreState YES --demo --repo "$ROOT"
+    sleep 15
+    pid="$(pgrep -n -f "HabitArena.app/Contents/MacOS/HabitArena")"
+    [ -n "$pid" ] || { echo "the app did not start"; exit 1; }
+    for _ in 1 2 3; do echo "== cpu $(ps -o %cpu= -p "$pid")%"; sleep 2; done
+    sample "$pid" 5 -file "$OUT/cpu-sample.txt" > /dev/null 2>&1
+    echo "== cpu after sampling $(ps -o %cpu= -p "$pid")%"
+    kill "$pid" 2>/dev/null
+    sed -n '/Sort by top of stack/,$p' "$OUT/cpu-sample.txt" | head -45
+    ;;
   clean)
     rm -rf HabitArenaKit/.build "$OUT/DerivedData"; echo cleaned
     ;;
