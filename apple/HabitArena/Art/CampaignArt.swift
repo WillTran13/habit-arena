@@ -11,15 +11,19 @@ func roman(_ n: Int) -> String { n > 0 && n < ROMAN.count ? ROMAN[n] : String(n)
 /// Light per-viewer marks, like the web's localStorage ("ha.chapters" and friends).
 enum Seen {
     private static let d = UserDefaults.standard
-    static var reveal: String? { d.string(forKey: "ha.seen.reveal") }
-    static func setReveal(_ k: String) { d.set(k, forKey: "ha.seen.reveal") }
-    static var epilogue: String? { d.string(forKey: "ha.seen.epilogue") }
-    static func setEpilogue(_ k: String) { d.set(k, forKey: "ha.seen.epilogue") }
-    static func isRead(_ key: String, _ n: Int) -> Bool { (d.dictionary(forKey: "ha.seen.chapters")?["\(key):\(n)"] as? Bool) ?? false }
+    /// "ha." in your app; "ha.dev." in the demo copy, sandboxes and tests (AppModel.boot sets it,
+    /// as for the sounds). They share your app's settings, and a test that showed a season's
+    /// opening marked it seen for your app too: found November 25, 2026, before any season began.
+    static var prefix = "ha."
+    static var reveal: String? { d.string(forKey: prefix + "seen.reveal") }
+    static func setReveal(_ k: String) { d.set(k, forKey: prefix + "seen.reveal") }
+    static var epilogue: String? { d.string(forKey: prefix + "seen.epilogue") }
+    static func setEpilogue(_ k: String) { d.set(k, forKey: prefix + "seen.epilogue") }
+    static func isRead(_ key: String, _ n: Int) -> Bool { (d.dictionary(forKey: prefix + "seen.chapters")?["\(key):\(n)"] as? Bool) ?? false }
     static func markRead(_ key: String, _ n: Int) {
-        var all = d.dictionary(forKey: "ha.seen.chapters") ?? [:]
+        var all = d.dictionary(forKey: prefix + "seen.chapters") ?? [:]
         all["\(key):\(n)"] = true
-        d.set(all, forKey: "ha.seen.chapters")
+        d.set(all, forKey: prefix + "seen.chapters")
     }
 }
 

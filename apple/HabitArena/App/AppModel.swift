@@ -277,6 +277,8 @@ final class AppModel {
         let o = options
         Notifier.muted = o.snapshots != nil || o.selftest != nil
         SoundPlayer.shared.prefix = stateKey("")
+        Seen.prefix = stateKey("")
+        Notifier.prefix = stateKey("")
         SoundPlayer.shared.muted = o.snapshots != nil || o.selftest != nil
         SoundPlayer.shared.warmUp()
         // Snapshots always draw the demo case in a throwaway folder, never your data.

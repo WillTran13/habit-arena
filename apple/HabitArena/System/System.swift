@@ -68,9 +68,12 @@ enum Notifier {
     /// never add or clear a notification.
     static var muted = false
 
-    static func isOn(_ k: Kind) -> Bool { UserDefaults.standard.bool(forKey: "ha.\(k.rawValue)") }
+    /// "ha." in your app; "ha.dev." in the demo copy, sandboxes and tests (AppModel.boot): a
+    /// switch turned in the demo's Settings used to turn your app's too.
+    static var prefix = "ha."
+    static func isOn(_ k: Kind) -> Bool { UserDefaults.standard.bool(forKey: prefix + k.rawValue) }
     static func set(_ k: Kind, _ on: Bool) {
-        UserDefaults.standard.set(on, forKey: "ha.\(k.rawValue)")
+        UserDefaults.standard.set(on, forKey: prefix + k.rawValue)
         if on { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
     }
 

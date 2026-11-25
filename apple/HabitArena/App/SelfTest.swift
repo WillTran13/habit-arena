@@ -52,6 +52,18 @@ enum SelfTest {
         guard model.mode != .real else { note("refused: this is your real data"); return }
         // a test copy never stays behind, even if its main thread hangs
         DispatchQueue.global().asyncAfter(deadline: .now() + 300) { exit(0) }
+        // Your app's own "season opening seen" mark, to check at the end that the test left it be.
+        let realSeen = UserDefaults.standard.string(forKey: "ha.seen.reveal")
+        note("seen marks kept apart: test copy \(Seen.prefix), your app ha. -> \(Seen.prefix != "ha." ? "PASS" : "FAIL")")
+        // In a campaign season (build-output/selftest-now), the season's opening would cover the
+        // window and take the keys: it is marked seen for this test copy only, and closed.
+        for _ in 0..<20 where model.state["champions"].array == nil { await wait(0.25) }
+        if let key = model.state.at("campaign.current.key").string {
+            Seen.setReveal(key)
+            await wait(0.5)
+            model.layer = nil
+            note("campaign season \(key): its opening marked seen for the test copy")
+        }
 
         // Older dev copies of this same app (never the installed one) are closed first.
         let me = ProcessInfo.processInfo.processIdentifier
@@ -285,6 +297,7 @@ enum SelfTest {
             await cpuNote("resting on \(pg.rawValue)")
         }
         await breakSteps()
+        note("your app's season-opening mark left as it was: \(UserDefaults.standard.string(forKey: "ha.seen.reveal") == realSeen ? "PASS" : "FAIL")")
         note("done")
         NSApp.terminate(nil)
     }

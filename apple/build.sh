@@ -341,7 +341,29 @@ EOF
     # demo: a second copy of the app on the demo data in the dev folder, never your data
     if [ "$mode" = demo ]; then open -n "$OUT/HabitArena.app" --args --demo --repo "$ROOT"; fi
     # selftest: the same, running SelfTest.swift (typing, shortcuts, full screen); results in selftest/
-    if [ "$mode" = selftest ]; then mkdir -p "$OUT/selftest"; open -n "$OUT/HabitArena.app" --args -ApplePersistenceIgnoreState YES --demo --repo "$ROOT" --selftest "$OUT/selftest"; fi
+    # build-output/selftest-now (a date, not empty): the self-test runs on a fresh demo copy in a
+    # throwaway folder with that day's clock, to see a campaign season's look in the real window.
+    if [ "$mode" = selftest ]; then
+      mkdir -p "$OUT/selftest"
+      if [ -s "$OUT/selftest-now" ]; then
+        box="${TMPDIR:-/tmp}/HabitArena-SelfTest-Season"; rm -rf "$box"; mkdir -p "$box"
+        open -n "$OUT/HabitArena.app" --args -ApplePersistenceIgnoreState YES --sandbox "$box" --now "$(cat "$OUT/selftest-now")T20:00:00Z" --repo "$ROOT" --selftest "$OUT/selftest"
+      else
+        open -n "$OUT/HabitArena.app" --args -ApplePersistenceIgnoreState YES --demo --repo "$ROOT" --selftest "$OUT/selftest"
+      fi
+    fi
+    ;;
+  seenrepair)
+    # A season self-test run on November 25, 2026 showed 2027-S1's opening in a sandbox and, as the
+    # test copies shared your app's settings then, marked it seen for your app too (Seen.prefix
+    # keeps them apart since). This puts back what was there: nothing, as no season had begun.
+    dom="com.habitarena.app"
+    v="$(defaults read "$dom" ha.seen.reveal 2>/dev/null)"
+    echo "== ha.seen.reveal: ${v:-(none)}"
+    if [ "$v" = "2027-S1" ]; then defaults delete "$dom" ha.seen.reveal && echo "== removed: the 2027-S1 opening will play on its day"; fi
+    echo "== now: $(defaults read "$dom" ha.seen.reveal 2>/dev/null || echo '(none)')"
+    echo "== ha.seen.epilogue: $(defaults read "$dom" ha.seen.epilogue 2>/dev/null || echo '(none)')"
+    echo "== ha.seen.chapters: $(defaults read "$dom" ha.seen.chapters 2>/dev/null | tr -d '\n ' || echo '(none)')"
     ;;
   cpusample)
     # How busy the demo copy is while it sits open on Today: its CPU, then 5 seconds of samples

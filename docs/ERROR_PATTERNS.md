@@ -26,6 +26,7 @@ features (section 2). Written on November 25, 2026, from the fixes of the past w
 | P16 | **A screen made for dark only** | Match Found, Victory, the recap story and the wish moment draw their own dark screen, but took a light season's colors: dark text on dark. | Draw every overlay in a light season: `./build.sh lookshots` with a date in `build-output/look-dates` and `build-output/look-full` not empty. |
 | P17 | **Counts of one** | "Daily streak: 1 days". | `AppModel.t` picks a key's `_one` form when `n` is 1. Give every new count text a `_one` form. |
 | P18 | **Decoration that never stops** | The streak flames flickered forever and the rank crests' lights played forever: the window drew up to 120 times a second, a third of one core on Today and half on Champions, all day. | A moving thing plays for a few seconds (or while the pointer is on it), then rests. The self-test measures a page at rest (`cpu resting on today`, must be under 5%). |
+| P19 | **A test copy writes your app's settings** | The demo copy, sandboxes, shots and the self-test share your app's ID, so its settings. A season self-test showed 2027-S1's opening and marked it seen for your app too: the opening would not have played on January 1. A notification switch turned in the demo turned yours. | Every saved mark goes through a prefix ("ha." for your app, "ha.dev." for copies): `stateKey`, `Seen.prefix`, `Notifier.prefix`, `SoundPlayer.prefix`. The self-test checks your app's mark is left as it was. |
 
 ## 2. The three most used features, and their doors
 
@@ -66,6 +67,10 @@ features (section 2). Written on November 25, 2026, from the fixes of the past w
    scene went back from 44% to 18%.
 9. **Return in the menu bar's empty capture field** brought a red error toast. Now it does
    nothing.
+10. **A test copy marked a season's opening as seen for your app (P19).** Found tonight, by
+    tonight's own season self-test; the mark was put back (`./build.sh seenrepair`), so the
+    2027-S1 opening still plays on its day. The seen marks and the notification switches of the
+    test copies are kept apart now, and the self-test checks it.
 
 The checks are in the shots run (`./build.sh shots`, shots.txt): the same care action twice in
 a row, twice at once, another one after it, and a break's Done twice. The light-season screens
