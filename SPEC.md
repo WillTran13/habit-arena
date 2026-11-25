@@ -41,6 +41,18 @@ This file tells an AI coding assistant how to build a local, single-user app. Th
 
 ## 4. Scoring
 
+> **Rank revamp (November 2026).** Rank LP now comes from focused minutes, and each Champion climbs its own rank scale. The numbers in this section, in 4f, and in 4m from before the revamp still drive **reward points** (Embers, the account level, the Balance meter) and Vitality's CP ranks. The full design is `docs/RANK_REVAMP.md`. Every number is in `config/rules.json` under `rank`.
+>
+> 1. **Session LP:** 1 LP per focused minute up to 90 minutes, 0.5 LP per minute from 90 to 180 minutes, then none. Times the result: Shipped 1.75, Progress 1, Stuck 0.5. Times 1.25 when the match had a stretch goal (set at the start; it counts hit or missed). Integer math, rounded half up.
+> 2. **Bonuses (LP):** first win of the day +10, weekly goal +60, Balanced Week +40, skill tree node +30, +90, or +240 by size (Small, Medium, Large; Medium by default), Clash Victory +100. Placements: the first 5 wins after a reset count 2x.
+> 3. **Limits:** the 4-hour daily focus limit (5 hours in Clash) cuts the extra minutes, not the whole match. The bedtime guard stays. The 3-wins-a-day cap now applies to reward points only.
+> 4. **Rank scales:** Light, Standard (the default), and Intense: hours a week, kept up all season, to end it in each tier (the table in `docs/RANK_REVAMP.md`, section 4). The LP lines come from the curve check (`python3 -m core.curve_check --apply`). Standard: Bronze 3390, Silver 5940, Gold 9150, Platinum 12110, Emerald 15800, Diamond 20120, Master 24930, Grandmaster 30660, Challenger 37090.
+> 5. **Skill-tree gates:** Platinum needs 1 finished branch, Diamond 2, Master 75% of the tree, Grandmaster 90%, Challenger 100%. Platinum and up also need 1 node finished this season. A held rank shows the tier below at division I and keeps banking LP. With no tree, the rank stops at Gold I. The apex gate (a 6-week weekly streak) stays.
+> 6. **Decay (Diamond and up):** after 14 idle days, 60 LP a day, never below Diamond IV. Busy days, frozen weeks, Normal mode, and the Bench are not idle. Lost LP fills a rested pool: each later match earns a bonus equal to its own LP until the pool is empty. The pool ends with the season. LP can now go down, but only here.
+> 7. **Mastery:** 15 levels, up to M15 at 10,000 hours. It never resets.
+>
+> The rest of section 4 is the design from before the revamp, kept for history.
+
 - Base win: +20 LP.
 - First win of the day: +5 LP bonus.
 - Weekly goal met: +30 LP bonus.
@@ -168,6 +180,8 @@ The app runs 3 seasons per year, and each season lasts 4 months. Real League als
 | Season 3 | September 1 | December 31 |
 
 Automatic change: at 04:00 local time on the start date (the day boundary), the app closes the old season, saves the final ranks and badges, and applies the reset below. If the app was closed at that moment, it runs the change at the next launch, using the saved dates. A week that crosses a season boundary counts in the season where it started.
+
+> **Rank revamp (November 2026):** the caps below are now tier lines on each Champion's own scale: Active keeps at most its Emerald IV line, and the yearly reset at most its Gold IV line. The percentages stay. The LP numbers in this table are from before the revamp.
 
 Season-change reset per Champion. Activity = how many of the last 8 weeks met the weekly goal.
 
@@ -402,6 +416,8 @@ The app picks one label for each season and year. Each rule uses only stored dat
 ## 4m. Results, not only time (match outcome)
 
 LP must measure progress, not only time spent. Every match ends with one outcome tap.
+
+> **Rank revamp (November 2026):** the outcome now multiplies the match's minutes (Shipped 1.75x, Progress 1x, Stuck 0.5x; see section 4). The point table below now lists **reward points** (Embers, the account level, the Balance meter), which keep these values. Rank LP bonuses are in section 4. Rule 7 is replaced: the curve check now builds each scale's LP lines.
 
 | Outcome | Meaning | LP effect |
 | --- | --- | --- |

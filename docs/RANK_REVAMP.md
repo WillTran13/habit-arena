@@ -74,7 +74,21 @@ Hours of focused work per week, kept up for the whole 17-week season, to end the
 | Grandmaster | 9.75 | 19.5 | 22.5 |
 | Challenger | 12 | 24 | 26.5 |
 
-- **Tier start LP = hours × 17 weeks × 60 × `ladder_scale`.** The scale is set by the curve check (SPEC 4m.7): a typical mix (30% Shipped, 60% Progress, 10% Stuck, plus every bonus) at each pace must end within one division of this table.
+- **Tier start LP comes from the curve check** (`python3 -m core.curve_check --apply`, as built). For each tier's hours it plays a whole 17-week season: matches of up to 45 minutes, the typical mix (30% Shipped, 60% Progress, 10% Stuck), a Medium node every 6 focused hours, a Balanced Week half the time, a Clash when there are 2 or more matches a week, and placements. The season's final LP, rounded down to 10, is the tier's `start_lp`. Without `start_lp`, a line falls back to hours × 17 × 60 × `ladder_scale`.
+
+  | Tier | Light | Standard | Intense |
+  |---|---|---|---|
+  | Bronze | 2470 | 3390 | 4320 |
+  | Silver | 3880 | 5940 | 7610 |
+  | Gold | 5520 | 9150 | 12110 |
+  | Platinum | 7200 | 12110 | 16340 |
+  | Emerald | 9150 | 15800 | 20730 |
+  | Diamond | 11470 | 20120 | 24930 |
+  | Master | 13830 | 24930 | 29820 |
+  | Grandmaster | 16760 | 30660 | 34760 |
+  | Challenger | 20120 | 37090 | 40370 |
+
+  A mark is 1/16 of the gap to the next tier. On Standard: Iron 212 LP, Bronze 159, Silver 201, Gold 185, Platinum 231, Emerald 270. At the Gold pace a focused hour earns about 120 LP with every bonus, so a Gold mark is about an hour and a half of work.
 - Divisions IV–I and 4 marks each stay. A mark is 1/16 of the tier. The next mark shows a partial fill, so long grinds still move.
 - Each Champion has a preset (default Standard). Vitality uses today's table.
 
@@ -158,3 +172,32 @@ The demo case gets one Champion per preset (Light, Standard, Intense), each with
 6. Demo data.
 7. Bug hunt: every scenario that could break it.
 8. SPEC, DOCUMENTATION, STATUS, Codex.
+
+## 15. As built (November 25, 2026)
+
+Everything above is built, in Python (the answer key) and in Swift, with parity on every contract case, on the read-only copy of the real log, on every commands script, and on the random fuzz scripts.
+
+**Calls made during the build (told to Will):**
+
+1. Two point streams. Rank LP is new. Reward points keep today's values and drive Embers, the account level, the Balance meter and the Balanced Week check, so none of those moved (the contract diff shows `embers` and `account` unchanged in every case).
+2. Bonuses doubled for rank LP (first win 10, weekly goal 60, Balanced 40, Clash 100), with nodes by size (30, 90, 240).
+3. A Champion with no skill tree stops at Gold I; its LP keeps banking.
+4. Vitality keeps today's rules and table.
+
+**Found and fixed while building:**
+
+- A schema version change used to drop every table, including the frozen Season Recaps, Year Wrapped and `meta`, which are not in the event log. Both engines now keep them and rebuild only the rest.
+- The Python start command took a list as a stretch goal (it became the text "['a']"); it now cleans the goal the same way as the replay, so a list or an object is no goal (Swift already did this).
+
+**How it behaves (worth knowing):**
+
+- A match never runs past its planned length (25 minutes by default, at most 120), so the 90-minute knee only touches long High-energy matches. A long session is several matches, and each counts in full.
+- Decay looks at LP, banked LP included: a Champion held below Diamond by the tree can still lose LP above its Diamond line after 14 idle days. The rested pool gives it back the same way.
+- Changing a Champion's scale moves its rank at once; the LP stays. The season reset uses the scale the Champion had at the season change.
+- Frozen Season Recaps and Year Wrapped keep the rank names they had when they were made.
+- On the first start after the update, the app saves each Champion's old rank before the rebuild and shows a one-time card on Today: old rank, arrow, new rank, and a line that the event log did not change.
+
+**Demo (demo_version 2):** `tools/demo_rank_revamp.py` adds rank scales, node sizes, two new trees, and about 345 matches (some with stretch goals, a few 90 and 120 minutes) to the demo log. The original 297 lines are unchanged. It shows Deep Learning (Standard) in Platinum with one finished branch, Reading (Light, no tree) held at Gold I with LP banked, Site Manager (Intense) in Bronze after 37 hours, and Product Sense (Standard) in Bronze with a tree in progress. A dev folder made from the old demo moves its events and database aside (`before-demo-2`) and starts from the new demo.
+
+**Not built yet:** the calm "idle days left" note before decay (11.5). The Codex explains the rule instead.
+

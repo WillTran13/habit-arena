@@ -7,6 +7,7 @@
 ---
 
 ## Table of Contents
+- [Rank revamp: LP from focused minutes, rank scales, skill-tree gates](#rank-revamp-lp-from-focused-minutes-rank-scales-skill-tree-gates-november-25-2026)
 - [Break themes: ten scenes, ten sounds, a free break](#break-themes-ten-scenes-ten-sounds-a-free-break-november-24-2026)
 - [Algorithm research and build plan](#algorithm-research-and-build-plan-november-23-2026)
 - [The menu bar works in place, a new Dock tile, and app sounds as sound effects](#the-menu-bar-works-in-place-a-new-dock-tile-and-app-sounds-as-sound-effects-november-23-2026)
@@ -33,6 +34,20 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## Rank revamp: LP from focused minutes, rank scales, skill-tree gates (November 25, 2026)
+
+Will asked for a rank that rewards more progress in a session, tells how much work and mastery a skill has (Iron to Gold: practice; above Gold: grind; the last three: obsession), and uses the skill tree. Research notes are in the Obsidian vault (`Habit Arena/Rank Research/`); the design is `docs/RANK_REVAMP.md` (section 15 says how it was built).
+
+- **Rank LP** (`core/scoring.py` `session_lp`, `RankMath` in Swift): 1 LP per focused minute up to 90 minutes, half from 90 to 180, times the result (Shipped 1.75, Progress 1, Stuck 0.5), times 1.25 with a stretch goal set at the start. Bonuses: first win 10, weekly goal 60, Balanced Week 40, node 30/90/240 by size, Clash Victory 100. The daily focus limit cuts minutes, not whole matches.
+- **Two streams** (`core/ledger.py`): every ledger row has rank `points` and `reward_points`. Reward points keep the old values and drive Embers, the account level, the Balance meter and the Balanced Week check, so none of them moved.
+- **Rank scales** (`rank.presets` in `config/rules.json`): Light, Standard, Intense, as hours a week to end a season in each tier; `core/curve_check.py --apply` turns them into LP lines. Vitality keeps the old table.
+- **Gates** (`core/proof.py`, `ReadModels/Proof.swift`): Platinum needs a finished branch, Diamond two, Master 75% of the tree, Grandmaster 90%, Challenger all of it, plus one node finished this season from Platinum up. A held rank shows the tier below at division I and banks the LP. No tree: Gold I at most.
+- **Decay and the rested pool**: Diamond and up, after 14 idle days, 60 LP a day down to Diamond IV; the lost LP comes back as a bonus on later matches.
+- **Mastery** to M15 (10,000 hours). **Season reset** caps are tier lines on each scale (Emerald IV, Gold IV on January 1).
+- **Screens**: rank scale in the Champion form, node sizes (form and a Size menu on each node), a stretch goal on Match Found (S) and "I hit my stretch goal" on the result sheet with each outcome's LP for this match, a partly filled next mark, the gate line with banked LP, a Rested chip, the LP time left today, and a one-time Today card with each Champion's old and new rank.
+- **Data safety**: the event log is never changed. Schema 6 (Swift `swift-2`) rebuilds the cache from the log, and now keeps the frozen recaps and `meta` through a schema change (before, a version change dropped them). New event fields are optional; old events get the defaults.
+- **Checks**: `tests/test_rank_revamp.py` (34 tests), `RankRevampTests.swift` (6), the `rank-revamp` commands script (presets, sizes, stretch goals, the knee, a gate, decay and the comeback, through both engines), parity on every contract case and the real log copy, and fuzz. The demo (`tools/demo_rank_revamp.py`, demo_version 2) shows each scale and two trees.
 
 ## Break themes: ten scenes, ten sounds, a free break (November 24, 2026)
 

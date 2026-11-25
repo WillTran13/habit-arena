@@ -14,6 +14,11 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
   `events` (read-only copy of the real log into build-output/real-events), `gen`, `app`, `shots`.
 - Never write Will's real data. The Swift app is read-only (shadow mode) on real data.
 
+## Rank revamp (November 25, 2026)
+- Python is still the answer key. New Swift pieces: `RankMath` and the preset ladders (Ledger/Scoring.swift), the two-stream ledger with decay and the rested pool (Ledger/Ledger.swift), `ReadModels/Proof.swift` (tree proof and `seasonRank`), schema `swift-2` (keeps `meta`, `season_snapshots`, `year_snapshots` through a version change, and saves the one-time rank note), and the new command fields (`rank_preset`, node `size`, `stretch`, `stretch_goal`, `stretch_result`).
+- `apple/tools/scripts/rank-revamp.json` runs presets, sizes, stretch goals, the knee, a tree gate, decay and the rested pool through both engines. `verify` passes: 95 engine tests, parity on every case, every commands script.
+- The demo dev folder reseeds itself when `contract/cases/demo-three-months/case.json` has a newer `demo_version` (old events and database move to `before-demo-N`).
+
 ## Decisions taken during the build (deviations from the plan)
 - No GRDB and no KeyboardShortcuts: a small SQLite wrapper and a Carbon hot key. Zero outside packages.
 - One engine target (ArenaCore) with folders, instead of 4 targets: fewer public APIs to keep in sync.
