@@ -1242,14 +1242,14 @@ final class SummerNight: Composer {
             let n = self.now(t)
             guard n.section == 2 else { return ([], t + 2) }
             let note = self.dice.pick(self.consonant(scale(43, [0, 2, 4, 7, 9], 79, 91), with: n.chord))
-            return ([NoteEvent(at: t, voice: .celesta, freq: hz(note), velocity: 0.22 * self.breath(t), length: 1, pan: self.dice.range(-0.7, 0.7), reverb: 1.3)],
+            return ([NoteEvent(at: t, voice: .celesta, freq: hz(note), velocity: 0.22 * self.breath(t), length: self.hold(note, at: t, 1, n), pan: self.dice.range(-0.7, 0.7), reverb: 1.3)],
                     t + self.dice.range(2.5, 7))
         })
         layers.append(Layer(1) { [unowned self] t in    // and plucked violin notes blinking with them
             let n = self.now(t)
             guard n.section == 2 else { return ([], t + 2) }
             let note = self.dice.pick(n.chord.notes(67, 84))
-            return ([NoteEvent(at: t, voice: .pizz, freq: hz(note), velocity: 0.32 * self.breath(t), length: 1, pan: self.dice.range(-0.6, 0.6), reverb: 1.1)],
+            return ([NoteEvent(at: t, voice: .pizz, freq: hz(note), velocity: 0.32 * self.breath(t), length: self.hold(note, at: t, 1, n), pan: self.dice.range(-0.6, 0.6), reverb: 1.1)],
                     t + self.dice.range(3, 8))
         })
         layers.append(Layer(0) { [unowned self] t in    // a harp glissando into each new part
