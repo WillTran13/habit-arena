@@ -261,3 +261,6 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       the app's sound off, a free break's Done in shadow mode, a fresh break's first notes, the rain and the
       petals' wind out of step with their sound after a pickup past 4 PM (midnight UTC), the music
       up to 3 seconds off the picture after an output change (AirPods in or out).
+- [x] test_storage on Will's Mac (November 25, 2026, 07:05): 5 tests pass (69 s). It cannot run in
+      Claude's sandbox (its disk is too small), so the overnight Python check of November 25 is now
+      complete: every suite passes.
