@@ -248,7 +248,10 @@ short break hears a small journey and a long one the whole round (`Composer.part
   the same seed gives the same samples, pieces join with no seam, fades work, and what you hear
   matches what you see (the bed's breath, waves, fire pops, rain, snow slides, chimes, bubbles,
   the shore's foam notes, the snow's celesta); every written theme sits on its chords; the violin
-  sings in every piece and renders clean and soft.
+  sings in every piece and renders clean and soft; the soft surprise comes once in each return of
+  the opening, and the petals' chimes keep out of its way; no plucked note rings on unstopped into
+  a chord it rubs against; a fresh break's first notes come in by 1.2 seconds, and a late or
+  picked-up start still comes in from silence.
 - `python3 tools/break_themes.py`: every written phrase in `Compositions.swift` fills whole cycles
   of its progression and no held note rubs against a chord it sounds over; every plan names
   phrases that exist.
