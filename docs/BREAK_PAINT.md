@@ -70,7 +70,7 @@ dunes, fireflies, shore and deep keep their moon, sun or jellyfish in view.
 
 ## Memory and speed
 
-- A scene's art (50 to 120 MB decoded) is decoded off the main thread while the break screen fades
+- A scene's art (30 to 90 MB decoded) is decoded off the main thread while the break screen fades
   in, outside the lock, so a frame never waits on another file. Only the last three scenes' art is
   held, and all of it is let go when the break screen closes (`PaintBank.purge`): the app runs all
   day. A break that closes while its art still loads leaves none of it behind (the purge stops the

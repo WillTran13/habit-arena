@@ -58,7 +58,7 @@ enum PaintedScenes {
 enum PaintBank {
     private static let lock = NSLock()
     private static var store: [String: Art?] = [:]
-    /// The scenes whose art is held, most recent last. A painted scene holds 50 to 120 MB once
+    /// The scenes whose art is held, most recent last. A painted scene holds 30 to 90 MB once
     /// decoded, so only the last three stay: the one on screen and the ones just before.
     private static var recent: [String] = []
     /// Each scene's small picture for previews (thumb.jpg, 576 x 360): kept, they are small.
