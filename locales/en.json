@@ -435,7 +435,8 @@
       "large": "L"
     },
     "size_lp": "{size}: +{lp} LP when done",
-    "size_saved": "Node size: {size}"
+    "size_saved": "Node size: {size}",
+    "wip_named": "Only 1 node can be In Progress at a time, across all Champions. {name} ({champion}) is In Progress: finish it or reopen it first."
   },
   "quests": {
     "add_title": "Add quest",

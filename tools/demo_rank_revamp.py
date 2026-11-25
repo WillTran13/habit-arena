@@ -42,7 +42,7 @@ DL_SIZES = {"n1": "small", "n2": "medium", "n3": "medium", "n4": "large", "n5": 
 TREES = {
     "c_pm": [
         ("Discovery", "Customer interviews", "medium", "2026-10-02", None),
-        ("Discovery", "Problem framing", "small", None, "2026-11-12"),
+        ("Discovery", "Problem framing", "small", None, None),
         ("Discovery", "Opportunity sizing", "large", None, None),
         ("Execution", "PRD writing", "medium", None, None),
         ("Execution", "Metrics and KPIs", "medium", None, None),
@@ -55,7 +55,7 @@ TREES = {
         ("Operations", "Onboarding checklist", "medium", "2026-10-15", None),
         ("Operations", "QA audit routine", "medium", "2026-11-06", None),
         ("People", "1:1 template", "small", "2026-10-08", None),
-        ("People", "Feedback training", "medium", None, "2026-11-16"),
+        ("People", "Feedback training", "medium", None, None),
         ("Reporting", "Weekly dashboard", "medium", None, None),
         ("Reporting", "Data quality checks", "large", None, None),
     ],
@@ -116,42 +116,32 @@ def main() -> int:
             data["done_at"] = utc(at)
         add("tree_node_updated", at, data)
 
-    # 3. New trees for Product Sense and Site Manager.
+    # 3. New trees for Product Sense and Site Manager. Like the app: a branch's first node is
+    #    ready, the others are locked; finishing a node unlocks the next one. Only one node in
+    #    the whole demo is In Progress (Attention, above): the WIP limit is 1 across Champions.
     made = datetime(2026, 9, 3, 2, 0, tzinfo=timezone.utc)
     k = 0
     for cid, nodes in TREES.items():
-        last_by_branch = {}
-        order = 0
+        branches = {}
         for branch, title, size, done_on, started_on in nodes:
             k += 1
             nid = f"rr_{cid[2:]}_{k}"
-            parent = last_by_branch.get(branch)
-            first = parent is None
+            parent = branches[branch][-1][0] if branch in branches else None
             add("tree_node_created", made + timedelta(minutes=k),
                 {"id": nid, "champion_id": cid, "branch_name": branch, "title": title, "parent_id": parent,
-                 "order_index": order, "state": "ready" if first else "locked", "size": size})
-            order += 1
-            last_by_branch[branch] = nid
-        # Progress through each branch in order: done nodes unlock the next one.
-        prev_in_branch = {}
-        k0 = k - len(nodes)
-        for j, (branch, title, size, done_on, started_on) in enumerate(nodes):
-            nid = f"rr_{cid[2:]}_{k0 + j + 1}"
-            ready = prev_in_branch.get(branch, True)
-            if done_on and ready:
+                 "order_index": len(branches.get(branch, [])), "state": "locked" if parent else "ready", "size": size})
+            branches.setdefault(branch, []).append((nid, done_on, started_on))
+        for branch, chain in branches.items():
+            for j, (nid, done_on, started_on) in enumerate(chain):
+                if started_on:
+                    add("tree_node_updated", datetime.fromisoformat(started_on + "T03:00:00+00:00"),
+                        {"id": nid, "champion_id": cid, "state": "in_progress"})
+                if not done_on:
+                    break                      # the rest of the branch stays locked
                 at = datetime.fromisoformat(done_on + "T03:00:00+00:00")
-                if branch in prev_in_branch:   # it was locked until the node before it was done
-                    add("tree_node_updated", at - timedelta(seconds=1), {"id": nid, "champion_id": cid, "state": "ready"})
                 add("tree_node_updated", at, {"id": nid, "champion_id": cid, "state": "done", "done_at": utc(at)})
-                prev_in_branch[branch] = True
-            elif started_on and ready:
-                at = datetime.fromisoformat(started_on + "T03:00:00+00:00")
-                if branch in prev_in_branch:
-                    add("tree_node_updated", at - timedelta(seconds=1), {"id": nid, "champion_id": cid, "state": "ready"})
-                add("tree_node_updated", at, {"id": nid, "champion_id": cid, "state": "in_progress"})
-                prev_in_branch[branch] = False
-            else:
-                prev_in_branch[branch] = False
+                if j + 1 < len(chain):         # the next node unlocks
+                    add("tree_node_updated", at + timedelta(seconds=1), {"id": chain[j + 1][0], "champion_id": cid, "state": "ready"})
 
     # 4. Matches in the free hours of each day (the demo's own matches stay where they are).
     busy = {}

@@ -505,6 +505,22 @@ class TestSchemaUpgradeKeepsRecaps(unittest.TestCase):
 import test_api_flow  # noqa: E402  (a real server on a free port, in the sandbox)
 
 
+class TestDemoCase(unittest.TestCase):
+    """The demo log keeps the app's own rules: one node In Progress at most, across Champions."""
+
+    def test_one_node_in_progress_at_most(self):
+        from core.queries import get_current_app_state
+        case = Path(__file__).parent.parent / "contract" / "cases" / "demo-three-months"
+        tmp = tempfile.mkdtemp()
+        try:
+            shutil.copytree(case / "events", Path(tmp) / "events")
+            st = get_current_app_state(events_dir=str(Path(tmp) / "events"), db_path=str(Path(tmp) / "a.db"))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        busy = [(c["name"], n["title"]) for c in st["champions"] for n in c["tree_nodes"] if n["state"] == "in_progress"]
+        self.assertLessEqual(len(busy), 1, busy)
+
+
 class TestRankCommandsOverHttp(test_api_flow.TestApiFlow):
     """Presets, node sizes and the stretch goal through the HTTP commands (Swift has the same)."""
 

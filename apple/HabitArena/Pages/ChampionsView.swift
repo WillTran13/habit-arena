@@ -590,6 +590,15 @@ struct NodeChip: View {
         .help("\(n["title"].str) · \(model.t("tree.\(st)")) · \(sizeLabel(size))")
         .disabled(!model.canWrite)
     }
+    /// The node that is In Progress now (any Champion), if it is not this one.
+    private func otherInProgress() -> (JSON, JSON)? {
+        for c in model.state["champions"].list {
+            if let o = c["tree_nodes"].list.first(where: { $0["state"].str == "in_progress" && $0["id"].str != n["id"].str }) {
+                return (o, c)
+            }
+        }
+        return nil
+    }
     private func sizeLabel(_ s: String) -> String {
         model.t("tree.size_lp", ["size": model.t("tree.sizes.\(s)"), "lp": model.rules.at("rank.node_bonus_lp.\(s)").int ?? 0])
     }
@@ -602,6 +611,11 @@ struct NodeChip: View {
         }
     }
     private func set(_ s: String) {
+        // Section 4g: one node In Progress at a time, across all Champions. Say which one blocks.
+        if s == "in_progress", let (other, champ) = otherInProgress() {
+            model.toast(model.t("tree.wip_named", ["name": other["title"].str, "champion": champ["name"].str]), error: true)
+            return
+        }
         Task {
             if let r = await model.post("/api/nodes/update", ["id": n["id"], "state": .string(s)]) {
                 if s == "done" { model.toast(model.t("tree.done_toast", ["lp": r["lp_awarded"].i]), undo: r["action"]["id"].string) }
