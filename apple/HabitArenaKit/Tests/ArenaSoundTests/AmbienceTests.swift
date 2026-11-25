@@ -366,6 +366,30 @@ final class AmbienceTests: XCTestCase {
         XCTAssertLessThan(answered, slides.count)
     }
 
+    /// The desert's shooting stars come on the scene's clock (ShootingStars), the same each day,
+    /// and the music rings its glint half a second after each one starts across the sky, however
+    /// the break began: two high glass notes from the star's side.
+    func testTheGlintRingsAsTheStarCrosses() {
+        let hour = ShootingStars.stars(from: 0, to: 3600)
+        XCTAssertTrue(hour.count > 20 && hour.count < 60, "\(hour.count) stars in an hour")
+        XCTAssertTrue(hour.allSatisfy { (0...1).contains($0.x) && (0...1).contains($0.y) && (0...1).contains($0.length) })
+        XCTAssertTrue(zip(hour, hour.dropFirst()).allSatisfy { $1.at - $0.at > ShootingStars.seconds }, "one at a time")
+        let nextDay = ShootingStars.stars(from: 86_400, to: 90_000)
+        XCTAssertTrue(nextDay.count == hour.count && zip(nextDay, hour).allSatisfy { abs($0.at - 86_400 - $1.at) < 1e-6 && $0.x == $1.x })
+        for clock in [0.0, 4_321.5] {
+            guard let c = Compositions.make(.dunes, seed: 3).score as? Composer else { return XCTFail("dunes") }
+            c.align(clock: clock)
+            let glints = c.notes(until: 600).filter { if case .glass = $0.voice { return $0.reverb == 1.5 } else { return false } }
+            let stars = ShootingStars.stars(from: clock, to: clock + 600)
+            XCTAssertFalse(stars.isEmpty)
+            XCTAssertEqual(glints.count, 2 * stars.count, "from \(clock)")
+            for star in stars {
+                let at = star.at - clock + 0.5
+                XCTAssertTrue(glints.contains { abs($0.at - at) < 1e-6 && abs($0.pan - (-0.6 + 1.2 * star.x)) < 1e-9 }, "a glint at \(at)")
+            }
+        }
+    }
+
     /// A voicing never puts two neighbours closer than its gap.
     func testVoicingsDoNotRub() {
         let low = voiced(Chord(root: 39, tones: [0, 7, 10, 14, 15]).notes(50, 67), 4)   // E-flat minor 9th: F and G-flat close

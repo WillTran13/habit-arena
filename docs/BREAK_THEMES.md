@@ -1,7 +1,9 @@
 # Break themes: ten scenes, ten sounds, a free break
 
-Built overnight on November 24, 2026, at Will's request. The evidence is in `docs/BREAK_RESEARCH.md`;
-the rules are in SPEC 4v.
+Built overnight on November 24, 2026, at Will's request. The evidence is in `docs/BREAK_RESEARCH.md`
+(what makes music calm) and `docs/BREAK_MUSIC_RESEARCH.md` (what makes it good, and nostalgic); each
+piece's intention page, written before its score, is in `docs/BREAK_SCORES.md`; the rules are in
+SPEC 4v.
 
 ## How it works
 
@@ -37,7 +39,13 @@ the rules are in SPEC 4v.
   sparks (`FirePops`); the night rain falls beyond the glass as hard as it sounds (`RainShower`);
   in the first snow, a near pine sheds the snow from a branch as you hear it slide (`BranchSnow`);
   the petals' wind chimes ring more while the gusts blow the petals (`PetalWind`); the deep's
-  bubbles rise from their vents as you hear them (`DeepBubbles`). Each of these repeats every
+  bubbles rise from their vents as you hear them (`DeepBubbles`). The music answers the screen
+  too (fifth pass): the shore's high piano notes ring like foam just as a wave you see breaks; the
+  petals' violin comes a little nearer while a gust carries the petals; the night rain's melodies
+  grow softer while the shower you see is heavy; in the first snow a celesta now and then answers
+  a branch's slide with two falling notes from the same side; in the desert a soft glass glint
+  rings as each shooting star crosses the sky (`ShootingStars`, now shared by the picture and the
+  sound; `Composer.sceneClock`). Each of these repeats every
   day (the rain's swells and the wind's gusts turn a whole number of times a day): a break
   picked up past midnight UTC counts its sound from the day it began and its new screen from
   today, and the two still agree.
@@ -54,16 +62,16 @@ Every piece is original. The composers named below inspired techniques, not note
 
 | Theme | Scene | Music | Nature |
 |---|---|---|---|
-| Petals at dusk | Pink petals on a slow wind, dusk glows (since November 23) | "Dusk garden": a slow build like a film-score crescendo (Zimmer's "Time" technique): pad, then a soft piano figure over a 4-chord cycle in D-flat (B-flat minor, G-flat, D-flat, A-flat), then low and high strings, then a piano melody on a pentatonic motif | Far birds, glass wind chimes that ring more while the gusts carry the petals and less in the calm (`PetalWind`, on the scene's clock) |
-| Shore at sunset | A low sun, long clouds, the sun's path glittering on the sea, a wave sliding up the sand every 10 s, now and then three gulls gliding far off | "Tide": wide chords in E Lydian (E major 9, C-sharp minor 9, A major 7 sharp 11, B 6/9), 12 beats each; a low swell; high piano notes left to ring; a far glass bell | A wave every 10 s, the one on the screen: it breaks as the water starts up the sand, and its foam fizzes while the water runs up and drains back (6 a minute) |
-| Night rain | City lights out of focus behind a wet window with a slim dark frame; drops that cling and drops that slide; rain falling beyond the glass, soft, more of it as the shower grows | "Night rain": late-night electric piano in D, rolled ninth chords, a soft bass, a few melody notes | Rain: thousands of tiny drops, a soft sheet of water, heavier drops on the sill; the shower grows and eases over minutes with the rain you see (`RainShower`, on the scene's clock) |
-| Aurora | Green curtains with a violet edge over a still lake, stars, dark mountains and a spruce shore, the lights, the mountains and the trees mirrored | "Aurora": a pipe organ (Interstellar's idea of a low note as a foundation): sustained chords in A minor over a pedal note, a hummed voice, later a slow high figure; glass glints | Lake ice that sings now and then, echoing |
-| Fireflies | A moonlit meadow at the edge of a wood (round crowns, their tops rimmed by the moon; far wooded hills behind them, paler), tall grass swaying, fireflies drifting and glowing, a few of them close to the eye and out of focus; the moon with a halo and faint seas | "Summer night": a harp rolling through G (G, E minor 7, C major 9, D sus 4) and one unusual solo voice above it, a breathy low recorder (Göransson's approach: one instrument you do not expect) | Crickets at several pitches and distances |
-| Deep blue | Under the sea: light shafts, jellyfish pulsing (bells lit from within, oral arms; the smaller, farther ones fainter), a school of fish, kelp, bubbles, a far reef nearly the water's blue behind the near rocks | "Deep blue": slow dark chords in B-flat minor, 12 beats each, a low swell, calls that slide like far whales, a glass bell high above | The deep's slow swell; clusters of bubbles, each heard as it leaves its vent in the floor and seen rising (`DeepBubbles`, on the scene's clock) |
-| Desert stars | The sky turning slowly around the pole, the Milky Way, three fields of dunes (sharp brinks, the faces turned to the moon lit, the slip faces in shadow, the far ones paler in the haze), sand blowing off the near brinks in gusts, a rare slow shooting star | "Desert stars": generative, after Eno's loops of unequal length: six bell figures repeating every 17.3 to 37.7 s, so they meet in new combinations; a string drone on D | Soft desert insects |
-| Koi pond | A pond from above: koi in slow curves at two depths (the deep ones smaller, soft and tinted by the water; each shadow falls farther the nearer its fish swims to the surface), lily pads, lotus flowers, fallen petals carried by a slow current, rings spreading on the water | "Water garden": a koto in the yo scale (D, E, G, A, B) in short phrases with rests, a breathy bamboo flute, a singing bowl, a faint drone | A small stream: bubbles over moving water |
-| Campfire | A fire under the stars: flames rising from behind the logs over a bed of embers, rising embers, a faint column of smoke lit from below, warm light on the ground, pines at the edges and a paler tree line far behind them; it sits above the break screen's line | "Hearth": a guitar fingerpicking in G (G, E minor 7, C add 9, D sus 4), a cello singing long notes, a warm pad | A wood fire: a low roar, a faint hiss, crackles in clusters; now and then a log pops, a flurry of crackles with a puff of sparks on the screen at the same moment (`FirePops`, on the scene's clock) |
-| First snow | Snow at three depths over pine forests at dusk (and a few flakes close to the eye, soft and quicker past), a far cabin with a warm window and smoke from its chimney | "First snow": radical minimalism (Shapiro on Severance: a couple of notes left to ring): a felt piano in F Lydian, two notes at a time, a low note now and then, soft strings later, a celesta like a flake (the first one opens the piece) | Far owl calls; snow sliding off a branch, heard from the side of the screen where a near pine sheds it, at the moment it falls (`BranchSnow`, on the scene's clock) |
+| Petals at dusk | Pink petals on a slow wind, dusk glows (since November 23) | "Dusk garden": a slow build like a film-score crescendo (Zimmer's "Time" technique): pad, then a soft piano figure over a 4-chord cycle in D-flat (B-flat minor, G-flat, D-flat, A-flat), then low and high strings. The piano's theme rises a fifth and falls by steps; the violin, the voice remembered, enters near 1:40 and sings a lullaby in B | Far birds, glass wind chimes that ring more while the gusts carry the petals and less in the calm (`PetalWind`, on the scene's clock) |
+| Shore at sunset | A low sun, long clouds, the sun's path glittering on the sea, a wave sliding up the sand every 10 s, now and then three gulls gliding far off | "Tide": wide chords in E Lydian (E major 9, C-sharp minor 9, A major 7 sharp 11, B 6/9), 12 beats each; a low swell; high piano notes that ring like foam on the waves you see; a piano theme that opens with a rising sixth; the violin's long horizon line in B; a far glass bell | A wave every 10 s, the one on the screen: it breaks as the water starts up the sand, and its foam fizzes while the water runs up and drains back (6 a minute) |
+| Night rain | City lights out of focus behind a wet window with a slim dark frame; drops that cling and drops that slide; rain falling beyond the glass, soft, more of it as the shower grows | "Night rain": late-night electric piano in D, slowed and in a longer room ("slowed + reverb"), rolled ninth chords, a soft bass; a short electric piano hook; a muted violin far off, and in B the borrowed G minor chord | Rain: thousands of tiny drops, a soft sheet of water, heavier drops on the sill; the shower grows and eases over minutes with the rain you see (`RainShower`, on the scene's clock) |
+| Aurora | Green curtains with a violet edge over a still lake, stars, dark mountains and a spruce shore, the lights, the mountains and the trees mirrored | "Aurora": a pipe organ (Interstellar's idea of a low note as a foundation): sustained chords in A minor over a pedal note, a hummed voice that hums the theme from 1:10, later a slow high figure; in B the violin, each phrase lifting with a slow slide up a sixth; glass glints | Lake ice that sings now and then, echoing |
+| Fireflies | A moonlit meadow at the edge of a wood (round crowns, their tops rimmed by the moon; far wooded hills behind them, paler), tall grass swaying, fireflies drifting and glowing, a few of them close to the eye and out of focus; the moon with a halo and faint seas | "Summer night": a slow waltz, the only one of the ten: a harp rolling through G (G, E minor 7, C major 9, D sus 4) in threes, an ocarina singing the theme (Göransson's approach: one instrument you do not expect); in B the violin, over C minor's one dark note | Crickets at several pitches and distances |
+| Deep blue | Under the sea: light shafts, jellyfish pulsing (bells lit from within, oral arms; the smaller, farther ones fainter), a school of fish, kelp, bubbles, a far reef nearly the water's blue behind the near rocks | "Deep blue": slow dark chords in B-flat minor, 12 beats each, a low swell, calls that slide like far whales, a glass bell high above; a cello calls low and a muted violin answers high, sliding; in B they sing together | The deep's slow swell; clusters of bubbles, each heard as it leaves its vent in the floor and seen rising (`DeepBubbles`, on the scene's clock) |
+| Desert stars | The sky turning slowly around the pole, the Milky Way, three fields of dunes (sharp brinks, the faces turned to the moon lit, the slip faces in shadow, the far ones paler in the haze), sand blowing off the near brinks in gusts, a rare slow shooting star | "Desert stars": generative, after Eno's loops of unequal length: six bell figures repeating every 17.3 to 37.7 s, so they meet in new combinations; a string drone on D; now and then the violin half sings a long folk song in the bells' notes; a glint as each shooting star crosses | Soft desert insects |
+| Koi pond | A pond from above: koi in slow curves at two depths (the deep ones smaller, soft and tinted by the water; each shadow falls farther the nearer its fish swims to the surface), lily pads, lotus flowers, fallen petals carried by a slow current, rings spreading on the water | "Water garden": a koto in the yo scale (D, E, G, A, B): four written phrases in turn like a ritual, improvising between them; a breathy bamboo flute, a singing bowl, a faint drone; the violin played like an erhu, with slides | A small stream: bubbles over moving water |
+| Campfire | A fire under the stars: flames rising from behind the logs over a bed of embers, rising embers, a faint column of smoke lit from below, warm light on the ground, pines at the edges and a paler tree line far behind them; it sits above the break screen's line | "Hearth": a guitar fingerpicking in G (G, E minor 7, C add 9, D sus 4), a cello singing the old song, a warm pad; the violin as a fiddle, the song two octaves up, then a slow air of its own in B | A wood fire: a low roar, a faint hiss, crackles in clusters; now and then a log pops, a flurry of crackles with a puff of sparks on the screen at the same moment (`FirePops`, on the scene's clock) |
+| First snow | Snow at three depths over pine forests at dusk (and a few flakes close to the eye, soft and quicker past), a far cabin with a warm window and smoke from its chimney | "First snow": radical minimalism (Shapiro on Severance: a couple of notes left to ring): a felt piano in F Lydian, two notes at a time, a low note now and then, soft strings later, a celesta like a flake (the first one opens the piece); once in each opening the violin, very high and soft | Far owl calls; snow sliding off a branch, heard from the side of the screen where a near pine sheds it, at the moment it falls (`BranchSnow`, on the scene's clock) |
 
 ## The form (second pass, the same night)
 
@@ -72,49 +80,59 @@ short break hears a small journey and a long one the whole round (`Composer.part
 
 | From | Part | What changes |
 |---|---|---|
-| 0:00 | A, the opening | The layers enter one by one in the first minute or so; the melody states the A motif. |
-| 2:30 | B, the second part | A second progression (most start on the key's fourth chord) with its own motif; in some pieces a new voice. |
+| 0:00 | A, the opening | The layers enter one by one in the first minute or so; the lead states the A theme and answers it; near 1:40, in most pieces, the violin's first entrance. |
+| 2:30 | B, the second part | A second progression (most start on the key's fourth chord) with its own theme, in most pieces the violin's. |
 | 4:20 (the first breath) | A again | The opening progression and its motif come back. A 5-minute break ends here. |
 | 9:20 (the second breath) | C, the interlude | A held bass note under two chords; the melody rests; the texture thins. |
 | 14:20 (the third breath) | B again | Its motif returns. |
 | 19:20 (the fourth breath) | A, home | A 20-minute break ends at home. |
 | the break's last moments | The close | Over the last half minute the busy layers let go, and the home chord (D-flat for the petals, the first chord of A for the others) comes 4 to 13 seconds before the end and rings on through it; half a second before the end the piece rings its own bell on that chord. No gesture leads into a part that will not come. |
 
-| Theme | B (from 2:30) | C, the interlude | Melody |
+| Theme | B (from 2:30) | C, the interlude | Themes (fifth pass) |
 |---|---|---|---|
-| Petals at dusk | G-flat add 9, A-flat 9 sus 4, B-flat minor 7, D-flat over F; a cello line walks beneath | D-flat add 9 and G-flat over D-flat; the cello and a thinner piano figure | Piano, from 1:10 |
-| Shore at sunset | A major 7 sharp 11, E over G-sharp, F-sharp minor 11, B sus 4 add 9 | E major 9 and A 6/9 over E; the low strings rest | Piano, slow, from 2:30 |
-| Night rain | G major 9, F-sharp minor 11, E minor 9, A 13 sus | D major 9 and G major 9 over D; the chords alone | Electric piano, short phrases, from 0:30 |
-| Aurora | F major 9, C over E, D minor 11, G 6/9 | A sus 2 and A minor 7; the organ alone | The hummed voice sings a slow tune from 2:30 |
-| Fireflies | C major 9, G over B, A minor 7, D sus 4 | G add 9 and C add 9 over G; the recorder rests, small bells blink | Recorder, from 0:45 |
-| Deep blue | G-flat major 7, D-flat over F, E-flat minor 9, F sus 4 | B-flat minor 9 and G-flat over B-flat | A cello deep down, from 2:30 |
-| Desert stars | The drone moves to A (the same bells now sound like A major); new bell figures | A drone on B minor; new figures | The bell figures: each part's return with it |
-| Koi pond | The drone moves to G | The drone on A | Koto phrases on a motif |
-| Campfire | C major 7, B minor 7, A minor 9, D add 9 | G add 9 and C major 7 over G; the guitar alone | Cello, from 0:40; the guitar's bass walks root, fifth, octave, fifth |
-| First snow | D minor 9, G 6/9, A minor 7, F major 7 sharp 11 | F major 7 sharp 11 and G over F (the Lydian rocking) | Piano notes, each with a third or a sixth beneath |
+| Petals at dusk | G-flat major 9, E-flat minor 9, A-flat sus 4 add 9, D-flat add 9 (falling by fifths to home); a cello line walks beneath | D-flat add 9 and G-flat over D-flat; the cello, a thinner piano figure, the violin humming twice | Piano from 0:33 (its rising fifth opens the piece); the violin from 1:40 and in B (the lullaby) |
+| Shore at sunset | A major 7 sharp 11, E over G-sharp, F-sharp minor 11, B sus 4 add 9 | E major 9 and A 6/9 over E; the low strings rest; the violin's two long phrases | Piano from 0:50; the violin from 1:40 and in B |
+| Night rain | G major 9, G minor 6 (the borrowed minor fourth), F-sharp minor 11, B minor 11 | D major 9 and G major 9 over D; the chords, the violin twice, far | Electric piano from 0:01 (its hook) and 0:31; the muted violin from 1:35 and in B |
+| Aurora | F major 9, C over E, D minor 11, G 6/9 | A sus 2 and A minor 7; the organ alone, the violin once | The hummed voice from 1:10; the violin in B |
+| Fireflies | C major 9, C minor 6 (the borrowed minor fourth), B minor 7, D 9 sus 4 | G add 9 and C add 9 over G; the ocarina rests, small bells and plucked violin notes blink | The ocarina from 0:00 (its motto) and 0:40; the violin in B |
+| Deep blue | G-flat major 7, D-flat over F, E-flat minor 9, F sus 4 | B-flat minor 9 and G-flat over B-flat; the violin now and then | The cello calls and the violin answers from 0:55; together in B |
+| Desert stars | The drone moves to A (the same bells now sound like A major); new bell figures | A drone on B minor; new figures | The bell figures; the violin's song from about 0:50, a minute at a time; in B a fourth lower; a glint with each shooting star |
+| Koi pond | The drone moves to G | The drone on A | The koto's four phrases and its improvising, from 0:00; the violin from 1:10 |
+| Campfire | C major 7, B minor 7, A minor 9, D add 9 | G add 9 and C major 7 over G; the guitar alone | Cello from 0:33; the violin (a fiddle) from 1:40 and in B; the guitar's bass walks root, fifth, octave, fifth |
+| First snow | D minor 9, G 6/9, A minor 7, F major 7 sharp 11 | F major 7 sharp 11 and G over F (the Lydian rocking), a small piano phrase now and then | Piano from 0:00 (its motto) and 0:34, each note with a third or a sixth beneath; the violin from 1:45 and in B |
 
 ## Shared musical rules
 
 - Tempo slows by 4 to 6 beats a minute over the first six minutes, as Weightless does: most
-  pieces from 56 to 60 down to 50 to 54; the night rain from 66 to 60, the deep from 52 to 46.
+  pieces from 56 to 60 down to 50 to 54; the night rain from 62 to 56 (it was 66 to 60: slower since
+  the fifth pass), the deep from 52 to 46, the fireflies' waltz from 72 to 66 (three beats a bar,
+  so the bar, the pulse you feel, is about 23 a minute).
 - The busy layers enter one by one over the first minutes, and every five minutes (from minute four)
   they rest for about 40 seconds, a breath, then return. The parts change in the middle of a breath.
-- Melodies are built on motifs (`Tune`): each part has a motif of 3 to 7 notes made from the seed
-  (mostly steps, at most one leap, rising then falling, the last note longer). The phrases go:
-  statement, answer (ending on the key note), a variation (moved along the scale, slowed, upside
-  down, a new ending, or a turn before the last note), answer; short rests between, a longer one
-  after each answer, a long silence every eight phrases. When a part returns, its motif returns at
-  the same pitch.
-- Each phrase arches, as a player shapes it: the first note soft, the middle fullest, the last
-  let go, an answer a little softer (about 1.5 dB either way, `Tune.Played.lift`).
+- **Written themes** (fifth pass; `Phrase`, `Composer.sing`): each piece's melodies are written,
+  not made from the seed: a statement that ends open and an answer that comes home, for A and for
+  B, composed from the piece's intention page (`docs/BREAK_SCORES.md`) against its chords, with
+  the leaning notes, rising leaps and falling fifths the research links to the strongest moments
+  (`docs/BREAK_MUSIC_RESEARCH.md`). A plan says which cycle of the progression begins which phrase,
+  played by the piece's lead voice, by the violin, by both (the deep's call and answer), or by the
+  lead over long notes from the violin; between them the melody rests (ma), as Breath of the Wild's
+  does. A short break hears the opening's theme and its answer, the violin's entrance, and B; the
+  long returns orchestrate the themes anew each time. Only the koi's koto still improvises between
+  its written phrases (`Tune`, on its own motif). `tools/break_themes.py` checks every phrase
+  against its chords.
+- **The violin** (`Voice.violin`) is the new voice in every piece: a bowed string through a
+  violin's body, played over the fingerboard, soft; a vibrato that grows into the long notes; slides
+  into notes where a phrase marks them (an erhu's slide in the koi and the desert); a quick bow
+  within a phrase, a slow one to begin it; a mute in the night rain and the deep. A plucked violin
+  (`Voice.pizz`) blinks with the fireflies' bells.
+- Each phrase is shaped as a player shapes it: the higher notes fuller, the last let go (about
+  1.5 dB either way, `Phrase.lift`).
 - The bed breathes with the light (fourth pass): the pads, strings and organ swell and settle every
   10 seconds, six times a minute, in step with each scene's breathing light (both follow the scene's
   clock), 1.3 dB up and 1.5 dB down (`AmbienceStream.breath`). In the whole mix the swell measures
   0.8 to 1.6 dB either way, at the light's phase (b456). The melodies, bells and nature play as
   written. Music phrased at a 10-second period drew heart rhythms into step with it (Bernardi et
   al. 2009; docs/BREAK_RESEARCH.md, section 2).
-- When the opening returns, a second voice answers the head of each statement (`Composer.echo`):
-  in the petals the cello an octave below, in the snow a celesta an octave above.
 - A small gesture leads into each new part, so the form is heard (`Composer.herald`): a piano
   sweep (petals), glass bells (shore, deep), electric piano notes (rain), glass glints (aurora), a
   harp glissando (fireflies), a singing bowl on the new drone note (dunes), a falling koto
@@ -136,6 +154,14 @@ short break hears a small journey and a long one the whole round (`Composer.part
   fireflies and campfire interludes about 3 dB softer, by design. The first minute is gentler
   still; the snow's strings and the campfire's pad come in by 0:30. Peaks stay at -5.3 dBFS or
   below, and a soft limiter guards the rest.
+- Fifth pass: with written themes, one minute alone depends on which phrases fall in it (the
+  desert's steady minute is its violin's song, the snow's a rest), so the themes are levelled over
+  1:00 to 3:00 and 5:30 to 6:30 together: the opening with its violin, the second part's start,
+  the opening's return. All ten sit within 0.5 dB of the mean (-28.3 dB A-weighted); peaks -4.9
+  dBFS or below; plain RMS per minute over 20 minutes still runs from about -22 to -30 dB, as
+  before. The violin's sustained tone outweighs the plucked and struck leads: its first entrances
+  measured 4 to 6 dB over the themes before them (about 10 dB in the koi pond, where it should be a
+  girl humming), so every violin came down 1.5 to 4 dB.
 - The nature under the music, A-weighted (the steady minute's parts apart;
   `tools/ambience_loudness.py` prints it; b445): the steady ones sit 8 to 15 dB under it (rain 8,
   birds and chimes 10, stream 12, waves 12, crickets 15, desert insects 15). The rain was 4, so
@@ -192,4 +218,9 @@ short break hears a small journey and a long one the whole round (`Composer.part
   play.
 - `./build.sh soundtest`: the shuffle and sound tests (AmbienceTests): every theme renders clean,
   the same seed gives the same samples, pieces join with no seam, fades work, and what you hear
-  matches what you see (the bed's breath, waves, fire pops, rain, snow slides, chimes, bubbles).
+  matches what you see (the bed's breath, waves, fire pops, rain, snow slides, chimes, bubbles,
+  the shore's foam notes, the snow's celesta); every written theme sits on its chords; the violin
+  sings in every piece and renders clean and soft.
+- `python3 tools/break_themes.py`: every written phrase in `Compositions.swift` fills whole cycles
+  of its progression and no held note rubs against a chord it sounds over; every plan names
+  phrases that exist.

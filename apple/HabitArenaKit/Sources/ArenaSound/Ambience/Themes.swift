@@ -131,6 +131,34 @@ public enum DeepBubbles {
     }
 }
 
+/// The desert's shooting stars: now and then a slow one crosses high up, in about one in nine of
+/// the 10-second stretches on the scene's clock (as FirePops), so the picture (DunesPaint, and the
+/// drawn desert) and the music (a soft glint as it passes: DesertStars) agree, however the break
+/// began or was picked up. `x` and `y` place where it starts (0 ... 1, across the sky and down its
+/// upper part), `length` how far it goes (0 short ... 1 long); it crosses in `seconds`. It repeats
+/// each day, as the pops do.
+public enum ShootingStars {
+    public static let seconds = 1.8
+
+    /// The star in the 10 seconds from 10 k on the clock, if there is one.
+    public static func star(_ k: Int) -> (at: Double, x: Double, y: Double, length: Double)? {
+        let day = ((k % 8640) + 8640) % 8640
+        var n = Noise(seed: 0x57A2_5EED &+ UInt64(day) &* 0x9E37_79B9_7F4A_7C15)
+        guard n.unit() < 0.11 else { return nil }
+        return (Double(k) * 10 + 0.5 + 7.5 * n.unit(), n.unit(), n.unit(), n.unit())
+    }
+
+    /// The stars that start from `a` up to (not including) `b` seconds on the clock, in order.
+    public static func stars(from a: Double, to b: Double) -> [(at: Double, x: Double, y: Double, length: Double)] {
+        guard b > a else { return [] }
+        var out: [(at: Double, x: Double, y: Double, length: Double)] = []
+        for k in Int((a / 10).rounded(.down))...Int((b / 10).rounded(.down)) {
+            if let s = star(k), s.at >= a, s.at < b { out.append(s) }
+        }
+        return out
+    }
+}
+
 /// Themes in random order with no repeat, like a deck of cards: every theme in play comes up
 /// once before any comes up again, and a new round never starts with the one just shown.
 /// A theme turned off is skipped; a theme turned on during a round joins the next round.

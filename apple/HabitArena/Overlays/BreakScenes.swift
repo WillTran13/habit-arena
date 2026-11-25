@@ -1012,14 +1012,13 @@ enum DunesArt {
         }
         band.stroke(lane, with: .color(Ink.rgb(0.03, 0.03, 0.08, 0.12)), style: StrokeStyle(lineWidth: h * 0.022, lineCap: .round, lineJoin: .round))
         Ink.drawStars(&g, size, stars, t, top: 0, bottom: 0.78, alpha: 1.1, pivot: pivot, turn: turn)
-        // A rare shooting star: slow, soft, about once a minute.
-        let cycle = 70.0
-        let k = (t / cycle).rounded(.down)
-        let p = (t - k * cycle) / 2.4
-        if p < 1 {
-            var rng = Seeded(UInt64(abs(k) + 7))
-            let x0 = w * (0.2 + 0.6 * rng.next()), y0 = h * (0.08 + 0.25 * rng.next())
-            let dx = w * 0.18, dy = h * 0.08
+        // A rare shooting star: slow, soft, about once a minute and a half, on the scene's clock
+        // (ShootingStars), so the music's glint rings as it passes.
+        for star in ShootingStars.stars(from: t - ShootingStars.seconds, to: t + 0.001) {
+            let p = (t - star.at) / ShootingStars.seconds
+            guard p >= 0, p < 1 else { continue }
+            let x0 = w * (0.2 + 0.6 * star.x), y0 = h * (0.08 + 0.25 * star.y)
+            let dx = w * (0.14 + 0.08 * star.length), dy = h * 0.08
             let head = CGPoint(x: x0 + dx * p, y: y0 + dy * p)
             let tail = CGPoint(x: head.x - dx * 0.35, y: head.y - dy * 0.35)
             var s = Path()

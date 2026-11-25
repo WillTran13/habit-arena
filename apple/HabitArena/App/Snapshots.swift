@@ -124,6 +124,10 @@ enum Snapshots {
                     // Snow sliding off a branch, half a second on.
                     shot("break-snow-slide", BreakScene(theme: theme, still: true, time: slide.at + 0.5), width: 1440, height: 900)
                 }
+                if theme == .dunes, let star = ShootingStars.stars(from: 100, to: 1000).first {
+                    // A shooting star half way across: the moment the music's glint rings.
+                    shot("break-dunes-star", BreakScene(theme: theme, still: true, time: star.at + ShootingStars.seconds / 2), width: 1440, height: 900)
+                }
                 if theme == .hearth, let pop = FirePops.pops(from: 100, to: 200).first {
                     // A log popping, half a second on: the sparks the sound pops with.
                     shot("break-hearth-pop", BreakScene(theme: theme, still: true, time: pop.at + 0.5), width: 1440, height: 900)

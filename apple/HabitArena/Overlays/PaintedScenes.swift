@@ -715,15 +715,12 @@ enum DunesPaint {
             let tw = 0.65 + 0.35 * sin(t * st.speed + st.phase)
             if k < 6 { p.flare(&g, st.x, st.y, 2.2, st.a * tw) } else { p.dot(&g, st.x, st.y, st.r, Ink.rgb(0.95, 0.95, 1, st.a * tw)) }
         }
-        // Now and then a slow shooting star crosses high up, fading in and out (never a flash).
-        // In most 53-second spans one, at a moment of its own, so it never keeps time.
-        let period = 53.0
-        let cycle = (t / period).rounded(.down)
-        var sr = Scatter(UInt64(abs(Int(cycle))) &+ 0x57A2)
-        let shows = sr.u() < 0.6, start = cycle * period + sr.range(3, period - 5)
-        let u = (t - start) / 1.8
-        if shows, u >= 0, u < 1 {
-            let x0 = sr.range(300, 1900), y0 = sr.range(80, 420), len = sr.range(260, 420)
+        // Now and then a slow shooting star crosses high up, fading in and out (never a flash), on
+        // the scene's clock (ShootingStars): the music rings a soft glint as it passes.
+        for star in ShootingStars.stars(from: t - ShootingStars.seconds, to: t + 0.001) {
+            let u = (t - star.at) / ShootingStars.seconds
+            guard u >= 0, u < 1 else { continue }
+            let x0 = 300 + 1600 * star.x, y0 = 80 + 340 * star.y, len = 260 + 160 * star.length
             let a = sin(Double.pi * u) * 0.5
             let head = p.p(x0 + len * u, y0 + len * 0.35 * u), tail = p.p(x0 + len * max(0, u - 0.35), y0 + len * 0.35 * max(0, u - 0.35))
             var path = Path(); path.move(to: tail); path.addLine(to: head)

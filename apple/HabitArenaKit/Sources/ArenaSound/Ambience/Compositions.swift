@@ -840,7 +840,7 @@ final class DuskGarden: Composer {
         })
         // The themes: the piano, and the violin, which follows the petals' wind (PetalWind, on the
         // scene's clock, as the chimes do): a little nearer while a gust blows.
-        sing(violin: ViolinPart(level: 0.46, pan: -0.18, reverb: 1.1, line: (61, 70), follows: { 0.82 + 0.3 * PetalWind.strength($0) }),
+        sing(violin: ViolinPart(level: 0.38, pan: -0.18, reverb: 1.1, line: (61, 70), follows: { 0.82 + 0.3 * PetalWind.strength($0) }),
              ring: 0.8) { [unowned self] m, at, length, lift, _ in
             let v = 0.42 * self.breath(at) * self.intensity(at)
             return [NoteEvent(at: at, voice: .piano, freq: hz(m), velocity: v * lift, length: length, pan: 0.22, reverb: 1)]
@@ -928,7 +928,7 @@ final class Tide: Composer {
             }
             return (events, t + 10)
         })
-        sing(violin: ViolinPart(level: 0.42, pan: -0.22, reverb: 1.25, line: (57, 68)), ring: 1.5) { [unowned self] m, at, length, lift, _ in
+        sing(violin: ViolinPart(level: 0.34, pan: -0.22, reverb: 1.25, line: (57, 68)), ring: 1.5) { [unowned self] m, at, length, lift, _ in
             let v = 0.36 * self.breath(at) * self.intensity(at)
             return [NoteEvent(at: at, voice: .piano, freq: hz(m), velocity: v * lift, length: length, pan: 0.12, reverb: 1.1)]
         }
@@ -1013,7 +1013,7 @@ final class NightRain: Composer {
         })
         // The themes listen to the rain (RainShower, on the scene's clock): softer while it pours.
         let shower: (Double) -> Double = { 1.12 - 0.32 * RainShower.intensity($0) }
-        sing(violin: ViolinPart(level: 0.44, pan: -0.35, reverb: 1.35, mute: true, line: (57, 69), follows: shower), ring: 0.4) { [unowned self] m, at, length, lift, _ in
+        sing(violin: ViolinPart(level: 0.38, pan: -0.35, reverb: 1.35, mute: true, line: (57, 69), follows: shower), ring: 0.4) { [unowned self] m, at, length, lift, _ in
             let v = 0.3 * self.breath(at) * self.intensity(at) * shower(self.sceneClock + at)
             return [NoteEvent(at: at, voice: .rhodes, freq: hz(m), velocity: v * lift, length: length, pan: 0.3, reverb: 1)]
         }
@@ -1082,7 +1082,7 @@ final class Aurora: Composer {
             return ([NoteEvent(at: t, voice: .organ, freq: hz(n.chord.bass(33)), velocity: 0.5 * self.intensity(t), length: n.length, gain: 0.8, reverb: 1)], t + n.length)
         })
         // The themes come before the hum below, so it knows when the voice has a phrase.
-        sing(violin: ViolinPart(level: 0.4, pan: -0.22, reverb: 1.4, line: (57, 69)), ring: 0.6) { [unowned self] m, at, length, lift, _ in
+        sing(violin: ViolinPart(level: 0.34, pan: -0.22, reverb: 1.4, line: (57, 69)), ring: 0.6) { [unowned self] m, at, length, lift, _ in
             let v = 0.5 * self.breath(at) * self.intensity(at)
             return [NoteEvent(at: at, voice: .choir, freq: hz(m), velocity: v * lift, length: length, pan: 0.15, reverb: 1.3)]
         }
@@ -1179,7 +1179,7 @@ final class SummerNight: Composer {
             }
             return (events, t + n.length)
         })
-        sing(violin: ViolinPart(level: 0.42, pan: -0.22, reverb: 1.2, line: (57, 69))) { [unowned self] m, at, length, lift, _ in
+        sing(violin: ViolinPart(level: 0.34, pan: -0.22, reverb: 1.2, line: (57, 69))) { [unowned self] m, at, length, lift, _ in
             let v = 0.52 * self.breath(at) * self.intensity(at)
             return [NoteEvent(at: at, voice: .flute(breath: 0.35), freq: hz(m), velocity: v * lift, length: length * 0.95, pan: 0.2, reverb: 1.1)]
         }
@@ -1260,7 +1260,7 @@ final class DeepBlue: Composer {
             return ([NoteEvent(at: t, voice: .whale(to: to), freq: hz(start), velocity: 0.55 * self.breath(t), length: self.dice.range(3, 6),
                                pan: self.dice.range(-0.7, 0.7), reverb: 1.4)], t + self.dice.range(14, 28))
         })
-        sing(violin: ViolinPart(level: 0.4, pan: 0.28, reverb: 1.45, mute: true)) { [unowned self] m, at, length, lift, _ in   // muted: far off in the water
+        sing(violin: ViolinPart(level: 0.36, pan: 0.28, reverb: 1.45, mute: true)) { [unowned self] m, at, length, lift, _ in   // muted: far off in the water
             let v = 0.44 * self.breath(at) * self.intensity(at)
             return [NoteEvent(at: at, voice: .cello, freq: hz(m), velocity: v * lift, length: max(0.3, length - 0.2), pan: -0.15, reverb: 1.2)]
         }
@@ -1284,7 +1284,8 @@ final class DeepBlue: Composer {
 /// A (the same bells now sound like A major), in the interlude on B. Each part has its own figures,
 /// and they return with it. Over them, now and then, the violin half sings a long folk song in the
 /// bells' notes, with slides, about a minute at a time: the old guide naming the stars. In the
-/// second part it comes back a fourth lower. Desert insects.
+/// second part it comes back a fourth lower. A soft glint rings as each shooting star crosses the
+/// sky on the screen. Desert insects.
 final class DesertStars: Composer {
     private let periods = [17.3, 19.7, 23.3, 26.9, 31.1, 37.7]
     private var constellations: [Int: [(notes: [Double], voice: Voice)]] = [:]
@@ -1337,7 +1338,25 @@ final class DesertStars: Composer {
             return ([NoteEvent(at: t, voice: .strings(attack: 8), freq: hz(81), velocity: v, length: 28, pan: -0.3, reverb: 1.2),
                      NoteEvent(at: t + 6, voice: .strings(attack: 8), freq: hz(85), velocity: v * 0.8, length: 24, pan: 0.3, reverb: 1.2)], t + 46)
         })
-        sing(violin: ViolinPart(level: 0.3, pan: 0.15, reverb: 1.35)) { _, _, _, _, _ in [] }   // the violin alone: no lead
+        sing(violin: ViolinPart(level: 0.17, pan: 0.15, reverb: 1.35)) { _, _, _, _, _ in [] }   // the violin alone: no lead
+        // A soft glint as a shooting star crosses the sky (ShootingStars, on the scene's clock, as
+        // the picture draws it): two high glass notes from its side of the sky, half a second in.
+        layers.append(Layer(0) { [unowned self] t in
+            let clock = self.sceneClock + t
+            var events: [NoteEvent] = []
+            for star in ShootingStars.stars(from: clock, to: clock + 2) {
+                let at = t + (star.at - clock) + 0.5
+                let n = self.now(t)
+                let over = at + 1 >= n.start + n.length ? self.upcoming(n) : n.chord
+                let pool = self.consonant(over.notes(84, 96), with: n.chord).filter { over.classes.contains(pitchClass($0)) }
+                guard let first = pool.first else { continue }
+                let second = pool.first(where: { $0 >= first + 5 }) ?? pool.last ?? first
+                let pan = -0.6 + 1.2 * star.x
+                events.append(NoteEvent(at: at, voice: .glass, freq: hz(first), velocity: 0.26, length: 1, pan: pan, reverb: 1.5))
+                events.append(NoteEvent(at: at + 0.45, voice: .glass, freq: hz(second), velocity: 0.2, length: 1, pan: min(1, pan + 0.15), reverb: 1.5))
+            }
+            return (events, t + 2)
+        })
         layers.append(Layer(0) { [unowned self] t in    // a singing bowl on the new drone note as each part begins
             let n = self.now(t)
             return (self.herald(n, voice: .bowl, lo: 50, hi: 61, count: 1, gap: 0, velocity: 0.42, onBeat: true), t + n.length)
@@ -1410,7 +1429,7 @@ final class WaterGarden: Composer {
                 round(36, violin: [6, 24]), round(36, violin: [6, 24])]
         conduct()
         let flutes = scale(50, [0, 2, 5, 7, 9], 62, 79)
-        sing(violin: ViolinPart(level: 0.4, pan: 0.25, reverb: 1.2)) { [unowned self] m, at, _, lift, _ in   // the koto's phrases; it pauses for the breaths
+        sing(violin: ViolinPart(level: 0.26, pan: 0.25, reverb: 1.2)) { [unowned self] m, at, _, lift, _ in   // the koto's phrases; it pauses for the breaths
             guard self.breath(at) > 0.5 else { return [] }
             let v = self.dice.range(0.36, 0.48) * self.intensity(at) * lift
             var events = [NoteEvent(at: at, voice: .koto, freq: hz(m), velocity: v, length: 1, pan: self.dice.range(-0.25, 0.25), reverb: 0.9)]
@@ -1515,7 +1534,7 @@ final class Hearth: Composer {
             return ([NoteEvent(at: t + self.dice.range(0, 0.015), voice: .guitar, freq: hz(note), velocity: 0.32 * self.intensity(t), length: 1,
                                pan: 0.15, reverb: 0.6)], g.next)
         })
-        sing(violin: ViolinPart(level: 0.42, pan: -0.25, reverb: 0.95, line: (57, 69))) { [unowned self] m, at, length, lift, _ in
+        sing(violin: ViolinPart(level: 0.34, pan: -0.25, reverb: 0.95, line: (57, 69))) { [unowned self] m, at, length, lift, _ in
             let v = 0.5 * self.breath(at) * self.intensity(at)
             return [NoteEvent(at: at, voice: .cello, freq: hz(m), velocity: v * lift, length: length, pan: 0.25, reverb: 0.9)]
         }
@@ -1574,7 +1593,7 @@ final class FirstSnow: Composer {
         mottoBeats = 8
         conduct()
         // The theme: a note, with a third or a sixth beneath, left to ring.
-        sing(violin: ViolinPart(level: 0.32, pan: -0.25, reverb: 1.35, line: (60, 72)), ring: 2) { [unowned self] m, at, length, lift, n in
+        sing(violin: ViolinPart(level: 0.22, pan: -0.25, reverb: 1.35, line: (60, 72)), ring: 2) { [unowned self] m, at, length, lift, n in
             let v = (0.26 + 0.08 * self.dice.unit()) * self.intensity(at) * (0.5 + 0.5 * self.breath(at))
             var events = [NoteEvent(at: at + self.dice.range(0.04, 0.08), voice: .piano, freq: hz(m), velocity: v * lift, length: length, pan: 0.1, reverb: 1)]
             if self.dice.chance(0.75), let below = n.chord.notes(55, 84).last(where: { m - $0 >= 3 && m - $0 <= 9 }) {
@@ -1636,27 +1655,30 @@ final class FirstSnow: Composer {
 
 enum Compositions {
     /// A theme's score and its nature, from one seed. The music's levels make the themes sound
-    /// equally loud (A-weighted, the ear at a break's quiet level: tools/ambience_loudness.py);
-    /// the nature sits under the music, soft but audible (docs/BREAK_THEMES.md, "Levels").
+    /// equally loud (A-weighted, the ear at a break's quiet level: tools/ambience_loudness.py),
+    /// since the written themes measured over 1:00 to 3:00 and 5:30 to 6:30 together (the
+    /// opening with its violin, the second part's start, the opening's return: one minute alone
+    /// now depends on which phrases fall in it); the nature sits under the music, soft but
+    /// audible (docs/BREAK_THEMES.md, "Levels").
     static func make(_ theme: BreakTheme, seed: UInt64) -> (score: Score, nature: [NatureLayer]) {
         let k = UInt64((BreakTheme.allCases.firstIndex(of: theme) ?? 0) + 1)
         let s = seed &* 0x9E37_79B9_7F4A_7C15 &+ k &* 0xD1B5_4A32_D192_ED03
         let made: (score: Composer, nature: [NatureLayer], gain: Double)
         switch theme {
         case .petals:
-            made = (DuskGarden(seed: s), [Birds(seed: s &+ 101, level: 2.5), Chimes(seed: s &+ 102, notes: DuskGarden.chimes, level: 2.5)], 0.63)
-        case .shore: made = (Tide(seed: s), [Waves(seed: s &+ 101, level: 0.155)], 0.85)
-        case .rain: made = (NightRain(seed: s), [Rain(seed: s &+ 101, level: 1.33)], 1.03)   // rain 8 dB under the music (A-weighted), was 4
-        case .aurora: made = (Aurora(seed: s), [LakeIce(seed: s &+ 101, level: 4)], 0.93)
-        case .fireflies: made = (SummerNight(seed: s), [Crickets(seed: s &+ 101, level: 6)], 0.72)
-        case .deep: made = (DeepBlue(seed: s), [Undersea(seed: s &+ 101, level: 0.1)], 0.87)
+            made = (DuskGarden(seed: s), [Birds(seed: s &+ 101, level: 2.5), Chimes(seed: s &+ 102, notes: DuskGarden.chimes, level: 2.5)], 0.69)
+        case .shore: made = (Tide(seed: s), [Waves(seed: s &+ 101, level: 0.155)], 0.83)
+        case .rain: made = (NightRain(seed: s), [Rain(seed: s &+ 101, level: 1.33)], 1.12)   // rain 8 dB under the music (A-weighted), was 4
+        case .aurora: made = (Aurora(seed: s), [LakeIce(seed: s &+ 101, level: 4)], 1.02)
+        case .fireflies: made = (SummerNight(seed: s), [Crickets(seed: s &+ 101, level: 6)], 0.77)
+        case .deep: made = (DeepBlue(seed: s), [Undersea(seed: s &+ 101, level: 0.1)], 0.91)
         // The desert and the koi pond were levelled on a steady minute that lacked their late
         // layers (a pick-up restarted them), so they played 2.1 and 2.8 dB over the others: down
         // that much (b443). The desert's insects, 19 dB under its full music, come up 4 dB.
-        case .dunes: made = (DesertStars(seed: s), [NightInsects(seed: s &+ 101, level: 4.2)], 1.36)
-        case .koi: made = (WaterGarden(seed: s), [Brook(seed: s &+ 101, level: 1.08)], 1.14)
+        case .dunes: made = (DesertStars(seed: s), [NightInsects(seed: s &+ 101, level: 4.2)], 1.13)
+        case .koi: made = (WaterGarden(seed: s), [Brook(seed: s &+ 101, level: 1.08)], 0.96)
         case .hearth: made = (Hearth(seed: s), [Fire(seed: s &+ 101, level: 0.09)], 0.92)
-        case .snow: made = (FirstSnow(seed: s), [SnowNight(seed: s &+ 101, level: 2.5)], 1.18)
+        case .snow: made = (FirstSnow(seed: s), [SnowNight(seed: s &+ 101, level: 2.5)], 1.32)
         }
         made.score.musicGain = made.gain
         return (made.score, made.nature)

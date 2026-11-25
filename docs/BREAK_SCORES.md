@@ -75,7 +75,7 @@ a tide. Gratitude.
 - **The piano** sings the theme from about 0:50: a rising sixth (B up to G-sharp), "the longing
   sixth", then long notes that fall like the sun. The answer reaches a fifth higher (to the high B)
   and comes to rest on E over the dominant chord: home, but still hanging, like the light.
-- **The violin** is the father's voice. It enters at about 1:45 with the answer, sliding into its
+- **The violin** is the father's voice. It enters at about 1:40 with the answer, sliding into its
   high notes. In B it sings its own song, slower and lower, over A, E, F-sharp minor and B: the long
   horizon line. Then the piano answers it, while the violin holds long notes.
 - C: the violin's two long phrases, far apart, over E.
@@ -108,7 +108,7 @@ while the weather does its work outside.
   rest, the same shape on the next chord (a sequence the ear learns at once), then a longer fall. The
   answer ends on D over the A chord: home, not yet arrived.
 - **The violin, muted, is home.** Far away and darker (a muted violin, like an old song on a
-  kitchen radio), it enters at about 1:40 with the theme. In B it sings its own song over G, G minor,
+  kitchen radio), it enters at about 1:35 with the theme. In B it sings its own song over G, G minor,
   F-sharp minor, B minor. The G minor is the surprise: a borrowed minor chord (the minor fourth),
   the classic sound of nostalgia, with a melody that sighs from B-flat to A over it.
 - C: the electric piano alone, the violin twice, very far.
@@ -226,6 +226,8 @@ you are the same person you were, and part of something older), humility.
   hour, in a lower, older voice. A second, higher verse comes in the long returns.
 - C: a short phrase twice, over B minor.
 - The bells never stop; the song comes and goes. The desert insects stay underneath.
+- **Sound and picture:** a soft glass glint rings as each shooting star crosses the sky on the
+  screen, from its side of the sky: the wish, heard.
 
 ---
 
@@ -250,7 +252,7 @@ passing something on.
   with rests between, played in turn like handfuls of food; between them the koto still improvises
   on its own motif, so the ritual never repeats exactly.
 - **The violin is the granddaughter humming.** It plays like an erhu: long notes with slides between
-  them, in the same five notes. It enters near 1:20 over D; in B it sings its own tune over G. The
+  them, in the same five notes. It enters near 1:10 over D; in B it sings its own tune over G. The
   koto goes on under it, as he would go on watching.
 - A falling koto glissando into each new part, the stream underneath.
 
@@ -301,7 +303,7 @@ face, the light in the window, the last moment before you are home.
 - **The piano is you, walking.** A theme of few notes with rests between, each note with a third or
   a sixth beneath: A, C, a long E; G; E. The answer leaps from E to the raised fourth (B over F), the
   Lydian note, the moment you see the window, then settles.
-- **The violin is the voice from the doorway.** Once in each A, near 1:40, very high and soft: a
+- **The violin is the voice from the doorway.** Once in each A, near 1:45, very high and soft: a
   long line falling from the high C. In B it sings the answer over D minor, G, A minor, F.
 - C: the piano rocks between F and G over F, as before, with one small phrase now and then.
 - **Sound and picture:** when snow slides off a near branch on the screen, a celesta answers it with
