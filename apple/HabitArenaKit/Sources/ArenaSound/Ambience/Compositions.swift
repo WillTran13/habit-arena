@@ -549,6 +549,16 @@ class Composer: Score {
         return cycle >= 1 && cycle == (1..<64).first(where: { cues(part: part, cycle: $0).isEmpty })
     }
 
+    /// Whether a note rung at this moment of the scene's clock sits well with the music: with the
+    /// chord playing, and with the next one if it comes within two seconds (a note rings on). For
+    /// a layer outside the score that rings in tune with it: the petals' wind chimes.
+    func fits(_ midi: Double, clock: Double) -> Bool {
+        let t = clock - sceneClock
+        let n = now(t)
+        guard sits(midi, with: n.chord) else { return false }
+        return n.start + n.length - t > 2 || isLast(n) || sits(midi, with: upcoming(n))
+    }
+
     /// How long a note started at t may be held: as long as wanted, unless it would ring on into
     /// the next chord and rub against it (a semitone from one of its tones); then until the change.
     func hold(_ midi: Double, at t: Double, _ wanted: Double, _ n: Now) -> Double {
@@ -593,12 +603,14 @@ class Composer: Score {
     /// The notes of a pool that sit well with a chord: its own tones, and notes not a semitone
     /// from any of them (so a bell or a glint never rubs against the harmony).
     func consonant(_ pool: [Double], with chord: Chord) -> [Double] {
-        let classes = chord.classes
-        let ok = pool.filter {
-            let pc = pitchClass($0)
-            return classes.contains(pc) || !(classes.contains((pc + 1) % 12) || classes.contains((pc + 11) % 12))
-        }
+        let ok = pool.filter { sits($0, with: chord) }
         return ok.isEmpty ? pool : ok
+    }
+
+    /// Whether a note sits well with a chord: one of its tones, or not a semitone from any of them.
+    func sits(_ midi: Double, with chord: Chord) -> Bool {
+        let classes = chord.classes, pc = pitchClass(midi)
+        return classes.contains(pc) || !(classes.contains((pc + 1) % 12) || classes.contains((pc + 11) % 12))
     }
 
     /// The scene's clock when the piece began (AmbienceStream's sceneClock): music that answers
@@ -799,17 +811,20 @@ class Composer: Score {
 /// E-flat onto D-flat. The violin is the voice remembered: it enters with the answer near 1:40,
 /// and in the second part it sings a lullaby over chords that fall by fifths to home, which the
 /// piano then sings back over the violin's long notes. The violin comes nearer as the wind that
-/// carries the petals blows. A cello line walks beneath from the second part. Far birds and glass
-/// chimes.
+/// carries the petals blows. A cello line walks beneath from the second part. When the opening
+/// returns, its G-flat chord turns minor once on the way home: the ache in a happy memory. Far
+/// birds and glass chimes.
 final class DuskGarden: Composer {
     /// The wind chimes (a nature layer) in D-flat pentatonic, without F: F rubs against the G-flat
-    /// chords of the second part and the interlude.
+    /// chords of the second part and the interlude. Over the borrowed G-flat minor, A-flat and
+    /// B-flat wait (`Chimes.fits`).
     static let chimes: [Double] = [85, 87, 92, 94, 97]
     private let line = Line(46, 63)
 
     init(seed: UInt64) {
         super.init(room: Room(t60: 3.4, wet: 0.34, damp: 3800, size: 1.15, predelay: 0.025), seed: seed)
         tempoFrom = 60; tempoTo = 54; beatsPerChord = 8; homeIndex = 2   // home: D-flat
+        surprise = (1, Chord(root: 42, tones: [0, 3, 7, 9]))   // G-flat minor 6th, for the G-flat major 7th: the borrowed minor fourth (its third falls a semitone home)
         progressions = [
             [Chord(root: 46, tones: [0, 7, 12, 15, 19, 26]),   // B-flat minor, added 9th
              Chord(root: 42, tones: [0, 7, 11, 16, 19]),       // G-flat major 7th
@@ -1712,7 +1727,10 @@ enum Compositions {
         let made: (score: Composer, nature: [NatureLayer], gain: Double)
         switch theme {
         case .petals:
-            made = (DuskGarden(seed: s), [Birds(seed: s &+ 101, level: 2.5), Chimes(seed: s &+ 102, notes: DuskGarden.chimes, level: 2.5)], 0.69)
+            let garden = DuskGarden(seed: s)
+            let chimes = Chimes(seed: s &+ 102, notes: DuskGarden.chimes, level: 2.5)
+            chimes.fits = { [weak garden] clock, midi in garden?.fits(midi, clock: clock) ?? true }
+            made = (garden, [Birds(seed: s &+ 101, level: 2.5), chimes], 0.69)
         case .shore: made = (Tide(seed: s), [Waves(seed: s &+ 101, level: 0.155)], 0.83)
         case .rain: made = (NightRain(seed: s), [Rain(seed: s &+ 101, level: 1.33)], 1.12)   // rain 8 dB under the music (A-weighted), was 4
         case .aurora: made = (Aurora(seed: s), [LakeIce(seed: s &+ 101, level: 4)], 1.02)

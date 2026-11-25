@@ -697,18 +697,37 @@ final class AmbienceTests: XCTestCase {
 
     /// The petals' wind chimes are tuned to the piece: no chime rubs (a semitone from a chord tone,
     /// not one itself) against any chord of any part. (F did, over the G-flat chords of B and C.)
+    /// Over the one borrowed chord (G-flat minor, in the opening's returns) the chimes ring only
+    /// the notes that sit well with it (`Composer.fits`, through `Chimes.fits`), and only there
+    /// do they leave any out.
     func testTheChimesSitWellWithEveryChord() {
-        guard let c = Compositions.make(.petals, seed: 1).score as? Composer else { return XCTFail("petals") }
+        let made = Compositions.make(.petals, seed: 1)
+        guard let c = made.score as? Composer, let s = c.surprise,
+              let chimes = made.nature.compactMap({ $0 as? Chimes }).first, let fits = chimes.fits else { return XCTFail("petals") }
+        func rubs(_ note: Double, _ chord: Chord) -> Bool {
+            let tones = chord.classes, pc = pitchClass(note)
+            return !tones.contains(pc) && (tones.contains((pc + 1) % 12) || tones.contains((pc + 11) % 12))
+        }
         for chords in c.progressions {
             for chord in chords {
-                let tones = chord.classes
-                for note in DuskGarden.chimes {
-                    let pc = pitchClass(note)
-                    let rubs = !tones.contains(pc) && (tones.contains((pc + 1) % 12) || tones.contains((pc + 11) % 12))
-                    XCTAssertFalse(rubs, "chime \(note) over the chord on \(chord.root)")
-                }
+                for note in DuskGarden.chimes { XCTAssertFalse(rubs(note, chord), "chime \(note) over the chord on \(chord.root)") }
             }
         }
+        _ = c.notes(until: 1210)
+        var borrowed = 0
+        for n in c.chordLog {
+            let mid = n.start + n.length / 2
+            let ok = DuskGarden.chimes.filter { fits(mid, $0) }
+            if n.chord.root == s.chord.root && n.chord.tones == s.chord.tones {
+                borrowed += 1
+                XCTAssertGreaterThanOrEqual(ok.count, 3, "enough chimes left")
+                XCTAssertLessThan(ok.count, DuskGarden.chimes.count, "A-flat and B-flat wait")
+                for note in ok { XCTAssertFalse(rubs(note, n.chord), "chime \(note) over the borrowed chord") }
+            } else {
+                XCTAssertEqual(ok.count, DuskGarden.chimes.count, "every chime fits the chord on \(n.chord.root) at \(Int(mid))")
+            }
+        }
+        XCTAssertGreaterThan(borrowed, 0, "the borrowed chord comes")
     }
 
     /// A gesture leads into each new part (and only there): the next chord's notes, rising, the

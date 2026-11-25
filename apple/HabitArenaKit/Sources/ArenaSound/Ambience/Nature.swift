@@ -747,6 +747,11 @@ final class Chimes: NatureLayer {
     private let notes: [Double]
     private let level: Double
 
+    /// Whether a note sits well with the music at a moment of the scene's clock (the piece's
+    /// `Composer.fits`). A chime rings only such notes, so it keeps out of the way of a borrowed
+    /// chord; with nothing set, any note of the set.
+    var fits: ((_ clock: Double, _ midi: Double) -> Bool)?
+
     /// The scene's clock at sample 0, and the clusters rung so far on it (for the tests).
     private var clock0 = 0.0
     private(set) var rung: [Double] = []
@@ -766,7 +771,9 @@ final class Chimes: NatureLayer {
             var at = max(start, next)
             rung.append(clock0 + Double(at) / soundRate)
             for _ in 0..<dice.int(1, 3) {
-                let x = Instrument.crystal(hz(dice.pick(notes)), t60: 2.8, mallet: 2400, seed: UInt64(at))
+                let clock = clock0 + Double(at) / soundRate
+                let pool = fits.map { fits in notes.filter { fits(clock, $0) } } ?? notes
+                let x = Instrument.crystal(hz(dice.pick(pool.isEmpty ? notes : pool)), t60: 2.8, mallet: 2400, seed: UInt64(at))
                 shots.schedule(x, at: at, pan: dice.range(-0.6, 0.6), gain: dice.range(0.025, 0.05) * level)
                 at += Int(dice.range(0.15, 0.6) * soundRate)
             }

@@ -318,9 +318,14 @@ Refinements made the same evening, once the scores were written and rendered (de
 `docs/BREAK_THEMES.md`, "Shared musical rules"):
 
 - **A soft surprise.** In each return of the opening, the first cycle without a theme borrows one
-  chord, mostly the minor fourth (A minor in the shore, G minor in the rain, C minor in the
-  fireflies and the campfire, B-flat minor in the snow), E major in the aurora, F major in the
-  deep; then home. The research's second rule, which the pages had left to the second parts.
+  chord, mostly the minor fourth (G-flat minor in the petals, A minor in the shore, G minor in the
+  rain, C minor in the fireflies and the campfire, B-flat minor in the snow), E major in the
+  aurora, F major in the deep; then home. The research's second rule, which the pages had left to
+  the second parts. In the petals it is the memory's ache: the G-flat chord turns minor for a
+  moment, and its third falls a semitone into home. The wind chimes leave out the two notes that
+  would rub against it.
+- **A second duet for the deep.** When B returns, the calf leads: the violin sings higher and moves
+  more, over the cello's slower line. It has learned the song, and now it sings first.
 - **Room for the melody.** The petals' piano figure, the rain's second chord touch and the aurora's
   high figure play lighter while a theme sings.
 - **A breath before the cadence.** Each phrase's last note comes a moment late, as a player's does.
