@@ -86,10 +86,15 @@ class TestVitalityAndBalance(unittest.TestCase):
         is_overload = check_overload_condition(history)
         self.assertTrue(is_overload)
 
-        # Accept overload rest day -> gives free shield and planned rest day
+        # Accept overload rest day -> a free shield now; the rest day's CP comes on the day itself
+        # (November 25, 2026: a tap no longer gives rest-day CP; core/ledger.py refresh_auto_rest_days).
         res = accept_overload_rest_day(events_dir=str(self.events_dir), db_path=str(self.db_path))
         self.assertTrue(res["shield_granted"])
-        self.assertEqual(res["rest_day_cp"], 10)
+        self.assertNotIn("rest_day_cp", res)
+        conn = init_db(str(self.db_path))
+        rows = conn.execute("SELECT COUNT(*) FROM care_actions WHERE action_type = 'planned_rest_day'").fetchone()[0]
+        conn.close()
+        self.assertEqual(rows, 0)
 
 
 if __name__ == "__main__":

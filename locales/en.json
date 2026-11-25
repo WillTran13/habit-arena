@@ -240,10 +240,10 @@
   },
   "overload": {
     "title": "Heavy two weeks. Plan a rest day?",
-    "body": "Care was under 15% for 2 weeks. A rest day gives +10 CP and a free shield.",
+    "body": "Care was under {pct}% for {weeks} weeks. Plan a rest day: a free shield now, and +{cp} CP on the day itself.",
     "accept": "Plan rest day",
     "dismiss": "Not now",
-    "done": "Rest day planned. +1 shield."
+    "done": "+1 shield. Now pick your rest day."
   },
   "checkup_card": {
     "ready": "Checkup ready",
@@ -1644,7 +1644,7 @@
     "restored_one": "Restored 1 event.",
     "saved": "Saved.",
     "iphone": "iPhone",
-    "iphone_hint": "The iPhone logs matches and care through Apple Shortcuts. The Mac computes every point.",
+    "iphone_hint": "Your iPhone runs Habit Arena in Scriptable (free, nothing to reinstall): a match timer with widgets, care, mood, capture and stats. It writes only its own file in the iCloud folder, and the Mac counts every point. Setup: docs/PHONE.md, then ./build.sh phone.",
     "sync_now": "Sync now",
     "synced": "Synced. {n} new events.",
     "last_sync": "Last sync: {time}",
@@ -1656,7 +1656,7 @@
     "copy": "Copy",
     "copied": "Copied.",
     "summary": "summary.json for widgets",
-    "nfc": "NFC desk tag",
+    "nfc": "Start a match from the phone",
     "nfc_hint": "Make a Shortcut that opens this address. It starts a match on that Champion.",
     "timezone": "Day starts at {h}:00 local time.",
     "version": "Habit Arena 2.0 · local-first",
@@ -1739,7 +1739,8 @@
       "cues": "A match starts, one minute is left, time is up.",
       "moments": "Victory, rank up, streaks, rewards, a new season.",
       "rest": "The break’s music and bells. The same switch as on the break screen."
-    }
+    },
+    "sync_status": "Phone sync"
   },
   "keys": {
     "title": "Keyboard",
@@ -2212,7 +2213,7 @@
     "shadow_settings": "Changes here are off in read-only mode. The web app still saves your settings.",
     "web_only": "The web app does this for now.",
     "sync_hint": "The web app syncs the iPhone for now.",
-    "nfc_hint": "Make a Shortcut that opens this link. It starts a match on that Champion.",
+    "nfc_hint": "On the iPhone, a Shortcut that opens one of these links (an NFC tag, Back Tap, the Action button) starts that Champion's match in the Habit Arena script.",
     "backups_hint": "The web app makes the backups for now.",
     "notify_hint": "Each one is off until you turn it on.",
     "notify_match": "A match reaches its planned time",

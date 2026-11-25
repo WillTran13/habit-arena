@@ -658,13 +658,15 @@ extension Arena {
     }
 
     /// accept_overload_rest_day(): +10 CP, one free shield, and the card hides for the week.
+    /// accept_overload_rest_day(): a free shield; the app opens the rest-day picker. The rest day's
+    /// CP comes on the day itself (refreshAutoRestDays): since November 25, 2026 a tap no longer
+    /// gives rest-day CP, so one rest day cannot count twice.
     func acceptOverloadRestDay() throws -> JSON {
         let t = today
-        let rest = try logCareAction("planned_rest_day")
         try appendEvent(createEvent("shield_granted", ["id": .string(newID("shield")), "reason": "overload_rest_day"]))
         try appendEvent(createEvent("settings_updated", ["overload_dismissed_week": .string(t.weekStart.iso)]))
         try rebuildDatabase()
-        return ["success": true, "shield_granted": true, "rest_day_cp": rest["cp_awarded"], "date": .string(t.iso)]
+        return ["success": true, "shield_granted": true, "date": .string(t.iso)]
     }
 
     // MARK: - Skill tree (core/tree.py)

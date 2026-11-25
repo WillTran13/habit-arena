@@ -365,10 +365,9 @@ private struct IPhoneGroup: View {
         SettingsGroup(title: model.t("settings.iphone")) {
             Text(model.t("settings.iphone_hint")).font(.body(12.5)).foregroundStyle(p.faint.color).frame(maxWidth: 620, alignment: .leading).padding(.bottom, 8)
             let sync = model.pageData["sync"] ?? .null
-            SettingRow(label: model.t("settings.sync_now"), hint: model.canWrite ? syncLine(sync) : model.t("mac.sync_hint")) {
-                Button { Task { await syncNow() } } label: { HStack { Image(systemName: "arrow.triangle.2.circlepath"); Text(model.t("settings.sync_now")) } }
-                    .arenaButton(.plain, .sm).writes(model)
-            }
+            // The Mac reads the phone's file by itself on its 2-second refresh: a Sync button only
+            // did the same again (ERROR_PATTERNS P21), so the row shows how it is going.
+            SettingRow(label: model.t("settings.sync_status"), hint: model.canWrite ? syncLine(sync) : model.t("mac.sync_hint")) { EmptyView() }
             SettingRow(label: model.t("settings.summary"), hint: sync["has_summary_file"].on ? prettyPath(sync["icloud_path"].str) : "") {
                 Button {
                     let u = URL(fileURLWithPath: sync["icloud_path"].str).appendingPathComponent("summary.json")
@@ -376,20 +375,13 @@ private struct IPhoneGroup: View {
                 } label: { HStack { Image(systemName: "doc.text"); Text(verbatim: "summary.json") } }
                     .arenaButton(.ghost, .sm).disabled(!sync["has_summary_file"].on)
             }
-            let recipes = (model.pageData["recipes"] ?? .null).list
-            if !recipes.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(model.t("settings.shortcuts")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color).padding(.bottom, 8)
-                    ForEach(Array(recipes.enumerated()), id: \.offset) { _, r in RecipeRow(recipe: r) }
-                }
-                .padding(.vertical, 14)
-                .overlay(alignment: .top) { Rectangle().fill(p.lineSoft).frame(height: 1) }
-            }
             VStack(alignment: .leading, spacing: 10) {
                 Text(model.t("settings.nfc")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
                 Text(model.t("mac.nfc_hint")).font(.body(12.5)).foregroundStyle(p.faint.color)
+                    .frame(maxWidth: 620, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                 ForEach(model.state["champions"].list.filter { !$0["is_vitality"].on && !$0["is_benched"].on }, id: \.self["id"].str) { c in
-                    let url = "habitarena://start?champion=\(c["id"].str.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? c["id"].str)"
+                    // The phone script's link (docs/PHONE.md): an NFC tag, Back Tap or the Action button opens it on the iPhone.
+                    let url = "scriptable:///run/Habit%20Arena?action=start&arg=" + (c["name"].str.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? c["name"].str)
                     HStack(spacing: 12) {
                         HStack(spacing: 8) { Dot(color: Color(hex: c["color"].str)); Text(c["name"].str) }.font(.body(13.5)).foregroundStyle(p.ivory.color).frame(width: 170, alignment: .leading)
                         Text(url).font(.system(size: 12.5, design: .monospaced)).foregroundStyle(p.faint.color).lineLimit(1).truncationMode(.middle)
@@ -419,60 +411,8 @@ extension IPhoneGroup {
         return "\(model.t("settings.last_sync", ["time": last])) · \(model.t("settings.devices")): \(devices.isEmpty ? "mac" : devices.joined(separator: ", "))"
     }
 
-    func syncNow() async {
-        if let r = await model.post("/api/sync/pull") {
-            model.toast(model.t("settings.synced", ["n": r["new_events_processed"]]))
-            await model.reloadPageData()
-        }
-    }
 }
 
-/// One iPhone Shortcut to build (settings.js iphoneSection): its steps and the line it writes.
-private struct RecipeRow: View {
-    var recipe: JSON
-    @Environment(AppModel.self) private var model
-    @Environment(\.palette) private var p
-    @State var open = false
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).rotationEffect(.degrees(open ? 90 : 0))
-                        .foregroundStyle(p.faint.color)
-                    Text(recipe["name"].str).font(.body(13.5, .semibold)).foregroundStyle(p.ivory.color)
-                    Text("· \(recipe["voice_trigger"].str)").font(.body(12.5)).foregroundStyle(p.faint.color)
-                    Spacer()
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            if open {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(recipe["description"].str).font(.body(12.5)).foregroundStyle(p.slate.color)
-                    ForEach(Array(recipe["steps"].list.enumerated()), id: \.offset) { i, st in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(i + 1).").font(.body(12.5)).monospacedDigit().foregroundStyle(p.faint.color).frame(width: 18, alignment: .trailing)
-                            Text(st.str).font(.body(12.5)).foregroundStyle(p.ivory.color).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    Text(model.t("settings.event_line")).font(.body(12, .semibold)).foregroundStyle(p.slate.color).padding(.top, 4)
-                    Text(recipe["event_line"].str).font(.system(size: 12, design: .monospaced)).foregroundStyle(p.ivory.color)
-                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(p.well.color, in: RoundedRectangle(cornerRadius: 3))
-                    Button(model.t("settings.copy")) {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(recipe["event_line"].str, forType: .string)
-                        model.toast(model.t("settings.copied"))
-                    }
-                    .arenaButton(.ghost, .sm)
-                }
-                .padding(.leading, 18)
-            }
-        }
-        .padding(.vertical, 8)
-    }
-}
 
 /// A path as the web shows it: iCloud Drive and ~ instead of the long forms.
 func prettyPath(_ path: String) -> String {

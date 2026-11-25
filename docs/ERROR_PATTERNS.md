@@ -89,6 +89,29 @@ The checks are in the shots run (`./build.sh shots`, shots.txt): the same care a
 a row, twice at once, another one after it, and a break's Done twice. The light-season screens
 are checked by drawing them (`./build.sh lookshots`, see P16).
 
+### Redundant features (P21): the afternoon review of November 25, 2026
+
+Fixed:
+
+15. **Recall break and Planned rest day buttons.** Both happen inside the app. A recall break
+    counts when you press Done on the break screen; a planned rest day counts by itself from the
+    start of the day (a match that day ends it). The care-log command refuses them by hand.
+16. **The overload card's "Plan rest day" gave +10 CP at once**, without a rest day, and the
+    rest day itself could count again. It now gives the shield and opens the Schedule's rest-day
+    picker; the CP comes on the rest day.
+17. **Settings > iPhone.** The Shortcut recipes (the phone app replaces them, and a Shortcut
+    writing iphone.jsonl beside it is a second writer of one file), "Sync now" (the Mac reads the
+    phone's file every 2 seconds by itself) and the NFC links the iPhone could not open
+    (habitarena://) are gone; the links now open the phone script.
+
+Your call (not changed):
+
+| Feature | Why it may go | Why it may stay |
+|---|---|---|
+| Settings window > Data > "Use dev folder" | `./build.sh demo` opens the demo as a separate, marked copy. Switching your own app to the dev folder logs real matches into test data. | Quick look at the demo without Terminal. |
+| The Xcode iPhone app (HabitArenaLite) | The Scriptable phone app replaces it, with no 7-day reinstall. It is still built and tested in every `ios` and `verify` run. | It runs the full engine on the phone. |
+| The web app's pages (static/), run.sh, menubar.py | Retired on switch day (November 23): the Mac app writes. menubar.py talks only to the web server. | server.py and core/ stay either way: Python is the answer key for parity, and SPEC 4t keeps a way back. |
+
 ### Watch list (not changed: each needs your decision or a real case)
 
 | Risk | Why it matters | What to do |

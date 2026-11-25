@@ -197,9 +197,15 @@ struct TodayNotices: View {
             }))
         }
         if s.at("balance.overload_warning").on {
-            out.append(AnyView(Notice(tone: .amber, symbol: "leaf", title: model.t("overload.title"), bodyText: model.t("overload.body")) {
+            let bal = rules["balance"]
+            let body = model.t("overload.body", ["pct": Int(bal["overload_warning_cp_percent"].n.rounded()), "weeks": bal["overload_consecutive_weeks"].i,
+                                                 "cp": rules.at("care_points.planned_rest_day").i])
+            out.append(AnyView(Notice(tone: .amber, symbol: "leaf", title: model.t("overload.title"), bodyText: body) {
                 HStack(spacing: 6) {
-                    Button(model.t("overload.accept")) { Task { if await model.post("/api/care/rest-day") != nil { model.toast(model.t("overload.done")) } } }
+                    // A free shield now; then pick the day on the Schedule: its CP comes on the day itself.
+                    Button(model.t("overload.accept")) {
+                        Task { if await model.post("/api/care/rest-day") != nil { model.toast(model.t("overload.done")); model.show(.schedule) } }
+                    }
                         .arenaButton(.plain, .sm).writes(model)
                     Button(model.t("overload.dismiss")) { Task { await model.post("/api/overload/dismiss") } }.arenaButton(.ghost, .sm).writes(model)
                 }

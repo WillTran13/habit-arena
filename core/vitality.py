@@ -126,14 +126,15 @@ def apply_balanced_week_bonus(weekly_lp: int, weekly_cp: int, champions_meeting_
 
 def accept_overload_rest_day(events_dir: Optional[str] = None, db_path: Optional[str] = None) -> Dict[str, Any]:
     """
-    "Heavy two weeks. Plan a rest day?" Accepting logs a planned rest day
-    (+10 CP) and grants 1 free shield. The card hides for the rest of the week.
+    "Heavy two weeks. Plan a rest day?" Accepting grants 1 free shield (section 4i), and the app
+    opens the rest-day picker. The rest day's CP comes on the day itself, by itself (ledger.py
+    refresh_auto_rest_days): since November 25, 2026 a tap no longer gives rest-day CP, so one rest
+    day cannot count twice. The card hides for the rest of the week. (As Swift.)
     """
     today = to_logical_day(now_utc())
-    rest = log_care_action("planned_rest_day", events_dir=events_dir, db_path=db_path)
     append_event(create_event("shield_granted", {"id": new_id("shield"), "reason": "overload_rest_day"}),
                  events_dir=events_dir)
     append_event(create_event("settings_updated", {"overload_dismissed_week": week_start_of(today).isoformat()}),
                  events_dir=events_dir)
     rebuild_database(events_dir=events_dir, db_path=db_path)
-    return {"success": True, "shield_granted": True, "rest_day_cp": rest["cp_awarded"], "date": today.isoformat()}
+    return {"success": True, "shield_granted": True, "date": today.isoformat()}

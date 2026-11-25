@@ -107,7 +107,6 @@ actor Engine {
     func ensureBackup() { arena.ensureBackup() }
     func importPythonSnapshots() -> Int { (try? arena.importPythonSnapshots()) ?? 0 }
     func trelloCredentials() -> (key: String, token: String, list: String) { (try? arena.trelloCredentials()) ?? ("", "", "") }
-    func shortcutRecipes() -> JSON { arena.shortcutRecipes() }
     func capturePreview(_ text: String, _ champions: [JSON]) -> JSON { arena.parseQuickCapture(text, champions) }
 
     /// A cheap fingerprint of the event files: sizes and times. A change means new events
@@ -1104,7 +1103,6 @@ final class AppModel {
         case .codex:
             pageData["codex"] = (try? await e.codex()) ?? .null
         case .settings:
-            pageData["recipes"] = await e.shortcutRecipes()
             pageData["sync"] = await e.syncStatus()
             pageData["backups"] = await e.backups()
         default: break

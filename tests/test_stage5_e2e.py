@@ -88,10 +88,10 @@ class TestStage5EndToEnd(unittest.TestCase):
         self.assertTrue(rest_res["success"])
         self.assertTrue(rest_res["shield_granted"])
 
-        # Re-check state: overload_warning should now be False because today is marked busy rest day
+        # Re-check state: the card hides for the week; no CP for a tap (the rest day gives it on its day)
         state_after = get_current_app_state(db_path=self.db_path)
         self.assertFalse(state_after["balance"]["overload_warning"])
-        self.assertGreaterEqual(state_after["balance"]["today_cp"], 10)
+        self.assertEqual(state_after["balance"]["today_cp"], state["balance"]["today_cp"])
 
 
 if __name__ == "__main__":

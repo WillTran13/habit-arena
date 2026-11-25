@@ -277,7 +277,7 @@ The target split is 70% pursuit and 30% self-care. Self-care earns points too, s
 5. **Over-pursuit guards:**
    1. **Daily focus limit:** after 4 hours of matches in one day (all Champions together), new matches earn 0 LP, and the app suggests a stop.
    2. **Sleep window:** a match that starts less than 1 hour before planned bedtime earns 0 LP. The sleep window follows the weekly shift (section 4g).
-   3. **Overload check:** if CP share stays under 15% for 2 weeks in a row, Home shows one calm card: "Heavy two weeks. Plan a rest day?" Accepting gives a free shield.
+   3. **Overload check:** if CP share stays under 15% for 2 weeks in a row, Home shows one calm card: "Heavy two weeks. Plan a rest day?" Accepting gives a free shield and opens the rest-day picker; the rest day's CP comes on the day itself (until November 25, 2026, accepting also gave +10 CP at once, so one rest day could count twice).
 6. **Never shame:** low CP never removes LP. The guards only stop new LP from being earned.
 
 ## 4j. The science behind the design

@@ -302,6 +302,11 @@ class PhoneScripts(unittest.TestCase):
             if not c["is_vitality"] and not c["is_benched"]:
                 self.assertIn(c["name"], json.dumps(table))
         self.run_phone(200, "finish progress")
+        # The link the Mac's Settings shows for an NFC tag or a Shortcut: it starts that Champion's match.
+        self.run_phone(205, None, self.start_answers(self.champ_free), query={"action": "start", "arg": self.champ_free["name"]})
+        self.assertEqual(self.phone_state()["active"]["champion_id"], self.champ_free["id"])
+        self.run_phone(206, "cancel", [0])
+        self.assertIsNone(self.phone_state()["active"])
 
         # 11. The engine reads every line the phone wrote.
         state = python_state(self.events, at(230))
