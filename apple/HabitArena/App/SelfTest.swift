@@ -34,12 +34,12 @@ enum SelfTest {
             if let h = try? FileHandle(forWritingTo: log) { h.seekToEndOfFile(); h.write(Data((s + "\n").utf8)); try? h.close() }
         }
         func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
-        /// The app's CPU over the next three seconds.
-        func cpuNote(_ label: String) async {
+        /// The app's CPU over the next three seconds, against a limit (percent of one core).
+        func cpuNote(_ label: String, limit: Double = 5) async {
             let c0 = cpuSeconds(), t0 = Date()
             await wait(3)
             let pct = 100 * (cpuSeconds() - c0) / Date().timeIntervalSince(t0)
-            note(String(format: "cpu %@: %.0f%% of one core -> %@", label, pct, pct < 5 ? "PASS" : "FAIL"))
+            note(String(format: "cpu %@: %.0f%% of one core -> %@", label, pct, pct < limit ? "PASS" : "FAIL"))
         }
         /// Waits for <dir>/next (then removes it), at most `limit` seconds.
         func step(_ name: String, limit: Double = 240) async {
@@ -222,7 +222,10 @@ enum SelfTest {
             note("Space on Today: match found shown \(offered), Esc closed it \(closed) -> \(offered && closed ? "PASS" : "FAIL")")
             if let c = model.activeChampions.first?["id"].str {
                 await model.beginMatch(champion: c, task: nil, deadline: nil, warmup: false, energy: "medium")
-                await wait(1.2)
+                await wait(3.5)   // after the match's opening banner
+                // The arena in front costs about 60% of one core (November 25, 2026: SwiftUI blurs
+                // its glows on the processor). Not fixed yet; this catches it getting worse.
+                await cpuNote("with the arena open in a match", limit: 80)
                 press(w, " ", 49, [], queued: true); await wait(1.2)
                 let paused = model.matchPaused
                 press(w, " ", 49, [], queued: true); await wait(1.2)
