@@ -452,9 +452,10 @@ enum Voices {
     /// into the long notes, about 6 times a second and a seventh of a semitone each way (as players
     /// measure); a slide in from `slide` semitones away when asked, as an erhu slides, with the bow
     /// a little lighter as it moves; a slow bow (`attack`, seconds) to begin a phrase and a quick
-    /// one within it; a small swell on long notes. `mute`: a mute on the bridge, darker and
-    /// farther. Measured on a prototype before it was ported: one note at velocity 1 peaks at -11
-    /// to -15.5 dBFS, as the cello does; its brightness centre is near 1.4 kHz at E5, 1.8 at A5.
+    /// one within it; a small swell on long notes, the tone opening with it. `mute`: a mute on the
+    /// bridge, darker and farther. Measured on a prototype before it was ported: one note at
+    /// velocity 1 peaks at -11 to -15.5 dBFS, as the cello does; its brightness centre is near
+    /// 1.4 kHz at E5, 1.8 at A5 (a little darker as the bow bites).
     static func violin(_ f: Double, _ v: Double, _ hold: Double, slide: Double, attack: Double, mute: Bool, seed: UInt64) -> [Float] {
         var rng = Noise(seed: seed)
         let rel = 0.3
@@ -470,7 +471,8 @@ enum Voices {
         let ja = 1 - exp(-2 * Double.pi * 40 / soundRate), da = 1 - exp(-2 * Double.pi * 1.2 / soundRate)
         let sa = 1 - exp(-2 * Double.pi * 9 / soundRate)
         var body = violinBody.map { (filter: Biquad(.bandpass, $0.f, q: $0.q), gain: mute && $0.f > 2000 ? $0.g * 0.35 : $0.g) }
-        var hp = Biquad(.highpass, 185, q: 0.7), lp = Biquad(.lowpass, mute ? 2000 + 800 * v : 2600 + 2600 * v, q: 0.7)
+        let cut = mute ? 2000 + 800 * v : 2600 + 2600 * v
+        var hp = Biquad(.highpass, 185, q: 0.7), lp = Biquad(.lowpass, cut * 0.7, q: 0.7)
         var hiss = Biquad(.bandpass, 2900, q: 0.8)
         let a = max(0.02, attack) * (1.25 - 0.5 * v)
         let swell = hold > 1.2 ? 0.1 : 0
@@ -479,7 +481,7 @@ enum Voices {
             let t = Double(i) / soundRate
             var semis = depth * smooth(vibOn, vibFull, t) * sin(vph)
             if glide > 0 { semis += slide * (1 - smooth(0, glide, t)) }
-            vph += w
+            vph += w * (1 + 0.5 * drift)   // its speed wanders a little, as a player's does
             jitter += ja * (rng.white() - jitter)
             drift += da * (rng.white() - drift)
             shimmer += sa * (rng.white() - shimmer)
@@ -494,11 +496,14 @@ enum Voices {
             let s = x * (1 + 0.04 * shimmer) + bow
             var y = 0.18 * s
             for k in 0..<body.count { y += body[k].filter.run(s) * body[k].gain }
-            y = lp.run(hp.run(y))
             var env = smooth(0, a, t)
             if glide > 0 && t < glide { env *= 1 - 0.1 * sin(Double.pi * t / glide) }
             if swell > 0 { env *= 1 + swell * sin(Double.pi * min(1, t / max(0.3, hold))) }
             if t > hold { env *= 0.5 + 0.5 * cos(Double.pi * (t - hold) / rel) }
+            // The tone follows the bow: darker as it bites, opening as the note swells, darker
+            // again as it lifts (a real string brightens with the bow's weight).
+            if i % 64 == 0 { lp.set(.lowpass, cut * (0.7 + 0.35 * min(1.1, env)), q: 0.7) }
+            y = lp.run(hp.run(y))
             out[i] = y * env
         }
         let g = 0.3 * (0.45 + 0.55 * v)
