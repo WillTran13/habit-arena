@@ -170,6 +170,9 @@ final class AmbienceTests: XCTestCase {
         XCTAssertEqual(s.entrance(4, bed: true), 1)
         XCTAssertEqual(AmbienceStream(theme: .petals, seed: 1, from: 0.4).entrance(2, bed: false), 1)
         XCTAssertEqual(AmbienceStream(theme: .petals, seed: 1, from: 300).entrance(0, bed: false), 1, "a pick-up fades as a whole")
+        // Its sound may start a moment after the break did: it still comes in from silence.
+        let late = AmbienceStream(theme: .rain, seed: 1, from: 2.5).render(seconds: 0.1)
+        XCTAssertLessThan(late.left.map(abs).max() ?? 1, 0.01, "a late start comes in from silence")
         // The petals' first note comes 2 seconds in, after the lines have come in.
         guard let c = Compositions.make(.petals, seed: 1).score as? Composer else { return XCTFail("petals") }
         let first = c.notes(until: 6).filter { !$0.voice.breathes }.map(\.at).min() ?? 0

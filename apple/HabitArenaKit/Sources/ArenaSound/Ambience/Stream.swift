@@ -281,7 +281,7 @@ public final class AmbienceStream {
             r[i] = (r[i] + rr[i] * w) * mg
         }
         if parts != .music {
-            let t0 = Double(done) / soundRate + from
+            let t0 = Double(done) / soundRate
             if !fresh || t0 >= fadeIn {
                 for layer in nature { layer.add(into: &l, &r, start: done, count: n) }
             } else {
@@ -322,7 +322,8 @@ public final class AmbienceStream {
         }
     }
 
-    /// How a fresh break comes in, at break time t: the bed (pads, strings, organ) and the nature
+    /// How a fresh break comes in, t seconds after its sound began (a moment after the break did,
+    /// as the app starts it): the bed (pads, strings, organ) and the nature
     /// over the fade in (4 seconds), the lines (melodies, plucks, bells) over its first 1.2 while
     /// the app's start bowl rings, so a piece's first notes are heard, soft but clear, not drawn
     /// slowly out of nothing (docs/BREAK_MUSIC_RESEARCH.md, rule 9). A break picked up later fades
@@ -348,12 +349,12 @@ public final class AmbienceStream {
         let send = Float(e.reverb)
         // The bed breathes with the scene's light (`breath`); the rest plays as written.
         let breathes = e.voice.breathes
-        let start = Double(done + offset) / soundRate + from
-        let enters = fresh && start < fadeIn   // it begins while a fresh break comes in
+        let begun = Double(done + offset) / soundRate   // seconds since the stream began
+        let start = begun + from
+        let enters = fresh && begun < fadeIn   // it begins while a fresh break comes in
         func breathAt(_ i: Int) -> Float {
-            let t = start + Double(i) / soundRate
-            let b: Float = breathes ? Float(Self.breath(t, phase: sceneClock)) : 1
-            return enters ? b * entrance(t, bed: breathes) : b
+            let b: Float = breathes ? Float(Self.breath(start + Double(i) / soundRate, phase: sceneClock)) : 1
+            return enters ? b * entrance(begun + Double(i) / soundRate, bed: breathes) : b
         }
         if let right = sound.right {
             // A stereo voice: pan is a balance.

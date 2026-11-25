@@ -781,6 +781,12 @@ class Composer: Score {
             c.at = t
             // A note due in the last second plays now, a moment late: a fresh break starts a few
             // hundredths of a second in, and its first notes must not be lost.
+            // A note stopped at a chord change (`damp`) is stopped at the same moment still, or
+            // left out if that moment has passed.
+            if let d = e.damp {
+                guard d - (t - e.at) > 0.05 else { return nil }
+                c.damp = d - (t - e.at)
+            }
             if e.at >= t - 1 { return c }
             let left = e.at + e.length - t
             guard left >= 2 else { return nil }
