@@ -10,10 +10,11 @@ import SwiftUI
 // MARK: - Type
 
 enum Fonts {
-    /// Cinzel ships inside the app (OFL). Registered once at launch.
+    /// Cinzel ships inside the app (OFL), with the four title faces campaign seasons use
+    /// (SeasonLook: the web app's static/fonts, as TTF). Registered once at launch.
     static func register() {
         guard let dir = Bundle.main.resourceURL else { return }
-        for name in ["Cinzel-SemiBold", "Cinzel-Bold"] {
+        for name in ["Cinzel-SemiBold", "Cinzel-Bold", "Syncopate-Bold", "CormorantGaramond-SemiBold", "Fraunces-SemiBold", "Nunito-ExtraBold"] {
             for sub in ["Fonts/", ""] {
                 let url = dir.appendingPathComponent("\(sub)\(name).ttf")
                 if FileManager.default.fileExists(atPath: url.path) {
@@ -44,13 +45,24 @@ extension Font {
 
 // MARK: - The art deco frame
 
-/// A rectangle with the corners cut at 45 degrees (the web app's .frame clip-path).
+/// A rectangle with the corners cut at 45 degrees (the web app's .frame clip-path). A campaign
+/// season can change the cut, or round the corners (SeasonLook.frame).
 struct DecoShape: InsettableShape {
-    var cut: CGFloat = 12
+    /// The corner cut; nil takes the season's (12 in the tower look).
+    var cut: CGFloat? = nil
     var inset: CGFloat = 0
+    /// Taken when the shape is made, so a new season draws its own corners.
+    var geometry: FrameGeometry = FrameGeometry.current
     func path(in r0: CGRect) -> Path {
         let r = r0.insetBy(dx: inset, dy: inset)
-        let c = max(0, min(cut - inset * 0.4, min(r.width, r.height) / 2))
+        guard r.width > 0, r.height > 0 else { return Path() }
+        if geometry.radius > 0 {
+            // Round corners: an asked cut scales the radius (a cut of 8 is two thirds of 12).
+            let full = geometry.radius * (cut ?? FrameGeometry.tower.cut) / FrameGeometry.tower.cut
+            let rad = max(0, min(full - inset, min(r.width, r.height) / 2))
+            return Path(roundedRect: r, cornerRadius: rad, style: .continuous)
+        }
+        let c = max(0, min((cut ?? geometry.cut) - inset * 0.4, min(r.width, r.height) / 2))
         var p = Path()
         p.move(to: CGPoint(x: r.minX + c, y: r.minY))
         p.addLine(to: CGPoint(x: r.maxX - c, y: r.minY))
@@ -71,6 +83,7 @@ enum FrameTone { case strong, quiet, hex, custom(Color) }
 /// A framed surface: lacquer inside, a gold hairline on the stepped edge.
 struct DecoFrame<Content: View>: View {
     @Environment(\.palette) private var p
+    @Environment(\.seasonLook) private var look
     var tone: FrameTone = .strong
     var fill: AnyShapeStyle? = nil
     var padding: EdgeInsets = EdgeInsets(top: 20, leading: 22, bottom: 20, trailing: 22)
@@ -81,7 +94,28 @@ struct DecoFrame<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(fill ?? AnyShapeStyle(p.lacquer.color), in: DecoShape())
-            .overlay(DecoShape().strokeBorder(lineColor, lineWidth: 1))
+            .overlay { edge }
+            .overlay { if let look { SeasonFrameMarks(look: look) } }
+    }
+
+    /// The hairline; a season with the iron frame makes a gold frame's edge iron (two points,
+    /// gold going dark), and the neon border makes it glow.
+    @ViewBuilder private var edge: some View {
+        if let look, look.has("iron_frame"), goldTone {
+            DecoShape().strokeBorder(LinearGradient(colors: [p.gold.color(0.55), p.lineColor.mix(RGB(0, 0, 0), 0.4).color(0.9)],
+                                                    startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.6)), lineWidth: 2)
+        } else if let look, look.border == "neon-line" {
+            DecoShape().strokeBorder(lineColor, lineWidth: 1).shadow(color: p.gold.color(0.4), radius: 5)
+        } else {
+            DecoShape().strokeBorder(lineColor, lineWidth: 1)
+        }
+    }
+
+    private var goldTone: Bool {
+        switch tone {
+        case .strong, .quiet: return true
+        case .hex, .custom: return false
+        }
     }
 
     private var lineColor: Color {
@@ -338,9 +372,14 @@ struct SectionHead<Trailing: View>: View {
     var title: String
     @ViewBuilder var trailing: Trailing
     @Environment(\.palette) private var p
+    @Environment(\.seasonLook) private var look
     var body: some View {
+        let face = look?.sectionTitle ?? (.display(18), 0)
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text(title).font(.display(18)).foregroundStyle(p.ivory.color)
+            VStack(alignment: .leading, spacing: 7) {
+                Text(title).font(face.font).tracking(face.tracking).foregroundStyle(p.ivory.color)
+                if look?.has("gold_rule") == true { GoldRule() }
+            }
             Spacer()
             trailing
         }
@@ -378,14 +417,20 @@ struct PageHead<Trailing: View>: View {
     var sub: String? = nil
     @ViewBuilder var trailing: Trailing
     @Environment(\.palette) private var p
+    @Environment(\.seasonLook) private var look
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.display(30)).foregroundStyle(p.ivory.color)
-                if let sub, !sub.isEmpty { Text(sub).font(.body(14)).foregroundStyle(p.slate.color) }
+        let face = look?.pageTitle ?? (.display(30), 0)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title).font(face.font).tracking(face.tracking).foregroundStyle(p.ivory.color)
+                    if let sub, !sub.isEmpty { Text(sub).font(.body(14)).foregroundStyle(p.slate.color) }
+                }
+                Spacer()
+                trailing
             }
-            Spacer()
-            trailing
+            // In the layout, not over it: Today pulls its day line up into this padding.
+            if look?.has("carved_relief") == true { ReliefBand().padding(.top, 14).opacity(0.9) }
         }
         .padding(.bottom, 26)
     }

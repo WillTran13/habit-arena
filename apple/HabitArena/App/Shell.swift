@@ -72,6 +72,7 @@ struct ShellView: View {
             SheetHost(sheet: s)
                 .environment(model)
                 .environment(\.palette, model.palette)
+                .environment(\.seasonLook, model.seasonLook)
                 .preferredColorScheme(model.palette.scheme)
         }
         // The keyboard's home when no field has the cursor: a tiny focusable spot with nothing
@@ -309,7 +310,7 @@ struct TopBar: View {
                 .help("\(model.t("log.title")) (⌘Z)")
                 .popover(isPresented: $logOpen, arrowEdge: .bottom) {
                     ActionLog(limit: 50).frame(width: 380).padding(16)
-                        .environment(model).environment(\.palette, model.palette)
+                        .environment(model).environment(\.palette, model.palette).environment(\.seasonLook, model.seasonLook)
                 }
             Button { model.startMatch() } label: {
                 HStack(spacing: 8) {
@@ -331,10 +332,13 @@ struct TopBar: View {
 /// The page background: lacquer with a soft glow at the top right (body background in app.css).
 struct Backdrop: View {
     @Environment(\.palette) private var p
+    @Environment(\.seasonLook) private var look
     var body: some View {
         ZStack {
             p.abyss.color
             RadialGradient(colors: [p.pageGlow.color(p.pageGlowAlpha), .clear], center: UnitPoint(x: 0.72, y: -0.15), startRadius: 0, endRadius: 900)
+            // A campaign season's texture and light (SeasonLook.swift).
+            if let look { SeasonAtmosphere(look: look) }
         }
         .ignoresSafeArea()
     }

@@ -44,6 +44,13 @@ targets:
       - path: Art/BreakPaint
         type: folder
         buildPhase: resources
+      # Campaign seasons' textures and Season page bands (SeasonLook.swift, tools/season_art.py).
+      - path: Art/SeasonTiles
+        type: folder
+        buildPhase: resources
+      - path: Art/SeasonScenes
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: HabitArenaKit
         product: ArenaCore

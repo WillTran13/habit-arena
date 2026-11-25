@@ -21,6 +21,7 @@ struct HabitArenaApp: App {
             ShellView()
                 .environment(model)
                 .environment(\.palette, model.palette)
+                .environment(\.seasonLook, model.seasonLook)
                 .preferredColorScheme(model.palette.scheme)
                 .frame(minWidth: 980, minHeight: 680)
         }
@@ -38,6 +39,7 @@ struct HabitArenaApp: App {
             MenuBarPanel()
                 .environment(model)
                 .environment(\.palette, model.palette)
+                .environment(\.seasonLook, model.seasonLook)
                 .preferredColorScheme(model.palette.scheme)
         } label: {
             MenuBarLabel(model: model)
@@ -48,6 +50,7 @@ struct HabitArenaApp: App {
             SettingsView()
                 .environment(model)
                 .environment(\.palette, model.palette)
+                .environment(\.seasonLook, model.seasonLook)
                 .preferredColorScheme(model.palette.scheme)
         }
     }

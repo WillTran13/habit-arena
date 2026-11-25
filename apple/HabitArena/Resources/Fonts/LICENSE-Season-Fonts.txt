@@ -1,0 +1,7 @@
+Fonts in this folder, bundled so the app works offline (from Fontsource, https://fontsource.org):
+- Cinzel, Inter, Cormorant Garamond, Fraunces, Nunito: SIL Open Font License 1.1
+- Syncopate: Apache License 2.0
+
+The Mac app carries Syncopate Bold, Cormorant Garamond SemiBold, Fraunces SemiBold and Nunito ExtraBold
+as TTF files converted from the web app's static/fonts (the Latin subsets), for campaign season titles.
+The OFL 1.1 text is in LICENSE-Cinzel-OFL.txt.

@@ -15,6 +15,8 @@
 #   ./build.sh app      build HabitArena.app into build-output/
 #   ./build.sh shots    build, then render every page to PNG in build-output/shots/
 #   ./build.sh breakshots  build, then only the break scenes to PNG in build-output/breakshots/
+#   ./build.sh lookshots   build, then each campaign season's look (two window shots per season,
+#                          demo data, one run per season) in build-output/.season-check/
 #   ./build.sh breakframes build, then 6 seconds of each break scene as frames in build-output/breakframes/
 #   ./build.sh all      test + parity + app + shots
 #   ./build.sh run      build and open the app
@@ -284,7 +286,7 @@ EOF
     command -v xcodegen >/dev/null || { echo "XcodeGen is missing: brew install xcodegen"; exit 1; }
     xcodegen generate --spec project.yml --project . 2>&1 | tail -20
     ;;
-  app|shots|breakshots|breakframes|run|all|uitest|perf|demo|selftest)
+  app|shots|breakshots|breakframes|lookshots|run|all|uitest|perf|demo|selftest)
     if [ "$mode" = all ]; then
       (cd HabitArenaKit && swift test 2>&1 | grep -E "error:|failed|Executed" | tail -40)
     fi
@@ -312,6 +314,26 @@ EOF
       wait "$pid" 2>/dev/null; echo "== shots exit $?"
       tail -60 "$OUT/shots-run.txt"
       ls "$dir" | head -80
+    fi
+    # lookshots: each campaign season's look, one run per season with its own clock (a day in
+    # the middle of the season). Demo data in a throwaway folder, like every shots run.
+    if [ "$mode" = lookshots ]; then
+      base="$OUT/.season-check"; mkdir -p "$base"
+      # Some seasons only: their dates in build-output/look-dates (empty: all thirty).
+      dates="${LOOK_DATES:-}"
+      [ -z "$dates" ] && [ -s "$OUT/look-dates" ] && dates="$(cat "$OUT/look-dates")"
+      if [ -z "$dates" ]; then
+        for y in 2027 2028 2029 2030 2031 2032 2033 2034 2035 2036; do dates="$dates $y-02-15 $y-06-15 $y-10-15"; done
+      fi
+      for d in $dates; do
+        dir="$base/$d"; rm -rf "$dir"; mkdir -p "$dir"
+        "$OUT/HabitArena.app/Contents/MacOS/HabitArena" -ApplePersistenceIgnoreState YES --snapshots "$dir" --repo "$ROOT" --only looks --now "${d}T20:00:00Z" > "$dir/run.txt" 2>&1 &
+        pid=$!
+        for _ in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+        if kill -0 "$pid" 2>/dev/null; then echo "== $d: still running after 150 s, stopped"; kill -9 "$pid"; fi
+        wait "$pid" 2>/dev/null
+        echo "== $d: $(grep -h "look\|FAILED\|refused\|done:" "$dir/shots.txt" 2>/dev/null | sed 's/^ *[0-9.]* *//' | tr '\n' ' ')"
+      done
     fi
     if [ "$mode" = run ]; then open "$OUT/HabitArena.app"; fi
     # demo: a second copy of the app on the demo data in the dev folder, never your data

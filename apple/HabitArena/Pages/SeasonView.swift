@@ -91,6 +91,7 @@ private struct CampaignHero: View {
         let total = max(1, sn["total_weeks"].i)
         let daysLeft = max(0, Fmt.dayDiff(cur["ends"].str, c["today"].str))
         VStack(alignment: .leading, spacing: 14) {
+            if let look = model.seasonLook { SeasonSceneBand(look: look) }
             DecoFrame {
                 HStack(alignment: .top, spacing: 26) {
                     Emblem(kind: cur["kind"].str, size: 150, tier: cur["saga"].i)

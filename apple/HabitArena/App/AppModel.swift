@@ -233,6 +233,8 @@ final class AppModel {
     private(set) var words = Words(json: [:])
     private(set) var rules: JSON = .null
     var palette: Palette = .base
+    /// The campaign season's look (SeasonLook.swift); nil keeps today's look.
+    var seasonLook: SeasonLook? = nil
 
     // Navigation and layers
     var page: Page = .today { didSet { if page != oldValue { Sound.play(.page) } } }
@@ -475,6 +477,13 @@ final class AppModel {
         guard s["champions"].array != nil else { return }
         state = s
         stateAt = Date()
+        // The season's look before its colors: the frames take their corners when made, and the
+        // palette change draws them all again. Set only when it changes (a refresh every 2 s).
+        let look = SeasonLook(state: s)
+        if look != seasonLook {
+            FrameGeometry.current = look?.frame ?? .tower
+            seasonLook = look
+        }
         palette = Self.palette(for: s)
         SoundPlayer.shared.inMatch = s["active_match"].on && !s["active_match"]["paused"].on
         if !s["active_match"].on && arenaOpen { arenaOpen = false }

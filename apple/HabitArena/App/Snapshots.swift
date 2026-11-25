@@ -199,6 +199,23 @@ enum Snapshots {
             return
         }
 
+        // A campaign season's look (./build.sh lookshots, one run per season, its --now picking
+        // the season): the window on Today and on the Season page, into build-output/.season-check.
+        if model.options.only == "looks" {
+            if let l = model.seasonLook {
+                note("look \(l.key): \(l.display), \(l.border) \(l.frame), \(l.texture), \(l.light), \(l.tower.sorted()), break out \(l.breakOut), light mode \(l.isLight), scene \(l.scene)")
+            } else {
+                note("look: none (no campaign season)")
+            }
+            for page in [Page.today, .season] {
+                model.show(page)
+                await model.reloadPageData()
+                shot("window-\(page.rawValue)", SnapshotWindow(page: page), width: 1440, height: 900)
+            }
+            note("done: \(saved) images")
+            return
+        }
+
         // 1. The window as it opens, and every page at full length.
         model.show(.today)
         await model.reloadPageData()
@@ -396,14 +413,16 @@ enum Snapshots {
 
     /// Draws the view and writes a PNG; returns its size, or nil.
     private static func save<V: View>(_ v: V, _ model: AppModel, width: CGFloat, height: CGFloat?, to u: URL) -> String? {
+        // The backdrop inside the environment, so it takes the season's colors and look too.
         let root = v
-            .environment(model)
-            .environment(\.palette, model.palette)
-            .environment(\.colorScheme, model.palette.scheme)
-            .environment(\.snapshotting, true)
             .frame(width: width, alignment: .topLeading)
             .frame(minHeight: height, maxHeight: height ?? .infinity, alignment: .top)   // the backdrop fills it all
             .background(Backdrop())
+            .environment(model)
+            .environment(\.palette, model.palette)
+            .environment(\.seasonLook, model.seasonLook)
+            .environment(\.colorScheme, model.palette.scheme)
+            .environment(\.snapshotting, true)
         let r = ImageRenderer(content: root)
         r.proposedSize = ProposedViewSize(width: width, height: height)
         for scale in [2.0, 1.0] {
