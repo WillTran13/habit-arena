@@ -1,6 +1,6 @@
 // Habit Arena on the phone (Scriptable). Tap to run it; add it as a widget; or run it from
 // Shortcuts and Siri with a text: "start", "start Reading", "pause", "resume", "finish progress",
-// "cancel", "care workout_or_run", "capture Read chapter 3 #reading", "status".
+// "cancel", "care workout_or_run", "mood 4", "capture Read chapter 3 #reading", "status".
 // The core (events, outbox, iCloud) is "HA Core.js". Source: phone/scriptable in the repo.
 // icon-color: deep-gray; icon-glyph: trophy;
 
@@ -204,6 +204,20 @@ async function questDone(state, sum) {
   await say(t("quest_marked"), synced(result))
 }
 
+async function logMood(state, value) {
+  const names = HA.config().mood_names
+  if (!value) {
+    const faces = ["5", "4", "3", "2", "1"]
+    const i = await choose(t("mood_q"), faces.map(f => t("mood_face_" + f) + "  " + names[f]))
+    if (i < 0) return
+    value = faces[i]
+  }
+  const events = HA.moodEvents(value)
+  if (events.length === 0) return await say(t("mood_bad"))
+  const result = await HA.record(state, events, t("undo_mood", { name: names[String(events[0].data.value)] }))
+  await say(t("mood_saved"), synced(result))
+}
+
 async function showStats(state, sum) {
   const table = new UITable()
   table.showSeparators = true
@@ -268,7 +282,7 @@ async function menu(state, sum) {
   } else {
     items.push(["start", t("start")])
   }
-  items.push(["care", t("log_care")], ["capture", t("capture")], ["quest", t("quest_done")], ["stats", t("stats_title")])
+  items.push(["care", t("log_care")], ["mood", t("mood")], ["capture", t("capture")], ["quest", t("quest_done")], ["stats", t("stats_title")])
   const last = HA.lastUndoable(state)
   if (last) items.push(["undo", t("undo", { what: last.label })])
   if (state.outbox.length > 0) items.push(["sync", t("sync_waiting", { n: state.outbox.length })])
@@ -289,6 +303,7 @@ async function run(action, arg, state, sum) {
       if (running && running.from_mac) { state.ignored.push(running.id); HA.saveState(state) }
       return
     case "care": return await logCare(state, arg || null)
+    case "mood": return await logMood(state, arg || null)
     case "capture": return await capture(state, arg || null)
     case "quest": return await questDone(state, sum)
     case "stats": return await showStats(state, sum)

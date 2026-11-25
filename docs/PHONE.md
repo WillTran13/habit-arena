@@ -11,7 +11,7 @@ the Xcode-built iPhone app (docs/IPHONE.md) for daily use.
   also when the phone is locked.
 - **Widgets:** the timer counts down live on the home screen and the lock screen; without a
   match, the daily streak and each Champion's rank and week.
-- **Log care, Quick capture, Quest done, Stats.**
+- **Log care, Mood today (the evening face), Quick capture, Quest done, Stats.**
 - **Undo** the last thing logged on the phone (within `phone.undo_hours` in rules.json): the
   engine's own undo event, so the Mac drops it too. A finished match takes its start with it.
 - **A match started on the Mac** shows on the phone, and you can finish it there.
@@ -46,6 +46,7 @@ Name the shortcut what you will say to Siri; it can also go on the Action button
 | `finish progress` | Finishes the running match as Progress (`shipped`, `stuck` too) |
 | `cancel` | Ends the match without logging, under 10 minutes |
 | `care workout_or_run` | Logs care (also the words in rules.json care_aliases: `run`, `walk`, `water`...) |
+| `mood 4` | Today's mood, 1 (very low) to 5 (great); a second one today replaces it |
 | `capture Read chapter 3 #reading tomorrow` | Adds a quest, read like the Mac's capture bar |
 | `status` | Gives back the running match or the daily streak as text |
 

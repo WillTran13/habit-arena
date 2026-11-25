@@ -398,6 +398,21 @@ function captureEvents(text) {
   return [makeEvent("task_created", { id: newID("t"), capture_text: text })]
 }
 
+/** Today's date as the engine counts days: local time, the day starting at day_start_hour (04:00). */
+function logicalDay(now) {
+  now = now || new Date()
+  const d = new Date(now.getTime() - rules().day_start_hour * 3600 * 1000)
+  const two = x => (x < 10 ? "0" : "") + x
+  return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate())
+}
+
+/** The evening mood check: one face, 1 (very low) to 5 (great); a second one today replaces it. */
+function moodEvents(value) {
+  value = Math.round(Number(value))
+  if (!(value >= 1 && value <= 5)) return []
+  return [makeEvent("mood_logged", { date: logicalDay(), value: value })]
+}
+
 /** Care types the phone offers: every type with points, except the ones the Mac logs itself. */
 function careTypes() {
   const exempt = rules().care_cap_exempt || []
@@ -416,5 +431,5 @@ function clock(seconds) {
 module.exports = {
   BOOKMARK, DEVICE, config, t, iso, parseTime, newID, makeEvent, loadState, saveState, record, flush, folder,
   summary, endedElsewhere, idsIn, joined, plannedMinutes, elapsedSeconds, endDate, currentMatch, startEvents, pauseEvents,
-  resumeEvents, counts, lastUndoable, undoEvents, finishEvents, cancelEvents, careEvents, questDoneEvents, captureEvents, careTypes, clock,
+  resumeEvents, counts, lastUndoable, undoEvents, finishEvents, cancelEvents, careEvents, questDoneEvents, captureEvents, moodEvents, logicalDay, careTypes, clock,
 }

@@ -20,7 +20,9 @@ def make() -> dict:
         "words": words["phone"],
         "care_labels": words["care_actions"],
         "outcomes": words["outcomes"],
+        "mood_names": words["wellbeing"]["mood_names"],
         "rules": {
+            "day_start_hour": rules["day_start_hour"],
             "match": {k: m[k] for k in ("default_duration_minutes", "min_win_minutes", "warmup_minutes",
                                         "energy_length", "long_match_max_minutes")},
             "care_points": rules["care_points"],

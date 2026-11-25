@@ -86,7 +86,8 @@ class PhoneScripts(unittest.TestCase):
         step.update(extra)
         p = self.tmp / "step.json"
         p.write_text(json.dumps(step), encoding="utf-8")
-        out = subprocess.run([node(), str(PHONE / "tests" / "harness.js"), str(p)], capture_output=True, text=True, timeout=60)
+        out = subprocess.run([node(), str(PHONE / "tests" / "harness.js"), str(p)], capture_output=True, text=True, timeout=60,
+                             env={**os.environ, "TZ": TZ})   # the phone's own time zone
         self.assertEqual(out.returncode, 0, out.stderr)
         res = json.loads(out.stdout)
         self.assertIsNone(res["error"], res["error"])
@@ -178,14 +179,24 @@ class PhoneScripts(unittest.TestCase):
         self.assertEqual(fin["data"]["note"], "Chapter 2")
         self.assertNotIn("paused_minutes", fin["data"])
 
+        # 5b. The evening mood, on the engine's day (it starts at 04:00 local).
+        self.run_phone(91.2, "mood 4")
+        m = self.lines()[-1]
+        self.assertEqual((m["event_type"], m["data"]), ("mood_logged", {"date": "2026-11-21", "value": 4}))
+        self.run_phone(91.3, "mood", [1])                    # the faces from great: 4 (Good)
+        self.assertEqual(self.lines()[-1]["data"]["value"], 4)
+        n = len(self.lines())
+        self.run_phone(91.4, "mood 9")
+        self.assertEqual(len(self.lines()), n, "no line for a face that is not 1 to 5")
+
         # 6. Quick capture and Quest done.
         self.run_phone(90.5, "care walk")
         self.assertEqual(self.lines()[-1]["data"]["action_type"], "meal_outside_people", "an alias from rules.json")
         walk = self.lines()[-1]["event_id"]
         r = self.run_phone(90.7, "undo", [0])
         self.assertEqual((self.lines()[-1]["event_type"], self.lines()[-1]["data"]), ("action_undone", {"action_id": walk}))
-        r = self.run_phone(90.8, "undo")                      # the match before it is next
-        self.assertIn("Progress", json.dumps(r["log"]))
+        r = self.run_phone(90.8, "undo")                      # the action before it is next
+        self.assertIn("Mood: Good", json.dumps(r["log"]))
         self.run_phone(91, "capture Call the bank tomorrow")
         cap = self.lines()[-1]
         self.assertEqual((cap["event_type"], cap["data"]["capture_text"]), ("task_created", "Call the bank tomorrow"))
@@ -269,7 +280,7 @@ class PhoneScripts(unittest.TestCase):
             self.assertTrue(any(i.get("applyTimerStyleCalled") for i in w["widget"]["items"]), fam)
         w = self.run_phone(200, widget={"family": "small"})
         self.assertIn("past the plan", json.dumps(w["widget"]))
-        r = self.run_phone(172, None, [6])        # the menu with a match: Finish, Pause, End, Care, Capture, Quest, Stats
+        r = self.run_phone(172, None, [7])        # the menu with a match: Finish, Pause, End, Care, Mood, Capture, Quest, Stats
         self.assertTrue(any("table" in x for x in r["log"]), r["log"])
         self.run_phone(200, "finish progress")
 

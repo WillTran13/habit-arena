@@ -2538,6 +2538,16 @@
     "undo_match": "{name}, {outcome}",
     "undo_capture": "Quest added: {text}",
     "undo_quest": "Quest done: {title}",
-    "over_label": "past the plan: tap to finish"
+    "over_label": "past the plan: tap to finish",
+    "mood": "Mood today",
+    "mood_q": "How was today?",
+    "mood_face_5": "😄",
+    "mood_face_4": "🙂",
+    "mood_face_3": "😐",
+    "mood_face_2": "🙁",
+    "mood_face_1": "😞",
+    "mood_saved": "Mood saved",
+    "mood_bad": "A mood is a number from 1 to 5.",
+    "undo_mood": "Mood: {name}"
   }
 }
