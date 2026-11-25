@@ -292,6 +292,16 @@ enum SelfTest {
         await step("look at Champions in full screen")
         if w.styleMask.contains(.fullScreen) { w.toggleFullScreen(nil); await wait(2.5) }
         // How much the window itself costs while it is open on Today (its animations).
+        // The card that offers a break: its living scene plays, then rests (shortened here).
+        RecallView.restAfter = 4
+        model.recall = Recall(kind: "recall", minutes: 5, started: nil, created: Date())
+        model.recallOpen = true
+        await wait(1.5)
+        await cpuNote("with the break card's scene playing", limit: 100)
+        await wait(1)
+        await cpuNote("with the break card's scene at rest")
+        model.skipRecall()
+        await wait(0.5)
         // After a page's first moments (its flames and crests play for ten seconds, then rest):
         // the window open all day must cost next to nothing.
         for pg in [Page.today, .champions] {

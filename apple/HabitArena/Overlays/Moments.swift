@@ -2,6 +2,7 @@
 // a promotion with the crest swapping, then the Recall break; and the Weekly Checkup.
 
 import ArenaCore
+import ArenaSound
 import Charts
 import SwiftUI
 
@@ -177,6 +178,11 @@ struct RecallView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.snapshotting) private var snap
     @Environment(\.accessibilityReduceMotion) private var reduce
+    /// The living scene behind the card plays for a minute, then rests on that moment: a card
+    /// left waiting (you walked away after a win) no longer draws all day (ERROR_PATTERNS P18).
+    @State private var restAt: Double? = nil
+    /// Seconds before it rests (the self-test makes it short).
+    static var restAfter: Double = 60
 
     /// A long break's line: the matches in a row that earned it (counted when its match ended, so
     /// it still reads right after Later; never under the rule's threshold), "1 match" for one.
@@ -222,8 +228,13 @@ struct RecallView: View {
                     ZStack {
                         // The living petals (Will's choice). Their art, some 45 MB, goes when the card
                         // closes without a break starting (Later, Skip), not at the next break's end.
-                        BreakScene(still: snap || reduce)
+                        BreakScene(still: snap || reduce || restAt != nil, time: restAt)
                             .onDisappear { if model.recall?.started == nil { PaintBank.purge() } }
+                            .task {
+                                guard !(snap || reduce) else { return }
+                                try? await Task.sleep(for: .seconds(RecallView.restAfter))
+                                if !Task.isCancelled { restAt = SceneClock().time(Date()) }
+                            }
                         // darker at the top and bottom, so the words and buttons stay easy to read
                         LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.5),
                                                .init(color: .black.opacity(0.35), location: 1)], startPoint: .top, endPoint: .bottom)

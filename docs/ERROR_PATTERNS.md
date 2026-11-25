@@ -74,6 +74,9 @@ features (section 2). Written on November 25, 2026, from the fixes of the past w
 11. **Today said the week's whisper twice in every campaign season.** The day line drew it, and
     the whisper line under it drew it again (the web app draws it once). It would have shown from
     January 1, 2027. Found by drawing the seasons ahead of time.
+12. **The card that offers a break after a win played its living scene until you answered it
+    (P18).** If you walked away, it drew all day: 42% of one core. It now plays for a minute,
+    then rests on that moment: 2%.
 
 The checks are in the shots run (`./build.sh shots`, shots.txt): the same care action twice in
 a row, twice at once, another one after it, and a break's Done twice. The light-season screens
@@ -87,7 +90,6 @@ are checked by drawing them (`./build.sh lookshots`, see P16).
 | The first campaign season starts on January 1, 2027, 04:00 | The palette, the season look and the season opening all change on one refresh. | The look is drawn for all thirty seasons (`./build.sh lookshots`). Open the app that morning and look once. |
 | An iPhone write and a Mac write at the same moment | Both logs merge; each device writes its own file. | The parity cases cover the merge. Watch for a quest done on both. |
 | The arena in front costs about 60% of one core | Measured by the self-test. The time goes to blurring glows on the processor (SwiftUI's software blur of shadows that change every frame), not to the arena's clocks: halving every clock and drawing the dial on the graphics card did not change it, so both were put back. It costs only while the arena is open and in front. | Profile it with Instruments (Time Profiler) on a real match. The self-test fails it above 80%, so it cannot get worse unseen. |
-| The break offer card after a win plays the living scene until you answer it | Like P18: if you walk away from it, it keeps drawing. | Let it rest after a minute, as the crests do. |
 | Anything that shows only in a campaign season | It cannot be seen before January 1, 2027 in daily use: the whisper twice (fixed above) hid there for a month. | Before changing a page, draw it in a season: `./build.sh lookshots` (all thirty), or the self-test with `build-output/selftest-now`. |
 | A season recap with exactly 1 match won says "1 matches won" | The recap text is made by the engine (Python and Swift, parity-tested), not the app. | Rare in real use. Change both engines and the parity cases together if it shows. |
 | A text field in a sheet and Space | Space types in the field (right). A field that keeps the cursor after its sheet closes would eat Space. | The self-test covers the Codex search. Add any new page field to it. |
