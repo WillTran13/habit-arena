@@ -730,6 +730,36 @@ final class AmbienceTests: XCTestCase {
         XCTAssertGreaterThan(borrowed, 0, "the borrowed chord comes")
     }
 
+    /// A freely ringing note (a plucked string, a bell) that would ring on into a chord it rubs
+    /// against is stopped at the change, as a harpist or a guitarist damps a string; damping ends
+    /// the sound a tenth of a second later.
+    func testPluckedNotesAreDampedBeforeTheyRub() {
+        let r = Rendered(left: [Float](repeating: 1, count: Int(soundRate)), right: nil).damped(after: 0.5)
+        XCTAssertEqual(r.left.count, Int(0.5 * soundRate) + Int(0.1 * soundRate))
+        XCTAssertEqual(r.left[100], 1)
+        XCTAssertLessThan(r.left[r.left.count - 1], 0.01)
+        for theme in [BreakTheme.fireflies, .hearth] {
+            guard let c = Compositions.make(theme, seed: 3).score as? Composer else { XCTFail("\(theme)"); continue }
+            let notes = c.notes(until: 600)
+            let log = c.chordLog
+            var damped = 0
+            for e in notes {
+                switch e.voice {
+                case .harp, .guitar, .pizz: break
+                default: continue
+                }
+                let pc = pitchClass(69 + 12 * log2(e.freq / 440))
+                guard let next = log.first(where: { $0.start > e.at + 0.05 && $0.start < e.at + 1 }) else { continue }
+                let tones = next.chord.classes
+                guard !tones.contains(pc) && (tones.contains((pc + 1) % 12) || tones.contains((pc + 11) % 12)) else { continue }
+                guard let d = e.damp else { XCTFail("\(theme): the note at \(e.at) rings on into a chord it rubs against"); continue }
+                XCTAssertLessThanOrEqual(e.at + d, next.start + 0.21, "\(theme): stopped at the change")
+                damped += 1
+            }
+            XCTAssertGreaterThan(damped, 0, "\(theme): some notes are damped")
+        }
+    }
+
     /// A gesture leads into each new part (and only there): the next chord's notes, rising, the
     /// last one a step before the change; a strum lands on the change itself.
     func testAHeraldLeadsIntoEachNewPart() {

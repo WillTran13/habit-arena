@@ -8,6 +8,22 @@ import Foundation
 struct Rendered {
     var left: [Float]
     var right: [Float]?
+
+    /// Stopped after `seconds`, as a hand stops a string or a bell: it falls away over a tenth of a
+    /// second, then silence.
+    func damped(after seconds: Double, over fade: Double = 0.1) -> Rendered {
+        let a = max(0, Int(seconds * soundRate)), n = max(1, Int(fade * soundRate))
+        func cut(_ x: [Float]) -> [Float] {
+            guard a < x.count else { return x }
+            var y = Array(x[0..<min(x.count, a + n)])
+            for i in a..<y.count {
+                let u = 1 - Float(i - a) / Float(n)
+                y[i] *= u * u
+            }
+            return y
+        }
+        return Rendered(left: cut(left), right: right.map(cut))
+    }
 }
 
 enum Voice {

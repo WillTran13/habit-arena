@@ -62,6 +62,8 @@ struct NoteEvent {
     var pan: Double = 0       // -1 left ... 1 right
     var gain: Double = 1
     var reverb: Double = 1    // how much goes to the room (0 ... 1.5)
+    var damp: Double? = nil   // a freely ringing note (a plucked string, a bell), stopped this many
+                              // seconds in, as a player's hand stops a string (`Composer.damp`)
 }
 
 /// The room a theme plays in: its reverb.
@@ -306,7 +308,8 @@ public final class AmbienceStream {
     /// Renders one note and adds it at its time (a late note starts now).
     private func place(_ e: NoteEvent) {
         noteSeed = noteSeed &+ 0x9E37_79B9_7F4A_7C15
-        let sound = e.voice.render(freq: e.freq, velocity: e.velocity, hold: e.length, seed: noteSeed)
+        var sound = e.voice.render(freq: e.freq, velocity: e.velocity, hold: e.length, seed: noteSeed)
+        if let d = e.damp { sound = sound.damped(after: d) }
         let offset = max(0, Int((e.at - from) * soundRate) - done)
         let len = sound.left.count
         grow(offset + len)

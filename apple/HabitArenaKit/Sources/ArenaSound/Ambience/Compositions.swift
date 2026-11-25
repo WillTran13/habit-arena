@@ -570,6 +570,14 @@ class Composer: Score {
         return rub ? max(0.2, end - t + 0.05) : wanted
     }
 
+    /// When to stop a freely ringing note (a plucked string, a bell) struck at t, as a harpist or a
+    /// guitarist damps a string: at the chord change, if it would ring on (for `rings` seconds) into
+    /// a chord it rubs against; otherwise nil, and it rings.
+    func damp(_ midi: Double, at t: Double, _ n: Now, rings: Double = 1.5) -> Double? {
+        let held = hold(midi, at: t, rings, n)
+        return held < rings ? held : nil
+    }
+
     /// A small gesture into each new part, so the form is heard: the next chord's notes rising
     /// over the last moments before it (`down`: falling; `onBeat`: a strum on its first beat),
     /// soft, swelling a little, and softer still inside a breath. Nothing when the chord playing
@@ -1218,14 +1226,15 @@ final class SummerNight: Composer {
             let note = tones[shape[pos] % tones.count]
             let v = (pos == 2 || pos == 4 ? 0.32 : 0.25) * self.intensity(t)
             return ([NoteEvent(at: t + self.dice.range(0, 0.01), voice: .harp, freq: hz(note), velocity: v, length: 1,
-                               pan: -0.3 + 0.12 * Double(pos), reverb: 0.9)], g.next)
+                               pan: -0.3 + 0.12 * Double(pos), reverb: 0.9, damp: self.damp(note, at: t, g.now))], g.next)
         })
         layers.append(Layer(0) { [unowned self] t in    // the harp's low note on each bar's first beat: the root, then the fifth
             let g = self.grid(t, 4)
             let root = g.now.chord.bass(36)
             let fifth = g.now.chord.classes.contains(pitchClass(root + 7)) ? root + 7 : root + 12
-            return ([NoteEvent(at: t, voice: .harp, freq: hz(g.k % 2 == 0 ? root : fifth), velocity: (g.k == 0 ? 0.42 : 0.34) * self.intensity(t),
-                               length: 1, reverb: 0.7)], g.next)
+            let low = g.k % 2 == 0 ? root : fifth
+            return ([NoteEvent(at: t, voice: .harp, freq: hz(low), velocity: (g.k == 0 ? 0.42 : 0.34) * self.intensity(t),
+                               length: 1, reverb: 0.7, damp: self.damp(low, at: t, g.now, rings: 2.5))], g.next)
         })
         layers.append(Layer(0) { [unowned self] t in    // a soft pad
             let n = self.now(t)
@@ -1242,14 +1251,16 @@ final class SummerNight: Composer {
             let n = self.now(t)
             guard n.section == 2 else { return ([], t + 2) }
             let note = self.dice.pick(self.consonant(scale(43, [0, 2, 4, 7, 9], 79, 91), with: n.chord))
-            return ([NoteEvent(at: t, voice: .celesta, freq: hz(note), velocity: 0.22 * self.breath(t), length: self.hold(note, at: t, 1, n), pan: self.dice.range(-0.7, 0.7), reverb: 1.3)],
+            return ([NoteEvent(at: t, voice: .celesta, freq: hz(note), velocity: 0.22 * self.breath(t), length: 1, pan: self.dice.range(-0.7, 0.7), reverb: 1.3,
+                                damp: self.damp(note, at: t, n, rings: 1.6))],
                     t + self.dice.range(2.5, 7))
         })
         layers.append(Layer(1) { [unowned self] t in    // and plucked violin notes blinking with them
             let n = self.now(t)
             guard n.section == 2 else { return ([], t + 2) }
             let note = self.dice.pick(n.chord.notes(67, 84))
-            return ([NoteEvent(at: t, voice: .pizz, freq: hz(note), velocity: 0.32 * self.breath(t), length: self.hold(note, at: t, 1, n), pan: self.dice.range(-0.6, 0.6), reverb: 1.1)],
+            return ([NoteEvent(at: t, voice: .pizz, freq: hz(note), velocity: 0.32 * self.breath(t), length: 1, pan: self.dice.range(-0.6, 0.6), reverb: 1.1,
+                                damp: self.damp(note, at: t, n, rings: 1))],
                     t + self.dice.range(3, 8))
         })
         layers.append(Layer(0) { [unowned self] t in    // a harp glissando into each new part
@@ -1515,8 +1526,11 @@ final class WaterGarden: Composer {
             return (events, t + self.dice.range(16, 32))
         })
         layers.append(Layer(25) { [unowned self] t in   // a singing bowl, on the drone's note or its fifth
-            let r = self.now(t).chord.bass(48)
-            return ([NoteEvent(at: t, voice: .bowl, freq: hz(self.dice.pick([r, r + 7])), velocity: 0.4, length: 1, pan: self.dice.range(-0.4, 0.4), reverb: 1)],
+            let n = self.now(t)
+            let r = n.chord.bass(48)
+            let note = self.dice.pick([r, r + 7])
+            return ([NoteEvent(at: t, voice: .bowl, freq: hz(note), velocity: 0.4, length: 1, pan: self.dice.range(-0.4, 0.4), reverb: 1,
+                                damp: self.damp(note, at: t, n, rings: 7))],
                     t + self.dice.range(40, 80))
         })
         layers.append(Layer(8) { [unowned self] t in    // a low koto note
@@ -1585,14 +1599,15 @@ final class Hearth: Composer {
                 // nearest tone above instead.
                 let fifth = g.now.chord.classes.contains(pitchClass(root + 7)) ? root + 7 : (g.now.chord.notes(root + 3, root + 9).first ?? root + 7)
                 let note = [root, fifth, root + 12, fifth][(g.k / 2) % 4]
-                return ([NoteEvent(at: t, voice: .guitar, freq: hz(note), velocity: 0.42 * self.intensity(t), length: 1, pan: -0.1, reverb: 0.6)], g.next)
+                return ([NoteEvent(at: t, voice: .guitar, freq: hz(note), velocity: 0.42 * self.intensity(t), length: 1, pan: -0.1, reverb: 0.6,
+                                        damp: self.damp(note, at: t, g.now, rings: 2))], g.next)
             }
             let tones = g.now.chord.notes(59, 74)
             let shape = [2, 1, 3, 1, 2, 0, 3, 1]
             guard self.dice.unit() < 0.5 + 0.5 * self.breath(t) else { return ([], g.next) }
             let note = tones[shape[(g.k / 2) % shape.count] % tones.count]
             return ([NoteEvent(at: t + self.dice.range(0, 0.015), voice: .guitar, freq: hz(note), velocity: 0.32 * self.intensity(t), length: 1,
-                               pan: 0.15, reverb: 0.6)], g.next)
+                               pan: 0.15, reverb: 0.6, damp: self.damp(note, at: t, g.now))], g.next)
         })
         sing(violin: ViolinPart(level: 0.34, pan: -0.25, reverb: 0.95, line: (57, 69))) { [unowned self] m, at, length, lift, _ in
             let v = 0.5 * self.breath(at) * self.intensity(at)
@@ -1769,7 +1784,7 @@ extension AmbienceStream {
         let score = Compositions.make(theme, seed: seed).score
         var out = score.notes(until: seconds).map { e in
             ScoreNote(at: e.at, voice: String("\(e.voice)".prefix { $0 != "(" }), midi: 69 + 12 * log2(e.freq / 440),
-                      velocity: e.velocity, length: e.length, part: -1, tones: [])
+                      velocity: e.velocity, length: min(e.length, e.damp ?? e.length), part: -1, tones: [])
         }
         if let c = score as? Composer {
             out += c.chordLog.map { n in
