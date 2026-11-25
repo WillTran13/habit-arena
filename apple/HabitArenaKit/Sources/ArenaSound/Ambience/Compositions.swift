@@ -678,10 +678,14 @@ class Composer: Score {
             for s in self.singing {
                 let at = beat - s.from
                 for note in s.phrase.starting(at: at) {
+                    // As a player breathes before a cadence, a phrase's last note comes a moment late;
+                    // the lead's other notes spread by a few milliseconds, as a hand's do.
+                    let last = note == s.phrase.notes.last
                     if s.violin {
-                        events.append(self.bow(note, s.phrase, at: t, wanted: note.beats * perBeat, n, part, level))
+                        events.append(self.bow(note, s.phrase, at: t + (last ? 0.05 : 0), wanted: note.beats * perBeat, n, part, level))
                     } else {
-                        events += lead(note.midi, t, self.hold(note.midi, at: t, note.beats * perBeat + ring, n), s.phrase.lift(note), n)
+                        let when = t + (last ? 0.07 : 0) + self.dice.range(0, 0.012)
+                        events += lead(note.midi, when, self.hold(note.midi, at: when, note.beats * perBeat + ring, n), s.phrase.lift(note), n)
                     }
                 }
                 // Under a "D" phrase the violin holds a chord tone through each chord, moving by
