@@ -149,6 +149,8 @@ short break hears a small journey and a long one the whole round (`Composer.part
   its added 9th): an added 9th sits a semitone under the minor third, and the voicings, which keep
   semitones apart, dropped the third, the very note that makes the chord sad (measured in the
   renders: the shore's, fireflies' and campfire's minor third at 2 to 5% of the loudest note).
+  The fireflies' and the campfire's pads now start at E-flat 3, so their C minor chords (in B, and
+  the surprise) hold the third too.
 - The bed breathes with the light (fourth pass): the pads, strings and organ swell and settle every
   10 seconds, six times a minute, in step with each scene's breathing light (both follow the scene's
   clock), 1.3 dB up and 1.5 dB down (`AmbienceStream.breath`). In the whole mix the swell measures
