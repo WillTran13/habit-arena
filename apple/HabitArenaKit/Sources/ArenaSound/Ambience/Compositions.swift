@@ -738,7 +738,10 @@ class Composer: Score {
         if note.slide { slide = legato ? max(-9, min(9, (lastBow?.midi ?? note.midi) - note.midi)) : -3 }
         let length = hold(note.midi, at: t, max(0.2, wanted - (phrase.joins(note) ? 0.08 : 0)), n)
         lastBow = (note.midi, t + length)
-        return NoteEvent(at: t, voice: .violin(slide: slide, attack: legato ? 0.08 : 0.3, mute: part.mute), freq: hz(note.midi),
+        // A phrase's first note rises out of the texture (a slow bow from nothing: the entrance of a
+        // solo voice is where research finds the strongest moments); within a phrase, a quick bow.
+        let first = note == phrase.notes.first
+        return NoteEvent(at: t, voice: .violin(slide: slide, attack: legato ? 0.08 : (first ? 0.6 : 0.3), mute: part.mute), freq: hz(note.midi),
                          velocity: part.level * phrase.lift(note) * level, length: length, pan: part.pan, reverb: part.reverb)
     }
 
