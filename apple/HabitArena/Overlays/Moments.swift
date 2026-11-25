@@ -155,8 +155,8 @@ struct VictoryView: View {
 
 // MARK: - Recall break
 
-/// A break that was earned but not started: a small card over the window, with a living
-/// preview of the calm scene. Start opens the full-screen break (BreakScene.swift); Later keeps
+/// A break that was earned but not started: a small card over the window, with a picture of
+/// the calm scene (the painted petals). Start opens the full-screen break (BreakScene.swift); Later keeps
 /// it in the menu bar as "Break ready"; Skip drops it. Return starts, Esc is Later.
 struct RecallView: View {
     @Environment(AppModel.self) private var model
@@ -198,7 +198,9 @@ struct RecallView: View {
                 .frame(width: 520, height: 280, alignment: .topLeading)
                 .background {
                     ZStack {
-                        BreakScene(still: snap || reduce)
+                        // A still picture of the painted petals (their thumb.jpg): a live scene here would
+                        // load a whole scene's art, some 70 MB, for a card.
+                        BreakScene(still: true, time: 120)
                         // darker at the top and bottom, so the words and buttons stay easy to read
                         LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.5),
                                                .init(color: .black.opacity(0.35), location: 1)], startPoint: .top, endPoint: .bottom)
