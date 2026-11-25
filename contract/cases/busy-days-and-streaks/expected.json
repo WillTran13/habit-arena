@@ -21,14 +21,14 @@
   "champions": [
     {
       "id": "c1",
-      "season_lp": 340,
+      "season_lp": 530,
       "carry_lp": 0,
       "placements_left": 0,
       "rank": {
-        "display_name": "Bronze IV",
-        "tier": "Bronze",
+        "display_name": "Iron IV",
+        "tier": "Iron",
         "division": "IV",
-        "marks": 3,
+        "marks": 2,
         "marks_total": 4
       },
       "weekly": {
@@ -77,49 +77,49 @@
     }
   ],
   "ledger_by_source": {
-    "match": 250,
-    "weekly_goal": 90
+    "match": 350,
+    "weekly_goal": 180
   },
   "match_lp": [
     {
       "id": "m2",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m3",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m4",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m5",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m6",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m7",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m8",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m9",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m10",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m14",
-      "lp": 25
+      "lp": 35
     }
   ],
   "embers": {

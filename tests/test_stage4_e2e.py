@@ -15,7 +15,8 @@ from core.scoring import load_rules
 
 
 def _tier(name):
-    return next(t for t in load_rules()["tiers"] if t["name"] == name)
+    from core.scoring import tier_table
+    return next(t for t in tier_table("standard") if t["name"] == name)
 
 
 class TestStage4E2E(unittest.TestCase):

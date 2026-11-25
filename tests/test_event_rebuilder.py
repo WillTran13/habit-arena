@@ -73,7 +73,8 @@ class TestEventRebuilder(unittest.TestCase):
         self.assertIsNotNone(match)
         self.assertEqual(match["outcome"], "shipped")
         # LP comes from the ledger, not from the event: Shipped 35 + first win of the day 5.
-        self.assertEqual(match["lp_earned"], 40)
+        # Rank revamp: 25 Shipped minutes = 44 LP (x1.75, rounded half up), +10 first win of the day.
+        self.assertEqual(match["lp_earned"], 54)
         self.assertEqual(match["is_win"], 1)
 
         # Also check that Vitality Champion was automatically seeded

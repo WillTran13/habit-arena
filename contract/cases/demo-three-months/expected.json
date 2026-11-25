@@ -21,14 +21,14 @@
   "champions": [
     {
       "id": "c_dl",
-      "season_lp": 1440,
+      "season_lp": 2537,
       "carry_lp": 0,
       "placements_left": 0,
       "rank": {
-        "display_name": "Gold IV",
-        "tier": "Gold",
-        "division": "IV",
-        "marks": 2,
+        "display_name": "Iron II",
+        "tier": "Iron",
+        "division": "II",
+        "marks": 3,
         "marks_total": 4
       },
       "weekly": {
@@ -49,14 +49,14 @@
     },
     {
       "id": "c_pm",
-      "season_lp": 780,
+      "season_lp": 1214,
       "carry_lp": 0,
       "placements_left": 0,
       "rank": {
-        "display_name": "Silver IV",
-        "tier": "Silver",
-        "division": "IV",
-        "marks": 2,
+        "display_name": "Iron III",
+        "tier": "Iron",
+        "division": "III",
+        "marks": 1,
         "marks_total": 4
       },
       "weekly": {
@@ -77,14 +77,14 @@
     },
     {
       "id": "c_read",
-      "season_lp": 530,
+      "season_lp": 990,
       "carry_lp": 0,
       "placements_left": 0,
       "rank": {
-        "display_name": "Bronze II",
-        "tier": "Bronze",
-        "division": "II",
-        "marks": 2,
+        "display_name": "Iron III",
+        "tier": "Iron",
+        "division": "III",
+        "marks": 0,
         "marks_total": 4
       },
       "weekly": {
@@ -105,13 +105,13 @@
     },
     {
       "id": "c_site",
-      "season_lp": 810,
+      "season_lp": 1555,
       "carry_lp": 0,
       "placements_left": 0,
       "rank": {
-        "display_name": "Silver IV",
-        "tier": "Silver",
-        "division": "IV",
+        "display_name": "Iron III",
+        "tier": "Iron",
+        "division": "III",
         "marks": 3,
         "marks_total": 4
       },
@@ -161,244 +161,244 @@
     }
   ],
   "ledger_by_source": {
-    "balanced_week": 40,
+    "balanced_week": 80,
     "care": 2110,
-    "match": 3180,
-    "node": 160,
-    "weekly_goal": 180
+    "match": 5496,
+    "node": 360,
+    "weekly_goal": 360
   },
   "match_lp": [
     {
       "id": "m_h1",
-      "lp": 50
+      "lp": 70
     },
     {
       "id": "m_h2",
-      "lp": 80
+      "lp": 108
     },
     {
       "id": "m_h3",
-      "lp": 50
+      "lp": 110
     },
     {
       "id": "m_h4",
-      "lp": 50
+      "lp": 70
     },
     {
       "id": "m_h5",
-      "lp": 80
+      "lp": 178
     },
     {
       "id": "m_h6",
-      "lp": 50
+      "lp": 70
     },
     {
       "id": "m_h7",
-      "lp": 50
+      "lp": 110
     },
     {
       "id": "m_h8",
-      "lp": 80
+      "lp": 126
     },
     {
       "id": "m_h9",
-      "lp": 30
+      "lp": 46
     },
     {
       "id": "m_h10",
-      "lp": 50
-    },
-    {
-      "id": "m_h11",
-      "lp": 50
-    },
-    {
-      "id": "m_h12",
-      "lp": 50
-    },
-    {
-      "id": "m_h13",
-      "lp": 40
-    },
-    {
-      "id": "m_h14",
-      "lp": 40
-    },
-    {
-      "id": "m_h15",
-      "lp": 20
-    },
-    {
-      "id": "m_h16",
-      "lp": 25
-    },
-    {
-      "id": "m_h17",
-      "lp": 50
-    },
-    {
-      "id": "m_h18",
-      "lp": 50
-    },
-    {
-      "id": "m_h19",
-      "lp": 20
-    },
-    {
-      "id": "m_h20",
-      "lp": 25
-    },
-    {
-      "id": "m_h21",
-      "lp": 40
-    },
-    {
-      "id": "m_h22",
-      "lp": 50
-    },
-    {
-      "id": "m_h23",
-      "lp": 25
-    },
-    {
-      "id": "m_h24",
-      "lp": 35
-    },
-    {
-      "id": "m_h25",
-      "lp": 50
-    },
-    {
-      "id": "m_h26",
-      "lp": 50
-    },
-    {
-      "id": "m_h27",
       "lp": 80
     },
     {
-      "id": "m_h28",
-      "lp": 40
+      "id": "m_h11",
+      "lp": 120
     },
     {
-      "id": "m_h29",
-      "lp": 40
+      "id": "m_h12",
+      "lp": 70
     },
     {
-      "id": "m_h30",
+      "id": "m_h13",
+      "lp": 54
+    },
+    {
+      "id": "m_h14",
+      "lp": 89
+    },
+    {
+      "id": "m_h15",
       "lp": 25
     },
     {
-      "id": "m_h31",
-      "lp": 30
-    },
-    {
-      "id": "m_h32",
-      "lp": 25
-    },
-    {
-      "id": "m_h33",
-      "lp": 15
-    },
-    {
-      "id": "m_h34",
-      "lp": 40
-    },
-    {
-      "id": "m_h35",
-      "lp": 25
-    },
-    {
-      "id": "m_h36",
-      "lp": 25
-    },
-    {
-      "id": "m_h37",
-      "lp": 50
-    },
-    {
-      "id": "m_h38",
-      "lp": 40
-    },
-    {
-      "id": "m_h39",
-      "lp": 25
-    },
-    {
-      "id": "m_h40",
-      "lp": 40
-    },
-    {
-      "id": "m_h41",
-      "lp": 25
-    },
-    {
-      "id": "m_h42",
-      "lp": 40
-    },
-    {
-      "id": "m_h43",
-      "lp": 15
-    },
-    {
-      "id": "m_h44",
-      "lp": 20
-    },
-    {
-      "id": "m_h45",
-      "lp": 15
-    },
-    {
-      "id": "m_h46",
-      "lp": 40
-    },
-    {
-      "id": "m_h47",
-      "lp": 40
-    },
-    {
-      "id": "m_h48",
-      "lp": 40
-    },
-    {
-      "id": "m_h49",
-      "lp": 40
-    },
-    {
-      "id": "m_h50",
-      "lp": 15
-    },
-    {
-      "id": "m_h51",
-      "lp": 25
-    },
-    {
-      "id": "m_h52",
-      "lp": 15
-    },
-    {
-      "id": "m_h53",
-      "lp": 25
-    },
-    {
-      "id": "m_h54",
-      "lp": 40
-    },
-    {
-      "id": "m_h55",
-      "lp": 25
-    },
-    {
-      "id": "m_h56",
+      "id": "m_h16",
       "lp": 35
     },
     {
-      "id": "m_h57",
+      "id": "m_h17",
+      "lp": 110
+    },
+    {
+      "id": "m_h18",
+      "lp": 120
+    },
+    {
+      "id": "m_h19",
       "lp": 25
     },
     {
-      "id": "m_h58",
+      "id": "m_h20",
+      "lp": 35
+    },
+    {
+      "id": "m_h21",
+      "lp": 89
+    },
+    {
+      "id": "m_h22",
+      "lp": 70
+    },
+    {
+      "id": "m_h23",
+      "lp": 60
+    },
+    {
+      "id": "m_h24",
+      "lp": 79
+    },
+    {
+      "id": "m_h25",
+      "lp": 70
+    },
+    {
+      "id": "m_h26",
+      "lp": 120
+    },
+    {
+      "id": "m_h27",
+      "lp": 108
+    },
+    {
+      "id": "m_h28",
+      "lp": 54
+    },
+    {
+      "id": "m_h29",
+      "lp": 98
+    },
+    {
+      "id": "m_h30",
       "lp": 40
+    },
+    {
+      "id": "m_h31",
+      "lp": 46
+    },
+    {
+      "id": "m_h32",
+      "lp": 55
+    },
+    {
+      "id": "m_h33",
+      "lp": 35
+    },
+    {
+      "id": "m_h34",
+      "lp": 54
+    },
+    {
+      "id": "m_h35",
+      "lp": 55
+    },
+    {
+      "id": "m_h36",
+      "lp": 35
+    },
+    {
+      "id": "m_h37",
+      "lp": 70
+    },
+    {
+      "id": "m_h38",
+      "lp": 89
+    },
+    {
+      "id": "m_h39",
+      "lp": 55
+    },
+    {
+      "id": "m_h40",
+      "lp": 89
+    },
+    {
+      "id": "m_h41",
+      "lp": 35
+    },
+    {
+      "id": "m_h42",
+      "lp": 63
+    },
+    {
+      "id": "m_h43",
+      "lp": 23
+    },
+    {
+      "id": "m_h44",
+      "lp": 30
+    },
+    {
+      "id": "m_h45",
+      "lp": 33
+    },
+    {
+      "id": "m_h46",
+      "lp": 54
+    },
+    {
+      "id": "m_h47",
+      "lp": 63
+    },
+    {
+      "id": "m_h48",
+      "lp": 54
+    },
+    {
+      "id": "m_h49",
+      "lp": 54
+    },
+    {
+      "id": "m_h50",
+      "lp": 33
+    },
+    {
+      "id": "m_h51",
+      "lp": 35
+    },
+    {
+      "id": "m_h52",
+      "lp": 25
+    },
+    {
+      "id": "m_h53",
+      "lp": 60
+    },
+    {
+      "id": "m_h54",
+      "lp": 54
+    },
+    {
+      "id": "m_h55",
+      "lp": 35
+    },
+    {
+      "id": "m_h56",
+      "lp": 53
+    },
+    {
+      "id": "m_h57",
+      "lp": 35
+    },
+    {
+      "id": "m_h58",
+      "lp": 98
     },
     {
       "id": "m_h59",
@@ -406,135 +406,135 @@
     },
     {
       "id": "m_h60",
-      "lp": 25
+      "lp": 60
     },
     {
       "id": "m_h61",
-      "lp": 40
+      "lp": 54
     },
     {
       "id": "m_h62",
-      "lp": 25
+      "lp": 60
     },
     {
       "id": "m_h63",
-      "lp": 25
+      "lp": 40
     },
     {
       "id": "m_h64",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m_h65",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m_h66",
-      "lp": 20
+      "lp": 25
     },
     {
       "id": "m_h67",
-      "lp": 40
+      "lp": 54
     },
     {
       "id": "m_h68",
-      "lp": 40
+      "lp": 89
     },
     {
       "id": "m_h69",
-      "lp": 40
+      "lp": 98
     },
     {
       "id": "m_h70",
-      "lp": 40
+      "lp": 89
     },
     {
       "id": "m_h71",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m_h72",
-      "lp": 40
+      "lp": 89
     },
     {
       "id": "m_h73",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m_h74",
-      "lp": 40
+      "lp": 54
     },
     {
       "id": "m_h75",
-      "lp": 20
+      "lp": 25
     },
     {
       "id": "m_h76",
-      "lp": 40
+      "lp": 63
     },
     {
       "id": "m_h77",
-      "lp": 15
+      "lp": 25
     },
     {
       "id": "m_h78",
-      "lp": 25
+      "lp": 40
     },
     {
       "id": "m_h79",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m_h80",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m_h81",
-      "lp": 15
+      "lp": 23
     },
     {
       "id": "m_h82",
-      "lp": 40
+      "lp": 98
     },
     {
       "id": "m_h83",
-      "lp": 40
+      "lp": 63
     },
     {
       "id": "m_h84",
-      "lp": 25
+      "lp": 40
     },
     {
       "id": "m_h85",
-      "lp": 25
+      "lp": 40
     },
     {
       "id": "m_h86",
-      "lp": 25
+      "lp": 55
     },
     {
       "id": "m_h87",
-      "lp": 40
+      "lp": 54
     },
     {
       "id": "m_h88",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m_h89",
-      "lp": 25
+      "lp": 35
     },
     {
       "id": "m_h90",
-      "lp": 20
+      "lp": 25
     },
     {
       "id": "m_today0",
-      "lp": 40
+      "lp": 54
     },
     {
       "id": "m_today1",
-      "lp": 25
+      "lp": 40
     }
   ],
   "embers": {

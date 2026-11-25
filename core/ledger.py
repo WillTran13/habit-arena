@@ -14,6 +14,12 @@ The ledger walks one timeline in local time:
   care actions  -> CP with the daily cap and the Recovery week multiplier
   nodes, Clash  -> node bonus, Clash Victory bonus
 
+Rank revamp (docs/RANK_REVAMP.md): every row carries two numbers. `points` is rank LP
+(focused minutes after the 90-minute knee, x result, x stretch; the bonuses in rules
+"rank"; decay and the rested pool at Diamond and up). `reward_points` keeps today's
+values (rules "scoring", the 3-wins daily cap) for Embers, the account level and the
+Balance meter, so those never move with the rank rules.
+
 Output tables: lp_ledger, weeks, season_results, and the computed columns
 in matches (lp_earned, is_win, lp_breakdown, guard) and care_actions (cp_earned).
 """
@@ -28,7 +34,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from core.clock import now_local, parse_local
 from core.guards import is_in_sleep_window, parse_hhmm
 from core.schedule import ScheduleHistory, plan_day, prefs_from
-from core.scoring import load_rules
+from core.scoring import load_rules, node_bonus, preset_name, session_lp, tier_table
 from core.seasons_calc import season_bounds, season_key, calculate_season_reset
 from core.streaks import calculate_effective_weekly_goal, week_start_of
 
@@ -122,6 +128,8 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
     current_week = week_start_of(today)
 
     scoring = rules["scoring"]
+    rk = rules["rank"]
+    decay_cfg = rk["decay"]
     limits = rules["limits"]
     care_cfg = rules["care_points"]
     care_alias = rules.get("care_aliases", {})
@@ -146,9 +154,9 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
         h = hist[cid]
         created = parse_local(c["created_at"]) or now
         c["_created"] = created
-        for key in ("weekly_goal", "mode", "is_benched", "is_retired"):
+        for key in ("weekly_goal", "mode", "is_benched", "is_retired", "rank_preset"):
             if key not in h.items:
-                h.add(key, created, c[key])
+                h.add(key, created, c.get(key) if key != "rank_preset" else (c.get(key) or "standard"))
         h.finish()
 
     settings_hist = History()
@@ -289,6 +297,10 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
     carry: Dict[Tuple[str, str], int] = {}
     activity: Dict[Tuple[str, str], str] = {}
     placements_left: Dict[str, int] = defaultdict(int)
+    placements_left_reward: Dict[str, int] = defaultdict(int)
+    rested: Dict[str, int] = defaultdict(int)
+    idle_count: Dict[str, int] = defaultdict(int)
+    decay_checked: Dict[str, date] = {}
     benched_at_change: Dict[str, bool] = {}
     wins_day: Dict[Tuple[str, date], int] = defaultdict(int)
     focus_day: Dict[date, int] = defaultdict(int)
@@ -299,12 +311,46 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
     row_n = [0]
 
     def add_row(cid: str, source: str, points: int, day: date, ref: Optional[str], note: str = "",
-                counts_as_earned: bool = True):
+                counts_as_earned: bool = True, reward: int = 0):
         row_n[0] += 1
         skey = season_key(day, rules)
         if counts_as_earned:
             earned[(cid, skey)] += points
-        res.rows.append((f"L{row_n[0]:07d}", cid, source, int(points), day.isoformat(), skey, ref, note))
+        res.rows.append((f"L{row_n[0]:07d}", cid, source, int(points), day.isoformat(), skey, ref, note,
+                         int(reward)))
+
+    def preset_at(cid: str, at: datetime) -> str:
+        c = champs[cid]
+        if cid == VITALITY_ID or c["is_vitality"]:
+            return "vitality"
+        return preset_name(hist[cid].value_at("rank_preset", at, c.get("rank_preset") or "standard"), rules)
+
+    def line(preset: str, tier: str) -> int:
+        return next(t["start_lp"] for t in tier_table(preset, rules) if t["name"] == tier)
+
+    def paused_day(cid: str, d: date) -> bool:
+        """Not an idle day for decay: a busy day, or a frozen week (Normal, Bench, retired, Clash)."""
+        return d in busy or week_record(cid, week_start_of(d)).frozen
+
+    def apply_decay(cid: str, through: date):
+        """Idle days after the grace remove LP at Diamond and up, into the rested pool."""
+        last = decay_checked.get(cid)
+        if last is None or through <= last:
+            return
+        d = last + timedelta(days=1)
+        while d <= through:
+            if not paused_day(cid, d):
+                idle_count[cid] += 1
+                if idle_count[cid] > int(decay_cfg["grace_days"]):
+                    skey_d = season_key(d, rules)
+                    lp_now = carry.get((cid, skey_d), 0) + earned.get((cid, skey_d), 0)
+                    floor = line(preset_at(cid, day_start_dt(d, dsh)), decay_cfg["from_tier"])
+                    if lp_now > floor:
+                        amount = min(int(decay_cfg["lp_per_day"]), lp_now - floor)
+                        add_row(cid, "decay", -amount, d, None, "Decay")
+                        rested[cid] += amount
+            d += timedelta(days=1)
+        decay_checked[cid] = through
 
     def setting_at(key: str, at: datetime, default: Any) -> Any:
         v = settings_hist.value_at(key, at, None, before_first="default")
@@ -350,14 +396,15 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
             if vit is not None:
                 vit.goal_met = is_bal
             if is_bal:
-                bonus = scoring["balanced_week_bonus_lp"]
+                bonus = rk["balanced_week_bonus_lp"]
+                reward_bonus = scoring["balanced_week_bonus_lp"]
                 for cid in champs:
                     if cid == VITALITY_ID:
                         continue
                     rec = res.weeks.get((cid, week))
                     if rec and rec.goal_met:
                         add_row(cid, "balanced_week", bonus, week + timedelta(days=6), None,
-                                "Balanced Week")
+                                "Balanced Week", reward=reward_bonus)
             continue
 
         if kind == "season_start":
@@ -372,6 +419,8 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                 h = hist[cid]
                 if _truthy(h.value_at("is_retired", at, 0)):
                     continue
+                apply_decay(cid, new_day - timedelta(days=1))
+                rested[cid] = 0
                 final_prev = carry.get((cid, prev_key), 0) + earned.get((cid, prev_key), 0)
                 # Activity: how many of the last 8 weeks (frozen weeks skipped) met the goal.
                 # A week that crosses the boundary counts in the season where it started.
@@ -403,7 +452,7 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                 else:
                     reset = calculate_season_reset(
                         final_prev, met, is_normal_mode=is_normal, had_win_in_last_8_weeks=had_win,
-                        is_yearly_reset=is_yearly, rules=rules)
+                        is_yearly_reset=is_yearly, rules=rules, preset=preset_at(cid, at))
                     new_lp = reset.new_season_lp
                     act = reset.activity_level
                     placements = reset.placements_remaining if cid != VITALITY_ID else 0
@@ -411,6 +460,7 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                 carry[(cid, new_key)] = new_lp
                 activity[(cid, new_key)] = act
                 placements_left[cid] = placements
+                placements_left_reward[cid] = placements
                 if new_lp:
                     add_row(cid, "season_carry", new_lp, new_day, None, f"Carry-over from {prev_key}",
                             counts_as_earned=False)
@@ -436,24 +486,47 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                 res.match_updates.append((0, 0, json.dumps({"abandoned": True}), "abandoned", m["id"]))
                 continue
 
+            apply_decay(cid, day - timedelta(days=1))
+
             n_before = wins_day[(cid, day)]
-            base = scoring["outcome_lp"].get(outcome, scoring["outcome_lp"]["progress"])
-            first_bonus = scoring["first_win_of_day_bonus_lp"] if n_before == 0 else 0
             limit_h = limits["daily_focus_hours_limit_clash"] if clash_on(day) else limits["daily_focus_hours_limit"]
+            limit_min = int(limit_h * 60)
             bedtime = bedtime_on(day, at)
+            asleep = is_in_sleep_window(at, bedtime)
 
+            # Reward points: today's rules, unchanged (Embers, account level, Balance meter).
+            reward_guard = None
+            reward = 0
             if n_before >= limits["max_daily_lp_wins_per_champion"]:
-                guard_name = "daily_cap"
-            elif focus_day[day] >= int(limit_h * 60):
-                guard_name = "focus_limit"
-            elif is_in_sleep_window(at, bedtime):
-                guard_name = "sleep_window"
+                reward_guard = "daily_cap"
+            elif focus_day[day] >= limit_min:
+                reward_guard = "focus_limit"
+            elif asleep:
+                reward_guard = "sleep_window"
+            if reward_guard is None:
+                reward = scoring["outcome_lp"].get(outcome, scoring["outcome_lp"]["progress"])
+                reward += scoring["first_win_of_day_bonus_lp"] if n_before == 0 else 0
+                if placements_left_reward[cid] > 0:
+                    reward = int(reward * scoring["placements_multiplier"])
+                    placements_left_reward[cid] -= 1
 
+            # Rank LP: focused minutes up to the daily limit, the knee, result and stretch.
+            left = limit_min - focus_day[day]
+            if left <= 0:
+                guard_name = "focus_limit"
+            elif asleep:
+                guard_name = "sleep_window"
+            stretch = bool(m.get("stretch"))
             if guard_name is None:
+                counted = min(duration, left)
+                base = session_lp(counted, outcome, stretch, rules)
+                first_bonus = int(rk["first_win_of_day_bonus_lp"]) if n_before == 0 else 0
                 lp = base + first_bonus
-                breakdown = {"base": base, "first_win": first_bonus}
-                if outcome == "shipped":
-                    breakdown["shipped_bonus"] = scoring.get("shipped_bonus_lp", 15)
+                breakdown = {"base": base, "first_win": first_bonus, "minutes": counted}
+                if counted < duration:
+                    breakdown["over_limit_minutes"] = duration - counted
+                if stretch:
+                    breakdown["stretch"] = m.get("stretch_result") or "set"
                 if placements_left[cid] > 0:
                     mult = scoring["placements_multiplier"]
                     extra = int(lp * mult) - lp
@@ -462,20 +535,31 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                     breakdown["placement"] = extra
             else:
                 breakdown = {"guard": guard_name}
+            if reward_guard is not None:
+                breakdown["reward_guard"] = reward_guard
 
             wins_day[(cid, day)] += 1
             focus_day[day] += duration
-            add_row(cid, "match", lp, day, m["id"], outcome)
-            lp_week[week] += lp
+            add_row(cid, "match", lp, day, m["id"], outcome, reward=reward)
+            lp_week[week] += reward
+            if lp > 0 and rested[cid] > 0:
+                back = min(lp, rested[cid])
+                rested[cid] -= back
+                add_row(cid, "rested", back, day, m["id"], "Rested")
+                breakdown["rested"] = back
+            if cid != VITALITY_ID:
+                idle_count[cid] = 0
+                decay_checked[cid] = max(day, decay_checked.get(cid, day))
 
             rec = week_record(cid, week)
             rec.wins += 1
             if not rec.frozen and not rec.goal_met and rec.goal > 0 and rec.wins >= rec.goal:
                 rec.goal_met = True
                 rec.met_at = m["id"]
-                bonus = scoring["weekly_goal_met_bonus_lp"]
-                add_row(cid, "weekly_goal", bonus, day, m["id"], "Weekly goal met")
-                lp_week[week] += bonus
+                bonus = rk["weekly_goal_met_bonus_lp"]
+                reward_bonus = scoring["weekly_goal_met_bonus_lp"]
+                add_row(cid, "weekly_goal", bonus, day, m["id"], "Weekly goal met", reward=reward_bonus)
+                lp_week[week] += reward_bonus
                 breakdown["weekly_goal"] = bonus
 
             res.match_updates.append((lp, 1, json.dumps(breakdown), guard_name, m["id"]))
@@ -505,7 +589,7 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                 cp_day[day] += award
             cp_week[week] += award
             if VITALITY_ID in champs:
-                add_row(VITALITY_ID, "care", award, day, c["id"], key)
+                add_row(VITALITY_ID, "care", award, day, c["id"], key, reward=award)
                 rec = week_record(VITALITY_ID, week)
                 rec.wins += 1
             res.care_updates.append((award, c["id"]))
@@ -514,18 +598,23 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
         if kind == "node":
             n = item
             if n["champion_id"] in champs:
-                add_row(n["champion_id"], "node", scoring["node_completed_bonus_lp"], day, n["id"],
-                        n["title"])
+                add_row(n["champion_id"], "node", node_bonus(n.get("size"), rules), day, n["id"],
+                        n["title"], reward=scoring["node_completed_bonus_lp"])
                 lp_week[week] += scoring["node_completed_bonus_lp"]
             continue
 
         if kind == "clash":
             clash = item
             if clash["champion_id"] in champs:
-                add_row(clash["champion_id"], "clash_victory", scoring["clash_victory_bonus_lp"], day,
-                        clash["id"], "Clash Victory")
+                add_row(clash["champion_id"], "clash_victory", rk["clash_victory_bonus_lp"], day,
+                        clash["id"], "Clash Victory", reward=scoring["clash_victory_bonus_lp"])
                 lp_week[week] += scoring["clash_victory_bonus_lp"]
             continue
+
+    # Decay up to yesterday: the day that is still running never decays.
+    for cid in champs:
+        if cid != VITALITY_ID and not champs[cid]["is_vitality"]:
+            apply_decay(cid, today - timedelta(days=1))
 
     # ------------------------------------------------- weeks up to this week
     for cid, c in champs.items():
@@ -576,8 +665,8 @@ def recompute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
         conn.execute("DELETE FROM season_results")
         if result.rows:
             conn.executemany(
-                "INSERT INTO lp_ledger (id, champion_id, source, points, local_day, season_key, ref_id, note) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", result.rows)
+                "INSERT INTO lp_ledger (id, champion_id, source, points, local_day, season_key, ref_id, note, "
+                "reward_points) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", result.rows)
         if result.match_updates:
             conn.executemany(
                 "UPDATE matches SET lp_earned = ?, is_win = ?, lp_breakdown = ?, guard = ? WHERE id = ?",

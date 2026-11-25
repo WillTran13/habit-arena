@@ -17,6 +17,7 @@ from core.deadlines import get_active_clash_info, get_deadlines_summary, recover
 from core.events import rebuild_database
 from core.guards import is_champion_inactive_10d, is_in_prime_hours, is_in_sleep_window
 from core.schedule import DAY_TYPES, WORK_TYPES, load_entries, plan_day, plan_days, prefs_from
+from core.proof import season_rank
 from core.scoring import calculate_mastery, load_rules, rank_progress
 from core.seasons_calc import season_bounds, season_key, season_number, season_week_number
 from core.streaks import (compute_daily_streaks, compute_weekly_streaks, to_logical_day, week_start_of)
@@ -75,13 +76,17 @@ def season_points(conn: sqlite3.Connection, champion_id: str, skey: str) -> int:
     return int(row["p"] or 0)
 
 
-def best_rank_ever(conn: sqlite3.Connection, champion_id: str, current_lp: int, current_streak: int) -> Dict[str, Any]:
+def best_rank_ever(conn: sqlite3.Connection, champion_id: str, current_lp: int, current_streak: int,
+                   skey: Optional[str] = None, today: Optional[date] = None) -> Dict[str, Any]:
     best_lp, best_streak, best_key = current_lp, current_streak, None
     for r in conn.execute("SELECT season_key, final_lp, end_streak FROM season_results WHERE champion_id = ?",
                           (champion_id,)):
         if r["final_lp"] > best_lp:
             best_lp, best_streak, best_key = r["final_lp"], r["end_streak"] or 0, r["season_key"]
-    rp = rank_progress(best_lp, best_streak)
+    rules = load_rules()
+    if today is None:
+        today = to_logical_day(now_utc())
+    rp = season_rank(conn, champion_id, best_lp, best_streak, best_key or skey or season_key(today, rules), today, rules)
     return {"display_name": rp["display_name"], "tier": rp["crest_tier"], "lp": best_lp, "season_key": best_key}
 
 
@@ -249,8 +254,9 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
     week_end = week + timedelta(days=6)
     lp_week = cp_week = cp_today = 0
     for r in conn.execute("""
-        SELECT l.champion_id, l.source, l.points, l.local_day FROM lp_ledger l
+        SELECT l.champion_id, l.source, l.reward_points AS points, l.local_day FROM lp_ledger l
         WHERE l.local_day >= ? AND l.local_day <= ?""", (week.isoformat(), week_end.isoformat())):
+        # The Balance meter uses reward points (today's values), so the 70/30 rule keeps its meaning.
         if r["champion_id"] == VITALITY_ID:
             cp_week += r["points"]
             if r["local_day"] == today.isoformat():
@@ -266,8 +272,8 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         w0 = week - timedelta(days=7 * i)
         w1 = w0 + timedelta(days=6)
         lp = cp = 0
-        for r in conn.execute("SELECT champion_id, source, points FROM lp_ledger WHERE local_day >= ? AND local_day <= ?",
-                              (w0.isoformat(), w1.isoformat())):
+        for r in conn.execute("SELECT champion_id, source, reward_points AS points FROM lp_ledger "
+                              "WHERE local_day >= ? AND local_day <= ?", (w0.isoformat(), w1.isoformat())):
             if r["champion_id"] == VITALITY_ID:
                 cp += r["points"]
             elif r["source"] not in ("season_carry", "balanced_week"):
@@ -296,7 +302,7 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
     carry = {r["champion_id"]: r["carry_lp"] for r in conn.execute(
         "SELECT champion_id, carry_lp FROM season_results WHERE season_key = ?", (skey,))}
     lifetime_points = conn.execute(
-        "SELECT COALESCE(SUM(points),0) AS p FROM lp_ledger WHERE source != 'season_carry'").fetchone()["p"] or 0
+        "SELECT COALESCE(SUM(reward_points),0) AS p FROM lp_ledger WHERE source != 'season_carry'").fetchone()["p"] or 0
 
     nodes_by_champ: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for n in conn.execute("SELECT * FROM tree_nodes ORDER BY branch_name, order_index ASC, created_at ASC"):
@@ -324,7 +330,7 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         streak = compute_weekly_streaks(recs, current_week_start=week)
         cur = next((r for r in recs if r["week_start"] == week), None)
         lp = season_lp.get(cid, 0)
-        rp = rank_progress(lp, streak.current_streak)
+        rp = season_rank(conn, cid, lp, streak.current_streak, skey, today, rules)
         minutes = minutes_by_champ.get(cid, 0)
         mastery = calculate_mastery(minutes)
         next_mastery = next((m["hours"] for m in rules["mastery_levels"] if m["level"] == mastery + 1), None)
@@ -354,7 +360,7 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
             "carry_lp": carry.get(cid, 0),
             "placements_left": placements.get(cid, 0),
             "rank": rp,
-            "best_rank": best_rank_ever(conn, cid, lp, streak.current_streak),
+            "best_rank": best_rank_ever(conn, cid, lp, streak.current_streak, skey, today),
             "weekly": {
                 "goal": cur["goal"] if cur else 0,
                 "wins": cur["wins"] if cur else 0,
@@ -425,6 +431,7 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
             "next_action": row["task_action"] or row["deadline_action"] or settings.get("last_shutdown_note", ""),
             "start_time": row["start_time"], "planned_minutes": row["planned_minutes"],
             "elapsed_seconds": max(0, elapsed), "is_warmup": bool(row["is_warmup"]), "device": row["device"],
+            "stretch": bool(row["stretch"]), "stretch_goal": row["stretch_goal"],
         }
 
     # ---------------------------------------------------------------- checkup

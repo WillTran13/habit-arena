@@ -32,6 +32,7 @@
     "max_daily_cp": 60
   },
   "scoring": {
+    "_note": "Reward points (rank revamp, November 24, 2026): today's values, kept for Embers, the account level, the Balance meter and Balanced Week, with the 3-wins daily cap in limits. Rank LP uses the rank section. Placements apply to both.",
     "outcome_lp": {
       "shipped": 35,
       "progress": 20,
@@ -46,6 +47,83 @@
     "clash_victory_bonus_lp": 50,
     "placements_multiplier": 2.0,
     "placements_win_count": 5
+  },
+  "rank": {
+    "_note": "Rank revamp (docs/RANK_REVAMP.md). 1 LP = 1 focused minute of a Progress match. A match counts its minutes at full value up to knee_full_minutes, at half value up to knee_half_minutes, then no more. LP = counted minutes x result_pct x stretch_pct (stretch only when the match had a stretch goal), rounded half up. The daily focus limit (limits) cuts the minutes, not the whole match. Presets: hours a week, kept up for the whole season, to end the season in each tier (Iron..Challenger); start_lp comes from the curve check (python3 -m core.curve_check --apply). Without start_lp a line is hours x ladder_weeks x 60 x ladder_scale. Vitality keeps the tiers table above.",
+    "knee_full_minutes": 90,
+    "knee_half_minutes": 180,
+    "result_pct": {
+      "shipped": 175,
+      "progress": 100,
+      "stuck": 50
+    },
+    "stretch_pct": 125,
+    "stretch_goal_max": 120,
+    "first_win_of_day_bonus_lp": 10,
+    "weekly_goal_met_bonus_lp": 60,
+    "balanced_week_bonus_lp": 40,
+    "clash_victory_bonus_lp": 100,
+    "node_bonus_lp": {
+      "small": 30,
+      "medium": 90,
+      "large": 240
+    },
+    "default_node_size": "medium",
+    "default_preset": "standard",
+    "ladder_weeks": 17,
+    "ladder_scale": 1.0,
+    "presets": {
+      "light": {
+        "hours_per_week": [0, 0.5, 1.25, 2.25, 3.25, 4.5, 6, 7.75, 9.75, 12],
+        "start_lp": [0, 2470, 3880, 5520, 7200, 9150, 11470, 13830, 16760, 20120]
+      },
+      "standard": {
+        "hours_per_week": [0, 1, 2.5, 4.5, 6.5, 9, 12, 15.5, 19.5, 24],
+        "start_lp": [0, 3390, 5940, 9150, 12110, 15800, 20120, 24930, 30660, 37090]
+      },
+      "intense": {
+        "hours_per_week": [0, 1.5, 3.5, 6.5, 9.5, 12.5, 15.5, 19, 22.5, 26.5],
+        "start_lp": [0, 4320, 7610, 12110, 16340, 20730, 24930, 29820, 34760, 40370]
+      }
+    },
+    "gates": [
+      {
+        "tier": "Platinum",
+        "branches": 1,
+        "fresh_nodes": 1,
+        "need": "branch"
+      },
+      {
+        "tier": "Diamond",
+        "branches": 2,
+        "fresh_nodes": 1,
+        "need": "branch2"
+      },
+      {
+        "tier": "Master",
+        "tree_pct": 75,
+        "fresh_nodes": 1,
+        "need": "tree75"
+      },
+      {
+        "tier": "Grandmaster",
+        "tree_pct": 90,
+        "fresh_nodes": 1,
+        "need": "tree90"
+      },
+      {
+        "tier": "Challenger",
+        "tree_pct": 100,
+        "fresh_nodes": 1,
+        "need": "tree100"
+      }
+    ],
+    "decay": {
+      "_note": "Diamond and up, season LP only. Busy days, frozen weeks, Normal mode and the Bench are not idle. Lost LP goes to the rested pool: later matches get a bonus equal to their own LP until the pool is empty. The pool empties at a season change.",
+      "from_tier": "Diamond",
+      "grace_days": 14,
+      "lp_per_day": 60
+    }
   },
   "care_points": {
     "recall_break_finished": 2,
@@ -164,6 +242,38 @@
     {
       "level": 7,
       "hours": 200
+    },
+    {
+      "level": 8,
+      "hours": 350
+    },
+    {
+      "level": 9,
+      "hours": 600
+    },
+    {
+      "level": 10,
+      "hours": 1000
+    },
+    {
+      "level": 11,
+      "hours": 1600
+    },
+    {
+      "level": 12,
+      "hours": 2500
+    },
+    {
+      "level": 13,
+      "hours": 4000
+    },
+    {
+      "level": 14,
+      "hours": 6000
+    },
+    {
+      "level": 15,
+      "hours": 10000
     }
   ],
   "balance": {
@@ -206,13 +316,13 @@
     "active_min_weeks": 4,
     "active_max_weeks": 8,
     "active_lp_multiplier": 0.6,
-    "active_max_lp": 2840,
+    "active_max_tier": "Emerald",
     "light_min_weeks": 1,
     "light_max_weeks": 3,
     "light_lp_multiplier": 0.3,
     "inactive_lp": 0,
     "yearly_reset_multiplier": 0.25,
-    "yearly_reset_max_lp": 1320
+    "yearly_reset_max_tier": "Gold"
   },
   "deadlines": {
     "buffer_days": 1,

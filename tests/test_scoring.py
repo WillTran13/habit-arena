@@ -17,7 +17,8 @@ class TestScoringAndRanks(unittest.TestCase):
         start LP -> "<Tier> IV, 0/4 marks"; start LP - 1 -> previous tier "I, 3/4 marks";
         Master/Grandmaster/Challenger show LP above the tier start.
         """
-        tiers = load_rules()["tiers"]
+        from core.scoring import tier_table
+        tiers = tier_table("standard")  # rank revamp: the Standard ladder (Vitality keeps rules["tiers"])
         for i, t in enumerate(tiers):
             r = calculate_rank(t["start_lp"], current_weekly_streak=6)
             self.assertEqual(r.tier, t["name"])
@@ -46,7 +47,8 @@ class TestScoringAndRanks(unittest.TestCase):
         Master and higher need a weekly streak of 6 weeks. With enough LP but a
         shorter streak, show Diamond I with "Master ready: keep your weekly streak".
         """
-        master = next(t for t in load_rules()["tiers"] if t["name"] == "Master")["start_lp"]
+        from core.scoring import tier_table
+        master = next(t for t in tier_table("standard") if t["name"] == "Master")["start_lp"]
         r_blocked = calculate_rank(master + 150, current_weekly_streak=5)
         self.assertEqual(r_blocked.tier, "Diamond")
         self.assertEqual(r_blocked.division, "I")
@@ -62,7 +64,7 @@ class TestScoringAndRanks(unittest.TestCase):
     def test_mastery_calculation(self):
         """
         Mastery by total lifetime hours:
-        M1 1h, M2 5h, M3 15h, M4 30h, M5 60h, M6 100h, M7 200h.
+        M1 1h, M2 5h, M3 15h, M4 30h, M5 60h, M6 100h, M7 200h, then to M15 10,000h (rank revamp).
         """
         self.assertEqual(calculate_mastery(0), 0)
         self.assertEqual(calculate_mastery(59), 0)
@@ -73,7 +75,7 @@ class TestScoringAndRanks(unittest.TestCase):
         self.assertEqual(calculate_mastery(3600), 5)
         self.assertEqual(calculate_mastery(6000), 6)
         self.assertEqual(calculate_mastery(12000), 7)
-        self.assertEqual(calculate_mastery(50000), 7)
+        self.assertEqual(calculate_mastery(50000), 9)   # 833 h: M9 (600 h)
 
     def test_match_outcomes_and_abandonment(self):
         """

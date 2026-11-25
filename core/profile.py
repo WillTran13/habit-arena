@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from core.clock import now_utc, parse_local
 from core.database import init_db
 from core.queries import get_current_app_state
+from core.proof import season_rank
 from core.scoring import load_rules, rank_progress
 from core.seasons_calc import parse_season_key, season_key
 from core.streaks import to_logical_day, week_start_of
@@ -82,7 +83,7 @@ def champion_profile(champion_id: str) -> Optional[Dict[str, Any]]:
 
     seasons = []
     for r in conn.execute("SELECT * FROM season_results WHERE champion_id = ? ORDER BY season_key DESC", (champion_id,)):
-        rp = rank_progress(r["final_lp"], r["end_streak"] if r["end_streak"] is not None else 6)
+        rp = season_rank(conn, champion_id, r["final_lp"], r["end_streak"], r["season_key"])
         seasons.append({"season_key": r["season_key"], "final_lp": r["final_lp"], "carry_lp": r["carry_lp"],
                         "rank": rp["display_name"], "tier": rp["crest_tier"], "activity": r["activity"],
                         "is_current": r["season_key"] == skey})
@@ -129,7 +130,7 @@ def season_history() -> Dict[str, Any]:
         c = names.get(r["champion_id"])
         if not c or c["is_vitality"]:
             continue
-        rp = rank_progress(r["final_lp"], r["end_streak"] if r["end_streak"] is not None else 6)
+        rp = season_rank(conn, c["id"], r["final_lp"], r["end_streak"], r["season_key"])
         results[r["season_key"]].append({"champion_id": c["id"], "name": c["name"], "color": c["color"],
                                          "final_lp": r["final_lp"], "rank": rp["display_name"],
                                          "tier": rp["crest_tier"], "carry_lp": r["carry_lp"],

@@ -31,7 +31,8 @@ def embers(conn: sqlite3.Connection, rules: Optional[Dict[str, Any]] = None) -> 
     shop = (rules or load_rules())["shop"]
     excluded = shop["excluded_sources"]
     marks = ", ".join("?" for _ in excluded) or "''"
-    points = conn.execute(f"SELECT COALESCE(SUM(points), 0) FROM lp_ledger WHERE source NOT IN ({marks})",
+    # Reward points keep today's values (rank revamp): Embers never move with the rank rules.
+    points = conn.execute(f"SELECT COALESCE(SUM(reward_points), 0) FROM lp_ledger WHERE source NOT IN ({marks})",
                           excluded).fetchone()[0] or 0
     bonus = backup_bonus(conn, rules)["total"]
     earned = max(0, int(points)) * int(shop["embers_per_point"]) + bonus

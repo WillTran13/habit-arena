@@ -18,6 +18,7 @@ from core.clock import now_utc, parse_local
 from core.database import init_db
 from core.events import append_event, create_event, rebuild_database
 from core.paths import PROJECT_ROOT
+from core.proof import season_rank
 from core.scoring import calculate_rank, load_rules, rank_progress, RankInfo
 from core.seasons_calc import (SeasonResetResult, calculate_season_reset, parse_season_key, season_bounds,
                                season_key, season_number, season_week_number)
@@ -162,7 +163,7 @@ def generate_season_recap(season_num: int, year: int, db_path: Optional[str] = N
         c = champs.get(r["champion_id"])
         if not c or c["is_vitality"]:
             continue
-        rp = rank_progress(r["final_lp"], r["end_streak"] if r["end_streak"] is not None else 6)
+        rp = season_rank(conn, c["id"], r["final_lp"], r["end_streak"], skey)
         ranks.append({"champion_id": c["id"], "name": c["name"], "color": c["color"], "rank": rp["display_name"],
                       "tier": rp["crest_tier"], "lp": r["final_lp"]})
     ranks.sort(key=lambda x: -x["lp"])
@@ -249,7 +250,7 @@ def generate_year_wrapped(year: int, db_path: Optional[str] = None) -> Dict[str,
             r = conn.execute("SELECT final_lp, end_streak FROM season_results WHERE champion_id = ? AND season_key = ?",
                              (cid, f"{year}-S{n}")).fetchone()
             if r:
-                rp = rank_progress(r["final_lp"], r["end_streak"] if r["end_streak"] is not None else 6)
+                rp = season_rank(conn, cid, r["final_lp"], r["end_streak"], f"{year}-S{n}")
                 steps.append({"season": n, "rank": rp["display_name"], "tier": rp["crest_tier"]})
                 if peak is None or r["final_lp"] > peak["lp"]:
                     peak = {"name": c["name"], "rank": rp["display_name"], "tier": rp["crest_tier"],

@@ -22,9 +22,34 @@ from core.clock import now_utc, parse_ts, parse_local, utc_iso
 from core.database import init_db, get_db_path, reset_derived
 from core.scoring import load_rules
 
-TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired"]
+TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired", "rank_preset"]
 UPDATABLE_CHAMPION_KEYS = ["name", "role", "icon", "color", "mode", "is_benched", "weekly_goal",
-                           "default_duration", "is_retired", "banked_section"]
+                           "default_duration", "is_retired", "banked_section", "rank_preset"]
+RANK_PRESETS = ("light", "standard", "intense")
+NODE_SIZES = ("small", "medium", "large")
+
+
+def _preset(v: Any) -> str:
+    """A rank preset name (rank revamp); anything else is Standard."""
+    text = str(v).strip().lower() if v is not None else ""
+    return text if text in RANK_PRESETS else "standard"
+
+
+def _node_size(v: Any) -> str:
+    text = str(v).strip().lower() if v is not None else ""
+    return text if text in NODE_SIZES else "medium"
+
+
+def _stretch_goal(v: Any, rules: Dict[str, Any]) -> Optional[str]:
+    if v is None or isinstance(v, (dict, list)):
+        return None
+    text = " ".join(str(v).split())
+    return text[: int(rules.get("rank", {}).get("stretch_goal_max", 120))] or None
+
+
+def _stretch_result(v: Any) -> Optional[str]:
+    text = str(v).strip().lower() if isinstance(v, str) else ""
+    return text if text in ("hit", "missed") else None
 UPDATABLE_TASK_KEYS = ["title", "champion_id", "size", "due_date", "physical_action", "priority",
                        "node_id", "is_archived"]
 
@@ -263,8 +288,8 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
         conn.execute("""
         INSERT OR REPLACE INTO champions (
             id, name, role, mode, is_benched, banked_section,
-            weekly_goal, default_duration, color, icon, created_at, is_vitality
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            weekly_goal, default_duration, color, icon, created_at, is_vitality, rank_preset
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             cid,
             data.get("name", "Untitled Champion"),
@@ -278,9 +303,11 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
             data.get("icon", "shield"),
             ts,
             _bool_int(data.get("is_vitality")),
+            _preset(data.get("rank_preset")),
         ))
         hist = {"weekly_goal": _int(data.get("weekly_goal"), 4), "mode": data.get("mode", "ranked"),
-                "is_benched": _bool_int(data.get("is_benched")), "is_retired": 0}
+                "is_benched": _bool_int(data.get("is_benched")), "is_retired": 0,
+                "rank_preset": _preset(data.get("rank_preset"))}
         _record_champion_history(conn, cid, hist, ts, TRACKED_CHAMPION_KEYS)
 
     elif ev_type == "champion_updated":
@@ -297,12 +324,15 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
                         value = _bool_int(value)
                     elif key in ("weekly_goal", "default_duration"):
                         value = _int(value, 1)
+                    elif key == "rank_preset":
+                        value = _preset(value)
                     updates.append(f"{key} = ?")
                     params.append(value)
             if updates:
                 params.append(cid)
                 conn.execute(f"UPDATE champions SET {', '.join(updates)} WHERE id = ?", params)
-                tracked = {k: (_bool_int(data[k]) if k in ("is_benched", "is_retired") else data[k])
+                tracked = {k: (_bool_int(data[k]) if k in ("is_benched", "is_retired")
+                               else _preset(data[k]) if k == "rank_preset" else data[k])
                            for k in TRACKED_CHAMPION_KEYS if k in data}
                 _record_champion_history(conn, cid, tracked, ts, TRACKED_CHAMPION_KEYS)
 
@@ -310,14 +340,16 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
         mid = data.get("id", ev_id)
         conn.execute("""
         INSERT OR REPLACE INTO active_matches (
-            id, champion_id, task_id, deadline_id, start_time, planned_minutes, is_warmup, energy, device, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            id, champion_id, task_id, deadline_id, start_time, planned_minutes, is_warmup, energy, device, created_at,
+            stretch, stretch_goal
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             mid, data.get("champion_id"), data.get("task_id"), data.get("deadline_id"),
             data.get("start_time", ts),
             _int(data.get("planned_duration_minutes", data.get("planned_minutes")),
                  rules["match"]["default_duration_minutes"]),
             _bool_int(data.get("is_warmup")), data.get("energy"), device, ts,
+            _bool_int(data.get("stretch")), _stretch_goal(data.get("stretch_goal"), rules),
         ))
 
     elif ev_type == "match_canceled":
@@ -343,13 +375,15 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
         INSERT OR REPLACE INTO matches (
             id, champion_id, start_time, end_time, duration_minutes, planned_minutes,
             outcome, note, blocker_note, task_id, deadline_id, is_warmup, energy, device,
-            lp_earned, is_win, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
+            lp_earned, is_win, created_at, stretch, stretch_goal, stretch_result
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?)
         """, (
             mid, data.get("champion_id"), start, end, int(duration),
             data.get("planned_minutes"), (data.get("outcome") or "progress").lower(),
             data.get("note", ""), data.get("blocker_note", ""), data.get("task_id"),
             data.get("deadline_id"), _bool_int(data.get("is_warmup")), data.get("energy"), device, ts,
+            _bool_int(data.get("stretch")), _stretch_goal(data.get("stretch_goal"), rules),
+            _stretch_result(data.get("stretch_result")) if _bool_int(data.get("stretch")) else None,
         ))
         # A finished match closes the active match with the same id (or the
         # start id the phone sent along).
@@ -437,22 +471,22 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
     elif ev_type == "tree_node_created":
         conn.execute("""
         INSERT OR REPLACE INTO tree_nodes (
-            id, champion_id, branch_name, parent_id, title, state, order_index, created_at, done_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            id, champion_id, branch_name, parent_id, title, state, order_index, created_at, done_at, size
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             data.get("id", ev_id), data.get("champion_id"), data.get("branch_name", "Core"),
             data.get("parent_id"), data.get("title", "New node"), data.get("state", "ready"),
-            _int(data.get("order_index"), 0), ts, data.get("done_at"),
+            _int(data.get("order_index"), 0), ts, data.get("done_at"), _node_size(data.get("size")),
         ))
 
     elif ev_type == "tree_node_updated":
         nid = data.get("id")
         if nid:
             updates, params = [], []
-            for key in ["state", "done_at", "title", "branch_name", "parent_id", "order_index"]:
+            for key in ["state", "done_at", "title", "branch_name", "parent_id", "order_index", "size"]:
                 if key in data:
                     updates.append(f"{key} = ?")
-                    params.append(data[key])
+                    params.append(_node_size(data[key]) if key == "size" else data[key])
             if updates:
                 params.append(nid)
                 conn.execute(f"UPDATE tree_nodes SET {', '.join(updates)} WHERE id = ?", params)

@@ -21,7 +21,8 @@ class PromotionInfo:
     animation_type: str  # "mark_fill", "division_promo", "tier_promo", "apex_promo", "none"
 
 
-def check_promotion(prev_lp: int, new_lp: int, weekly_streak: int = 6) -> PromotionInfo:
+def check_promotion(prev_lp: int, new_lp: int, weekly_streak: int = 6, preset: Optional[str] = "standard",
+                    proof=None) -> PromotionInfo:
     """
     Compares rank and marks before and after an LP gain.
     Section 4:
@@ -29,8 +30,8 @@ def check_promotion(prev_lp: int, new_lp: int, weekly_streak: int = 6) -> Promot
     - 4th mark sends light up into crest, division number changes.
     - Tier ascension breaks old crest and forms new crest.
     """
-    prev_rank = calculate_rank(prev_lp, current_weekly_streak=weekly_streak)
-    new_rank = calculate_rank(new_lp, current_weekly_streak=weekly_streak)
+    prev_rank = calculate_rank(prev_lp, current_weekly_streak=weekly_streak, preset=preset, proof=proof)
+    new_rank = calculate_rank(new_lp, current_weekly_streak=weekly_streak, preset=preset, proof=proof)
 
     is_tier_promo = (new_rank.tier != prev_rank.tier)
     is_div_promo = (new_rank.division != prev_rank.division) and not is_tier_promo

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Dict, Optional, Tuple
 
-from core.scoring import calculate_rank, load_rules, rules_readonly, RankInfo
+from core.scoring import calculate_rank, load_rules, rules_readonly, RankInfo, tier_table
 
 
 def _season_cfg(d: date, rules: Dict[str, Any]) -> Dict[str, Any]:
@@ -75,6 +75,7 @@ def calculate_season_reset(
     had_win_in_last_8_weeks: bool = False,
     is_yearly_reset: bool = False,
     rules: Optional[Dict[str, Any]] = None,
+    preset: Optional[str] = "standard",
 ) -> SeasonResetResult:
     """
     New season LP from activity in the last 8 weeks (section 4f):
@@ -84,9 +85,13 @@ def calculate_season_reset(
     - Normal mode: Light if it had at least 1 win in the last 8 weeks.
     - Yearly reset (January 1): the normal reset first, then a cap at
       the lower of 25% of final LP and 1000 (Gold IV).
+    Rank revamp: the caps are the preset's own Emerald IV and Gold IV lines.
     """
     rules = rules or load_rules()
     cfg = rules["season_reset"]
+    lines = {t["name"]: t["start_lp"] for t in tier_table(preset, rules)}
+    active_max = lines[cfg["active_max_tier"]]
+    yearly_max = lines[cfg["yearly_reset_max_tier"]]
 
     if is_normal_mode:
         activity = "light" if had_win_in_last_8_weeks else "inactive"
@@ -98,19 +103,19 @@ def calculate_season_reset(
         activity = "inactive"
 
     if activity == "active":
-        new_lp = min(int(final_lp * cfg["active_lp_multiplier"]), cfg["active_max_lp"])
+        new_lp = min(int(final_lp * cfg["active_lp_multiplier"]), active_max)
     elif activity == "light":
         new_lp = int(final_lp * cfg["light_lp_multiplier"])
     else:
         new_lp = cfg["inactive_lp"]
 
     if is_yearly_reset:
-        yearly_cap = min(int(final_lp * cfg["yearly_reset_multiplier"]), cfg["yearly_reset_max_lp"])
+        yearly_cap = min(int(final_lp * cfg["yearly_reset_multiplier"]), yearly_max)
         new_lp = min(new_lp, yearly_cap)
 
     return SeasonResetResult(
         new_season_lp=new_lp,
         placements_remaining=rules["scoring"]["placements_win_count"],
         activity_level=activity,
-        new_rank=calculate_rank(new_lp, current_weekly_streak=0),
+        new_rank=calculate_rank(new_lp, current_weekly_streak=0, preset=preset),
     )

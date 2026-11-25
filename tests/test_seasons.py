@@ -35,19 +35,17 @@ class TestSeasonsAndResets(unittest.TestCase):
         Light (1-3 weeks): 30% of LP. Inactive (0 weeks): 0 LP.
         Thresholds come from config/rules.json.
         """
-        rules = load_rules()
-        cfg = rules["season_reset"]
-        tiers = {t["name"]: t["start_lp"] for t in rules["tiers"]}
+        from core.scoring import tier_table
+        tiers = {t["name"]: t["start_lp"] for t in tier_table("standard")}
         final = int(tiers["Diamond"] * 1.1)
 
         res_active = calculate_season_reset(final_lp=final, weeks_met_in_last_8=6)
         self.assertEqual(res_active.activity_level, "active")
-        self.assertEqual(res_active.new_season_lp, min(int(final * 0.6), cfg["active_max_lp"]))
+        self.assertEqual(res_active.new_season_lp, min(int(final * 0.6), tiers["Emerald"]))
         self.assertEqual(res_active.placements_remaining, 5)
 
         res_capped = calculate_season_reset(final_lp=tiers["Grandmaster"], weeks_met_in_last_8=8)
-        self.assertEqual(res_capped.new_season_lp, cfg["active_max_lp"])
-        self.assertEqual(cfg["active_max_lp"], tiers["Emerald"])
+        self.assertEqual(res_capped.new_season_lp, tiers["Emerald"])
         self.assertEqual(res_capped.new_rank.display_name, "Emerald IV")
 
         res_light = calculate_season_reset(final_lp=final, weeks_met_in_last_8=2)
@@ -61,8 +59,8 @@ class TestSeasonsAndResets(unittest.TestCase):
 
     def test_yearly_reset_jan_1(self):
         """Yearly reset: capped at the lower of 25% of final LP and the Gold IV start."""
-        rules = load_rules()
-        gold = next(t for t in rules["tiers"] if t["name"] == "Gold")["start_lp"]
+        from core.scoring import tier_table
+        gold = next(t for t in tier_table("standard") if t["name"] == "Gold")["start_lp"]
         res_yearly = calculate_season_reset(final_lp=gold * 5, weeks_met_in_last_8=8, is_yearly_reset=True)
         self.assertEqual(res_yearly.new_season_lp, gold)
         self.assertEqual(res_yearly.new_rank.display_name, "Gold IV")
@@ -71,19 +69,16 @@ class TestSeasonsAndResets(unittest.TestCase):
 
     def test_season_simulations_tier_progress(self):
         """
-        Section 4m curve check through the real ledger: more wins per week
-        never ends lower, and every spec pace lands within 2 divisions of its
-        target (2 is the closest any single percentage can get; see DOCUMENTATION).
+        Section 4m curve check through the real ledger (rank revamp): more hours a week
+        never ends lower, and each tier's pace ends the season in that tier (the lines
+        come from this simulation, python3 -m core.curve_check --apply).
         """
-        from core.curve_check import SPEC_TARGETS, _division_index, _target_index, simulate_ledger_season
-        tiers = load_rules()["tiers"]
+        from core.curve_check import run_all_paces
         last = -1
-        for wins, target in SPEC_TARGETS:
-            lp = simulate_ledger_season(wins)
-            idx = _division_index(lp, tiers)
-            self.assertGreaterEqual(idx, last)
-            last = idx
-            self.assertLessEqual(abs(idx - _target_index(target)), 2, f"{wins} wins/week -> {lp} LP")
+        for r in run_all_paces(("standard",)):
+            self.assertGreaterEqual(r["total_lp"], last)
+            last = r["total_lp"]
+            self.assertEqual(r["tier"], r["expected_tier"], r["description"])
 
 
 if __name__ == "__main__":

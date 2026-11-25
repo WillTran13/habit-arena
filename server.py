@@ -599,12 +599,20 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         energy = body.get("energy")
         planned = (rules["match"]["warmup_minutes"] if warmup
                    else int(body.get("planned_minutes") or match_minutes(champ["default_duration"], energy, rules)))
+        # Rank revamp: a stretch goal set at the start counts the match x1.25, hit or missed.
+        stretch = bool(body.get("stretch")) and not warmup
+        goal = " ".join(str(body.get("stretch_goal") or "").split())[: int(rules["rank"].get("stretch_goal_max", 120))]
+        if stretch and not goal:
+            raise ApiError("Write the stretch goal first.", code="stretch_goal_required")
         mid = new_id("m")
-        _event("match_started", {
+        started = {
             "id": mid, "champion_id": cid, "task_id": body.get("task_id"), "deadline_id": body.get("deadline_id"),
             "start_time": now_utc().isoformat(), "planned_duration_minutes": max(1, min(180, planned)),
             "is_warmup": warmup, "energy": energy,
-        })
+        }
+        if stretch:
+            started.update({"stretch": True, "stretch_goal": goal})
+        _event("match_started", started)
         _focus(True)
         return {"match_id": mid}
 
@@ -642,6 +650,10 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                     "end_time": now_utc().isoformat(), "duration_minutes": duration,
                     "planned_minutes": active["planned_minutes"], "task_id": active["task_id"],
                     "deadline_id": active["deadline_id"], "is_warmup": active["is_warmup"]}
+            if active.get("stretch"):
+                result = str(body.get("stretch_result") or "").lower()
+                data.update({"stretch": True, "stretch_goal": active.get("stretch_goal"),
+                             "stretch_result": result if result in ("hit", "missed") else "missed"})
         else:
             # Direct log (older clients and the menu bar): a finished match with a length.
             cid = body.get("champion_id")

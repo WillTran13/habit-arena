@@ -14,7 +14,7 @@ from typing import Optional
 
 from core import paths
 
-SCHEMA_VERSION = "5"
+SCHEMA_VERSION = "6"
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS champions (
     icon TEXT NOT NULL DEFAULT 'shield',
     created_at TEXT NOT NULL,
     is_vitality INTEGER NOT NULL DEFAULT 0,
-    is_retired INTEGER NOT NULL DEFAULT 0
+    is_retired INTEGER NOT NULL DEFAULT 0,
+    rank_preset TEXT NOT NULL DEFAULT 'standard'  -- light, standard, intense (rank revamp)
 );
 
 -- Every change to goal, mode, bench, or retire, with the time it happened.
@@ -76,6 +77,9 @@ CREATE TABLE IF NOT EXISTS matches (
     lp_breakdown TEXT,                        -- JSON, computed by the ledger
     guard TEXT,                               -- why LP was 0, if a limit applied
     created_at TEXT NOT NULL,
+    stretch INTEGER NOT NULL DEFAULT 0,       -- a stretch goal was set at the start (rank revamp)
+    stretch_goal TEXT,
+    stretch_result TEXT,                      -- hit, missed
     FOREIGN KEY (champion_id) REFERENCES champions(id)
 );
 
@@ -90,7 +94,9 @@ CREATE TABLE IF NOT EXISTS active_matches (
     is_warmup INTEGER NOT NULL DEFAULT 0,
     energy TEXT,
     device TEXT NOT NULL DEFAULT 'mac',
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    stretch INTEGER NOT NULL DEFAULT 0,
+    stretch_goal TEXT
 );
 
 CREATE TABLE IF NOT EXISTS tree_nodes (
@@ -103,6 +109,7 @@ CREATE TABLE IF NOT EXISTS tree_nodes (
     order_index INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     done_at TEXT,
+    size TEXT NOT NULL DEFAULT 'medium',     -- small, medium, large: the node bonus (rank revamp)
     FOREIGN KEY (champion_id) REFERENCES champions(id)
 );
 
@@ -272,7 +279,8 @@ CREATE TABLE IF NOT EXISTS lp_ledger (
     local_day TEXT NOT NULL,
     season_key TEXT NOT NULL,
     ref_id TEXT,
-    note TEXT
+    note TEXT,
+    reward_points INTEGER NOT NULL DEFAULT 0  -- today's point values: Embers, account level, Balance
 );
 
 -- Derived by core/ledger.py: one row per Champion per week.

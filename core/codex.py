@@ -12,7 +12,7 @@ from typing import Any, Dict, List
 
 from core import paths
 from core.paths import PROJECT_ROOT
-from core.scoring import load_rules
+from core.scoring import load_rules, tier_table
 
 
 def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
@@ -20,7 +20,8 @@ def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
     r = rules or load_rules()
     s, lim, care, m = r["scoring"], r["limits"], r["care_points"], r["match"]
     reset, dl, bal = r["season_reset"], r["deadlines"], r["balance"]
-    tiers = {t["name"].lower(): t["start_lp"] for t in r["tiers"]}
+    tiers = {t["name"].lower(): t["start_lp"] for t in tier_table("standard", r)}
+    rk = r["rank"]
     seasons = {f"s{x['season']}": x for x in r["seasons"]}
 
     def season_text(x):
@@ -51,9 +52,10 @@ def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
         "overload_cp": f"{bal['overload_warning_cp_percent']:g}", "overload_weeks": bal["overload_consecutive_weeks"],
         "inactive_days": bal["inactive_champion_days_hint"],
         "apex_streak": r["apex_weekly_streak_requirement"],
-        "active_pct": int(reset["active_lp_multiplier"] * 100), "active_max": reset["active_max_lp"],
+        "active_pct": int(reset["active_lp_multiplier"] * 100), "active_max": tiers[reset["active_max_tier"].lower()],
+        "active_max_tier": reset["active_max_tier"], "yearly_max_tier": reset["yearly_reset_max_tier"],
         "light_pct": int(reset["light_lp_multiplier"] * 100), "active_min_weeks": reset["active_min_weeks"],
-        "yearly_pct": int(reset["yearly_reset_multiplier"] * 100), "yearly_max": reset["yearly_reset_max_lp"],
+        "yearly_pct": int(reset["yearly_reset_multiplier"] * 100), "yearly_max": tiers[reset["yearly_reset_max_tier"].lower()],
         "buffer_days": dl["buffer_days"], "size_small": dl["sizes"]["small"], "size_medium": dl["sizes"]["medium"],
         "size_large": dl["sizes"]["large"], "clash_days": dl["clash_max_duration_days"],
         "clash_trigger": dl["clash_trigger_days_before"], "clash_cooldown": dl["clash_recovery_cooldown_days"],
@@ -61,7 +63,21 @@ def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
         "checkup_window": "Sunday 16:00 – Monday 23:59",
         "max_branches": r["tree"]["max_branches"], "min_branches": r["tree"]["min_branches"],
         "tier_scale": f"{r.get('tier_scale', 1.0):g}",
+        # Rank revamp (docs/RANK_REVAMP.md)
+        "knee_full": rk["knee_full_minutes"], "knee_half": rk["knee_half_minutes"],
+        "pct_shipped": f"{rk['result_pct']['shipped'] / 100:g}", "pct_progress": f"{rk['result_pct']['progress'] / 100:g}",
+        "pct_stuck": f"{rk['result_pct']['stuck'] / 100:g}", "pct_stretch": f"{rk['stretch_pct'] / 100:g}",
+        "rank_first_win": rk["first_win_of_day_bonus_lp"], "rank_weekly_goal": rk["weekly_goal_met_bonus_lp"],
+        "rank_balanced": rk["balanced_week_bonus_lp"], "rank_clash": rk["clash_victory_bonus_lp"],
+        "node_small": rk["node_bonus_lp"]["small"], "node_medium": rk["node_bonus_lp"]["medium"],
+        "node_large": rk["node_bonus_lp"]["large"], "ladder_weeks": rk["ladder_weeks"],
+        "decay_grace": rk["decay"]["grace_days"], "decay_per_day": rk["decay"]["lp_per_day"],
+        "decay_from": rk["decay"]["from_tier"],
     }
+    for p, cfg in rk["presets"].items():
+        hours = dict(zip([t["name"].lower() for t in r["tiers"]], cfg["hours_per_week"]))
+        for name, h in hours.items():
+            v[f"h_{p}_{name}"] = f"{h:g}"
     # Work schedule and sleep (Revision 3): the defaults from rules.json.
     sc = r.get("schedule", {})
     v.update({

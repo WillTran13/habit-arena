@@ -28,8 +28,9 @@ def _db():
 
 def _ledger(conn, rows):
     for i, (source, pts) in enumerate(rows):
-        conn.execute("INSERT INTO lp_ledger (id, champion_id, source, points, local_day, season_key) "
-                     "VALUES (?, 'c1', ?, ?, '2026-11-20', '2026-S3')", (f"L{i}", source, pts))
+        # Embers come from reward points (rank revamp); in these rows both numbers are the same.
+        conn.execute("INSERT INTO lp_ledger (id, champion_id, source, points, local_day, season_key, reward_points) "
+                     "VALUES (?, 'c1', ?, ?, '2026-11-20', '2026-S3', ?)", (f"L{i}", source, pts, pts))
 
 
 def _wish(conn, wid, name, price, claimed=False, removed=False):

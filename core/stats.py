@@ -210,6 +210,9 @@ def compute_stats_summary(period: str = "season", champion_id: Optional[str] = N
     ledger = _ledger_by_day(conn, start, today)
     total_lp = sum(r["points"] for r in ledger if r["champion_id"] != "vitality" and r["source"] != "season_carry"
                    and (champion_id is None or r["champion_id"] == champion_id))
+    # The CP share uses reward points (today's values), so the 70/30 rule keeps its meaning (rank revamp).
+    balance_lp = sum(r["reward_points"] for r in ledger if r["champion_id"] != "vitality"
+                     and r["source"] != "season_carry" and (champion_id is None or r["champion_id"] == champion_id))
     total_cp = sum(r["points"] for r in ledger if r["champion_id"] == "vitality")
 
     # Bars: focus hours for the last 12 weeks.
@@ -273,7 +276,7 @@ def compute_stats_summary(period: str = "season", champion_id: Optional[str] = N
         if r["champion_id"] == "vitality":
             week_cp[wk] += r["points"]
         elif r["source"] not in ("season_carry", "balanced_week"):
-            week_lp[wk] += r["points"]
+            week_lp[wk] += r["reward_points"]
     balance_line = []
     for i in range(11, -1, -1):
         wk = cur_week - timedelta(days=7 * i)
@@ -291,7 +294,7 @@ def compute_stats_summary(period: str = "season", champion_id: Optional[str] = N
     for m in wins:
         weekday_minutes[m["_day"].weekday()] += m["duration_minutes"]
 
-    total_pts = total_lp + total_cp
+    total_pts = balance_lp + total_cp
     conn.close()
     return {
         "period": period,
@@ -331,13 +334,14 @@ def _week_metrics(conn: sqlite3.Connection, week: date, matches: List[Dict[str, 
     minutes = sum(m["duration_minutes"] for m in wins)
     shipped = sum(1 for m in wins if m["outcome"] == "shipped")
     week_end = week + timedelta(days=6)
-    lp = cp = 0
-    for r in conn.execute("SELECT champion_id, source, points FROM lp_ledger WHERE local_day >= ? AND local_day <= ?",
-                          (week.isoformat(), week_end.isoformat())):
+    lp = cp = bal = 0
+    for r in conn.execute("SELECT champion_id, source, points, reward_points FROM lp_ledger "
+                          "WHERE local_day >= ? AND local_day <= ?", (week.isoformat(), week_end.isoformat())):
         if r["champion_id"] == "vitality":
             cp += r["points"]
         elif r["source"] not in ("season_carry", "balanced_week"):
             lp += r["points"]
+            bal += r["reward_points"]
     goals = conn.execute("""SELECT w.goal_met, w.frozen FROM weeks w JOIN champions c ON c.id = w.champion_id
                             WHERE w.week_start = ? AND c.is_vitality = 0 AND c.is_retired = 0""",
                          (week.isoformat(),)).fetchall()
@@ -353,7 +357,7 @@ def _week_metrics(conn: sqlite3.Connection, week: date, matches: List[Dict[str, 
         if at and to_logical_week_start(at) == week:
             quests_done += 1
     blockers = [m["blocker_note"].strip() for m in wins if m["outcome"] == "stuck" and (m["blocker_note"] or "").strip()]
-    tot = lp + cp
+    tot = bal + cp
     return {
         "focus_minutes": minutes,
         "focus_hours": round(minutes / 60.0, 1),

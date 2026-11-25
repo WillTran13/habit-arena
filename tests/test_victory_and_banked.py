@@ -16,7 +16,8 @@ from core.scoring import load_rules
 
 
 def _tier(name):
-    return next(t for t in load_rules()["tiers"] if t["name"] == name)
+    from core.scoring import tier_table
+    return next(t for t in tier_table("standard") if t["name"] == name)
 
 
 class TestVictoryAndBanked(unittest.TestCase):
@@ -51,7 +52,8 @@ class TestVictoryAndBanked(unittest.TestCase):
         self.assertEqual(p_tier.new_rank.division, "IV")
 
         # Mark progression without promotion (e.g. Iron IV 0 marks -> Iron IV 1 mark)
-        p_mark = check_promotion(prev_lp=0, new_lp=20, weekly_streak=6)
+        mark = _tier('Iron')['division_size'] / 4
+        p_mark = check_promotion(prev_lp=0, new_lp=int(mark) + 1, weekly_streak=6)
         self.assertFalse(p_mark.is_promoted)
         self.assertEqual(p_mark.new_rank.marks, 1)
 

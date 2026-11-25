@@ -62,8 +62,8 @@ class TestTimeMachineReward(unittest.TestCase):
         self.assertEqual(backup_bonus(self.conn)["total"], 2 * n)
 
     def test_embers_only_never_lp(self):
-        self.conn.execute("INSERT INTO lp_ledger (id, champion_id, source, points, local_day, season_key) "
-                          "VALUES ('L1', 'c1', 'match', 40, '2026-11-20', '2026-S3')")
+        self.conn.execute("INSERT INTO lp_ledger (id, champion_id, source, points, local_day, season_key, "
+                          "reward_points) VALUES ('L1', 'c1', 'match', 40, '2026-11-20', '2026-S3', 40)")
         _check(self.conn, "b1", "2026-11-20")
         e = embers(self.conn)
         self.assertEqual((e["earned"], e["backup_bonus"]), (40 + TM["reward_embers"], TM["reward_embers"]))

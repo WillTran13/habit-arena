@@ -133,15 +133,21 @@ class TestLedger(LedgerCase):
         mon = date(2026, 11, 9)
         ids = [self.match(mon, h) for h in (8, 9, 10, 11)]  # 4 wins on one day
         res = self.run_ledger(mon + timedelta(days=6))
+        # Rank LP (rank revamp): no 3-wins cap; 25 minutes = 25 LP, +10 for the first win.
+        self.assertEqual(self.match_lp(res, ids[0])[0], 25 + rules["rank"]["first_win_of_day_bonus_lp"])
+        self.assertEqual(self.match_lp(res, ids[1])[0], 25)
+        self.assertEqual(self.match_lp(res, ids[3])[0], 25)
+        self.assertIsNone(self.match_lp(res, ids[3])[3])
+        self.assertEqual(self.match_lp(res, ids[3])[1], 1)
+        # Reward points keep today's rules, the daily cap of 3 LP wins included.
         base = rules["scoring"]["outcome_lp"]["progress"]
-        self.assertEqual(self.match_lp(res, ids[0])[0], base + rules["scoring"]["first_win_of_day_bonus_lp"])
-        self.assertEqual(self.match_lp(res, ids[1])[0], base)
-        self.assertEqual(self.match_lp(res, ids[3])[0], 0)                 # 4th win: daily cap
-        self.assertEqual(self.match_lp(res, ids[3])[3], "daily_cap")
-        self.assertEqual(self.match_lp(res, ids[3])[1], 1)                 # still a win
+        rewards = [sum(r[8] for r in res.rows if r[6] == i and r[2] == "match") for i in ids]
+        self.assertEqual(rewards, [base + rules["scoring"]["first_win_of_day_bonus_lp"], base, base, 0])
+        self.assertEqual(json.loads(self.match_lp(res, ids[3])[2]).get("reward_guard"), "daily_cap")
         goal_rows = self.rows(res, "weekly_goal")
         self.assertEqual(len(goal_rows), 1)                                # once per week
-        self.assertEqual(goal_rows[0][3], rules["scoring"]["weekly_goal_met_bonus_lp"])
+        self.assertEqual(goal_rows[0][3], rules["rank"]["weekly_goal_met_bonus_lp"])
+        self.assertEqual(goal_rows[0][8], rules["scoring"]["weekly_goal_met_bonus_lp"])
         self.assertEqual(goal_rows[0][6], ids[2])                          # the 3rd win met the goal of 3
 
     def test_short_match_is_abandoned(self):
@@ -182,7 +188,8 @@ class TestLedger(LedgerCase):
         res = self.run_ledger(date(2026, 11, 15))
         node_rows = self.rows(res, "node")
         self.assertEqual(len(node_rows), 1)
-        self.assertEqual(node_rows[0][3], load_rules()["scoring"]["node_completed_bonus_lp"])
+        self.assertEqual(node_rows[0][3], load_rules()["rank"]["node_bonus_lp"]["medium"])   # no size: Medium
+        self.assertEqual(node_rows[0][8], load_rules()["scoring"]["node_completed_bonus_lp"])
         self.assertEqual(len(res.match_updates), 0)
         week = res.weeks[("c1", date(2026, 11, 9))]
         self.assertEqual(week.wins, 0)  # a node is not a win
@@ -199,7 +206,8 @@ class TestLedger(LedgerCase):
         closed = self.run_ledger(mon + timedelta(days=7))
         bonus = self.rows(closed, "balanced_week")
         self.assertEqual(len(bonus), 1)
-        self.assertEqual(bonus[0][3], rules["scoring"]["balanced_week_bonus_lp"])
+        self.assertEqual(bonus[0][3], rules["rank"]["balanced_week_bonus_lp"])
+        self.assertEqual(bonus[0][8], rules["scoring"]["balanced_week_bonus_lp"])   # reward points stay
         self.assertEqual(bonus[0][4], (mon + timedelta(days=6)).isoformat())
 
     def test_daily_cp_cap(self):
@@ -222,10 +230,15 @@ class TestLedger(LedgerCase):
         carry = self.rows(res, "season_carry")
         self.assertEqual(len(carry), 1)
         self.assertEqual(carry[0][5], "2027-S1")
-        self.assertLessEqual(carry[0][3], rules["season_reset"]["yearly_reset_max_lp"])
+        from core.scoring import session_lp, tier_table
+        gold = next(t for t in tier_table("standard") if t["name"] == "Gold")["start_lp"]
+        self.assertLessEqual(carry[0][3], gold)   # the yearly cap: the preset's Gold IV line
         lp_first = self.match_lp(res, first)
-        base = rules["scoring"]["outcome_lp"]["progress"] + rules["scoring"]["first_win_of_day_bonus_lp"]
+        base = session_lp(25, "progress", False) + rules["rank"]["first_win_of_day_bonus_lp"]
         self.assertEqual(lp_first[0], int(base * rules["scoring"]["placements_multiplier"]))
+        old = rules["scoring"]["outcome_lp"]["progress"] + rules["scoring"]["first_win_of_day_bonus_lp"]
+        reward = sum(r[8] for r in res.rows if r[6] == first and r[2] == "match")
+        self.assertEqual(reward, int(old * rules["scoring"]["placements_multiplier"]))  # rewards: today's values
         self.assertIn("placement", json.loads(lp_first[2]))
         self.assertEqual(res.season_results[("c1", "2027-S1")]["placements_left"], 4)
 

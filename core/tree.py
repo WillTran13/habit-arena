@@ -28,8 +28,8 @@ def update_node_state(node_id: str, new_state: str, events_dir: Optional[str] = 
     """
     Change a node's state.
     - In progress: only one node at a time (WIP limit of 1).
-    - Done: the ledger adds +40 LP once per node, and the next locked
-      node in the branch unlocks.
+    - Done: the ledger adds the node bonus once per node (by size, rank revamp), and the
+      next locked node in the branch unlocks.
     """
     if new_state not in ("locked", "ready", "in_progress", "done"):
         return {"success": False, "error": "Unknown state"}
@@ -58,7 +58,8 @@ def update_node_state(node_id: str, new_state: str, events_dir: Optional[str] = 
     append_event(create_event("tree_node_updated", data), events_dir=events_dir)
 
     if new_state == "done" and prev_state != "done":
-        lp_awarded = rules["scoring"]["node_completed_bonus_lp"]
+        from core.scoring import node_bonus
+        lp_awarded = node_bonus(node["size"] if "size" in node.keys() else None, rules)
         children = conn.execute("SELECT id FROM tree_nodes WHERE parent_id = ? AND state = 'locked'",
                                 (node_id,)).fetchall()
         if not children and node["parent_id"] is None:

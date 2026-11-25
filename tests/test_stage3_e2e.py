@@ -84,13 +84,13 @@ class TestStage3E2E(unittest.TestCase):
         # 6. Complete node 1 -> +40 LP and unlocks node 2
         res = update_node_state("node_theory_1", "done", events_dir=str(self.events_dir), db_path=str(self.db_path))
         self.assertTrue(res["success"])
-        self.assertEqual(res["lp_awarded"], 40)
+        self.assertEqual(res["lp_awarded"], 90)   # a Medium node (rank revamp)
         self.assertIn("node_theory_2", res["unlocked_node_ids"])
 
         # Re-check updated state
         updated_state = get_current_app_state(db_path=str(self.db_path))
         dl_champ = next(c for c in updated_state["champions"] if c["id"] == "c_dl")
-        self.assertEqual(dl_champ["season_lp"], 40)
+        self.assertEqual(dl_champ["season_lp"], 90)
         self.assertEqual(dl_champ["branches"]["Theory"][0]["state"], "done")
         self.assertEqual(dl_champ["branches"]["Theory"][1]["state"], "ready")
 

@@ -26,15 +26,16 @@ class TestFocusAndCurveCheck(unittest.TestCase):
         Verify that the Section 4m curve check simulation executes for all paces.
         """
         results = run_all_paces()
-        self.assertEqual(len(results), 8)
+        self.assertEqual(len(results), 9)   # Bronze to Challenger on the Standard ladder (rank revamp)
 
-        # Higher wins/week should earn strictly more LP
+        # More hours a week should earn strictly more LP
         lps = [r["total_lp"] for r in results]
         self.assertEqual(lps, sorted(lps))
 
-        # 14 wins/week (2 per day) reaches the top: Grandmaster or Challenger
-        challenger_res = next(r for r in results if r["wins_per_week"] == 14)
-        self.assertIn(challenger_res["tier"], ["Grandmaster", "Challenger"])
+        # Each pace ends the season in its own tier; 24 h/week reaches Challenger
+        for r in results:
+            self.assertEqual(r["tier"], r["expected_tier"], r["description"])
+        self.assertEqual(results[-1]["tier"], "Challenger")
 
 
 if __name__ == "__main__":
