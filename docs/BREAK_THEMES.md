@@ -22,7 +22,8 @@ SPEC 4v.
   reverb gives the room. Nothing is looped, so a 20-minute break has no seam and no repeat. A
   background queue renders one second at a time and keeps three seconds queued on an
   `AVAudioPlayerNode` (normal audio, Will's choice; AirPods may switch to the Mac during a break).
-  It fades in over 4 seconds and out over 3 (6 at the end of a break, so its bell rings out). The end
+  It comes in over 4 seconds (its melodies over the first 1.2: see "How a break begins" below) and
+  fades out over 3 (6 at the end of a break, so its bell rings out). The end
   is marked by the piece's own bell, in its key: a singing bowl on its home chord's root, then its
   fifth (the app's bell, A then E, rubbed against the petals', shore's and deep's home chords). With
   the break sound off (the speaker button, or the app's sound), the break is silent, its end too:
