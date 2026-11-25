@@ -470,6 +470,7 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             "/api/clash/finish": self.finish_clash,
             "/api/season/transition": self.season_transition,
             "/api/season/recap-seen": self.recap_seen,
+            "/api/rank-recalibration/seen": self.rank_recalibration_seen,
             "/api/codex/propose": self.propose_rule,
             "/api/backups/create": self.backup_now,
             "/api/history/run": lambda b: {"history": history.snapshot(), "storage": _storage_overview()},
@@ -1079,6 +1080,16 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
 
     def recap_seen(self, body):
         _event("settings_updated", {"pending_recap": ""})
+        return {}
+
+    def rank_recalibration_seen(self, body):
+        """The one-time "ranks were recalculated" note is read. Not in the log: it is cache bookkeeping."""
+        conn = init_db()
+        try:
+            with conn:
+                conn.execute("DELETE FROM meta WHERE key = 'rank_recalibration'")
+        finally:
+            conn.close()
         return {}
 
     def propose_rule(self, body):

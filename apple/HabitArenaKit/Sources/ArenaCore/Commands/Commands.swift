@@ -186,6 +186,11 @@ extension Arena {
         case "/api/clash/finish": return { b in try self.finishClash(b["clash_id"], b.get("is_victorious", true).truthy) }
         case "/api/season/transition": return { _ in try self.checkAndApplySeasonTransition() }
         case "/api/season/recap-seen": return { _ in try self.event("settings_updated", ["pending_recap": ""]); return [:] }
+        // The one-time "ranks were recalculated" note is read. Not in the log: cache bookkeeping.
+        case "/api/rank-recalibration/seen": return { _ in
+            try self.db.run("DELETE FROM meta WHERE key = 'rank_recalibration'")
+            return [:]
+        }
         case "/api/codex/propose": return { b in
             let what = pyStrip(pyStr(b.get("what", "")))
             if what.isEmpty { throw APIError("Write what should change.", code: "empty") }

@@ -40,6 +40,7 @@ struct TodayView: View {
         let champs = model.activeChampions
         VStack(alignment: .leading, spacing: 0) {
             TodayNotices()
+            if s["rank_recalibration"].on { RankRecalibrationNote(note: s["rank_recalibration"]).padding(.bottom, 22) }
             if s["pinned_checkup"].on { PinnedPlan(plan: s["pinned_checkup"]).padding(.bottom, 22) }
             if champs.isEmpty { EmptyHero() } else { Hero() }
             if !champs.isEmpty {
@@ -241,6 +242,44 @@ struct BackupNotice: View {
                 }.arenaButton(.gold, .sm).writes(model)
                 Button(model.t("backup.later")) { Task { if let r = await model.post("/api/backup/snooze") { model.toast(model.t("backup.snoozed", ["date": Fmt.shortDate(r["snoozed_until"].str)])) } } }.arenaButton(.ghost, .sm).writes(model)
                 Button(model.t("backup.off")) { Task { if await model.post("/api/settings", ["tm_reminder": false]) != nil { model.toast(model.t("backup.turned_off")) } } }.arenaButton(.ghost, .sm).writes(model)
+            }
+        }
+    }
+}
+
+/// Rank revamp: shown once after the update. The ranks were recomputed from the full event log
+/// under the new rules, so each Champion's rank may move once; this says how, then goes away.
+struct RankRecalibrationNote: View {
+    var note: JSON
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var p
+    var body: some View {
+        DecoFrame(tone: .quiet, padding: EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20)) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(model.t("recalibration.title")).font(.body(13, .semibold)).foregroundStyle(p.gold.color)
+                Text(model.t("recalibration.body")).font(.body(13.5)).foregroundStyle(p.ivory.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(note["champions"].list.enumerated()), id: \.offset) { _, c in
+                        if let now = model.champion(c["id"].str) {
+                            HStack(spacing: 10) {
+                                Text(c["name"].str).font(.body(13.5, .semibold)).foregroundStyle(p.ivory.color).frame(width: 150, alignment: .leading)
+                                Text(c["rank"].str).font(.body(13.5)).foregroundStyle(p.faint.color)
+                                Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(p.faint.color)
+                                Crest(tier: now["rank"]["crest_tier"].str, size: 20)
+                                Text(now["rank"]["display_name"].str).font(.body(13.5, .semibold)).foregroundStyle(p.goldHi.color)
+                            }
+                        }
+                    }
+                }
+                HStack {
+                    Text(model.t("recalibration.log_safe")).font(.body(12.5)).foregroundStyle(p.faint.color)
+                    Spacer()
+                    Button(model.t("recalibration.ok")) {
+                        Task { if await model.post("/api/rank-recalibration/seen") != nil { await model.reloadPageData() } }
+                    }
+                    .arenaButton(.plain, .sm).writes(model)
+                }
             }
         }
     }

@@ -353,6 +353,7 @@ extension Arena {
         try db.transaction {
             let reset = try needsReset()
             if reset {
+                try saveRankRecalibration()
                 // The frozen Season Recaps and Year Wrapped (and meta) are not in the event log,
                 // so a schema change keeps them; every other table is rebuilt from the log.
                 for t in Schema.allTables where !Schema.keepOnReplay.contains(t) { try db.run("DROP TABLE IF EXISTS \(t)") }
@@ -362,6 +363,38 @@ extension Arena {
                        [.string(Schema.version)])
             if reset { try db.run("DELETE FROM meta WHERE key = 'ledger_day'") }
         }
+    }
+
+    /// Schema versions from before the rank revamp: their ranks are worth a one-time note.
+    static let preRevampVersions: Set<String> = ["swift-1", "5"]   // Swift and Python caches from before the revamp
+
+    /// save_rank_recalibration(): before a pre-revamp cache is dropped, keep each Champion's old
+    /// season LP and old rank (today's tiers table, the one Vitality keeps), so the app can show
+    /// once how the ranks moved. The event log itself never changes.
+    func saveRankRecalibration() throws {
+        guard try db.tableExists("meta"), try db.tableExists("lp_ledger"), try db.tableExists("champions"),
+              let v = try db.row("SELECT value FROM meta WHERE key='schema_version'")?.v("value").string,
+              Arena.preRevampVersions.contains(v),
+              let top = try db.row("SELECT MAX(season_key) AS k FROM lp_ledger")?.v("k").string, !top.isEmpty
+        else { return }
+        var list: [JSON] = []
+        for c in try db.rows("SELECT id, name FROM champions WHERE is_retired = 0 AND is_vitality = 0 ORDER BY created_at, id") {
+            let lp = try db.row("SELECT COALESCE(SUM(points), 0) AS p FROM lp_ledger WHERE champion_id = ? AND season_key = ?",
+                                [c.v("id"), .string(top)])?.v("p").int ?? 0
+            let info = calculateRank(lp, currentWeeklyStreak: 6, preset: Arena.vitalityPreset)
+            list.append(["id": c.v("id"), "name": c.v("name"), "lp": .int(lp), "rank": .string(info.displayName)])
+        }
+        guard !list.isEmpty else { return }
+        let note: JSON = ["season_key": .string(top), "champions": .array(list)]
+        try db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('rank_recalibration', ?)", [.string(note.dumps())])
+    }
+
+    /// rank_recalibration(): the saved note, or null (after "Got it", or on a database made after the revamp).
+    func rankRecalibration() throws -> JSON {
+        guard let s = try db.row("SELECT value FROM meta WHERE key='rank_recalibration'")?.v("value").string,
+              let j = try? JSON.parse(s) else { return .null }
+        if case .object = j { return j }
+        return .null
     }
 
     private func needsReset() throws -> Bool {

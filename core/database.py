@@ -8,6 +8,7 @@ When SCHEMA_VERSION changes, init_db() drops the old tables and the next
 rebuild_database() call replays every event into the new tables.
 """
 
+import json
 import sqlite3
 from pathlib import Path
 from typing import Optional
@@ -371,6 +372,48 @@ def _needs_reset(conn: sqlite3.Connection) -> bool:
     return _table_exists(conn, "processed_events")
 
 
+# Schema versions from before the rank revamp: their ranks are worth a one-time "how ranks moved" note.
+PRE_REVAMP_VERSIONS = ("5", "swift-1")  # Python and Swift caches from before the revamp
+
+
+def save_rank_recalibration(conn: sqlite3.Connection) -> None:
+    """
+    Rank revamp: before a pre-revamp cache is dropped, keep each Champion's old season LP and
+    old rank (today's tiers table, the one Vitality keeps), so the app can show once how the
+    ranks moved. The event log itself never changes.
+    """
+    if not _table_exists(conn, "meta") or not _table_exists(conn, "lp_ledger") or not _table_exists(conn, "champions"):
+        return
+    row = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+    if row is None or row[0] not in PRE_REVAMP_VERSIONS:
+        return
+    top = conn.execute("SELECT MAX(season_key) FROM lp_ledger").fetchone()[0]
+    if not top:
+        return
+    from core.scoring import VITALITY_PRESET, calculate_rank
+    out = []
+    for c in conn.execute("SELECT id, name FROM champions WHERE is_retired = 0 AND is_vitality = 0 ORDER BY created_at, id"):
+        lp = conn.execute("SELECT COALESCE(SUM(points), 0) FROM lp_ledger WHERE champion_id = ? AND season_key = ?",
+                          (c[0], top)).fetchone()[0] or 0
+        out.append({"id": c[0], "name": c[1], "lp": int(lp),
+                    "rank": calculate_rank(int(lp), 6, VITALITY_PRESET).display_name})
+    if out:
+        conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('rank_recalibration', ?)",
+                     (json.dumps({"season_key": top, "champions": out}, ensure_ascii=False),))
+
+
+def rank_recalibration(conn: sqlite3.Connection) -> Optional[dict]:
+    """The saved note, or None (after "Got it", or on a database made after the revamp)."""
+    row = conn.execute("SELECT value FROM meta WHERE key='rank_recalibration'").fetchone()
+    if row is None:
+        return None
+    try:
+        data = json.loads(row[0])
+    except (TypeError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def init_db(db_path: Optional[str] = None) -> sqlite3.Connection:
     path = get_db_path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -380,6 +423,7 @@ def init_db(db_path: Optional[str] = None) -> sqlite3.Connection:
     with conn:
         reset = _needs_reset(conn)
         if reset:
+            save_rank_recalibration(conn)
             # The event log is the source of truth, so dropping the cache is safe. The frozen
             # Season Recaps and Year Wrapped (and meta) are not in the log, so they stay
             # (rank revamp, schema 6: a version change must never lose them).

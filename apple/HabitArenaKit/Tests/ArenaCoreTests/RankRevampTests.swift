@@ -99,5 +99,29 @@ final class RankRevampTests: XCTestCase {
         XCTAssertEqual(try arena.db.row("SELECT value FROM meta WHERE key='kept_key'")?.v("value").string, "x")
         XCTAssertEqual(try arena.db.row("SELECT COUNT(*) AS n FROM season_snapshots")?.v("n").int, 1)
         XCTAssertEqual(try arena.db.row("SELECT COUNT(*) AS n FROM year_snapshots")?.v("n").int, 1)
+        XCTAssertTrue(try arena.currentAppState()["rank_recalibration"].isNull, "no old ranks to show")
+    }
+
+    func testAPreRevampCacheLeavesAOneTimeNote() throws {
+        try arena.db.run("UPDATE meta SET value = 'swift-1' WHERE key = 'schema_version'")
+        for (cid, name, vit) in [("c1", "Deep Learning", 0), ("c2", "Piano", 0), ("cv", "Vitality", 1)] {
+            try arena.db.run("INSERT INTO champions (id, name, role, created_at, is_vitality) VALUES (?, ?, 'Work', '2026-01-01T00:00:00Z', ?)",
+                             [.string(cid), .string(name), .int(vit)])
+        }
+        for (lid, cid, pts, skey) in [("l1", "c1", 1400, "2026-S3"), ("l2", "c1", 100, "2026-S2"), ("l3", "c2", 300, "2026-S3")] {
+            try arena.db.run("INSERT INTO lp_ledger (id, champion_id, source, points, local_day, season_key) VALUES (?, ?, 'match', ?, '2026-10-01', ?)",
+                             [.string(lid), .string(cid), .int(pts), .string(skey)])
+        }
+        arena = nil
+        arena = try make()
+        let note = try arena.currentAppState()["rank_recalibration"]
+        XCTAssertEqual(note["season_key"], "2026-S3")
+        let byID = Dictionary(uniqueKeysWithValues: note["champions"].arrayValue.map { ($0["id"].stringValue, $0) })
+        XCTAssertEqual(byID["c1"]?["lp"].int, 1400)
+        XCTAssertTrue(byID["c1"]?["rank"].stringValue.hasPrefix("Gold") ?? false, "1320 <= 1400 < 1980 on the old table")
+        XCTAssertTrue(byID["c2"]?["rank"].stringValue.hasPrefix("Bronze") ?? false)
+        XCTAssertNil(byID["cv"])
+        _ = try arena.perform("/api/rank-recalibration/seen")
+        XCTAssertTrue(try arena.currentAppState()["rank_recalibration"].isNull)
     }
 }

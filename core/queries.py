@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from core.clock import now_local, now_utc, parse_local
-from core.database import init_db
+from core.database import init_db, rank_recalibration
 from core.deadlines import get_active_clash_info, get_deadlines_summary, recovery_info
 from core.events import rebuild_database
 from core.guards import is_champion_inactive_10d, is_in_prime_hours, is_in_sleep_window
@@ -498,6 +498,7 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         "reduce_motion": _bool(settings.get("reduce_motion", "false")),
         "shutdown_done_today": shutdown_today,
         "pinned_checkup": checkup.get("pinned"),
+        "rank_recalibration": rank_recalibration(conn),
         "is_checkup_ready": checkup["is_open"] and not checkup["done"],
         "checkup": checkup,
         "clash": clash,

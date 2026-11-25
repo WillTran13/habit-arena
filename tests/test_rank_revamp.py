@@ -433,6 +433,43 @@ class TestSchemaUpgradeKeepsRecaps(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_a_pre_revamp_cache_leaves_a_one_time_note(self):
+        from core.database import rank_recalibration
+        tmp = tempfile.mkdtemp()
+        try:
+            db = str(Path(tmp) / "arena.db")
+            conn = init_db(db)
+            conn.execute("UPDATE meta SET value='5' WHERE key='schema_version'")
+            for cid, name, vit in (("c1", "Deep Learning", 0), ("c2", "Piano", 0), ("cv", "Vitality", 1)):
+                conn.execute("INSERT INTO champions (id, name, role, created_at, is_vitality) VALUES (?, ?, 'Work', ?, ?)",
+                             (cid, name, f"2026-01-0{len(cid)}T00:00:00Z", vit))
+            rows = [("l1", "c1", 1400, "2026-S3"), ("l2", "c1", 100, "2026-S2"), ("l3", "c2", 300, "2026-S3")]
+            for lid, cid, pts, skey in rows:
+                conn.execute("INSERT INTO lp_ledger (id, champion_id, source, points, local_day, season_key) "
+                             "VALUES (?, ?, 'match', ?, '2026-10-01', ?)", (lid, cid, pts, skey))
+            conn.commit()
+            conn.close()
+            conn = init_db(db)
+            note = rank_recalibration(conn)
+            conn.close()
+            self.assertEqual(note["season_key"], "2026-S3")
+            got = {c["id"]: (c["lp"], c["rank"]) for c in note["champions"]}
+            old = {t["name"]: t["start_lp"] for t in load_rules()["tiers"]}
+            self.assertEqual(got["c1"][0], 1400)
+            self.assertTrue(got["c1"][1].startswith("Gold"), got)   # 1320 <= 1400 < 1980 on the old table
+            self.assertLess(old["Gold"], 1400)
+            self.assertTrue(got["c2"][1].startswith("Bronze"), got)
+            self.assertNotIn("cv", got)
+            # A database made after the revamp has no note.
+            conn = init_db(db)
+            self.assertIsNotNone(rank_recalibration(conn))
+            conn.execute("DELETE FROM meta WHERE key='rank_recalibration'")
+            conn.commit()
+            self.assertIsNone(rank_recalibration(conn))
+            conn.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 
 import test_api_flow  # noqa: E402  (a real server on a free port, in the sandbox)

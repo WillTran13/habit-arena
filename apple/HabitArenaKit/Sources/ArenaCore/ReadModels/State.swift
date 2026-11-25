@@ -416,6 +416,7 @@ extension Arena {
             "reduce_motion": .bool(boolSetting(settings["reduce_motion"] ?? "false")), "shutdown_done_today": .bool(shutdownToday),
             "mood_today": moodToday,
             "pinned_checkup": checkup.get("pinned") ?? .null,
+            "rank_recalibration": try rankRecalibration(),
             "is_checkup_ready": .bool(checkup["is_open"].truthy && !checkup["done"].truthy), "checkup": checkup,
             "clash": clash ?? .null, "is_recovery_week": recovery["active"], "recovery": recovery,
             "deadlines": .array(deadlines), "busy_days": .array(busyRows.map { $0.v("date") }),

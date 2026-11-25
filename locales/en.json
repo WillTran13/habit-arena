@@ -2382,5 +2382,11 @@
     "koi": "Koi pond",
     "hearth": "Campfire",
     "snow": "First snow"
+  },
+  "recalibration": {
+    "title": "Ranks recalculated",
+    "body": "Habit Arena now ranks by focused minutes, and each Champion has its own rank scale. Every rank was worked out again from your whole event log with the new rules, so it may have moved once.",
+    "log_safe": "Your event log did not change.",
+    "ok": "Got it"
   }
 }
