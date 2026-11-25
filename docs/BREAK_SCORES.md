@@ -47,7 +47,8 @@ you. Spirit Blossom's idea of the festival where the living remember the dead, w
   over G-flat, E-flat minor, A-flat, D-flat. That progression falls by fifths to home, the other
   harmony Sloboda found in moments that bring tears. Then the piano sings the lullaby back while the
   violin holds long notes under it: the two generations singing together.
-- C: the violin hums twice, very slowly, over D-flat. Most of C is the bed and the wind.
+- C: the violin hums twice, very slowly, over D-flat, and once the piano's first notes come back
+  alone, a memory of the opening. Most of C is the bed and the wind.
 - **Sound and picture:** the violin's volume follows the wind that carries the petals (the same
   gusts the chimes already follow). When a gust blows, her voice is a little nearer.
 - **The first sound:** the piano's rising fifth, two seconds in.
@@ -111,7 +112,7 @@ while the weather does its work outside.
   kitchen radio), it enters at about 1:35 with the theme. In B it sings its own song over G, G minor,
   F-sharp minor, B minor. The G minor is the surprise: a borrowed minor chord (the minor fourth),
   the classic sound of nostalgia, with a melody that sighs from B-flat to A over it.
-- C: the electric piano alone, the violin twice, very far.
+- C: the electric piano alone, the violin twice, very far, and once the hook's first notes.
 - **Sound and picture:** the music listens to the rain. When the shower you see and hear grows heavy,
   the melody grows softer; when it eases, the melody comes forward again.
 
@@ -308,3 +309,23 @@ face, the light in the window, the last moment before you are home.
 - C: the piano rocks between F and G over F, as before, with one small phrase now and then.
 - **Sound and picture:** when snow slides off a near branch on the screen, a celesta answers it with
   two falling notes from the same side, a moment after you hear the snow. Not every time.
+
+---
+
+## After the scores
+
+Refinements made the same evening, once the scores were written and rendered (details in
+`docs/BREAK_THEMES.md`, "Shared musical rules"):
+
+- **A soft surprise.** In each return of the opening, the first cycle without a theme borrows one
+  chord, mostly the minor fourth (A minor in the shore, G minor in the rain, C minor in the
+  fireflies and the campfire, B-flat minor in the snow), E major in the aurora, F major in the
+  deep; then home. The research's second rule, which the pages had left to the second parts.
+- **Room for the melody.** The petals' piano figure, the rain's second chord touch and the aurora's
+  high figure play lighter while a theme sings.
+- **A breath before the cadence.** Each phrase's last note comes a moment late, as a player's does.
+- **The cello** bows like the violin now, with a cello's body: the deep's mother, the campfire's old
+  song and the petals' walking line sound like one family of strings.
+- **Levels.** The violin's sustained tone stood 4 to 10 dB over the themes around it, against these
+  pages' "soft": every violin came down, most of all in the koi pond and the snow.
+
