@@ -19,6 +19,12 @@ let output = null
 let widget = null
 const answers = (step.answers || []).slice()
 const notDownloaded = new Set(step.notDownloaded || [])
+const placeholders = new Set(step.placeholders || [])   // files iOS lists only as ".name.icloud"
+function placeholderOf(p) {
+  const d = path.dirname(p), n = path.basename(p)
+  const m = /^\.(.+)\.icloud$/.exec(n)
+  return m && placeholders.has(path.join(d, m[1])) ? path.join(d, m[1]) : null
+}
 
 class FakeDate extends Date {
   constructor(...a) { if (a.length === 0) super(NOW); else super(...a) }
@@ -29,9 +35,18 @@ function makeFM(docs) {
   return {
     documentsDirectory: () => docs,
     joinPath: (a, b) => path.join(a, b),
-    fileExists: p => fs.existsSync(p),
+    fileExists: p => {
+      if (placeholders.has(p)) return false           // iOS shows only ".name.icloud"
+      const ph = placeholderOf(p)
+      if (ph) return !step.hidePlaceholder             // some folders show it only when listed
+      return fs.existsSync(p)
+    },
+    listContents: d => {
+      if (step.listFails) throw new Error("The folder could not be read.")
+      return fs.readdirSync(d).map(n => placeholders.has(path.join(d, n)) ? "." + n + ".icloud" : n)
+    },
     readString: p => {
-      if (notDownloaded.has(p)) return null
+      if (notDownloaded.has(p) || placeholders.has(p)) throw new Error("The file is not downloaded.")
       return fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null
     },
     writeString: (p, s) => {
@@ -41,11 +56,12 @@ function makeFM(docs) {
     },
     bookmarkExists: n => !!(step.bookmarks || {})[n],
     bookmarkedPath: n => step.bookmarks[n],
-    isFileStoredIniCloud: p => true,
-    isFileDownloaded: p => !notDownloaded.has(p),
+    isFileStoredIniCloud: p => fs.existsSync(p) && !placeholders.has(p),
+    isFileDownloaded: p => fs.existsSync(p) && !notDownloaded.has(p) && !placeholders.has(p),
     downloadFileFromiCloud: async p => {
       if (step.downloadFails) throw new Error("The download failed.")
       notDownloaded.delete(p)
+      placeholders.delete(p)
     },
     createDirectory: (p) => fs.mkdirSync(p, { recursive: true }),
   }

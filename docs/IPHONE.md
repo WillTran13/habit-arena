@@ -1,5 +1,7 @@
 # Habit Arena Lite (iPhone)
 
+> For daily use, the free Scriptable version needs no reinstall every 7 days: docs/PHONE.md.
+
 The phone companion of SPEC 4n, in Swift. It runs the same engine as the Mac (ArenaCore) on a copy
 of the event files and writes only its own file, `iCloud Drive/HabitArena/events/iphone.jsonl`.
 

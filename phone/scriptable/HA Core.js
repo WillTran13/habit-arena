@@ -106,13 +106,27 @@ function folder() {
   return cloud.bookmarkedPath(BOOKMARK)
 }
 
-async function ensureDownloaded(path) {
-  if (!cloud.fileExists(path)) return false
-  if (cloud.isFileStoredIniCloud(path) && !cloud.isFileDownloaded(path)) {
-    await cloud.downloadFileFromiCloud(path)
+/**
+ * "present" (on the phone, readable), "absent" (no such file anywhere) or "cloud-only" (iCloud
+ * has it but could not bring it down now). iOS may list a file it has not downloaded only as a
+ * placeholder, ".name.icloud": that file exists, and writing a new one would replace it.
+ */
+async function fileState(path) {
+  const cut = path.lastIndexOf("/")
+  const dir = path.slice(0, cut), name = path.slice(cut + 1)
+  const placeholder = "." + name + ".icloud"
+  let listed = cloud.fileExists(path) || cloud.fileExists(cloud.joinPath(dir, placeholder))
+  if (!listed) {
+    try { const names = cloud.listContents(dir); listed = names.includes(name) || names.includes(placeholder) } catch (e) { return "cloud-only" }
   }
-  return true
+  if (!listed) return "absent"
+  try { await cloud.downloadFileFromiCloud(path) } catch (e) { return "cloud-only" }
+  if (!cloud.fileExists(path)) return "cloud-only"
+  if (cloud.isFileStoredIniCloud(path) && !cloud.isFileDownloaded(path)) return "cloud-only"
+  return "present"
 }
+
+async function ensureDownloaded(path) { return (await fileState(path)) === "present" }
 
 /** The event ids in a jsonl text; a broken line is kept as it is and has no id. */
 function idsIn(text) {
@@ -150,7 +164,9 @@ async function flush(state) {
   const path = cloud.joinPath(dir, DEVICE + ".jsonl")
   try {
     let old = ""
-    if (await ensureDownloaded(path)) {
+    const there = await fileState(path)
+    if (there === "cloud-only") throw new Error(t("read_failed"))
+    if (there === "present") {
       old = cloud.readString(path)
       if (old == null) throw new Error(t("read_failed"))
     }
@@ -163,15 +179,50 @@ async function flush(state) {
       const missing = state.outbox.filter(e => !ids.has(e.event_id))
       if (missing.length > 0) throw new Error(t("write_failed"))
     }
-    for (const e of state.outbox) state.sent.push(e.event_id)
-    const written = out.added
-    state.outbox = []
-    saveState(state)
-    return { ok: true, written: written, waiting: 0 }
+    // Save against the file as it is now: a widget and the app can run at the same time, and
+    // this run must not undo what the other saved (a match it started, say).
+    const done = new Set(state.outbox.map(e => e.event_id))
+    const fresh = loadState()
+    fresh.outbox = fresh.outbox.filter(e => !done.has(e.event_id))
+    for (const id of done) fresh.sent.push(id)
+    saveState(fresh)
+    state.outbox = fresh.outbox
+    state.sent = fresh.sent
+    return { ok: true, written: out.added, waiting: state.outbox.length }
   } catch (err) {
     saveState(state)
     return { ok: false, written: 0, waiting: state.outbox.length, problem: String(err.message || err) }
   }
+}
+
+/**
+ * Whether the Mac (or another device) already finished or canceled this phone's match: then the
+ * phone lets it go. Reads the other devices' event files for lines with the match's id.
+ */
+async function endedElsewhere(active) {
+  const root = folder()
+  if (!root || !active) return false
+  const dir = cloud.joinPath(root, "events")
+  let names = []
+  try { names = cloud.listContents(dir) } catch (e) { return false }
+  for (const n of names) {
+    const name = n.replace(/^\.(.+)\.icloud$/, "$1")
+    if (!name.endsWith(".jsonl") || name === DEVICE + ".jsonl") continue
+    const p = cloud.joinPath(dir, name)
+    if ((await fileState(p)) !== "present") continue
+    let text = ""
+    try { text = cloud.readString(p) || "" } catch (e) { continue }
+    if (!text.includes(active.id)) continue
+    for (const line of text.split("\n")) {
+      if (!line.includes(active.id)) continue
+      try {
+        const e = JSON.parse(line)
+        if ((e.event_type === "match_finished" || e.event_type === "match_canceled") && e.data &&
+            (e.data.id === active.id || e.data.start_id === active.id)) return true
+      } catch (err) { /* a cut-off line */ }
+    }
+  }
+  return false
 }
 
 /** summary.json from the Mac (downloaded first), or null. */
@@ -339,6 +390,6 @@ function clock(seconds) {
 
 module.exports = {
   BOOKMARK, DEVICE, config, t, iso, parseTime, newID, makeEvent, loadState, saveState, record, flush, folder,
-  summary, idsIn, joined, plannedMinutes, elapsedSeconds, endDate, currentMatch, startEvents, pauseEvents,
+  summary, endedElsewhere, idsIn, joined, plannedMinutes, elapsedSeconds, endDate, currentMatch, startEvents, pauseEvents,
   resumeEvents, counts, finishEvents, cancelEvents, careEvents, questDoneEvents, captureEvents, careTypes, clock,
 }

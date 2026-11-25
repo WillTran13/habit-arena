@@ -24,6 +24,7 @@ def make() -> dict:
             "match": {k: m[k] for k in ("default_duration_minutes", "min_win_minutes", "warmup_minutes",
                                         "energy_length", "long_match_max_minutes")},
             "care_points": rules["care_points"],
+            "care_aliases": rules.get("care_aliases", {}),
             "care_cap_exempt": rules.get("care_cap_exempt", []),
         },
     }

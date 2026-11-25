@@ -175,6 +175,8 @@ async function logCare(state, type) {
     if (i < 0) return
     type = types[i]
   }
+  const aliases = HA.config().rules.care_aliases || {}
+  type = aliases[String(type).toLowerCase()] || type                  // "run", "walk", "water" (rules.json)
   if (!HA.careTypes().includes(type)) type = "recall_break_finished"   // as the engine does
   const result = await HA.record(state, HA.careEvents(type))
   await say(t("care_logged", { what: careLabel(type) }), synced(result))
@@ -384,6 +386,11 @@ function widget(state, sum, family, param) {
 const state = HA.loadState()
 if (state.outbox.length > 0) await HA.flush(state)   // anything left from before
 const sum = await HA.summary()
+if (state.active && await HA.endedElsewhere(state.active)) {   // finished on the Mac
+  state.active = null
+  HA.saveState(state)
+  clearEnd()
+}
 
 if (config.runsInWidget) {
   Script.setWidget(widget(state, sum, config.widgetFamily, args.widgetParameter))

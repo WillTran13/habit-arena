@@ -178,6 +178,8 @@ class PhoneScripts(unittest.TestCase):
         self.assertNotIn("paused_minutes", fin["data"])
 
         # 6. Quick capture and Quest done.
+        self.run_phone(90.5, "care walk")
+        self.assertEqual(self.lines()[-1]["data"]["action_type"], "meal_outside_people", "an alias from rules.json")
         self.run_phone(91, "capture Call the bank tomorrow")
         cap = self.lines()[-1]
         self.assertEqual((cap["event_type"], cap["data"]["capture_text"]), ("task_created", "Call the bank tomorrow"))
@@ -205,6 +207,19 @@ class PhoneScripts(unittest.TestCase):
         self.assertNotIn(self.champ_free["name"] + ":", r["output"], "the finished Mac match is not shown again")
         self.write_summary(self.summary)
 
+        # 7b. A phone match finished on the Mac: the phone lets it go on its next run.
+        self.run_phone(142, "start " + self.champ_free["name"], self.start_answers(self.champ_free))
+        mid = self.phone_state()["active"]["id"]
+        st = self.phone_state()["active"]["start_time"]
+        done = {"event_id": "mac-finish-1", "device": "mac", "event_type": "match_finished", "timestamp": at(146).replace("Z", "+00:00"),
+                "data": {"id": mid, "champion_id": self.champ_free["id"], "start_time": st, "end_time": at(146).replace("Z", "+00:00"),
+                         "duration_minutes": 4, "planned_minutes": 25, "outcome": "progress", "note": "", "blocker_note": ""}}
+        with open(self.events / "mac.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(done) + "\n")
+        r = self.run_phone(147, widget={"family": "small"})
+        self.assertIsNone(self.phone_state()["active"])
+        self.assertTrue(any(n["op"] == "remove" for n in r["notifications"]))
+
         # 8. iCloud has not brought the file down and the download fails: nothing is overwritten.
         before = self.file.read_bytes()
         self.run_phone(150, "care meal_outside_people", notDownloaded=[str(self.file)], downloadFails=True)
@@ -213,10 +228,24 @@ class PhoneScripts(unittest.TestCase):
         self.run_phone(151, "care water", failWrite=True)       # a write that fails keeps both waiting
         self.assertEqual(self.file.read_bytes(), before)
         self.assertEqual(len(self.phone_state()["outbox"]), 2)
-        self.run_phone(152, "status")                           # the next run sends them
+        # iOS lists the file only as ".iphone.jsonl.icloud" and the download fails: no new file
+        # replaces it (that would lose every older phone line).
+        self.run_phone(151.5, "care sleep_in_window", placeholders=[str(self.file)], downloadFails=True)
+        self.assertEqual(self.file.read_bytes(), before)
+        self.assertEqual(len(self.phone_state()["outbox"]), 3)
+        # Only the folder's list shows it, and the list fails: it waits too.
+        self.run_phone(151.7, "status", placeholders=[str(self.file)], hidePlaceholder=True, listFails=True)
+        self.assertEqual(self.file.read_bytes(), before)
+        self.run_phone(151.8, "status", placeholders=[str(self.file)], hidePlaceholder=True, downloadFails=True)
+        self.assertEqual(self.file.read_bytes(), before)
+        self.assertEqual(len(self.phone_state()["outbox"]), 3)
+        # The placeholder that downloads is read and kept.
+        self.run_phone(152, "status", placeholders=[str(self.file)])  # the next run sends them
         self.assertEqual(self.phone_state()["outbox"], [])
         care = [e for e in self.lines() if e["event_type"] == "care_action_logged"]
-        self.assertEqual(care[-1]["data"]["action_type"], "recall_break_finished", "an unknown type logs as the engine does")
+        self.assertEqual([c["data"]["action_type"] for c in care[-3:]],
+                         ["meal_outside_people", "recall_break_finished", "sleep_in_window"],
+                         "in order; water is an alias of the break")
         self.assertEqual(len({e["event_id"] for e in self.lines()}), len(self.lines()), "no event twice")
 
         # 9. Siri can't show choices: "start" without a name only answers.
@@ -246,6 +275,7 @@ class PhoneScripts(unittest.TestCase):
         self.assertEqual(ids[MAC_MATCH]["device"], "iphone")
         phone_matches = [m for m in state["tables"]["matches"] if m["device"] == "iphone"]
         self.assertEqual(len(phone_matches), 4)
+        self.assertEqual(ids[mid]["device"], "mac", "the Mac's finish stands")
         titles = {t["title"]: t for t in state["tables"]["tasks"]}
         self.assertIn("Call the bank", titles)
         self.assertEqual(titles["Call the bank"]["due_date"], "2026-11-22")
