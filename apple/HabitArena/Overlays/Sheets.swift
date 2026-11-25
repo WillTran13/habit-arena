@@ -127,6 +127,7 @@ struct OutcomeSheet: View {
     @State var note = ""
     @State var blocker = ""
     @State var complete = false
+    @State var stretchHit = false
     @State var busy = false
     @State var typingNote = false
     @State var typingBlocker = false
@@ -136,12 +137,19 @@ struct OutcomeSheet: View {
     var body: some View {
         let m = model.state["active_match"]
         let typing = typingNote || typingBlocker
-        let lp = model.rules.at("scoring.outcome_lp")
+        // Rank revamp: each card shows this match's LP (its minutes x the result, x1.25 with a
+        // stretch goal), cut to the LP time left today. Bonuses come on the result screen.
+        let mins = min(m["planned_minutes"].i, Int((model.matchNumbers()?.elapsed ?? 0) / 60))
+        let focus = model.state["focus"]
+        let left = max(0, Int((focus["daily_limit_hours"].n * 60).rounded()) - focus["today_minutes"].i)
+        let counted = focus.on ? min(mins, left) : mins
+        let rank = model.rules.at("rank")
         VStack(alignment: .leading, spacing: 0) {
             Text(fromTimer ? model.t("match.time_up") : model.t("outcome.title")).font(.display(21)).foregroundStyle(p.ivory.color).padding(.bottom, 18)
             HStack(alignment: .top, spacing: 10) {
                 ForEach([("shipped", "1"), ("progress", "2"), ("stuck", "3")], id: \.0) { k, key in
-                    ChoiceCard(title: model.t("outcomes.\(k)"), key: key, len: "\(lp[k].i) LP", desc: model.t("outcomes.\(k)_desc"), on: outcome == k) {
+                    ChoiceCard(title: model.t("outcomes.\(k)"), key: key, len: "\(RankMath.sessionLP(counted, k, m["stretch"].on, rank)) LP",
+                               desc: model.t("outcomes.\(k)_desc"), on: outcome == k) {
                         outcome = k
                         if k != "shipped" { complete = false }
                     }
@@ -155,6 +163,13 @@ struct OutcomeSheet: View {
                     FieldBox(label: model.t("outcome.stuck_prompt")) { ArenaField(placeholder: model.t("outcome.stuck_hint"), text: $blocker, onFocus: { typingBlocker = $0 }) }
                 }
                 FieldBox(label: model.t("outcome.note")) { ArenaField(placeholder: model.t("outcome.note_hint"), text: $note, onSubmit: { save() }, onFocus: { typingNote = $0 }) }
+                if m["stretch"].on {
+                    Toggle(isOn: $stretchHit) {
+                        Text.join(Text(model.t("outcome.stretch_hit")), Text("  (\(m["stretch_goal"].str))").foregroundStyle(p.faint.color)).font(.body(14))
+                    }
+                    .toggleStyle(.checkbox)
+                    .help(model.t("outcome.stretch_note", ["x": jsNumber(Double(rank["stretch_pct"].int ?? 125) / 100)]))
+                }
                 if m["task_id"].on {
                     Toggle(isOn: Binding(get: { complete }, set: { complete = $0; if $0 { outcome = "shipped" } })) {
                         Text.join(Text(model.t("outcome.complete_quest")), Text("  (\(model.t("outcome.complete_hint")))").foregroundStyle(p.faint.color)).font(.body(14))
@@ -175,7 +190,8 @@ struct OutcomeSheet: View {
 
     private func save() {
         busy = true
-        Task { await model.finishMatch(outcome: outcome, note: note, blocker: blocker, complete: complete); busy = false }
+        let hit: Bool? = model.state["active_match"]["stretch"].on ? stretchHit : nil
+        Task { await model.finishMatch(outcome: outcome, note: note, blocker: blocker, complete: complete, stretchHit: hit); busy = false }
     }
 }
 
@@ -289,6 +305,7 @@ struct ChampionForm: View {
     @State var color = "#3987E5"
     @State var icon = "book"
     @State var mode = "ranked"
+    @State var preset = "standard"
     @State var loaded = false
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
@@ -316,6 +333,14 @@ struct ChampionForm: View {
                         }
                         FieldBox(label: model.t("champion_form.duration"), hint: model.t("champion_form.duration_hint")) {
                             NumberStepper(value: $duration, range: 10...120, step: 5) { Text("\(duration) \(model.t("common.min"))").font(.body(15, .semibold)).monospacedDigit().frame(minWidth: 60, alignment: .leading) }
+                        }
+                    }
+                    // Rank revamp: how much time this craft needs to climb.
+                    FieldBox(label: model.t("champion_form.preset"), hint: model.t("champion_form.preset_hint")) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Segmented(options: ["light", "standard", "intense"].map { ($0, model.t("champion_form.presets.\($0)")) }, selection: $preset)
+                            Text(presetLine(preset)).font(.body(12.5)).foregroundStyle(p.slate.color)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -387,7 +412,20 @@ struct ChampionForm: View {
             color = c?["color"].string ?? CHAMPION_COLORS[max(0, count - 1) % CHAMPION_COLORS.count].0
             icon = c?["icon"].string ?? "book"
             mode = c?["mode"].string ?? "ranked"
+            preset = c?["rank_preset"].string ?? (model.rules.at("rank.default_preset").string ?? "standard")
         }
+    }
+
+    /// The preset's hours a week, kept up all season, to end it in Gold, Diamond and Challenger.
+    private func presetLine(_ k: String) -> String {
+        let hours = model.rules.at("rank.presets.\(k).hours_per_week").list
+        let names = model.rules.at("tiers").list.map { $0["name"].str }
+        func h(_ tier: String) -> String {
+            guard let i = names.firstIndex(of: tier), i < hours.count else { return "?" }
+            return jsNumber(hours[i].n)
+        }
+        return model.t("champion_form.preset_line", ["gold": h("Gold"), "diamond": h("Diamond"), "challenger": h("Challenger")])
+            + " " + model.t("champion_form.preset_desc.\(k)")
     }
 
     private func save(_ c: JSON?) {
@@ -397,6 +435,7 @@ struct ChampionForm: View {
         if !(c?["is_vitality"].on ?? false) {
             body["role"] = .string(role); body["banked_section"] = .string(banked)
             body["weekly_goal"] = .int(goal); body["default_duration"] = .int(duration)
+            body["rank_preset"] = .string(preset)
         }
         Task {
             if let c {
@@ -468,6 +507,7 @@ struct NodeForm: View {
     var branch: String
     @State var branchName = ""
     @State var title = ""
+    @State var size = "medium"
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
     @Environment(\.snapshotting) private var snap
@@ -489,6 +529,14 @@ struct NodeForm: View {
                     }
                 }
                 FieldBox(label: model.t("tree.node_title"), hint: model.t("tree.node_hint")) { ArenaField(placeholder: "", text: $title) { save() } }
+                // Rank revamp: a bigger node gives a bigger bonus when it is done.
+                FieldBox(label: model.t("tree.size"), hint: model.t("tree.size_hint")) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Segmented(options: ["small", "medium", "large"].map { ($0, model.t("tree.sizes.\($0)")) }, selection: $size)
+                        Text(model.t("tree.size_lp", ["size": model.t("tree.sizes.\(size)"), "lp": model.rules.at("rank.node_bonus_lp.\(size)").int ?? 0]))
+                            .font(.body(12.5)).foregroundStyle(p.slate.color)
+                    }
+                }
             }
         } foot: {
             Button(model.t("common.cancel")) { model.sheet = nil }.arenaButton()
@@ -498,7 +546,8 @@ struct NodeForm: View {
     }
     private func save() {
         Task {
-            if let r = await model.post("/api/nodes/create", ["champion_id": .string(champion), "branch_name": .string(branchName), "title": .string(title)]) {
+            if let r = await model.post("/api/nodes/create", ["champion_id": .string(champion), "branch_name": .string(branchName), "title": .string(title),
+                                                               "size": .string(size)]) {
                 model.sheet = nil
                 model.toast(model.t("common.saved"), undo: r["action"]["id"].string)
                 await model.reloadPageData()

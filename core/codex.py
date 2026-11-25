@@ -12,7 +12,7 @@ from typing import Any, Dict, List
 
 from core import paths
 from core.paths import PROJECT_ROOT
-from core.scoring import load_rules, tier_table
+from core.scoring import load_rules, session_lp, tier_table
 
 
 def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
@@ -78,6 +78,14 @@ def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
         hours = dict(zip([t["name"].lower() for t in r["tiers"]], cfg["hours_per_week"]))
         for name, h in hours.items():
             v[f"h_{p}_{name}"] = f"{h:g}"
+    # Examples for the LP chapter, and the tree gates for the ranks chapter (rank revamp).
+    ex_min = int(r["match"]["default_duration_minutes"])
+    v.update(ex_min=ex_min, ex_shipped=session_lp(ex_min, "shipped", False, r),
+             ex_progress=session_lp(ex_min, "progress", False, r), ex_stuck=session_lp(ex_min, "stuck", False, r),
+             ex_stretch=session_lp(ex_min, "progress", True, r))
+    for g in rk["gates"]:
+        v[f"gate_{g['tier'].lower()}"] = g["branches"] if "branches" in g else g.get("tree_pct")
+    v["gate_fresh"] = max((int(g.get("fresh_nodes", 0)) for g in rk["gates"]), default=0)
     # Work schedule and sleep (Revision 3): the defaults from rules.json.
     sc = r.get("schedule", {})
     v.update({

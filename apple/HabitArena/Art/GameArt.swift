@@ -371,21 +371,32 @@ struct Marks: View {
     var on: Int
     var total: Int = 4
     var large = false
+    /// How full the next mark is, 0 to 1 (rank revamp): a mark is about an hour and a half of
+    /// work, so the next one fills from its center while you play.
+    var partial: Double = 0
     @Environment(\.palette) private var p
     var body: some View {
+        let side: CGFloat = large ? 13 : 9
+        let fill = min(1, max(0, partial))
         HStack(spacing: large ? 11 : 7) {
             ForEach(0..<max(0, total), id: \.self) { i in
                 let lit = i < on
+                let growing = i == on && fill > 0.02
                 Rectangle()
                     .fill(lit ? AnyShapeStyle(LinearGradient(colors: [p.goldTop, p.gold.color, p.goldBottom], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(Color.clear))
-                    .frame(width: large ? 13 : 9, height: large ? 13 : 9)
+                    .frame(width: side, height: side)
+                    .overlay {
+                        if growing {
+                            Rectangle().fill(p.gold.color(0.75)).frame(width: side * fill, height: side * fill)
+                        }
+                    }
                     .overlay(Rectangle().strokeBorder(lit ? p.goldHi.color : p.gold.color(0.55), lineWidth: 1))
                     .shadow(color: lit ? p.goldHi.color(0.55) : .clear, radius: 4)
                     .rotationEffect(.degrees(45))
             }
         }
         .padding(.horizontal, 2)
-        .accessibilityLabel("\(on) of \(total) marks")
+        .accessibilityLabel(fill > 0.02 && on < total ? "\(on) of \(total) marks, next mark \(Int((fill * 100).rounded())) percent" : "\(on) of \(total) marks")
     }
 }
 

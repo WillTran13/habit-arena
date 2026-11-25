@@ -21,6 +21,11 @@ struct MatchFoundView: View {
     @State var opened = Date()
     @State var shown = false
     @State var busy = false
+    /// Rank revamp: a stretch goal set before the match counts it 1.25x, hit or missed.
+    @State var stretchOn = false
+    @State var stretchGoal = ""
+    /// While the goal field has the cursor, the one-key shortcuts are off (a typed 2 is text).
+    @State var typing = false
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
     @Environment(\.snapshotting) private var snap
@@ -78,7 +83,7 @@ struct MatchFoundView: View {
                         let min = lvl == "low" ? warm : model.energyMinutes(len, lvl)
                         EnergyPick(title: model.t("match.energy_\(lvl)"), minutes: model.t("match.energy_minutes", ["min": min]),
                                    key: key, on: energy == lvl) { energy = lvl }
-                            .keyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])
+                            .keyboardShortcut(typing ? nil : KeyboardShortcut(KeyEquivalent(Character(key)), modifiers: []))
                     }
                 }
                 .padding(.top, 30)
@@ -88,13 +93,15 @@ struct MatchFoundView: View {
                     .font(.body(12.5)).foregroundStyle(energy == "low" ? p.sageInk : p.faint.color)
                     .frame(height: 18).padding(.top, 10)
 
+                if energy != "low" { stretchRow(c) }
+
                 AcceptButton(title: model.t("match.accept"), sub: energy == "low"
                              ? "\(model.t("match.start_warmup")) · \(model.t("match.energy_minutes", ["min": warm]))"
                              : model.t("match.start_full", ["min": model.energyMinutes(len, energy)])) {
                     if let c { go(c, warmup: energy == "low") }
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(busy || c == nil)
+                .disabled(busy || c == nil || !goalReady)
                 .writes(model)
                 .padding(.top, 18)
 
@@ -121,6 +128,31 @@ struct MatchFoundView: View {
         }
     }
 
+    /// The stretch goal: a checkbox (S), and the goal line once it is on.
+    @ViewBuilder private func stretchRow(_ c: JSON?) -> some View {
+        let x = jsNumber(Double(model.rules.at("rank.stretch_pct").int ?? 125) / 100)
+        VStack(spacing: 8) {
+            Toggle(isOn: $stretchOn) {
+                Text.join(Text(model.t("match.stretch")), Text("  \(model.t("match.stretch_hint", ["x": x]))").foregroundStyle(p.faint.color))
+                    .font(.body(13.5)).foregroundStyle(p.ivory.color)
+            }
+            .toggleStyle(.checkbox)
+            .keyboardShortcut(typing ? nil : KeyboardShortcut("s", modifiers: []))
+            if stretchOn {
+                ArenaField(placeholder: model.t("match.stretch_placeholder"), text: $stretchGoal,
+                           onSubmit: { if let c, goalReady { go(c, warmup: false) } }, onFocus: { typing = $0 })
+                    .frame(width: 420)
+                Text(goalReady ? " " : model.t("match.stretch_needed")).font(.body(12)).foregroundStyle(p.faint.color)
+            }
+        }
+        .padding(.top, 12)
+    }
+
+    /// False while a stretch goal is on but still empty (the start would be refused).
+    private var goalReady: Bool {
+        energy == "low" || !stretchOn || !stretchGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private func switchButton(_ symbol: String, _ label: String, _ key: KeyEquivalent, _ on: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
@@ -130,7 +162,7 @@ struct MatchFoundView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(PressStyle(depth: 0.9))
-        .keyboardShortcut(key, modifiers: [])
+        .keyboardShortcut(typing ? nil : KeyboardShortcut(key, modifiers: []))
         .opacity(on ? 1 : 0)
         .disabled(!on)
         .help(label)
@@ -144,10 +176,12 @@ struct MatchFoundView: View {
     }
 
     private func go(_ c: JSON, warmup: Bool) {
+        guard !busy else { return }
         busy = true
+        let goal = stretchOn && !warmup && energy != "low" ? stretchGoal : nil
         Task {
             await model.beginMatch(champion: c["id"].str, task: found.task, deadline: found.deadline,
-                                   warmup: warmup, energy: energy)
+                                   warmup: warmup, energy: energy, stretchGoal: goal)
             busy = false
         }
     }

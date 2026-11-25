@@ -32,6 +32,7 @@ from core.codex import get_codex_chapters, get_changelog, write_codex_markdown  
 from core.database import init_db  # noqa: E402
 from core.deadlines import (finish_clash, get_deadlines_summary, start_clash, toggle_busy_day)  # noqa: E402
 from core.events import WriteRefused, append_event, can_write, create_event, new_id, rebuild_database, user_action  # noqa: E402
+from core.events import _node_size as clean_node_size, _preset as clean_preset, _stretch_goal  # noqa: E402
 from core.undo import UndoError, redo_action, undo_action  # noqa: E402
 from core.health import REST, SHORT_NIGHT, busy_map, check_weeks  # noqa: E402
 from core.schedule import clean_day, load_entries, plan_days, prefs_from  # noqa: E402
@@ -563,6 +564,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             "default_duration": max(10, min(120, int(body.get("default_duration", rules["match"]["default_duration_minutes"])))),
             "color": body.get("color", "#C8AA6E"), "icon": body.get("icon", "shield"), "is_vitality": False,
         }
+        if "rank_preset" in body:  # rank revamp: Light, Standard or Intense
+            data["rank_preset"] = clean_preset(body["rank_preset"])
         _event("champion_created", data)
         return {"champion": data, "auto_benched": auto_benched}
 
@@ -581,7 +584,9 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 raise ApiError("Limit reached: 5 active Champions. Bench one first.", code="max_active")
         allowed = {k: v for k, v in body.items() if k in ("id", "name", "role", "icon", "color", "mode", "is_benched",
                                                           "weekly_goal", "default_duration", "is_retired",
-                                                          "banked_section")}
+                                                          "banked_section", "rank_preset")}
+        if "rank_preset" in allowed:
+            allowed["rank_preset"] = clean_preset(allowed["rank_preset"])
         _event("champion_updated", allowed)
         return {}
 
@@ -601,7 +606,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                    else int(body.get("planned_minutes") or match_minutes(champ["default_duration"], energy, rules)))
         # Rank revamp: a stretch goal set at the start counts the match x1.25, hit or missed.
         stretch = bool(body.get("stretch")) and not warmup
-        goal = " ".join(str(body.get("stretch_goal") or "").split())[: int(rules["rank"].get("stretch_goal_max", 120))]
+        # The same cleaning as the projection (core/events.py): a list or an object is no goal.
+        goal = _stretch_goal(body.get("stretch_goal") or "", rules) or ""
         if stretch and not goal:
             raise ApiError("Write the stretch goal first.", code="stretch_goal_required")
         mid = new_id("m")
@@ -821,9 +827,11 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         # The first node of a branch is ready; later nodes unlock when the one before is done.
         state = "ready" if (last is None or last["state"] == "done") else "locked"
         nid = new_id("node")
-        _event("tree_node_created", {"id": nid, "champion_id": cid, "branch_name": branch[:40], "parent_id": parent,
-                                     "title": title[:80], "state": state,
-                                     "order_index": (last["order_index"] + 1) if last else 0})
+        data = {"id": nid, "champion_id": cid, "branch_name": branch[:40], "parent_id": parent,
+                "title": title[:80], "state": state, "order_index": (last["order_index"] + 1) if last else 0}
+        if "size" in body:  # rank revamp: the node bonus follows its size
+            data["size"] = clean_node_size(body["size"])
+        _event("tree_node_created", data)
         return {"node_id": nid}
 
     def update_node(self, body):
@@ -837,7 +845,10 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
     def edit_node(self, body):
         if not body.get("id"):
             raise ApiError("Missing node id")
-        _event("tree_node_updated", {k: v for k, v in body.items() if k in ("id", "title", "branch_name")})
+        data = {k: v for k, v in body.items() if k in ("id", "title", "branch_name", "size")}
+        if "size" in data:
+            data["size"] = clean_node_size(data["size"])
+        _event("tree_node_updated", data)
         return {}
 
     def shutdown_note(self, body):

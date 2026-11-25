@@ -301,6 +301,11 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         "SELECT champion_id, placements_left FROM season_results WHERE season_key = ?", (skey,))}
     carry = {r["champion_id"]: r["carry_lp"] for r in conn.execute(
         "SELECT champion_id, carry_lp FROM season_results WHERE season_key = ?", (skey,))}
+    # Rank revamp: LP lost to decay this season and not yet won back (the rested pool).
+    rested_pool = {r["champion_id"]: max(0, -int(r["d"] or 0) - int(r["b"] or 0)) for r in conn.execute(
+        "SELECT champion_id, SUM(CASE WHEN source = 'decay' THEN points ELSE 0 END) AS d, "
+        "SUM(CASE WHEN source = 'rested' THEN points ELSE 0 END) AS b FROM lp_ledger WHERE season_key = ? "
+        "GROUP BY champion_id", (skey,))}
     lifetime_points = conn.execute(
         "SELECT COALESCE(SUM(reward_points),0) AS p FROM lp_ledger WHERE source != 'season_carry'").fetchone()["p"] or 0
 
@@ -360,6 +365,8 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
             "carry_lp": carry.get(cid, 0),
             "placements_left": placements.get(cid, 0),
             "rank": rp,
+            "rank_preset": c["rank_preset"],
+            "rested_lp": rested_pool.get(cid, 0),
             "best_rank": best_rank_ever(conn, cid, lp, streak.current_streak, skey, today),
             "weekly": {
                 "goal": cur["goal"] if cur else 0,

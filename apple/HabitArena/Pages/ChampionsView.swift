@@ -100,6 +100,9 @@ struct Medallion: View {
                 HStack {
                     if c["is_clash"].on { Chip(tone: .gold) { Image(systemName: "bolt.shield"); Text(model.t("champion_card.clash")) } }
                     if frozen { FrozenChip() }
+                    if c["rested_lp"].i > 0 {
+                        Chip(model.t("champion_card.rested_chip"), tone: .good).help(model.t("champion_card.rested", ["lp": c["rested_lp"].i]))
+                    }
                     Spacer()
                     Image(systemName: championSymbol(c["icon"].str)).foregroundStyle(color.opacity(0.9))
                 }
@@ -107,8 +110,9 @@ struct Medallion: View {
                 Button { model.showProfile(c["id"].str) } label: { Crest(tier: r["crest_tier"].str, size: 78) }.buttonStyle(PressStyle(depth: 0.95))
                     .shadow(color: hover ? color.opacity(0.35) : .clear, radius: 14)
                 Text(r["is_master_ready"].on ? "Diamond I" : r["display_name"].str).font(.display(15)).foregroundStyle(p.goldHi.color)
-                if r["marks_total"].i > 0 { Marks(on: r["marks"].i, total: r["marks_total"].i) }
+                if r["marks_total"].i > 0 { Marks(on: r["marks"].i, total: r["marks_total"].i, partial: r["mark_progress"].n) }
                 Text(dim ? model.t("champion_card.ready_when") : rankHint(model, r)).font(.body(12)).foregroundStyle(p.faint.color)
+                    .multilineTextAlignment(.center).lineLimit(3)
                 Rectangle().fill(p.lineSoft).frame(height: 1).padding(.vertical, 2)
                 HStack(alignment: .firstTextBaseline) {
                     Button(c["name"].str) { model.showProfile(c["id"].str) }.buttonStyle(.plain).font(.body(15, .semibold)).foregroundStyle(p.ivory.color)
@@ -186,13 +190,14 @@ struct ChampionProfileView: View {
                 VStack(spacing: 10) {
                     Crest(tier: r["crest_tier"].str, size: 150)
                     Text(r["display_name"].str).font(.display(19)).foregroundStyle(p.goldHi.color)
-                    if r["marks_total"].i > 0 { Marks(on: r["marks"].i, total: r["marks_total"].i, large: true) }
+                    if r["marks_total"].i > 0 { Marks(on: r["marks"].i, total: r["marks_total"].i, large: true, partial: r["mark_progress"].n) }
                     Text(isVit && r["marks_total"].i > 0 ? model.t("champion_card.cp_to_mark", ["cp": r["lp_to_next_mark"].i]) : rankHint(model, r))
                         .font(.body(13)).foregroundStyle(p.slate.color)
                     Rectangle().fill(p.line).frame(height: 1).padding(.vertical, 4)
                     VStack(spacing: 2) {
                         Text(isVit ? model.t("profile.season_cp", ["cp": c["season_lp"].i]) : model.t("profile.season_lp", ["lp": c["season_lp"].i]))
                         if c["carry_lp"].i > 0 { Text(model.t("profile.carry", ["lp": c["carry_lp"].i])) }
+                        if c["rested_lp"].i > 0 { Text(model.t("champion_card.rested", ["lp": c["rested_lp"].i])).foregroundStyle(p.sageInk) }
                         if best["display_name"].on { Text(model.t("profile.best", ["rank": best["display_name"].str])) }
                     }.font(.body(12.5)).foregroundStyle(p.faint.color)
                 }
@@ -242,7 +247,7 @@ struct ChampionProfileView: View {
                                   sub: nextH.on ? model.t("profile.next_mastery", ["h": jsNumber(max(0, ((nextH.n - c["total_hours"].n) * 10).rounded() / 10)), "n": c["mastery_level"].i + 1]) : nil)
                     }
                     StatBlock(label: isVit ? model.t("common.cp") : model.t("stats.focus_hours"), value: isVit ? c["season_lp"].str : c["total_hours"].str,
-                              sub: isVit ? model.t("profile.season_cp", ["cp": c["season_lp"].i]) : c["today_wins"].i > 0 ? model.t("champion_card.wins_left", ["n": c["lp_wins_left_today"].i]) : nil)
+                              sub: isVit ? model.t("profile.season_cp", ["cp": c["season_lp"].i]) : c["today_wins"].i > 0 ? lpTimeLine(model) : nil)
                 }
                 .foregroundStyle(p.ivory.color)
                 if !isVit { lpSources(prof) }
@@ -549,7 +554,12 @@ struct NodeChip: View {
     private var chip: some View {
         let st = n["state"].str
         let symbol = st == "done" ? "checkmark" : st == "in_progress" ? "timer" : st == "locked" ? "lock" : "diamond"
-        return HStack(spacing: 6) { Image(systemName: symbol); Text(n["title"].str).lineLimit(1) }
+        let size = n["size"].string ?? "medium"
+        return HStack(spacing: 6) {
+            Image(systemName: symbol); Text(n["title"].str).lineLimit(1)
+            // Rank revamp: the node bonus follows its size; Medium is the default and shows nothing.
+            if size != "medium" { Text(model.t("tree.size_letter.\(size)")).font(.body(10.5, .bold)).opacity(0.65) }
+        }
             .font(.body(12.5, .medium))
             .padding(.horizontal, 10).frame(height: 30)
             .foregroundStyle(st == "done" ? p.goldInk.color : st == "in_progress" ? p.hex.color : st == "locked" ? p.faint.color : p.ivory.color)
@@ -559,18 +569,37 @@ struct NodeChip: View {
     }
     private var menu: some View {
         let st = n["state"].str
+        let size = n["size"].string ?? "medium"
         return Menu {
             if st == "ready" { Button(model.t("tree.start")) { set("in_progress") }; Button(model.t("tree.finish")) { set("done") } }
             if st == "in_progress" { Button(model.t("tree.finish")) { set("done") }; Button(model.t("tree.reopen")) { set("ready") } }
             if st == "done" { Button(model.t("tree.reopen")) { set("ready") } }
+            Menu(model.t("tree.size")) {
+                ForEach(["small", "medium", "large"], id: \.self) { s in
+                    Button { resize(s) } label: {
+                        if s == size { Label(sizeLabel(s), systemImage: "checkmark") } else { Text(sizeLabel(s)) }
+                    }
+                }
+            }
         } label: {
             chip
         }
         .menuStyle(.button).buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("\(n["title"].str) · \(model.t("tree.\(st)"))")
-        .disabled(st == "locked" || !model.canWrite)
+        .help("\(n["title"].str) · \(model.t("tree.\(st)")) · \(sizeLabel(size))")
+        .disabled(!model.canWrite)
+    }
+    private func sizeLabel(_ s: String) -> String {
+        model.t("tree.size_lp", ["size": model.t("tree.sizes.\(s)"), "lp": model.rules.at("rank.node_bonus_lp.\(s)").int ?? 0])
+    }
+    private func resize(_ s: String) {
+        Task {
+            if let r = await model.post("/api/nodes/edit", ["id": n["id"], "size": .string(s)]) {
+                model.toast(model.t("tree.size_saved", ["size": model.t("tree.sizes.\(s)")]), undo: r["action"]["id"].string)
+                await model.reloadPageData()
+            }
+        }
     }
     private func set(_ s: String) {
         Task {

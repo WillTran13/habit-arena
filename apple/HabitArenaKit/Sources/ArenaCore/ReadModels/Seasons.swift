@@ -557,6 +557,19 @@ extension Arena {
         for (p, cfg) in rk["presets"].objectValue.pairs {
             for (name, h) in zip(tierNames, cfg["hours_per_week"].arrayValue) { v["h_\(p)_\(name)"] = .string(pyG(h)) }
         }
+        // Examples for the LP chapter, and the tree gates for the ranks chapter (rank revamp).
+        let exMin = m["default_duration_minutes"].int ?? 25
+        v["ex_min"] = .int(exMin)
+        v["ex_shipped"] = .int(sessionLP(exMin, "shipped", false))
+        v["ex_progress"] = .int(sessionLP(exMin, "progress", false))
+        v["ex_stuck"] = .int(sessionLP(exMin, "stuck", false))
+        v["ex_stretch"] = .int(sessionLP(exMin, "progress", true))
+        var fresh = 0
+        for g in rk["gates"].arrayValue {
+            v["gate_\(g["tier"].stringValue.lowercased())"] = g.has("branches") ? g["branches"] : g["tree_pct"]
+            fresh = max(fresh, g["fresh_nodes"].int ?? 0)
+        }
+        v["gate_fresh"] = .int(fresh)
         let sc = r.get("schedule", [:])
         v["sleep_target"] = .string(pyG(sc.get("sleep_target_hours", 7.5)))
         v["travel"] = sc.get("travel_minutes", 0)

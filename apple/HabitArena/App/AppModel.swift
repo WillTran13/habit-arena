@@ -707,12 +707,18 @@ final class AppModel {
         withAnimation(.spring(duration: 0.5, bounce: 0.2)) { matchFound = MatchFound(champion: c, task: tk, deadline: deadline) }
     }
 
-    func beginMatch(champion: String, task: String?, deadline: String?, warmup: Bool, energy: String) async {
+    func beginMatch(champion: String, task: String?, deadline: String?, warmup: Bool, energy: String,
+                    stretchGoal: String? = nil) async {
         // A new match ends any break, and the notice its end would have sent (it came in the
         // middle of the match).
         if recall != nil { recall = nil; Notifier.recallEnded() }
-        let body: JSON = ["champion_id": .string(champion), "task_id": JSON(task), "deadline_id": JSON(deadline),
+        var body: JSON = ["champion_id": .string(champion), "task_id": JSON(task), "deadline_id": JSON(deadline),
                           "is_warmup": .bool(warmup), "energy": .string(energy)]
+        // Rank revamp: a stretch goal set now counts the match 1.25x, hit or missed.
+        if let g = stretchGoal?.trimmingCharacters(in: .whitespacesAndNewlines), !g.isEmpty, !warmup {
+            body["stretch"] = true
+            body["stretch_goal"] = .string(g)
+        }
         if await post("/api/matches/start", body) != nil {
             sheet = nil
             matchFound = nil
@@ -748,9 +754,10 @@ final class AppModel {
         }
     }
 
-    func finishMatch(outcome: String, note: String, blocker: String, complete: Bool) async {
+    func finishMatch(outcome: String, note: String, blocker: String, complete: Bool, stretchHit: Bool? = nil) async {
         var body: JSON = ["outcome": .string(outcome), "note": .string(note), "complete_task": .bool(complete)]
         if outcome == "stuck" { body["blocker_note"] = .string(blocker) }
+        if let stretchHit { body["stretch_result"] = .string(stretchHit ? "hit" : "missed") }
         guard let res = await post("/api/matches/finish", body) else { return }
         sheet = nil
         arenaOpen = false

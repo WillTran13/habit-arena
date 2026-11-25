@@ -150,7 +150,9 @@ extension Arena {
         }
         case "/api/nodes/edit": return { b in
             guard b["id"].truthy else { throw APIError("Missing node id") }
-            try self.event("tree_node_updated", self.pick(b, ["id", "title", "branch_name"]))
+            var data = self.pick(b, ["id", "title", "branch_name", "size"])
+            if data.has("size") { data["size"] = .string(nodeSize(data["size"])) }
+            try self.event("tree_node_updated", data)
             return [:]
         }
         case "/api/quick-capture": return quickCapture
@@ -373,13 +375,14 @@ extension Arena {
             auto = true
         }
         let cid: JSON = b["id"].truthy ? b["id"] : .string(newID("c"))
-        let data: JSON = [
+        var data: JSON = [
             "id": cid, "name": .string(pyPrefix(name, 40)), "role": b.get("role", "Personal"), "mode": "ranked",
             "is_benched": .bool(benched), "banked_section": b.get("banked_section", "life"),
             "weekly_goal": .int(max(1, min(21, try pyInt(b.get("weekly_goal", 4))))),
             "default_duration": .int(max(10, min(120, try pyInt(b.get("default_duration", rules.match["default_duration_minutes"]))))),
             "color": b.get("color", "#C8AA6E"), "icon": b.get("icon", "shield"), "is_vitality": false,
         ]
+        if b.has("rank_preset") { data["rank_preset"] = .string(rankPreset(b["rank_preset"])) }  // rank revamp
         try event("champion_created", data)
         return ["champion": data, "auto_benched": .bool(auto)]
     }
@@ -395,8 +398,10 @@ extension Arena {
                 throw APIError("Limit reached: 5 active Champions. Bench one first.", code: "max_active")
             }
         }
-        try event("champion_updated", pick(b, ["id", "name", "role", "icon", "color", "mode", "is_benched", "weekly_goal",
-                                               "default_duration", "is_retired", "banked_section"]))
+        var data = pick(b, ["id", "name", "role", "icon", "color", "mode", "is_benched", "weekly_goal",
+                            "default_duration", "is_retired", "banked_section", "rank_preset"])
+        if data.has("rank_preset") { data["rank_preset"] = .string(rankPreset(data["rank_preset"])) }
+        try event("champion_updated", data)
         return [:]
     }
 
@@ -649,11 +654,13 @@ extension Arena {
         // The first node of a branch is ready; later nodes unlock when the one before is done.
         let state = (last == nil || last?.v("state") == "done") ? "ready" : "locked"
         let nid = newID("node")
-        try event("tree_node_created", [
+        var data: JSON = [
             "id": .string(nid), "champion_id": cid, "branch_name": .string(pyPrefix(branch, 40)),
             "parent_id": last?.v("id") ?? .null, "title": .string(pyPrefix(title, 80)), "state": .string(state),
             "order_index": .int(last.map { ($0.v("order_index").int ?? 0) + 1 } ?? 0),
-        ])
+        ]
+        if b.has("size") { data["size"] = .string(nodeSize(b["size"])) }  // rank revamp: bonus by size
+        try event("tree_node_created", data)
         return ["node_id": .string(nid)]
     }
 

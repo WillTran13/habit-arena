@@ -266,7 +266,21 @@
     "streak": "{n}-week streak",
     "clash": "Clash",
     "cp_to_mark": "{cp} CP to the next mark",
-    "frozen_help": "Frozen for Clash: no weekly goal while your Clash runs. Streaks, rank and LP are kept. Click to read more."
+    "frozen_help": "Frozen for Clash: no weekly goal while your Clash runs. Streaks, rank and LP are kept. Click to read more.",
+    "gate": {
+      "tree": "Add a skill tree to reach {tier}.",
+      "branch": "Finish {n} tree branch to reach {tier}.",
+      "branch2": "Finish {n} tree branches to reach {tier}.",
+      "tree75": "Finish {pct}% of the skill tree to reach {tier}.",
+      "tree90": "Finish {pct}% of the skill tree to reach {tier}.",
+      "tree100": "Finish the whole skill tree to reach {tier}.",
+      "fresh_node": "Finish {fresh} node this season to reach {tier}."
+    },
+    "banked": "{lp} LP banked.",
+    "rested": "Rested: your next {lp} LP count double.",
+    "rested_chip": "Rested",
+    "lp_time_left": "{min} min of LP time left today",
+    "lp_time_used": "LP time is used up today. Matches still count."
   },
   "champions": {
     "title": "Champions",
@@ -318,6 +332,19 @@
       "school": "school",
       "social": "social",
       "life": "life"
+    },
+    "preset": "Rank scale",
+    "preset_hint": "How much time this craft needs to climb. Changing it moves the rank right away; the LP stays.",
+    "presets": {
+      "light": "Light",
+      "standard": "Standard",
+      "intense": "Intense"
+    },
+    "preset_line": "Hours a week, kept up all season, to end it in Gold: {gold}. Diamond: {diamond}. Challenger: {challenger}.",
+    "preset_desc": {
+      "light": "For a side skill or a habit.",
+      "standard": "For a main project or a class.",
+      "intense": "For your main craft, close to full time."
     }
   },
   "profile": {
@@ -392,7 +419,21 @@
     "reopen": "Reopen",
     "done_toast": "Node done. +{lp} LP.",
     "wip": "Only 1 node can be In Progress. Finish {name} first.",
-    "max_branches": "A tree has at most 5 branches."
+    "max_branches": "A tree has at most 5 branches.",
+    "size": "Size",
+    "size_hint": "A bigger node gives a bigger LP bonus when you finish it.",
+    "sizes": {
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    },
+    "size_letter": {
+      "small": "S",
+      "medium": "M",
+      "large": "L"
+    },
+    "size_lp": "{size}: +{lp} LP when done",
+    "size_saved": "Node size: {size}"
   },
   "quests": {
     "add_title": "Add quest",
@@ -494,7 +535,11 @@
     "pause_check_body": "This match has been paused for {time}. You played {min} min so far.",
     "pause_check_finish": "Finish with {min} min",
     "pause_check_cancel": "Cancel match",
-    "pause_check_resume": "Resume"
+    "pause_check_resume": "Resume",
+    "stretch": "Stretch goal",
+    "stretch_hint": "a goal a bit past your level. Hit or miss, this match earns {x}x LP.",
+    "stretch_placeholder": "What would make this match a stretch?",
+    "stretch_needed": "Write the stretch goal to start."
   },
   "outcome": {
     "title": "Match done. How did it go?",
@@ -504,7 +549,9 @@
     "stuck_hint": "One line. It goes to your blocker log.",
     "complete_quest": "Quest is done",
     "complete_hint": "A finished quest counts as Shipped.",
-    "save": "Save outcome"
+    "save": "Save outcome",
+    "stretch_hit": "I hit my stretch goal",
+    "stretch_note": "Hit or miss, this match earns {x}x LP. The check is for your own record."
   },
   "victory": {
     "title": "Victory",
@@ -998,7 +1045,7 @@
             "value": "Cmd+Z, today since {day_start}"
           }
         ],
-        "example": "Start a match on Deep Learning, finish question 1, tap Shipped: +{lp_shipped} LP, +{first_win} LP for the first win today.",
+        "example": "A {ex_min}-minute match on Deep Learning, tapped Shipped: {ex_shipped} LP, plus {rank_first_win} LP for the first win today.",
         "related": [
           "matches-breaks",
           "lp-scoring",
@@ -1012,26 +1059,31 @@
         "how_it_works": [
           "Under {min_win} minutes, a match is abandoned: no win, no penalty.",
           "{min_win} minutes or more is a win, even if you end it early.",
-          "Shipped means something is finished. It gives {lp_shipped} LP and adds a line to Banked.md.",
-          "Progress means real work moved forward. It gives {lp_progress} LP.",
-          "Stuck means time spent with no progress. It gives {lp_stuck} LP and asks what blocked you. Stuck still counts for streaks.",
+          "Shipped means something is finished. It counts the match's minutes {pct_shipped}x and adds a line to Banked.md.",
+          "Progress means real work moved forward. It counts the minutes {pct_progress}x.",
+          "Stuck means time spent with no progress. It counts the minutes {pct_stuck}x and asks what blocked you. Stuck still counts for streaks.",
+          "Before you accept a match, you can set a stretch goal: a goal a bit past your level. Hit or miss, the match counts {pct_stretch}x. At the end, check whether you hit it, for your own record.",
           "After a match, a {recall}-minute Recall break gives +{cp_recall} CP. After {long_break_after} matches in a row, take a {long_break}-minute break. Hide keeps a break running; the sidebar and the browser tab show the time left.",
           "On a low-energy day, a {warmup}-minute warm-up match still counts for the daily streak.",
-          "Energy sets the length: Medium starts the Champion's own length; High starts a long match ({long_factor}x, at most {long_max} minutes). LP does not grow with length.",
+          "Energy sets the length: Medium starts the Champion's own length; High starts a long match ({long_factor}x, at most {long_max} minutes). A longer match earns more LP (see LP and Scoring).",
           "Prime hours are your best focus hours, and they follow the day: AM days {prime_am}, PM days {prime_pm}, days off {prime_off}, Full days none. The Start button glows during them. Change them in Settings."
         ],
         "numbers": [
           {
             "item": "Shipped",
-            "value": "{lp_shipped} LP"
+            "value": "{pct_shipped}x the minutes"
           },
           {
             "item": "Progress",
-            "value": "{lp_progress} LP"
+            "value": "{pct_progress}x the minutes"
           },
           {
             "item": "Stuck",
-            "value": "{lp_stuck} LP"
+            "value": "{pct_stuck}x the minutes"
+          },
+          {
+            "item": "Stretch goal",
+            "value": "{pct_stretch}x"
           },
           {
             "item": "Recall break",
@@ -1042,7 +1094,7 @@
             "value": "{warmup} minutes"
           }
         ],
-        "example": "A reading match hits a wall. Tap Stuck, write \"unclear next step\". You get {lp_stuck} LP and keep your streak.",
+        "example": "A reading match hits a wall. Tap Stuck, write \"unclear next step\". A {ex_min}-minute match still gives {ex_stuck} LP and keeps your streak.",
         "related": [
           "lp-scoring",
           "vitality-balance"
@@ -1051,48 +1103,56 @@
       {
         "id": "lp-scoring",
         "title": "LP and Scoring",
-        "one_line": "LP measures progress. LP never goes down during a season.",
+        "one_line": "LP is focused time: 1 LP is 1 focused minute of a Progress match.",
         "how_it_works": [
-          "The outcome sets the base: Shipped {lp_shipped}, Progress {lp_progress}, Stuck {lp_stuck}.",
-          "The first win of the day on each Champion adds +{first_win} LP.",
-          "Meeting a weekly goal adds +{weekly_goal_bonus} LP to that Champion.",
-          "A Balanced Week adds +{balanced_bonus} LP to every Champion that met its goal, when the week ends.",
-          "Finishing a skill tree node adds +{node_bonus} LP, once per node. A Clash Victory adds +{clash_bonus} LP.",
-          "Only the first {daily_cap} wins per Champion per day earn LP.",
-          "After {focus_limit} hours of matches in a day ({focus_limit_clash} hours in Clash), or for a match that starts less than {bedtime_guard} hour before that night's bedtime (from your schedule), LP rests. These matches still count for streaks, pace, and stats.",
+          "A match turns its minutes into LP: full value up to {knee_full} minutes, half value up to {knee_half} minutes, then no more. A long session is several matches, and each one counts in full.",
+          "The result multiplies the minutes: Shipped {pct_shipped}x, Progress {pct_progress}x, Stuck {pct_stuck}x.",
+          "A stretch goal, set when the match starts, multiplies it by {pct_stretch}, hit or missed.",
+          "Bonuses: the first win of the day on a Champion +{rank_first_win} LP, a weekly goal met +{rank_weekly_goal} LP, a Balanced Week +{rank_balanced} LP for each Champion that met its goal, a skill tree node +{node_small} to +{node_large} LP by size, a Clash Victory +{rank_clash} LP.",
+          "After {focus_limit} hours of matches in a day ({focus_limit_clash} hours in Clash), the day's extra minutes earn no LP. A match that starts less than {bedtime_guard} hour before that night's bedtime (from your schedule) earns no LP. These matches still count for streaks, pace, and stats.",
+          "LP only goes down at {decay_from} and up, after {decay_grace} days without a match (see Ranks and Marks). The rested pool gives it back.",
+          "Embers, the account level, and the Balance meter use reward points. They keep fixed values: Shipped {lp_shipped}, Progress {lp_progress}, Stuck {lp_stuck}, +{first_win} for the first win of the day, and only the first {daily_cap} wins per Champion per day.",
           "The Mac computes every point from the event log, so the iPhone and the Mac always agree."
         ],
         "numbers": [
           {
+            "item": "LP per focused minute",
+            "value": "1 up to {knee_full} min, 0.5 up to {knee_half} min"
+          },
+          {
+            "item": "Shipped, Progress, Stuck",
+            "value": "{pct_shipped}x, {pct_progress}x, {pct_stuck}x"
+          },
+          {
+            "item": "Stretch goal",
+            "value": "{pct_stretch}x"
+          },
+          {
             "item": "First win of the day",
-            "value": "+{first_win} LP"
+            "value": "+{rank_first_win} LP"
           },
           {
             "item": "Weekly goal met",
-            "value": "+{weekly_goal_bonus} LP"
+            "value": "+{rank_weekly_goal} LP"
           },
           {
             "item": "Balanced Week",
-            "value": "+{balanced_bonus} LP"
+            "value": "+{rank_balanced} LP"
           },
           {
             "item": "Skill tree node",
-            "value": "+{node_bonus} LP"
+            "value": "+{node_small}, +{node_medium}, or +{node_large} LP"
           },
           {
             "item": "Clash Victory",
-            "value": "+{clash_bonus} LP"
-          },
-          {
-            "item": "LP wins per Champion per day",
-            "value": "{daily_cap}"
+            "value": "+{rank_clash} LP"
           },
           {
             "item": "Daily focus limit",
             "value": "{focus_limit} h ({focus_limit_clash} h in Clash)"
           }
         ],
-        "example": "4 wins this week on a goal of 4: the 4th win adds +{weekly_goal_bonus} LP on top of its own LP.",
+        "example": "A {ex_min}-minute match tapped Shipped earns {ex_shipped} LP. The same match with a stretch goal and Progress earns {ex_stretch} LP.",
         "related": [
           "ranks-marks",
           "streaks-shields"
@@ -1101,18 +1161,20 @@
       {
         "id": "ranks-marks",
         "title": "Ranks and Marks",
-        "one_line": "Ten tiers from Iron to Challenger. Each division has 4 marks you fill to climb.",
+        "one_line": "Ten tiers from Iron to Challenger. Each Champion climbs its own scale: Light, Standard, or Intense.",
         "how_it_works": [
-          "Iron to Diamond each have 4 divisions: IV, III, II, I.",
-          "Each division has 4 marks. A mark is one quarter of the division.",
-          "When the 4th mark fills, you move up one division. Marks never disappear.",
-          "Master, Grandmaster, and Challenger show LP instead of marks.",
+          "Iron to Diamond each have 4 divisions: IV, III, II, I. Each division has 4 marks.",
+          "The next mark fills while you play. When the 4th mark fills, you move up one division. Master, Grandmaster, and Challenger show LP instead of marks.",
+          "Each Champion has a rank scale. A scale says how many hours a week, kept up all season, end the season in each tier. Standard: Gold at {h_standard_gold} h, Diamond at {h_standard_diamond} h, Challenger at {h_standard_challenger} h. Light: Gold at {h_light_gold} h. Intense: Gold at {h_intense_gold} h.",
+          "Iron to Gold shows steady practice. Above Gold the climb takes real grind, and the last three tiers take dedication.",
+          "The skill tree opens the high tiers. Platinum needs {gate_platinum} finished branch, Diamond {gate_diamond} finished branches, Master {gate_master}% of the tree, Grandmaster {gate_grandmaster}%, and Challenger the whole tree. From Platinum up, you also need {gate_fresh} node finished this season.",
+          "With no skill tree, a Champion stops at Gold I. Until the tree is ready, the rank waits below the tier and the LP keeps banking, so the rank jumps once you finish the nodes.",
           "Master and higher also need a weekly streak of {apex_streak} weeks. Until then the rank shows Diamond I, Master ready.",
-          "Early tiers come fast. Higher tiers need a bigger LP gap."
+          "At {decay_from} and up, each day past {decay_grace} days without a match takes {decay_per_day} LP, never below {decay_from} IV. Busy days, frozen weeks, Normal mode, and the Bench do not count. The lost LP goes to a rested pool: your next matches earn double LP until the pool is empty. The pool ends with the season."
         ],
         "numbers": [
           {
-            "item": "Iron",
+            "item": "Iron (Standard scale)",
             "value": "{t_iron} LP"
           },
           {
@@ -1152,7 +1214,7 @@
             "value": "{t_challenger} LP"
           }
         ],
-        "example": "At {t_gold} LP a Champion enters Gold IV with 0 of 4 marks.",
+        "example": "On the Standard scale, a Champion enters Gold IV at {t_gold} LP. Ending a season there takes about {h_standard_gold} hours a week.",
         "related": [
           "lp-scoring",
           "seasons-resets"
@@ -1202,16 +1264,17 @@
         "how_it_works": [
           "Season 1 ({s1_theme}): {s1_dates}. Season 2 ({s2_theme}): {s2_dates}. Season 3 ({s3_theme}): {s3_dates}.",
           "At {day_start} on the first day of a season, each Champion resets by its activity in the last 8 weeks.",
-          "Active ({active_min_weeks} or more weeks met): {active_pct}% of final LP, at most {active_max} LP. Light (1 to 3 weeks): {light_pct}%. Inactive: 0 LP.",
-          "On January 1 the result is also capped at {yearly_pct}% of final LP or {yearly_max} LP, whichever is lower.",
+          "Active ({active_min_weeks} or more weeks met): {active_pct}% of final LP, at most the start of {active_max_tier} on the Champion's scale ({active_max} LP on Standard). Light (1 to 3 weeks): {light_pct}%. Inactive: 0 LP.",
+          "On January 1 the result is also capped at {yearly_pct}% of final LP or the start of {yearly_max_tier} ({yearly_max} LP on Standard), whichever is lower.",
           "After a reset, your first {placements} wins give {placements_mult}x LP (placements).",
           "A benched Champion keeps its rank for 1 season change.",
-          "Each season unlocks a theme, a timer ring, an event, a victory animation, and a border on a fixed schedule. Lifetime hours unlock gems and titles at {milestones}."
+          "Each season unlocks a theme, a timer ring, an event, a victory animation, and a border on a fixed schedule. Lifetime hours unlock gems and titles at {milestones}.",
+          "Mastery counts lifetime hours and never resets: {mastery_list}."
         ],
         "numbers": [
           {
             "item": "Active carry-over",
-            "value": "{active_pct}% (max {active_max} LP)"
+            "value": "{active_pct}% (at most {active_max_tier} IV)"
           },
           {
             "item": "Light carry-over",
@@ -1223,10 +1286,10 @@
           },
           {
             "item": "Yearly cap",
-            "value": "{yearly_max} LP"
+            "value": "{yearly_pct}% (at most {yearly_max_tier} IV)"
           }
         ],
-        "example": "A Champion ends the season at 3400 LP with 6 weeks met: the new season starts at {active_max} LP or less, with {placements} placement wins.",
+        "example": "A Standard Champion ends the season in Diamond with 6 weeks met: the new season starts at {active_pct}% of its LP, at most {active_max} LP ({active_max_tier} IV), with {placements} placement wins at {placements_mult}x.",
         "related": [
           "ranks-marks",
           "weekly-checkup"
@@ -1240,6 +1303,7 @@
           "Each Champion has a Role (School, Work, Health, Personal) and a Banked.md section.",
           "Up to {max_active} Champions can be active, not counting Vitality. Others wait on the Bench and lose nothing.",
           "A skill tree has {min_branches} to {max_branches} branches. Each branch is a row of nodes. A node unlocks when the one before it is done.",
+          "Each node has a size: Small, Medium, or Large. A finished node gives +{node_small}, +{node_medium}, or +{node_large} LP. The tree also opens the high ranks (see Ranks and Marks).",
           "Only one node can be In Progress at a time (WIP limit of 1).",
           "Quests are tasks. Today shows the Main Quest first, then up to 3 more.",
           "Ranked mode has a weekly goal. Normal mode has no goal and no streak risk, and still earns LP.",
@@ -1260,7 +1324,7 @@
           },
           {
             "item": "Node bonus",
-            "value": "+{node_bonus} LP"
+            "value": "+{node_small} / +{node_medium} / +{node_large} LP"
           }
         ],
         "example": "During exam weeks, keep Deep Learning and Work active and move Reading to the Bench.",
@@ -1277,7 +1341,7 @@
           "Vitality is a fixed Champion. It earns Care points (CP) and uses the same ranks and seasons.",
           "Care actions: Recall break +{cp_recall}, sleep in your window +{cp_sleep}, workout or run +{cp_workout}, planned rest day +{cp_rest}, meal away from the desk, time outside, or time with people +{cp_meal}, shutdown note before bedtime +{cp_shutdown}.",
           "You can earn up to {max_cp} CP a day. The Weekly Checkup adds +{cp_checkup} CP outside this cap.",
-          "The Balance meter shows this week's split. {balanced_min}% CP or more is a Balanced Week.",
+          "The Balance meter shows this week's split. {balanced_min}% CP or more is a Balanced Week. It counts reward points, not LP, so a long match does not push your CP share down.",
           "If CP stays under {overload_cp}% for {overload_weeks} weeks, Home asks: \"Heavy two weeks. Plan a rest day?\" Yes gives a free shield.",
           "Low CP never removes LP. The guards only pause new LP.",
           "Your schedule sets each night's bedtime. After a shift: the shift end, plus {travel} minutes of travel and {wind_down} minutes of wind-down. Before an early shift: early enough for {sleep_target} hours of sleep ({get_ready} minutes to get ready, then travel). Otherwise: {regular_bedtime}. \"Sleep in your window\" and the shutdown note use that bedtime.",
@@ -1310,7 +1374,7 @@
             "value": "1 a week, no matches"
           }
         ],
-        "example": "200 LP of matches and 70 CP of care this week: 26% CP, a Balanced Week, so each Champion that met its goal gets +{balanced_bonus} LP.",
+        "example": "200 points of matches and 70 CP of care this week: 26% CP, a Balanced Week, so each Champion that met its goal gets +{rank_balanced} LP.",
         "related": [
           "matches-breaks",
           "lp-scoring"
@@ -1327,7 +1391,7 @@
           "Clash is a sprint of up to {clash_days} days for one deadline that is {clash_trigger} days away or less.",
           "In Clash, other Champions freeze (no goal, nothing lost) and the focus limit rises to {focus_limit_clash} hours.",
           "Frozen for Clash (a snowflake on the Champion) means: no weekly goal while the Clash runs. Its streaks, rank, marks and LP are kept, and frozen weeks never count against the season reset. It comes back when the Clash ends, with a {recovery_goal}% goal in the Recovery week.",
-          "On time or early: Clash Victory and +{clash_bonus} LP. Late: no badge, nothing lost.",
+          "On time or early: Clash Victory and +{rank_clash} LP. Late: no badge, nothing lost.",
           "A Recovery week always follows: CP counts {recovery_cp}x and goals are {recovery_goal}%. A new Clash can start {clash_cooldown} days after it ends."
         ],
         "numbers": [
@@ -1341,7 +1405,7 @@
           },
           {
             "item": "Clash Victory",
-            "value": "+{clash_bonus} LP"
+            "value": "+{rank_clash} LP"
           },
           {
             "item": "Recovery week CP",
@@ -1352,7 +1416,7 @@
             "value": "{recovery_goal}%"
           }
         ],
-        "example": "Assignment 3 is due in 10 days and the pace bar says Behind. Start Clash, sprint, deliver on time: +{clash_bonus} LP.",
+        "example": "Assignment 3 is due in 10 days and the pace bar says Behind. Start Clash, sprint, deliver on time: +{rank_clash} LP.",
         "related": [
           "streaks-shields",
           "seasons-resets"
@@ -1393,9 +1457,9 @@
       {
         "id": "rewards",
         "title": "Rewards and Embers",
-        "one_line": "Every point you earn also gives Embers. Spend Embers on real things you buy; your LP never goes down.",
+        "one_line": "Every point you earn also gives Embers. Spend Embers on real things you buy; spending never lowers your LP.",
         "how_it_works": [
-          "Every LP and CP point you earn gives {embers_per_point} Ember. Season carry-over does not count again.",
+          "Every reward point and CP point you earn gives {embers_per_point} Ember. Reward points are the fixed points for each match and bonus (see LP and Scoring). Season carry-over does not count again.",
           "Embers stay with you forever. They do not reset at the end of a season.",
           "On the Rewards page, add things you want to buy in real life and give each one a price in Embers.",
           "Each reward shows how close you are and about how many hours of matches it takes.",
@@ -1475,7 +1539,7 @@
           "Use Propose change on any chapter: write what should change and why.",
           "Each proposal is saved here with the date.",
           "The builder then changes config/rules.json, and every chapter updates by itself.",
-          "Current rank scale: {tier_scale}x the spec table, set by the season curve check."
+          "The rank scales come from the season curve check: it plays a {ladder_weeks}-week season at each pace and sets the LP line of each tier."
         ],
         "numbers": [
           {

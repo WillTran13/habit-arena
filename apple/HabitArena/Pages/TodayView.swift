@@ -567,10 +567,26 @@ struct Roster: View {
 }
 
 @MainActor func rankHint(_ model: AppModel, _ r: JSON) -> String {
+    if r["gate"].on { return gateHint(model, r["gate"]) }
     if r["is_master_ready"].on { return model.t("champion_card.master_ready") }
     if r["marks_total"].i > 0 { return model.t("champion_card.lp_to_mark", ["lp": r["lp_to_next_mark"].i]) }
     if r["next_name"].on { return model.t("champion_card.lp_to_next", ["lp": r["lp_to_next"].i, "name": r["next_name"].str]) }
     return "\(r["lp_above_tier"].i) LP"
+}
+
+/// Rank revamp: what the skill tree still needs before the rank can enter a tier. The LP
+/// keeps banking meanwhile, so the rank jumps once the tree is ready.
+@MainActor func gateHint(_ model: AppModel, _ g: JSON) -> String {
+    let gate = model.rules.at("rank.gates").list.first { $0["tier"].str == g["tier"].str } ?? .null
+    let need = model.t("champion_card.gate.\(g["need"].str)", ["tier": g["tier"].str, "n": gate["branches"].i, "pct": gate["tree_pct"].i, "fresh": gate["fresh_nodes"].i])
+    return g["banked_lp"].i > 0 ? "\(need) \(model.t("champion_card.banked", ["lp": g["banked_lp"].i]))" : need
+}
+
+/// The LP time left today: matches past the daily focus limit still count, without LP.
+@MainActor func lpTimeLine(_ model: AppModel) -> String {
+    let f = model.state["focus"]
+    let left = max(0, Int((f["daily_limit_hours"].n * 60).rounded()) - f["today_minutes"].i)
+    return left > 0 ? model.t("champion_card.lp_time_left", ["min": left]) : model.t("champion_card.lp_time_used")
 }
 
 @MainActor func goalLine(_ model: AppModel, _ c: JSON) -> String {
@@ -629,7 +645,7 @@ struct RosterRow: View {
                 }
                 HStack(spacing: 8) {
                     Text(r["display_name"].str).font(.body(12.5, .medium)).foregroundStyle(p.goldHi.color)
-                    if r["marks_total"].i > 0 { Marks(on: r["marks"].i, total: r["marks_total"].i).scaleEffect(0.85) }
+                    if r["marks_total"].i > 0 { Marks(on: r["marks"].i, total: r["marks_total"].i, partial: r["mark_progress"].n).scaleEffect(0.85) }
                     Text(rankHint(model, r)).font(.body(12)).foregroundStyle(p.faint.color)
                 }
             }

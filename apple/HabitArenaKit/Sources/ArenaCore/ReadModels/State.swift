@@ -229,6 +229,15 @@ extension Arena {
             placements[pyStr(r.v("champion_id"))] = r.v("placements_left")
             carry[pyStr(r.v("champion_id"))] = r.v("carry_lp")
         }
+        // Rank revamp: LP lost to decay this season and not yet won back (the rested pool).
+        var restedPool: [String: Int] = [:]
+        for r in try db.rows("""
+            SELECT champion_id, SUM(CASE WHEN source = 'decay' THEN points ELSE 0 END) AS d,
+            SUM(CASE WHEN source = 'rested' THEN points ELSE 0 END) AS b FROM lp_ledger WHERE season_key = ?
+            GROUP BY champion_id
+            """, [.string(skey)]) {
+            restedPool[pyStr(r.v("champion_id"))] = max(0, -(r.v("d").int ?? 0) - (r.v("b").int ?? 0))
+        }
         let lifetime = try db.scalar("SELECT COALESCE(SUM(reward_points),0) AS p FROM lp_ledger WHERE source != 'season_carry'").int ?? 0
         var nodesBy: [String: [JSON]] = [:]
         for n in try db.rows("SELECT * FROM tree_nodes ORDER BY branch_name, order_index ASC, created_at ASC") {
@@ -281,6 +290,7 @@ extension Arena {
                 "is_inactive_10d": .bool(isVit ? false : isChampionInactive10d(last, localNow)),
                 "created_at": c.v("created_at"), "season_lp": .int(lp), "carry_lp": carry[cid] ?? .int(0),
                 "placements_left": placements[cid] ?? .int(0), "rank": rp,
+                "rank_preset": c.v("rank_preset"), "rested_lp": .int(restedPool[cid] ?? 0),
                 "best_rank": try bestRankEver(cid, lp, streak.current, skey, t),
                 "weekly": ["goal": cur?.v("goal") ?? .int(0), "wins": cur?.v("wins") ?? .int(0),
                            "met": .bool(cur?.v("goal_met").truthy ?? false), "frozen": .bool(curFrozen)],

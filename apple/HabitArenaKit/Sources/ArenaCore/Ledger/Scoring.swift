@@ -34,6 +34,23 @@ public struct TreeProof: Sendable, Equatable {
     }
 }
 
+/// The rank revamp's session math, shared by the engine and the app's screens, so the LP a
+/// screen shows before a match ends is the LP the ledger gives. `rank` is rules["rank"].
+public enum RankMath {
+    public static func countedHalfMinutes(_ minutes: Int, _ rank: JSON) -> Int {
+        let full = rank["knee_full_minutes"].int ?? 90, half = rank["knee_half_minutes"].int ?? 180
+        let m = max(0, minutes)
+        return 2 * min(m, full) + max(0, min(m, half) - full)
+    }
+
+    public static func sessionLP(_ minutes: Int, _ outcome: String, _ stretch: Bool, _ rank: JSON) -> Int {
+        let pct = rank["result_pct"]
+        let res = pct[outcome.lowercased()].int ?? (pct["progress"].int ?? 100)
+        let st = stretch ? (rank["stretch_pct"].int ?? 100) : 100
+        return (countedHalfMinutes(minutes, rank) * res * st + 10000) / 20000
+    }
+}
+
 extension Arena {
     // MARK: scoring.py
 
@@ -69,18 +86,11 @@ extension Arena {
     }
 
     /// Focused minutes after the knee, times 2: full value to 90, half value to 180, then none.
-    func countedHalfMinutes(_ minutes: Int) -> Int {
-        let full = rankCfg["knee_full_minutes"].int ?? 90, half = rankCfg["knee_half_minutes"].int ?? 180
-        let m = max(0, minutes)
-        return 2 * min(m, full) + max(0, min(m, half) - full)
-    }
+    func countedHalfMinutes(_ minutes: Int) -> Int { RankMath.countedHalfMinutes(minutes, rankCfg) }
 
     /// session_lp(): rank LP for one match's counted minutes, knee x result x stretch, rounded half up.
     func sessionLP(_ minutes: Int, _ outcome: String, _ stretch: Bool) -> Int {
-        let pct = rankCfg["result_pct"]
-        let res = pct[outcome.lowercased()].int ?? (pct["progress"].int ?? 100)
-        let st = stretch ? (rankCfg["stretch_pct"].int ?? 100) : 100
-        return (countedHalfMinutes(minutes) * res * st + 10000) / 20000
+        RankMath.sessionLP(minutes, outcome, stretch, rankCfg)
     }
 
     func nodeBonus(_ size: String?) -> Int {

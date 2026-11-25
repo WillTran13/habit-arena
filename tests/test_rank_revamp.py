@@ -9,6 +9,7 @@ account level and the Balance meter must not move).
 import _sandbox  # noqa: F401  (temporary data folder and fixed time zone)
 
 import copy
+import json
 import shutil
 import sys
 import tempfile
@@ -19,7 +20,9 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from core.clock import now_utc
 from core.database import init_db
+from core.events import append_event, create_event
 from core.ledger import compute_ledger
 from core.scoring import (TreeProof, calculate_mastery, calculate_rank, load_rules, node_bonus,
                           rank_progress, session_lp, tier_table)
@@ -429,6 +432,72 @@ class TestSchemaUpgradeKeepsRecaps(unittest.TestCase):
             conn.close()
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+
+import test_api_flow  # noqa: E402  (a real server on a free port, in the sandbox)
+
+
+class TestRankCommandsOverHttp(test_api_flow.TestApiFlow):
+    """Presets, node sizes and the stretch goal through the HTTP commands (Swift has the same)."""
+
+    test_full_click_path = None  # runs once, in test_api_flow
+
+    def champ(self, preset=None):
+        body = {"name": "Revamp", "role": "School"}
+        if preset is not None:
+            body["rank_preset"] = preset
+        return self.post("/api/champions", body)["champion"]["id"]
+
+    def champ_state(self, cid):
+        return next(c for c in self.get("/api/state")["champions"] if c["id"] == cid)
+
+    def test_presets_are_kept_and_cleaned(self):
+        a = self.champ("intense")
+        self.assertEqual(self.champ_state(a)["rank_preset"], "intense")
+        self.post("/api/champions/update", {"id": a, "rank_preset": " Light "})
+        self.assertEqual(self.champ_state(a)["rank_preset"], "light")
+        self.post("/api/champions/update", {"id": a, "rank_preset": "huge"})
+        self.assertEqual(self.champ_state(a)["rank_preset"], "standard")
+        self.assertEqual(self.champ_state(self.champ())["rank_preset"], "standard")
+        self.assertEqual(self.champ_state(a)["rested_lp"], 0)
+
+    def test_node_size_sets_the_bonus(self):
+        cid = self.champ()
+        big = self.post("/api/nodes/create", {"champion_id": cid, "branch_name": "Core", "title": "Big one",
+                                              "size": "LARGE"})["node_id"]
+        small = self.post("/api/nodes/create", {"champion_id": cid, "branch_name": "Side", "title": "Small one"})["node_id"]
+        self.post("/api/nodes/edit", {"id": small, "size": "small"})
+        nodes = {x["id"]: x for x in self.champ_state(cid)["tree_nodes"]}
+        self.assertEqual(nodes[big]["size"], "large")
+        self.assertEqual(nodes[small]["size"], "small")
+        self.assertEqual(self.post("/api/nodes/update", {"id": big, "state": "done"})["lp_awarded"], 240)
+        self.assertEqual(self.post("/api/nodes/update", {"id": small, "state": "done"})["lp_awarded"], 30)
+
+    def test_stretch_goal_is_needed_and_counts(self):
+        cid = self.champ()
+        bad = self.post("/api/matches/start", {"champion_id": cid, "stretch": True, "stretch_goal": "  "}, expect_ok=False)
+        self.assertEqual(bad.get("code"), "stretch_goal_required")
+        self.assertIsNone(self.get("/api/state")["active_match"])
+        self.post("/api/matches/start", {"champion_id": cid, "stretch": True, "stretch_goal": "Derive  the GRU"})
+        active = self.get("/api/state")["active_match"]
+        self.assertTrue(active["stretch"])
+        self.assertEqual(active["stretch_goal"], "Derive the GRU")
+        self.post("/api/matches/cancel")
+        # A stretch match that started 30 minutes ago (25 planned): 25 min x 1.25 = 31 LP base.
+        start = (now_utc() - timedelta(minutes=30)).isoformat()
+        append_event(create_event("match_started", {"id": "m_stretch", "champion_id": cid, "start_time": start,
+                                                     "planned_duration_minutes": 25, "stretch": True,
+                                                     "stretch_goal": "Derive the GRU"}))
+        res = self.post("/api/matches/finish", {"outcome": "progress", "stretch_result": "hit"})
+        self.assertTrue(res["victory"]["is_win"])
+        conn = init_db()
+        row = conn.execute("SELECT stretch, stretch_goal, stretch_result, lp_breakdown FROM matches WHERE id = 'm_stretch'").fetchone()
+        conn.close()
+        self.assertEqual((row["stretch"], row["stretch_goal"], row["stretch_result"]), (1, "Derive the GRU", "hit"))
+        breakdown = json.loads(row["lp_breakdown"])
+        self.assertEqual(breakdown["base"], 31)
+        self.assertEqual(breakdown["stretch"], "hit")
 
 
 if __name__ == "__main__":
