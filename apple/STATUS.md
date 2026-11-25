@@ -114,7 +114,8 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] Calm break screen (November 23, 2026; it replaces the hourglass): a started break covers every
       screen with an opaque calm scene (pink petals on a slow wind, dusk glows, ribbons of wind, a faint
       light that breathes 6 times a minute), a small timer, and one calm line at a time from 151
-      (recall.tips; shuffled, none repeats until all are shown). A quiet wind with its own switch, and a
+      (recall.tips; shuffled, none repeats until all are shown; rewritten November 24 to 114 lines that
+      only calm or encourage, none naming what is on the screen). A quiet wind with its own switch, and a
       soft bell at the end. Esc hides it and the break goes on (menu bar, pill); switching apps hides it
       too. A break not started is a small card (Return starts, Esc is Later) and "Break ready" in the menu
       bar panel. Shots recall, recall-small-screen, recall-ready, recall-over, pill-recall,
