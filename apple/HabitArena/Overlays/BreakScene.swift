@@ -31,12 +31,14 @@ struct BreakScene: View {
     var still = false
     /// The moment a still frame shows (seconds); 47 when nil.
     var time: Double? = nil
+    /// A picture of the painted scene (its thumb.jpg) in place of the live scene: for a card.
+    var picture = false
     /// Counts on past midnight UTC, so the scene never jumps (SceneClock).
     @State private var clock = SceneClock()
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { ctx in
             let t = still ? (time ?? 47.0) : clock.time(ctx.date)
-            Canvas(opaque: true) { g, size in BreakScenes.draw(theme, &g, size, t) }
+            Canvas(opaque: true) { g, size in BreakScenes.draw(theme, &g, size, t, picture: picture) }
         }
         .drawingGroup(opaque: true)   // drawn on the graphics card: a full screen at 30 frames a second
         .accessibilityHidden(true)

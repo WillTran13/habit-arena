@@ -200,7 +200,7 @@ struct RecallView: View {
                     ZStack {
                         // A still picture of the painted petals (their thumb.jpg): a live scene here would
                         // load a whole scene's art, some 70 MB, for a card.
-                        BreakScene(still: true, time: 120)
+                        BreakScene(still: true, time: 120, picture: true)
                         // darker at the top and bottom, so the words and buttons stay easy to read
                         LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.5),
                                                .init(color: .black.opacity(0.35), location: 1)], startPoint: .top, endPoint: .bottom)

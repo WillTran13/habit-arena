@@ -18,11 +18,11 @@ import SwiftUI
 
 enum PaintedScenes {
     /// Draws the painted scene; false when its art is not in the app.
-    static func draw(_ theme: BreakTheme, _ g: inout GraphicsContext, _ size: CGSize, _ t: Double) -> Bool {
-        // A small view gets a picture of its scene (thumb.jpg, 576 x 360): Settings > Break screen
-        // shows all ten, and ten scenes' art at once would be over a gigabyte decoded; the card that
-        // offers a break (520 x 280) would hold a whole scene's art for a card.
-        if size.width <= 640, size.height <= 400, let thumb = PaintBank.thumb(theme.rawValue) {
+    static func draw(_ theme: BreakTheme, _ g: inout GraphicsContext, _ size: CGSize, _ t: Double, picture: Bool = false) -> Bool {
+        // A picture of the scene (thumb.jpg, 576 x 360) for a small preview or when asked for one:
+        // Settings > Break screen shows all ten, and ten scenes' art at once would be over a
+        // gigabyte decoded; the card that offers a break (520 x 280) would hold a whole scene's art.
+        if picture || (size.width <= 400 && size.height <= 260), let thumb = PaintBank.thumb(theme.rawValue) {
             let s = max(size.width / thumb.size.width, size.height / thumb.size.height)
             let w = thumb.size.width * s, h = thumb.size.height * s
             g.draw(thumb.image, in: CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h))
