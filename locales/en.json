@@ -2548,6 +2548,8 @@
     "mood_face_1": "😞",
     "mood_saved": "Mood saved",
     "mood_bad": "A mood is a number from 1 to 5.",
-    "undo_mood": "Mood: {name}"
+    "undo_mood": "Mood: {name}",
+    "quests_today": "Today's quests",
+    "champions": "Champions"
   }
 }

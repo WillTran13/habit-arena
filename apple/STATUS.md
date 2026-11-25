@@ -264,3 +264,8 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] test_storage on Will's Mac (November 25, 2026, 07:05): 5 tests pass (69 s). It cannot run in
       Claude's sandbox (its disk is too small), so the overnight Python check of November 25 is now
       complete: every suite passes.
+- [x] The phone in Scriptable (November 25, 2026; docs/PHONE.md, phone/): free, no 7-day reinstall.
+      A match timer with widgets (home and lock screen) and a notification, care, mood, capture,
+      quest done, stats, Undo, Shortcuts and Siri words. Events in the iPhone app's format into
+      events/iphone.jsonl through a local outbox; summary.json now carries the running match's id,
+      today's quests and each Champion's match length. ./build.sh phone copies the scripts.

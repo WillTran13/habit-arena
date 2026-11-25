@@ -281,7 +281,11 @@ class PhoneScripts(unittest.TestCase):
         w = self.run_phone(200, widget={"family": "small"})
         self.assertIn("past the plan", json.dumps(w["widget"]))
         r = self.run_phone(172, None, [7])        # the menu with a match: Finish, Pause, End, Care, Mood, Capture, Quest, Stats
-        self.assertTrue(any("table" in x for x in r["log"]), r["log"])
+        table = [x for x in r["log"] if "table" in x][0]["table"]
+        self.assertIn("Champions", json.dumps(table))
+        for c in self.summary["champions"]:
+            if not c["is_vitality"] and not c["is_benched"]:
+                self.assertIn(c["name"], json.dumps(table))
         self.run_phone(200, "finish progress")
 
         # 11. The engine reads every line the phone wrote.

@@ -233,6 +233,24 @@ async function showStats(state, sum) {
     if (sum.season && sum.season.week_number) row(t("season"), t("season_week", { week: sum.season.week_number, total: sum.season.total_weeks }))
     if (sum.focus) row(t("focus_today"), t("minutes", { n: sum.focus.today_minutes || 0 }))
     if (sum.balance) row(t("care_today"), t("cp_of", { n: sum.balance.today_cp || 0, cap: sum.balance.daily_cp_cap || 60 }))
+    const done = new Set(state.done_quests || [])
+    const quests = (sum.today_quests || []).filter(q => !done.has(q.id))
+    if (quests.length > 0) {
+      const h = new UITableRow()
+      h.isHeader = true
+      h.addText(t("quests_today"))
+      table.addRow(h)
+      for (const q of quests) {
+        const r = new UITableRow()
+        r.addText((q.is_main_quest ? "★ " : "") + q.title, q.champion_name)
+        r.height = 52
+        table.addRow(r)
+      }
+      const h2 = new UITableRow()
+      h2.isHeader = true
+      h2.addText(t("champions"))
+      table.addRow(h2)
+    }
     for (const c of activeChampions(sum)) {
       const r = new UITableRow()
       r.height = 60
@@ -340,13 +358,29 @@ function text(w, s, font, color) {
 function timerText(w, running, font) {
   if (running.paused_at) {
     const left = running.planned_minutes * 60 - HA.elapsedSeconds(running)
-    return text(w, t("paused") + " " + HA.clock(Math.max(0, left)), font, MUTED)
+    return text(w, HA.clock(Math.max(0, left)), font, MUTED)   // the label under it says "Paused"
   }
   const d = w.addDate(HA.endDate(running))
   d.applyTimerStyle()
   d.font = font
   d.textColor = GOLD
   return d
+}
+
+function champLines(w, sum, max) {
+  for (const c of activeChampions(sum).slice(0, max)) {
+    text(w, c.name + "  ·  " + (c.rank ? c.rank.display_name : "") + "  ·  " + t("wins_week", { wins: c.wins_this_week || 0, goal: c.effective_weekly_goal || c.weekly_goal || 0 }), Font.systemFont(12))
+  }
+}
+
+function questLines(w, state, sum, max) {
+  const done = new Set(state.done_quests || [])
+  const quests = (sum.today_quests || []).filter(q => !done.has(q.id)).slice(0, max)
+  if (quests.length === 0) return
+  w.addSpacer(12)
+  text(w, t("quests_today").toUpperCase(), Font.semiboldSystemFont(11), GOLD)
+  w.addSpacer(2)
+  for (const q of quests) text(w, (q.is_main_quest ? "★ " : "· ") + q.title, Font.systemFont(12))
 }
 
 function widget(state, sum, family, param) {
@@ -357,7 +391,7 @@ function widget(state, sum, family, param) {
 
   if (family === "accessoryInline") {
     if (running && !running.paused_at) { const d = w.addDate(HA.endDate(running)); d.applyTimerStyle() }
-    else w.addText(running ? t("paused") : t("inline_streak", { n: daily || 0 }))
+    else w.addText(running ? t("paused") + " " + HA.clock(Math.max(0, running.planned_minutes * 60 - HA.elapsedSeconds(running))) : t("inline_streak", { n: daily || 0 }))
     return w
   }
   if (family === "accessoryCircular") {
@@ -389,6 +423,7 @@ function widget(state, sum, family, param) {
     const over = !running.paused_at && HA.endDate(running) <= new Date()   // the timer counts on past the plan
     text(w, running.paused_at ? t("tap_resume") : over ? t("over_label") : t("left_label"), Font.systemFont(11), over ? GOLD : MUTED)
     if (running.task_title) { w.addSpacer(6); text(w, running.task_title, Font.systemFont(12)) }
+    if (family === "large" && sum) { w.addSpacer(14); champLines(w, sum, 4) }
     w.addSpacer()
   } else {
     text(w, t("app_name").toUpperCase(), Font.semiboldSystemFont(11), GOLD)
@@ -397,12 +432,11 @@ function widget(state, sum, family, param) {
     text(w, t("daily_streak"), Font.systemFont(11), MUTED)
     if (family !== "small" && sum) {
       w.addSpacer(6)
-      for (const c of activeChampions(sum).slice(0, family === "large" ? 6 : 3)) {
-        text(w, c.name + "  ·  " + (c.rank ? c.rank.display_name : "") + "  ·  " + t("wins_week", { wins: c.wins_this_week || 0, goal: c.effective_weekly_goal || c.weekly_goal || 0 }), Font.systemFont(12))
-      }
+      champLines(w, sum, family === "large" ? 6 : 3)
     }
+    if (family === "large" && sum) questLines(w, state, sum, 4)
     w.addSpacer()
-    if (!running) text(w, t("tap_start"), Font.systemFont(11), MUTED)
+    if (!running && family === "small") text(w, t("tap_start"), Font.systemFont(11), MUTED)
   }
   if (state.outbox.length > 0) text(w, t("waiting_short", { n: state.outbox.length }), Font.systemFont(10), MUTED)
   else if (sum) text(w, t("updated", { when: ago(HA.parseTime(sum.generated_at)) }), Font.systemFont(10), MUTED)
