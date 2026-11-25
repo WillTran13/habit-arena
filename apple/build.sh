@@ -327,7 +327,9 @@ EOF
       fi
       for d in $dates; do
         dir="$base/$d"; rm -rf "$dir"; mkdir -p "$dir"
-        "$OUT/HabitArena.app/Contents/MacOS/HabitArena" -ApplePersistenceIgnoreState YES --snapshots "$dir" --repo "$ROOT" --only looks --now "${d}T20:00:00Z" > "$dir/run.txt" 2>&1 &
+        # build-output/look-full (not empty): every page, sheet and moment, not only the two pages.
+        only="--only looks"; [ -s "$OUT/look-full" ] && only=""
+        "$OUT/HabitArena.app/Contents/MacOS/HabitArena" -ApplePersistenceIgnoreState YES --snapshots "$dir" --repo "$ROOT" $only --now "${d}T20:00:00Z" > "$dir/run.txt" 2>&1 &
         pid=$!
         for _ in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
         if kill -0 "$pid" 2>/dev/null; then echo "== $d: still running after 150 s, stopped"; kill -9 "$pid"; fi

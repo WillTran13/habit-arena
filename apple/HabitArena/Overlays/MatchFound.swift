@@ -27,9 +27,13 @@ struct MatchFoundView: View {
     /// While the goal field has the cursor, the one-key shortcuts are off (a typed 2 is text).
     @State var typing = false
     @Environment(AppModel.self) private var model
-    @Environment(\.palette) private var p
+    @Environment(\.palette) private var seasonPalette
     @Environment(\.snapshotting) private var snap
     @Environment(\.accessibilityReduceMotion) private var reduce
+    /// Match Found dims the window: a dark moment. A light season draws it in the tower's dark
+    /// colors, as the break screen and the moments do (its own were dark text on the dim, hard
+    /// to read: found on November 25, 2026, drawing the 2028 light season).
+    private var p: Palette { seasonPalette.isLight ? .base : seasonPalette }
 
     init(found: MatchFound, energy: String = "medium", stretch: String? = nil) {
         self.found = found
@@ -49,7 +53,7 @@ struct MatchFoundView: View {
         let warm = model.rules.at("match.warmup_minutes").int ?? 10
         ZStack {
             // The window dims, and the Champion's color glows behind the ring.
-            Color.black.opacity(0.66).ignoresSafeArea()
+            Color.black.opacity(seasonPalette.isLight ? 0.82 : 0.66).ignoresSafeArea()
             RadialGradient(colors: [magic.mid.color(0.35), magic.deep.color(0.12), .clear], center: .center, startRadius: 0, endRadius: 520)
                 .ignoresSafeArea()
 
@@ -128,6 +132,8 @@ struct MatchFoundView: View {
             withAnimation(.spring(duration: 0.55, bounce: 0.25)) { shown = true }
             Sound.play(.matchFound)
         }
+        .environment(\.palette, p)
+        .environment(\.colorScheme, .dark)
     }
 
     /// The stretch goal: a checkbox (S), and the goal line once it is on.

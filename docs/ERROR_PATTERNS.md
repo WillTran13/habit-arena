@@ -2,7 +2,7 @@
 
 The kinds of bugs Habit Arena has had, where each could come back, and the check that catches
 it. Read this before you change the match loop, Today, or breaks: they are the three most used
-features (section 2). Written on November 25, 2026, from the fixes of November 18 to 25.
+features (section 2). Written on November 25, 2026, from the fixes of the past week.
 
 ## 1. The patterns
 
@@ -14,13 +14,13 @@ features (section 2). Written on November 25, 2026, from the fixes of November 1
 | P4 | **The wrong number on screen** | The Victory screen showed Embers equal to LP; it needed `reward_points` (rank revamp). | Name every number in the result (`lp_earned`, `reward_points`), never reuse one for another. Look at a shot of the screen. |
 | P5 | **Feedback that does not match the outcome** | A win with 0 LP played the win fanfare (427a160). "Only 1 node can be In Progress" did not say which node (5a69c59). | Every sound and toast reads the result, not the action. A refusal names what blocks it. |
 | P6 | **Demo or test data breaks the rules** | The demo had 3 nodes In Progress; a test expected the old node bonus of 40; a fixture went stale. | The demo generator runs the rule checks (`tests/test_rank_revamp.py`). After a rule change: `tools/contract.py update`, `tools/analytics_reference.py --fixtures`. |
-| P7 | **Time boundaries** | The break scenes jumped at midnight UTC (4 or 5 PM in California). A free break that was over still blocked "Take a break". | Test at 04:00 (the day), Monday 04:00 (the week), midnight UTC, a season's first day, and "over" against "running". |
+| P7 | **Time boundaries** | The break scenes jumped at midnight UTC (4 or 5 PM in California). A free break that was over kept "Take a break" out of every menu until its Done. | Test at 04:00 (the day), Monday 04:00 (the week), midnight UTC, a season's first day, and "over" against "running". |
 | P8 | **Screens on top of each other** | Match Found could open over a running break; the season opening could cover a match. | One rule per overlay: what it may cover. `maybeReveal` checks before and after its wait (`revealQuiet`). |
 | P9 | **Keys go to the wrong place** | One-key shortcuts died when the Codex search held the cursor. | `TextEntry.active` and `FieldExit`; the self-test types and presses keys (`./build.sh selftest`). |
 | P10 | **A write in read-only (shadow) mode** | An earned break's Done writes care points; it had to be off in shadow mode, while a free break's Done (no write) stays on. | `AppModel.doneWrites` and `.writes(model)` on every button that writes. |
 | P11 | **AppKit loops in a drawing run** | A shots run switched pages ten times a second and fell into a window resize loop (b313, b314, b318). | Shots draw offscreen (`ImageRenderer`); the window never opens in a shots run; a watchdog ends the run. |
 | P12 | **Stale state after a wait** | Code reads `state` or `recall` after an `await`, and it changed in the wait. | Check again after every `await` that can take time. Drop a read that a write overtook (`refresh`, see 3.2). |
-| P13 | **Text that no longer fits** | The DEMO chip pushed "HABIT ARENA" onto two lines. | Look at the shot at the smallest window size (980 x 680). Long Champion and season names wrap, they do not cut. |
+| P13 | **Text that no longer fits** | The DEMO chip pushed "HABIT ARENA" onto two lines. | Look at the shot at the smallest window size (980 x 680). Long Champion and season names must wrap or shorten, never overlap. |
 | P14 | **A generated asset that is wrong** | ComfyUI made iron as tiles, then with flowers; gold leaf as real leaves; glass with seams. | Look at every generated asset in a contact sheet before use. Keep the seed and the tool (`tools/season_art.py`). |
 | P15 | **A tool that fails quietly** | A replacement that was not found stopped the whole edit; a test suite failed for the machine's small disk, not the code. | Tools stop loudly on a miss. Read the failing test's reason before you trust a red or a green. |
 
@@ -42,9 +42,9 @@ features (section 2). Written on November 25, 2026, from the fixes of November 1
    (same path, same body) within a second, or while the first still runs
    (`AppModel.oneShotWrites`). One place, every door. Undo, redo and settings are not on the
    list: pressing them twice is meant.
-2. **A refresh could undo what you just did on screen (P12).** The 2-second refresh asks the
-   engine for the state. If you click Done while it waits, the refresh can get the state from
-   before your click and show it after. The quest comes back for up to a minute, or the arena
+2. **A refresh could undo what you just did on screen (P12).** A refresh (once a minute, or
+   when the iPhone writes) asks the engine for the state. If you click Done while it waits, it
+   can get the state from before your click and show it after. The quest comes back for up to a minute, or the arena
    closes right after its match started. Now a refresh whose read was overtaken by a write is
    dropped.
 3. **A break's Done after the break ended (P12).** `finishRecall` now does nothing when there is

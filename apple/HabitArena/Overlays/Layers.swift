@@ -87,8 +87,10 @@ struct ClaimWonView: View {
     var after: Int
     var actionID: String?
     @Environment(AppModel.self) private var model
-    @Environment(\.palette) private var p
+    @Environment(\.palette) private var seasonPalette
     @Environment(\.accessibilityReduceMotion) private var reduce
+    /// A dark screen: a light season draws it in the tower's dark colors (as Victory does).
+    private var p: Palette { seasonPalette.isLight ? .base : seasonPalette }
     @State var shown = 0
     @State var stamped = false
     var body: some View {
@@ -121,6 +123,7 @@ struct ClaimWonView: View {
             }
             .padding(40)
         }
+        .environment(\.palette, p)
         .environment(\.colorScheme, .dark)
         .onAppear { run() }
     }

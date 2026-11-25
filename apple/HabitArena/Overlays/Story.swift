@@ -21,9 +21,12 @@ struct StoryView: View {
     var cards: [JSON]
     var index: Int
     @Environment(AppModel.self) private var model
-    @Environment(\.palette) private var p
+    @Environment(\.palette) private var seasonPalette
     @Environment(\.snapshotting) private var snap
     @Environment(\.accessibilityReduceMotion) private var reduce
+    /// A story plays on a dark screen: a light season tells it in the tower's dark colors (its
+    /// own were dark text on the dark: found on November 25, 2026, drawing a light season).
+    private var p: Palette { seasonPalette.isLight ? .base : seasonPalette }
     @State var goal = ""
     @State private var cardStart = Date()
     @State private var pausedAt: Date?
@@ -96,6 +99,7 @@ struct StoryView: View {
                 if landed && !snap && !reduce && storyNumber(card["stat"].str) != nil { Sound.play(.storyStat) }
             }
         }
+        .environment(\.palette, p)
         .environment(\.colorScheme, .dark)
         .onAppear { goal = model.state.at("settings.year_goal").str; cardStart = Date() }
         .onChange(of: index) { _, _ in cardStart = Date(); pausedAt = nil; Sound.play(.storyCard) }

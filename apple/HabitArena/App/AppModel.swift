@@ -585,6 +585,8 @@ final class AppModel {
             default: v[k] = "\(x)"
             }
         }
+        // One of a count: the key's "_one" form when it has one ("1 day", not "1 days").
+        if v["n"] == "1", words.value(key + "_one").string != nil { return words.t(key + "_one", v) }
         return words.t(key, v)
     }
     /// A word that may be missing: nil instead of the key.

@@ -315,7 +315,8 @@ enum Snapshots {
             model.arenaOpen = false
             note("match started: \(model.state["active_match"].on)")
             shot("arena-start", ArenaView(), width: 1440, height: 900)
-            if case let .aware(t)? = Timestamps.parse("2026-11-20T23:30:00Z") { model.options.now = t }
+            // 30 minutes after the run's own clock (the demo's, or --now in a lookshots run).
+            if let t0 = model.options.now { model.options.now = Instant(epoch: t0.epoch + 1800, micro: t0.micro) }
             await model.open(model.mode)
             model.arenaOpen = false
             shot("arena-late", ArenaView(), width: 1440, height: 900)
