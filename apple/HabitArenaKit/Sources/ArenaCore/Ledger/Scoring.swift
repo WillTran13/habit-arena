@@ -16,25 +16,125 @@ public struct RankInfo: Sendable, Equatable {
     public var displayName: String
     public var subLabel: String
     public var crestTier: String
+    public var gateTier: String? = nil   // the tier the skill tree still holds back (rank revamp)
+    public var gateNeed: String? = nil   // tree, branch, branch2, tree75, tree90, tree100, fresh_node
+    public var bankedLP: Int = 0         // LP above the held line, kept for when the proof lands
+}
+
+/// What a Champion's skill tree proves at one moment (rank revamp, section 5).
+public struct TreeProof: Sendable, Equatable {
+    public var branchesTotal = 0
+    public var branchesDone = 0
+    public var nodesTotal = 0
+    public var nodesDone = 0
+    public var freshNodes = 0   // nodes finished in the current season
+    public init(branchesTotal: Int = 0, branchesDone: Int = 0, nodesTotal: Int = 0, nodesDone: Int = 0, freshNodes: Int = 0) {
+        self.branchesTotal = branchesTotal; self.branchesDone = branchesDone
+        self.nodesTotal = nodesTotal; self.nodesDone = nodesDone; self.freshNodes = freshNodes
+    }
 }
 
 extension Arena {
     // MARK: scoring.py
 
-    func calculateRank(_ seasonLP: Int, currentWeeklyStreak: Int = 6) -> RankInfo {
-        let tiers = rules.tiers
+    static let vitalityPreset = "vitality"
+    var rankCfg: JSON { rules["rank"] }
+
+    /// preset_name(): a known preset; anything else is the default (Standard).
+    func presetName(_ preset: String?) -> String {
+        let p = (preset ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if p == Arena.vitalityPreset || rankCfg["presets"].has(p) { return p }
+        return rankCfg["default_preset"].string ?? "standard"
+    }
+
+    /// tier_table(): the tier lines for a preset. Vitality keeps today's table (CP did not
+    /// change size). Other presets use the curve check's start_lp, else hours x weeks x 60 x scale.
+    func tierTable(_ preset: String?) -> [JSON] {
+        let p = presetName(preset)
+        if p == Arena.vitalityPreset { return rules.tiers }
+        let cfg = rankCfg["presets"][p]
+        let k = Double(rankCfg["ladder_weeks"].int ?? 17) * 60 * (rankCfg["ladder_scale"].double ?? 1)
+        let fixed = cfg["start_lp"].arrayValue
+        let starts: [Int] = !fixed.isEmpty ? fixed.map { $0.int ?? 0 }
+            : cfg["hours_per_week"].arrayValue.map { Int(($0.double ?? 0) * k + 0.5) }
+        var out: [JSON] = []
+        for (i, base) in rules.tiers.enumerated() {
+            let start = i < starts.count ? starts[i] : (starts.last ?? 0)
+            let gap = i + 1 < starts.count ? starts[i + 1] - start : 0
+            let hasDiv = base["has_divisions"].truthy
+            out.append(["name": base["name"], "start_lp": .int(start), "gap": .int(gap),
+                        "division_size": hasDiv ? .double(Double(gap) / 4.0) : .int(0), "has_divisions": .bool(hasDiv)])
+        }
+        return out
+    }
+
+    /// Focused minutes after the knee, times 2: full value to 90, half value to 180, then none.
+    func countedHalfMinutes(_ minutes: Int) -> Int {
+        let full = rankCfg["knee_full_minutes"].int ?? 90, half = rankCfg["knee_half_minutes"].int ?? 180
+        let m = max(0, minutes)
+        return 2 * min(m, full) + max(0, min(m, half) - full)
+    }
+
+    /// session_lp(): rank LP for one match's counted minutes, knee x result x stretch, rounded half up.
+    func sessionLP(_ minutes: Int, _ outcome: String, _ stretch: Bool) -> Int {
+        let pct = rankCfg["result_pct"]
+        let res = pct[outcome.lowercased()].int ?? (pct["progress"].int ?? 100)
+        let st = stretch ? (rankCfg["stretch_pct"].int ?? 100) : 100
+        return (countedHalfMinutes(minutes) * res * st + 10000) / 20000
+    }
+
+    func nodeBonus(_ size: String?) -> Int {
+        let table = rankCfg["node_bonus_lp"]
+        let s = (size ?? "").lowercased()
+        return table[s].int ?? (table[rankCfg["default_node_size"].string ?? "medium"].int ?? 0)
+    }
+
+    /// Why a gate is not met yet, or nil when it is.
+    func gateFailure(_ gate: JSON, _ proof: TreeProof) -> String? {
+        if proof.nodesTotal <= 0 { return "tree" }
+        if gate.has("branches"), proof.branchesDone < (gate["branches"].int ?? 0) { return gate["need"].stringValue }
+        if gate.has("tree_pct"), proof.nodesDone * 100 < (gate["tree_pct"].int ?? 0) * proof.nodesTotal {
+            return gate["need"].stringValue
+        }
+        if proof.freshNodes < (gate["fresh_nodes"].int ?? 0) { return "fresh_node" }
+        return nil
+    }
+
+    func calculateRank(_ seasonLP: Int, currentWeeklyStreak: Int = 6, preset: String? = "standard",
+                       proof: TreeProof? = nil) -> RankInfo {
+        let p = presetName(preset)
+        let tiers = tierTable(p)
         let divisions = rules["divisions"].arrayValue.map { $0.stringValue }
         let marksPerDivision = rules["marks_per_division"].int ?? 4
         let apexReq = rules["apex_weekly_streak_requirement"].int ?? 6
 
-        var selected = tiers.first ?? [:]
-        for t in tiers {
-            if Double(seasonLP) >= (t["start_lp"].double ?? 0) { selected = t } else { break }
+        var index = 0
+        for (i, t) in tiers.enumerated() {
+            if Double(seasonLP) >= (t["start_lp"].double ?? 0) { index = i } else { break }
         }
+        // Skill-tree gates: the first unmet gate at or below this tier holds the rank
+        // at the top of the tier below it. The LP keeps banking.
+        var gateTier: String? = nil, gateNeed: String? = nil, banked = 0
+        if let proof = proof, p != Arena.vitalityPreset {
+            let names = tiers.map { $0["name"].stringValue }
+            for gate in rankCfg["gates"].arrayValue {
+                guard let gi = names.firstIndex(of: gate["tier"].stringValue) else { continue }
+                if gi > index { break }
+                if let why = gateFailure(gate, proof) {
+                    gateTier = gate["tier"].stringValue; gateNeed = why
+                    banked = seasonLP - (tiers[gi]["start_lp"].int ?? 0)
+                    index = gi - 1
+                    break
+                }
+            }
+        }
+        let selected = tiers.indices.contains(index) ? tiers[index] : (tiers.first ?? [:])
         let tierName = selected["name"].stringValue
         let startLP = selected["start_lp"].int ?? 0
+        let gap = selected["gap"].int ?? 0
         let hasDivisions = selected["has_divisions"].truthy
-        let lpInTier = seasonLP - startLP
+        let shownLP = gateTier == nil ? seasonLP : min(seasonLP, startLP + gap - 1)
+        let lpInTier = shownLP - startLP
 
         if ["Master", "Grandmaster", "Challenger"].contains(tierName) && currentWeeklyStreak < apexReq {
             let diamond = tiers.first { $0["name"] == "Diamond" } ?? [:]
@@ -42,13 +142,22 @@ extension Arena {
             return RankInfo(tier: "Diamond", division: "I", marks: marksPerDivision - 1, marksTotal: marksPerDivision,
                             lpInTier: (diamond["gap"].int ?? 1) - 1, lpInDivision: Int(divSize - 1), lpAboveTier: 0,
                             isApex: false, isMasterReady: true, displayName: "Diamond I",
-                            subLabel: "Master ready: keep your weekly streak", crestTier: "Diamond")
+                            subLabel: "Master ready: keep your weekly streak", crestTier: "Diamond",
+                            gateTier: gateTier, gateNeed: gateNeed, bankedLP: banked)
+        }
+        if let gt = gateTier, hasDivisions {
+            let divSize = selected["division_size"].double ?? 0
+            return RankInfo(tier: tierName, division: "I", marks: marksPerDivision - 1, marksTotal: marksPerDivision,
+                            lpInTier: gap - 1, lpInDivision: Int(divSize - 1), lpAboveTier: 0, isApex: false,
+                            isMasterReady: false, displayName: "\(tierName) I", subLabel: "\(gt) ready",
+                            crestTier: tierName, gateTier: gt, gateNeed: gateNeed, bankedLP: banked)
         }
         if !hasDivisions {
             return RankInfo(tier: tierName, division: nil, marks: 0, marksTotal: 0, lpInTier: lpInTier, lpInDivision: 0,
                             lpAboveTier: lpInTier, isApex: true, isMasterReady: false,
-                            displayName: "\(tierName) \(lpInTier) LP", subLabel: "\(lpInTier) LP in \(tierName)",
-                            crestTier: tierName)
+                            displayName: "\(tierName) \(lpInTier) LP",
+                            subLabel: gateTier.map { "\($0) ready" } ?? "\(lpInTier) LP in \(tierName)",
+                            crestTier: tierName, gateTier: gateTier, gateNeed: gateNeed, bankedLP: banked)
         }
         let divisionSize = selected["division_size"].double ?? 1
         var divIndex = Int(floorDiv(Double(lpInTier), divisionSize))
@@ -85,12 +194,14 @@ extension Arena {
         return max(base, min(longer, cap))
     }
 
-    /// rank_progress(): everything the screens need to draw a rank.
-    func rankProgress(_ seasonLP: Int, _ streak: Int = 0) -> JSON {
-        let tiers = rules.tiers
+    /// rank_progress(): everything the screens need to draw a rank (rank revamp: the
+    /// preset's ladder, and the skill-tree gate when one holds the rank).
+    func rankProgress(_ seasonLP: Int, _ streak: Int = 0, preset: String? = "standard", proof: TreeProof? = nil) -> JSON {
+        let p = presetName(preset)
+        let tiers = tierTable(p)
         let mpd = rules["marks_per_division"].int ?? 4
         let lp = max(0, seasonLP)
-        let info = calculateRank(lp, currentWeeklyStreak: streak)
+        let info = calculateRank(lp, currentWeeklyStreak: streak, preset: p, proof: proof)
         let tierIndex = tiers.firstIndex { $0["name"].string == info.tier } ?? 0
         let tier = tiers.indices.contains(tierIndex) ? tiers[tierIndex] : [:]
         var out: JSON = [
@@ -98,8 +209,18 @@ extension Arena {
             "marks": .int(info.marks), "marks_total": .int(info.marksTotal), "display_name": .string(info.displayName),
             "sub_label": .string(info.subLabel), "is_apex": .bool(info.isApex), "is_master_ready": .bool(info.isMasterReady),
             "lp_above_tier": .int(info.lpAboveTier), "crest_tier": .string(info.crestTier),
+            "preset": .string(p),
+            "gate": info.gateTier.map { (t: String) -> JSON in
+                ["tier": .string(t), "need": JSON(info.gateNeed), "banked_lp": .int(info.bankedLP)]
+            } ?? .null,
         ]
         func put(_ pairs: [(String, JSON)]) { for (k, v) in pairs { out[k] = v } }
+        if let gt = info.gateTier, !info.isMasterReady {
+            // Held under a skill-tree gate: the bar is full, the proof is what is left.
+            put([("mark_size", 0), ("lp_in_mark", 0), ("lp_to_next_mark", 0), ("mark_progress", 1.0),
+                 ("next_name", .string(gt)), ("lp_to_next", 0)])
+            return out
+        }
         if info.isMasterReady {
             put([("mark_size", 0), ("lp_in_mark", 0), ("lp_to_next_mark", 0), ("mark_progress", 1.0),
                  ("next_name", "Master"), ("lp_to_next", 0)])
@@ -179,8 +300,12 @@ extension Arena {
     struct SeasonReset { var newLP: Int; var placements: Int; var activity: String }
 
     func calculateSeasonReset(_ finalLP: Int, weeksMet: Int, isNormal: Bool = false, hadWin: Bool = false,
-                              yearly: Bool = false) -> SeasonReset {
+                              yearly: Bool = false, preset: String? = "standard") -> SeasonReset {
         let cfg = rules["season_reset"]
+        // Rank revamp: the caps are the preset's own Emerald IV and Gold IV lines.
+        let lines = tierTable(preset)
+        func line(_ tier: String) -> Int { lines.first { $0["name"].string == tier }?["start_lp"].int ?? 0 }
+        let activeMax = line(cfg["active_max_tier"].stringValue), yearlyMax = line(cfg["yearly_reset_max_tier"].stringValue)
         let activity: String
         if isNormal { activity = hadWin ? "light" : "inactive" }
         else if weeksMet >= (cfg["active_min_weeks"].int ?? 4) { activity = "active" }
@@ -188,12 +313,12 @@ extension Arena {
         else { activity = "inactive" }
         var newLP: Int
         switch activity {
-        case "active": newLP = min(Int(Double(finalLP) * (cfg["active_lp_multiplier"].double ?? 0.6)), cfg["active_max_lp"].int ?? 0)
+        case "active": newLP = min(Int(Double(finalLP) * (cfg["active_lp_multiplier"].double ?? 0.6)), activeMax)
         case "light": newLP = Int(Double(finalLP) * (cfg["light_lp_multiplier"].double ?? 0.3))
         default: newLP = cfg["inactive_lp"].int ?? 0
         }
         if yearly {
-            let cap = min(Int(Double(finalLP) * (cfg["yearly_reset_multiplier"].double ?? 0.25)), cfg["yearly_reset_max_lp"].int ?? 0)
+            let cap = min(Int(Double(finalLP) * (cfg["yearly_reset_multiplier"].double ?? 0.25)), yearlyMax)
             newLP = min(newLP, cap)
         }
         return SeasonReset(newLP: newLP, placements: rules.scoring["placements_win_count"].int ?? 0, activity: activity)

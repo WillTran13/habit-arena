@@ -13,7 +13,8 @@ extension Arena {
         let shop = rules["shop"]
         let excluded = shop["excluded_sources"].arrayValue
         let marks = excluded.isEmpty ? "''" : excluded.map { _ in "?" }.joined(separator: ", ")
-        let points = try db.scalar("SELECT COALESCE(SUM(points), 0) FROM lp_ledger WHERE source NOT IN (\(marks))", excluded).int ?? 0
+        // Reward points keep today's values (rank revamp): Embers never move with the rank rules.
+        let points = try db.scalar("SELECT COALESCE(SUM(reward_points), 0) FROM lp_ledger WHERE source NOT IN (\(marks))", excluded).int ?? 0
         let bonus = try backupBonus()["total"].int ?? 0
         let earned = max(0, points) * (shop["embers_per_point"].int ?? 1) + bonus
         var spent = try db.scalar("SELECT COALESCE(SUM(claimed_price), 0) FROM wishes WHERE claimed_at IS NOT NULL").int ?? 0

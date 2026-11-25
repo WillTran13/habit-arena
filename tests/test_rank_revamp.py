@@ -396,5 +396,40 @@ class TestPresetInTheLedger(LedgerHarness):
         self.assertLessEqual(carry[0][3], min(emerald, gold))
 
 
+class TestSchemaUpgradeKeepsRecaps(unittest.TestCase):
+    """A schema version change rebuilds the cache, but the frozen recaps are not in the log."""
+
+    def test_old_version_keeps_snapshots_and_meta(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            db = str(Path(tmp) / "arena.db")
+            conn = init_db(db)
+            conn.execute("UPDATE meta SET value='5' WHERE key='schema_version'")
+            conn.execute("INSERT INTO meta (key, value) VALUES ('ledger_day', '2026-11-01')")
+            conn.execute("INSERT INTO meta (key, value) VALUES ('kept_key', 'x')")
+            conn.execute("INSERT INTO season_snapshots VALUES ('s1', 1, 2026, 'Ember', '{}', '2026-09-01T00:00:00Z')")
+            conn.execute("INSERT INTO year_snapshots VALUES ('y1', 2025, '{}', '2026-01-01T00:00:00Z')")
+            conn.execute("INSERT INTO champions (id, name, role, created_at) VALUES ('c1', 'A', 'Work', '2026-01-01T00:00:00Z')")
+            conn.commit()
+            conn.close()
+            conn = init_db(db)
+            meta = dict(conn.execute("SELECT key, value FROM meta").fetchall())
+            self.assertEqual(meta["schema_version"], "6")
+            self.assertEqual(meta.get("kept_key"), "x")
+            self.assertNotIn("ledger_day", meta)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM season_snapshots").fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM year_snapshots").fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM champions").fetchone()[0], 0)
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(lp_ledger)")]
+            self.assertIn("reward_points", cols)
+            conn.close()
+            # Same version again: nothing is dropped.
+            conn = init_db(db)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM season_snapshots").fetchone()[0], 1)
+            conn.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

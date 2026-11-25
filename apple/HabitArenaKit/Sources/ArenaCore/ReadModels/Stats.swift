@@ -171,6 +171,9 @@ extension Arena {
         let ledger = try ledgerByDay(start, t)
         let totalLP = ledger.filter { $0.v("champion_id") != "vitality" && $0.v("source") != "season_carry"
             && (championID == nil || pyStr($0.v("champion_id")) == championID) }.reduce(0) { $0 + ($1.v("points").int ?? 0) }
+        // The CP share uses reward points (today's values), so the 70/30 rule keeps its meaning (rank revamp).
+        let balanceLP = ledger.filter { $0.v("champion_id") != "vitality" && $0.v("source") != "season_carry"
+            && (championID == nil || pyStr($0.v("champion_id")) == championID) }.reduce(0) { $0 + ($1.v("reward_points").int ?? 0) }
         let totalCP = ledger.filter { $0.v("champion_id") == "vitality" }.reduce(0) { $0 + ($1.v("points").int ?? 0) }
 
         let curWeek = t.weekStart
@@ -235,7 +238,7 @@ extension Arena {
             guard let day = LocalDay(iso: r.v("local_day").stringValue) else { continue }
             let wk = day.weekStart
             if r.v("champion_id") == "vitality" { weekCP[wk, default: 0] += r.v("points").int ?? 0 }
-            else if !["season_carry", "balanced_week"].contains(r.v("source").stringValue) { weekLP[wk, default: 0] += r.v("points").int ?? 0 }
+            else if !["season_carry", "balanced_week"].contains(r.v("source").stringValue) { weekLP[wk, default: 0] += r.v("reward_points").int ?? 0 }
         }
         var balanceLine: [JSON] = []
         for i in stride(from: 11, through: 0, by: -1) {
@@ -254,7 +257,7 @@ extension Arena {
         let style = try playStyleForRange(start, t, championID)
         var weekdayMinutes = [Int](repeating: 0, count: 7)
         for m in wins { weekdayMinutes[m.day.pythonWeekday] += m.duration }
-        let totalPts = totalLP + totalCP
+        let totalPts = balanceLP + totalCP
         let balancedMin = rules["balance"]["balanced_week_min_cp_percent"].double ?? 25
         return [
             "period": .string(period), "champion_id": JSON(championID), "start": JSON(start?.iso),
@@ -281,10 +284,13 @@ extension Arena {
         let wins = matches.filter { $0.isWin && $0.week == week }
         let minutes = wins.reduce(0) { $0 + $1.duration }
         let shipped = wins.filter { $0.outcome == "shipped" }.count
-        var lp = 0, cp = 0
-        for r in try db.rows("SELECT champion_id, source, points FROM lp_ledger WHERE local_day >= ? AND local_day <= ?", [.string(week.iso), .string((week + 6).iso)]) {
+        var lp = 0, cp = 0, bal = 0
+        for r in try db.rows("SELECT champion_id, source, points, reward_points FROM lp_ledger WHERE local_day >= ? AND local_day <= ?", [.string(week.iso), .string((week + 6).iso)]) {
             if r.v("champion_id") == "vitality" { cp += r.v("points").int ?? 0 }
-            else if !["season_carry", "balanced_week"].contains(r.v("source").stringValue) { lp += r.v("points").int ?? 0 }
+            else if !["season_carry", "balanced_week"].contains(r.v("source").stringValue) {
+                lp += r.v("points").int ?? 0
+                bal += r.v("reward_points").int ?? 0
+            }
         }
         let goals = try db.rows("""
             SELECT w.goal_met, w.frozen FROM weeks w JOIN champions c ON c.id = w.champion_id
@@ -306,7 +312,7 @@ extension Arena {
             if let at = parseLocal(r.v("done_at")), logicalDayOf(at).weekStart == week { questsDone += 1 }
         }
         let blockers = wins.filter { $0.outcome == "stuck" }.map { pyStrip($0.row.v("blocker_note").stringValue) }.filter { !$0.isEmpty }
-        let tot = lp + cp
+        let tot = bal + cp
         let balancedMin = rules["balance"]["balanced_week_min_cp_percent"].double ?? 25
         return [
             "focus_minutes": .int(minutes), "focus_hours": .double(pyRound(Double(minutes) / 60.0, 1)),

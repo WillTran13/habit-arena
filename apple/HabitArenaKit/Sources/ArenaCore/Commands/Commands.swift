@@ -419,12 +419,18 @@ extension Arena {
         if warmup { planned = try pyInt(rules.match["warmup_minutes"]) }
         else if b["planned_minutes"].truthy { planned = try pyInt(b["planned_minutes"]) }
         else { planned = matchMinutes(champ["default_duration"].int, energy.string) }
+        // Rank revamp: a stretch goal set at the start counts the match x1.25, hit or missed.
+        let stretch = b["stretch"].truthy && !warmup
+        let goal = stretchGoal(b["stretch_goal"].truthy ? b["stretch_goal"] : .string(""), rules["rank"]["stretch_goal_max"].int ?? 120)
+        if stretch && goal.isNull { throw APIError("Write the stretch goal first.", code: "stretch_goal_required") }
         let mid = newID("m")
-        try event("match_started", [
+        var started: JSON = [
             "id": .string(mid), "champion_id": cid, "task_id": b["task_id"], "deadline_id": b["deadline_id"],
             "start_time": .string(nowUTC().iso), "planned_duration_minutes": .int(max(1, min(180, planned))),
             "is_warmup": .bool(warmup), "energy": energy,
-        ])
+        ]
+        if stretch { started["stretch"] = true; started["stretch_goal"] = goal }
+        try event("match_started", started)
         try focus(true)
         return ["match_id": .string(mid)]
     }
@@ -483,6 +489,12 @@ extension Arena {
             // Only a paused match writes this, so a match without a pause reads exactly as before.
             let pausedSeconds = max(0, active["paused_seconds"].int ?? 0)
             if pausedSeconds > 0 { data["paused_minutes"] = .int(floorDiv(pausedSeconds, 60)) }
+            if active["stretch"].truthy {
+                let result = pyStr(b["stretch_result"].truthy ? b["stretch_result"] : .string("")).lowercased()
+                data["stretch"] = true
+                data["stretch_goal"] = active["stretch_goal"]
+                data["stretch_result"] = .string(["hit", "missed"].contains(result) ? result : "missed")
+            }
         } else {
             // Direct log (older clients and the menu bar): a finished match with a length.
             cid = b["champion_id"]
@@ -666,7 +678,7 @@ extension Arena {
         if st == "done" { data["done_at"] = node.v("done_at").truthy ? node.v("done_at") : .string(nowISO) }
         try appendEvent(createEvent("tree_node_updated", data))
         if st == "done" && prev != "done" {
-            lp = rules.scoring["node_completed_bonus_lp"]
+            lp = .int(nodeBonus(node.v("size").string))   // by size (rank revamp)
             var children = try db.rows("SELECT id FROM tree_nodes WHERE parent_id = ? AND state = 'locked'", [nodeID])
             if children.isEmpty && node.v("parent_id").isNull {
                 // No explicit child: unlock the next locked node in the same branch.

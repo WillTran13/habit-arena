@@ -1,4 +1,4 @@
-// Ported from core/ledger.py at commit a39408a. The highest-risk file of the port:
+// Ported from core/ledger.py at commit a39408a (rank revamp: commit 71d8969). The highest-risk file of the port:
 // every LP and CP point is derived here from facts in the event log. One timeline in
 // local wall-clock time; ties keep the same order as Python (time, then kind, then the
 // order the rows were read).
@@ -71,6 +71,8 @@ extension Arena {
         let currentWeek = today.weekStart
 
         let scoring = rules.scoring, limits = rules.limits
+        let rk = rules["rank"]
+        let decayCfg = rk["decay"]
         let careCfg = rules["care_points"]
         let careAlias = rules.get("care_aliases", [:])
         let capExempt = Set(rules.get("care_cap_exempt", ["weekly_checkup"]).arrayValue.map { pyStr($0) })
@@ -104,8 +106,8 @@ extension Arena {
             let hh = h(cid)
             let cr = parseLocal(c.v("created_at")) ?? now
             created[cid] = cr
-            for key in ["weekly_goal", "mode", "is_benched", "is_retired"] where !hh.has(key) {
-                hh.add(key, cr, c.v(key))
+            for key in ["weekly_goal", "mode", "is_benched", "is_retired", "rank_preset"] where !hh.has(key) {
+                hh.add(key, cr, key == "rank_preset" ? c.v(key).or("standard") : c.v(key))
             }
             hh.finish()
         }
@@ -218,6 +220,10 @@ extension Arena {
         var carryOrder: [String] = []
         var activity: [String: String] = [:]
         var placementsLeft: [String: Int] = [:]
+        var placementsLeftReward: [String: Int] = [:]
+        var rested: [String: Int] = [:]
+        var idleCount: [String: Int] = [:]
+        var decayChecked: [String: LocalDay] = [:]
         var benchedAtChange: [String: Bool] = [:]
         var winsDay: [String: Int] = [:]
         var focusDay: [LocalDay: Int] = [:]
@@ -230,7 +236,7 @@ extension Arena {
         func ck(_ cid: String, _ skey: String) -> String { cid + "|" + skey }
 
         func addRow(_ cid: String, _ source: String, _ points: Int, _ day: LocalDay, _ ref: JSON, _ note: String = "",
-                    countsAsEarned: Bool = true) {
+                    countsAsEarned: Bool = true, reward: Int = 0) {
             rowN += 1
             let skey = seasonKey(day)
             if countsAsEarned {
@@ -239,7 +245,40 @@ extension Arena {
                 earned[k, default: 0] += points
             }
             res.rows.append([.string(String(format: "L%07d", rowN)), .string(cid), .string(source), .int(points),
-                             .string(day.iso), .string(skey), ref, .string(note)])
+                             .string(day.iso), .string(skey), ref, .string(note), .int(reward)])
+        }
+
+        func presetAt(_ cid: String, _ at: WallTime) -> String {
+            let c = champs[cid] ?? Row()
+            if cid == VITALITY_ID || c.v("is_vitality").truthy { return Arena.vitalityPreset }
+            return presetName(pyStr(h(cid).valueAt("rank_preset", at, c.v("rank_preset").or("standard"))))
+        }
+        func line(_ preset: String, _ tier: String) -> Int {
+            tierTable(preset).first { $0["name"].string == tier }?["start_lp"].int ?? 0
+        }
+        /// Not an idle day for decay: a busy day, or a frozen week (Normal, Bench, retired, Clash).
+        func pausedDay(_ cid: String, _ d: LocalDay) -> Bool { busy.contains(d) || weekRecord(cid, d.weekStart).frozen }
+        /// Idle days after the grace remove LP at Diamond and up, into the rested pool.
+        func applyDecay(_ cid: String, _ through: LocalDay) {
+            guard let last = decayChecked[cid], through > last else { return }
+            var d = last + 1
+            while d <= through {
+                if !pausedDay(cid, d) {
+                    idleCount[cid, default: 0] += 1
+                    if (idleCount[cid] ?? 0) > (decayCfg["grace_days"].int ?? 14) {
+                        let k = ck(cid, seasonKey(d))
+                        let lpNow = (carry[k] ?? 0) + (earned[k] ?? 0)
+                        let floor = line(presetAt(cid, dayStart(d)), decayCfg["from_tier"].stringValue)
+                        if lpNow > floor {
+                            let amount = min(decayCfg["lp_per_day"].int ?? 0, lpNow - floor)
+                            addRow(cid, "decay", -amount, d, .null, "Decay")
+                            rested[cid, default: 0] += amount
+                        }
+                    }
+                }
+                d = d + 1
+            }
+            decayChecked[cid] = through
         }
 
         func settingAt(_ key: String, _ at: WallTime) -> JSON? {
@@ -281,10 +320,11 @@ extension Arena {
                 let isBal = balanced(week)
                 if champs[VITALITY_ID] != nil { weekRecord(VITALITY_ID, week).goalMet = isBal }
                 if isBal {
-                    let bonus = scoring["balanced_week_bonus_lp"].int ?? 0
+                    let bonus = rk["balanced_week_bonus_lp"].int ?? 0
+                    let rewardBonus = scoring["balanced_week_bonus_lp"].int ?? 0
                     for cid in champOrder where cid != VITALITY_ID {
                         if let rec = res.weeks[cid + "|" + week.iso], rec.goalMet {
-                            addRow(cid, "balanced_week", bonus, week + 6, .null, "Balanced Week")
+                            addRow(cid, "balanced_week", bonus, week + 6, .null, "Balanced Week", reward: rewardBonus)
                         }
                     }
                 }
@@ -297,6 +337,8 @@ extension Arena {
                     guard let cr = created[cid], !(cr >= at) else { continue }
                     let hh = h(cid)
                     if truthyValue(hh.valueAt("is_retired", at, .int(0))) { continue }
+                    applyDecay(cid, newDay - 1)
+                    rested[cid] = 0
                     let finalPrev = (carry[ck(cid, prevKey)] ?? 0) + (earned[ck(cid, prevKey)] ?? 0)
                     let lastWeek = (newDay - 1).weekStart
                     var met = 0, counted = 0, guardN = 0
@@ -321,7 +363,8 @@ extension Arena {
                     if benchedNow && !(benchedAtChange[cid] ?? false) {
                         newLP = finalPrev; act = "bench_freeze"; placements = 0
                     } else {
-                        let r = calculateSeasonReset(finalPrev, weeksMet: met, isNormal: isNormal, hadWin: hadWin, yearly: isYearly)
+                        let r = calculateSeasonReset(finalPrev, weeksMet: met, isNormal: isNormal, hadWin: hadWin, yearly: isYearly,
+                                                     preset: presetAt(cid, at))
                         newLP = r.newLP; act = r.activity; placements = cid != VITALITY_ID ? r.placements : 0
                     }
                     benchedAtChange[cid] = benchedNow
@@ -330,6 +373,7 @@ extension Arena {
                     carry[k] = newLP
                     activity[k] = act
                     placementsLeft[cid] = placements
+                    placementsLeftReward[cid] = placements
                     if newLP != 0 {
                         addRow(cid, "season_carry", newLP, newDay, .null, "Carry-over from \(prevKey)", countsAsEarned: false)
                     }
@@ -350,24 +394,48 @@ extension Arena {
                     res.matchUpdates.append([0, 0, .string((["abandoned": true] as JSON).dumps()), "abandoned", m.v("id")])
                     continue
                 }
-                let nBefore = winsDay[cid + "|" + day.iso] ?? 0
-                let outcomeLP = scoring["outcome_lp"]
-                let base = (outcomeLP.get(outcome) ?? outcomeLP["progress"]).int ?? 0
-                let firstBonus = nBefore == 0 ? (scoring["first_win_of_day_bonus_lp"].int ?? 0) : 0
-                let limitH = (clashOn(day) ? limits["daily_focus_hours_limit_clash"] : limits["daily_focus_hours_limit"]).double ?? 4
-                let bedtime = bedtimeOn(day, at)
-                var guardName: String?
-                if nBefore >= (limits["max_daily_lp_wins_per_champion"].int ?? 3) { guardName = "daily_cap" }
-                else if (focusDay[day] ?? 0) >= Int(limitH * 60) { guardName = "focus_limit" }
-                else if isInSleepWindow(at, bedtime: bedtime) { guardName = "sleep_window" }
+                applyDecay(cid, day - 1)
 
+                let nBefore = winsDay[cid + "|" + day.iso] ?? 0
+                let limitH = (clashOn(day) ? limits["daily_focus_hours_limit_clash"] : limits["daily_focus_hours_limit"]).double ?? 4
+                let limitMin = Int(limitH * 60)
+                let bedtime = bedtimeOn(day, at)
+                let asleep = isInSleepWindow(at, bedtime: bedtime)
+
+                // Reward points: today's rules, unchanged (Embers, account level, Balance meter).
+                var rewardGuard: String?
+                var reward = 0
+                if nBefore >= (limits["max_daily_lp_wins_per_champion"].int ?? 3) { rewardGuard = "daily_cap" }
+                else if (focusDay[day] ?? 0) >= limitMin { rewardGuard = "focus_limit" }
+                else if asleep { rewardGuard = "sleep_window" }
+                if rewardGuard == nil {
+                    let outcomeLP = scoring["outcome_lp"]
+                    reward = (outcomeLP.get(outcome) ?? outcomeLP["progress"]).int ?? 0
+                    reward += nBefore == 0 ? (scoring["first_win_of_day_bonus_lp"].int ?? 0) : 0
+                    if (placementsLeftReward[cid] ?? 0) > 0 {
+                        reward = Int(Double(reward) * (scoring["placements_multiplier"].double ?? 1))
+                        placementsLeftReward[cid, default: 0] -= 1
+                    }
+                }
+
+                // Rank LP: focused minutes up to the daily limit, the knee, result and stretch.
+                let left = limitMin - (focusDay[day] ?? 0)
+                var guardName: String?
+                if left <= 0 { guardName = "focus_limit" }
+                else if asleep { guardName = "sleep_window" }
+                let stretch = m.v("stretch").truthy
                 var lp = 0
                 var breakdown = JSONObject()
                 if guardName == nil {
+                    let counted = min(duration, left)
+                    let base = sessionLP(counted, outcome, stretch)
+                    let firstBonus = nBefore == 0 ? (rk["first_win_of_day_bonus_lp"].int ?? 0) : 0
                     lp = base + firstBonus
                     breakdown["base"] = .int(base)
                     breakdown["first_win"] = .int(firstBonus)
-                    if outcome == "shipped" { breakdown["shipped_bonus"] = scoring.get("shipped_bonus_lp", 15) }
+                    breakdown["minutes"] = .int(counted)
+                    if counted < duration { breakdown["over_limit_minutes"] = .int(duration - counted) }
+                    if stretch { breakdown["stretch"] = m.v("stretch_result").truthy ? m.v("stretch_result") : "set" }
                     if (placementsLeft[cid] ?? 0) > 0 {
                         let mult = scoring["placements_multiplier"].double ?? 1
                         let extra = Int(Double(lp) * mult) - lp
@@ -378,19 +446,31 @@ extension Arena {
                 } else {
                     breakdown["guard"] = .string(guardName ?? "")
                 }
+                if let rg = rewardGuard { breakdown["reward_guard"] = .string(rg) }
                 winsDay[cid + "|" + day.iso, default: 0] += 1
                 focusDay[day, default: 0] += duration
-                addRow(cid, "match", lp, day, m.v("id"), outcome)
-                lpWeek[week, default: 0] += lp
+                addRow(cid, "match", lp, day, m.v("id"), outcome, reward: reward)
+                lpWeek[week, default: 0] += reward
+                if lp > 0 && (rested[cid] ?? 0) > 0 {
+                    let back = min(lp, rested[cid] ?? 0)
+                    rested[cid, default: 0] -= back
+                    addRow(cid, "rested", back, day, m.v("id"), "Rested")
+                    breakdown["rested"] = .int(back)
+                }
+                if cid != VITALITY_ID {
+                    idleCount[cid] = 0
+                    decayChecked[cid] = max(day, decayChecked[cid] ?? day)
+                }
 
                 let rec = weekRecord(cid, week)
                 rec.wins += 1
                 if !rec.frozen && !rec.goalMet && rec.goal > 0 && rec.wins >= rec.goal {
                     rec.goalMet = true
                     rec.metAt = m.v("id")
-                    let bonus = scoring["weekly_goal_met_bonus_lp"].int ?? 0
-                    addRow(cid, "weekly_goal", bonus, day, m.v("id"), "Weekly goal met")
-                    lpWeek[week, default: 0] += bonus
+                    let bonus = rk["weekly_goal_met_bonus_lp"].int ?? 0
+                    let rewardBonus = scoring["weekly_goal_met_bonus_lp"].int ?? 0
+                    addRow(cid, "weekly_goal", bonus, day, m.v("id"), "Weekly goal met", reward: rewardBonus)
+                    lpWeek[week, default: 0] += rewardBonus
                     breakdown["weekly_goal"] = .int(bonus)
                 }
                 res.matchUpdates.append([.int(lp), 1, .string(JSON.object(breakdown).dumps()), JSON(guardName), m.v("id")])
@@ -418,7 +498,7 @@ extension Arena {
                 }
                 cpWeek[week, default: 0] += award
                 if champs[VITALITY_ID] != nil {
-                    addRow(VITALITY_ID, "care", award, day, c.v("id"), key)
+                    addRow(VITALITY_ID, "care", award, day, c.v("id"), key, reward: award)
                     weekRecord(VITALITY_ID, week).wins += 1
                 }
                 res.careUpdates.append([.int(award), c.v("id")])
@@ -428,7 +508,7 @@ extension Arena {
                 let cid = pyStr(n.v("champion_id"))
                 if champs[cid] != nil {
                     let b = scoring["node_completed_bonus_lp"].int ?? 0
-                    addRow(cid, "node", b, day, n.v("id"), pyStr(n.v("title")))
+                    addRow(cid, "node", nodeBonus(n.v("size").string), day, n.v("id"), pyStr(n.v("title")), reward: b)
                     lpWeek[week, default: 0] += b
                 }
 
@@ -437,10 +517,16 @@ extension Arena {
                 let cid = pyStr(clash.v("champion_id"))
                 if champs[cid] != nil {
                     let b = scoring["clash_victory_bonus_lp"].int ?? 0
-                    addRow(cid, "clash_victory", b, day, clash.v("id"), "Clash Victory")
+                    addRow(cid, "clash_victory", rk["clash_victory_bonus_lp"].int ?? 0, day, clash.v("id"), "Clash Victory",
+                           reward: b)
                     lpWeek[week, default: 0] += b
                 }
             }
+        }
+
+        // Decay up to yesterday: the day that is still running never decays.
+        for cid in champOrder where cid != VITALITY_ID && !(champs[cid]?.v("is_vitality").truthy ?? false) {
+            applyDecay(cid, today - 1)
         }
 
         // --------------------------------------------- weeks up to this week
@@ -491,7 +577,7 @@ extension Arena {
             try db.run("DELETE FROM weeks")
             try db.run("DELETE FROM season_results")
             for r in result.rows {
-                try db.run("INSERT INTO lp_ledger (id, champion_id, source, points, local_day, season_key, ref_id, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", r)
+                try db.run("INSERT INTO lp_ledger (id, champion_id, source, points, local_day, season_key, ref_id, note, reward_points) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", r)
             }
             for u in result.matchUpdates {
                 try db.run("UPDATE matches SET lp_earned = ?, is_win = ?, lp_breakdown = ?, guard = ? WHERE id = ?", u)

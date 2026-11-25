@@ -6,7 +6,7 @@ import Foundation
 
 enum Schema {
     /// "swift-1" keeps this database apart from Python's (each app owns its own file).
-    static let version = "swift-1"
+    static let version = "swift-2"   // swift-2: rank revamp columns (docs/RANK_REVAMP.md)
 
     static let sql = """
 
@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS champions (
     icon TEXT NOT NULL DEFAULT 'shield',
     created_at TEXT NOT NULL,
     is_vitality INTEGER NOT NULL DEFAULT 0,
-    is_retired INTEGER NOT NULL DEFAULT 0
+    is_retired INTEGER NOT NULL DEFAULT 0,
+    rank_preset TEXT NOT NULL DEFAULT 'standard'  -- light, standard, intense (rank revamp)
 );
 
 -- Every change to goal, mode, bench, or retire, with the time it happened.
@@ -69,6 +70,9 @@ CREATE TABLE IF NOT EXISTS matches (
     lp_breakdown TEXT,                        -- JSON, computed by the ledger
     guard TEXT,                               -- why LP was 0, if a limit applied
     created_at TEXT NOT NULL,
+    stretch INTEGER NOT NULL DEFAULT 0,       -- a stretch goal was set at the start (rank revamp)
+    stretch_goal TEXT,
+    stretch_result TEXT,                      -- hit, missed
     FOREIGN KEY (champion_id) REFERENCES champions(id)
 );
 
@@ -83,7 +87,9 @@ CREATE TABLE IF NOT EXISTS active_matches (
     is_warmup INTEGER NOT NULL DEFAULT 0,
     energy TEXT,
     device TEXT NOT NULL DEFAULT 'mac',
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    stretch INTEGER NOT NULL DEFAULT 0,
+    stretch_goal TEXT
 );
 
 -- Pauses of a match (match_paused / match_resumed, Swift only). Paused time is not match time.
@@ -105,6 +111,7 @@ CREATE TABLE IF NOT EXISTS tree_nodes (
     order_index INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     done_at TEXT,
+    size TEXT NOT NULL DEFAULT 'medium',     -- small, medium, large: the node bonus (rank revamp)
     FOREIGN KEY (champion_id) REFERENCES champions(id)
 );
 
@@ -288,7 +295,8 @@ CREATE TABLE IF NOT EXISTS lp_ledger (
     local_day TEXT NOT NULL,
     season_key TEXT NOT NULL,
     ref_id TEXT,
-    note TEXT
+    note TEXT,
+    reward_points INTEGER NOT NULL DEFAULT 0  -- today's point values: Embers, account level, Balance
 );
 
 -- Derived by core/ledger.py: one row per Champion per week.
@@ -343,11 +351,16 @@ CREATE TABLE IF NOT EXISTS year_snapshots (
 extension Arena {
     func initDB() throws {
         try db.transaction {
-            if try needsReset() {
-                for t in Schema.allTables { try db.run("DROP TABLE IF EXISTS \(t)") }
+            let reset = try needsReset()
+            if reset {
+                // The frozen Season Recaps and Year Wrapped (and meta) are not in the event log,
+                // so a schema change keeps them; every other table is rebuilt from the log.
+                for t in Schema.allTables where !Schema.keepOnReplay.contains(t) { try db.run("DROP TABLE IF EXISTS \(t)") }
             }
             try db.exec(Schema.sql)
-            try db.run("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)", [.string(Schema.version)])
+            try db.run("INSERT OR \(reset ? "REPLACE" : "IGNORE") INTO meta (key, value) VALUES ('schema_version', ?)",
+                       [.string(Schema.version)])
+            if reset { try db.run("DELETE FROM meta WHERE key = 'ledger_day'") }
         }
     }
 

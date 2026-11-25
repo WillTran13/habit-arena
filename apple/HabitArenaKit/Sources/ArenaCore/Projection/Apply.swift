@@ -4,9 +4,59 @@
 
 import Foundation
 
-let TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired"]
+let TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired", "rank_preset"]
 let UPDATABLE_CHAMPION_KEYS = ["name", "role", "icon", "color", "mode", "is_benched", "weekly_goal",
-                               "default_duration", "is_retired", "banked_section"]
+                               "default_duration", "is_retired", "banked_section", "rank_preset"]
+let RANK_PRESETS = ["light", "standard", "intense"]
+let NODE_SIZES = ["small", "medium", "large"]
+
+/// Python's str.split() whitespace, so "a  b" and odd spaces collapse the same way.
+private func isPySpace(_ u: Unicode.Scalar) -> Bool {
+    switch u.value {
+    case 0x09...0x0D, 0x1C...0x20, 0x85, 0xA0, 0x1680, 0x2000...0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000: return true
+    default: return false
+    }
+}
+
+/// _preset(): a rank preset name (rank revamp); anything else is Standard.
+func rankPreset(_ v: JSON?) -> String {
+    guard let v, !v.isNull else { return "standard" }
+    let t = pyStr(v).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    return RANK_PRESETS.contains(t) ? t : "standard"
+}
+
+/// _node_size(): small, medium or large; anything else is Medium.
+func nodeSize(_ v: JSON?) -> String {
+    guard let v, !v.isNull else { return "medium" }
+    let t = pyStr(v).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    return NODE_SIZES.contains(t) ? t : "medium"
+}
+
+/// _stretch_goal(): one line of text, spaces collapsed, at most stretch_goal_max letters.
+func stretchGoal(_ v: JSON?, _ maxLen: Int) -> JSON {
+    guard let v else { return .null }
+    switch v {
+    case .null, .object, .array: return .null
+    default: break
+    }
+    var words: [String] = []
+    var cur = String.UnicodeScalarView()
+    for u in pyStr(v).unicodeScalars {
+        if isPySpace(u) { if !cur.isEmpty { words.append(String(cur)); cur = String.UnicodeScalarView() } }
+        else { cur.append(u) }
+    }
+    if !cur.isEmpty { words.append(String(cur)) }
+    let text = words.joined(separator: " ")
+    let cut = String(String.UnicodeScalarView(text.unicodeScalars.prefix(max(0, maxLen))))
+    return cut.isEmpty ? .null : .string(cut)
+}
+
+/// _stretch_result(): hit or missed, else nothing.
+func stretchResult(_ v: JSON?) -> JSON {
+    guard let s = v?.string else { return .null }
+    let t = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    return (t == "hit" || t == "missed") ? .string(t) : .null
+}
 let UPDATABLE_TASK_KEYS = ["title", "champion_id", "size", "due_date", "physical_action", "priority",
                            "node_id", "is_archived"]
 let PRIORITY_WORDS: [String: Int] = ["high": 2, "urgent": 3, "normal": 1, "medium": 1, "low": 0]
@@ -88,17 +138,19 @@ extension Arena {
             try db.run("""
             INSERT OR REPLACE INTO champions (
                 id, name, role, mode, is_benched, banked_section,
-                weekly_goal, default_duration, color, icon, created_at, is_vitality
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                weekly_goal, default_duration, color, icon, created_at, is_vitality, rank_preset
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [cid, g("name", "Untitled Champion"), g("role", "Personal"), g("mode", "ranked"),
                   .int(boolInt(data["is_benched"])), g("banked_section", "life"),
                   .int(looseInt(data["weekly_goal"], 4)),
                   .int(looseInt(data["default_duration"], rules["match"]["default_duration_minutes"].int ?? 25)),
-                  g("color", "#C8AA6E"), g("icon", "shield"), ts, .int(boolInt(data["is_vitality"]))])
+                  g("color", "#C8AA6E"), g("icon", "shield"), ts, .int(boolInt(data["is_vitality"])),
+                  .string(rankPreset(data["rank_preset"]))])
             let hist: JSONObject = JSONObject([("weekly_goal", .int(looseInt(data["weekly_goal"], 4))),
                                                ("mode", g("mode", "ranked")),
                                                ("is_benched", .int(boolInt(data["is_benched"]))),
-                                               ("is_retired", .int(0))])
+                                               ("is_retired", .int(0)),
+                                               ("rank_preset", .string(rankPreset(data["rank_preset"])))])
             try recordChampionHistory(cid, hist, ts, TRACKED_CHAMPION_KEYS)
 
         case "champion_updated":
@@ -113,6 +165,7 @@ extension Arena {
                     guard var value = data[key] else { continue }
                     if key == "is_benched" || key == "is_retired" { value = .int(boolInt(value)) }
                     else if key == "weekly_goal" || key == "default_duration" { value = .int(looseInt(value, 1)) }
+                    else if key == "rank_preset" { value = .string(rankPreset(value)) }
                     updates.append("\(key) = ?")
                     params.append(value)
                 }
@@ -121,7 +174,10 @@ extension Arena {
                     try db.run("UPDATE champions SET \(updates.joined(separator: ", ")) WHERE id = ?", params)
                     var tracked = JSONObject()
                     for k in TRACKED_CHAMPION_KEYS {
-                        if let v = data[k] { tracked[k] = (k == "is_benched" || k == "is_retired") ? .int(boolInt(v)) : v }
+                        if let v = data[k] {
+                            tracked[k] = (k == "is_benched" || k == "is_retired") ? .int(boolInt(v))
+                                : k == "rank_preset" ? .string(rankPreset(v)) : v
+                        }
                     }
                     try recordChampionHistory(cid, tracked, ts, TRACKED_CHAMPION_KEYS)
                 }
@@ -132,11 +188,13 @@ extension Arena {
             let planned = data["planned_duration_minutes"] ?? data["planned_minutes"]
             try db.run("""
             INSERT OR REPLACE INTO active_matches (
-                id, champion_id, task_id, deadline_id, start_time, planned_minutes, is_warmup, energy, device, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                id, champion_id, task_id, deadline_id, start_time, planned_minutes, is_warmup, energy, device, created_at,
+                stretch, stretch_goal
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [mid, g("champion_id"), g("task_id"), g("deadline_id"), g("start_time", ts),
                   .int(looseInt(planned, rules["match"]["default_duration_minutes"].int ?? 25)),
-                  .int(boolInt(data["is_warmup"])), g("energy"), device, ts])
+                  .int(boolInt(data["is_warmup"])), g("energy"), device, ts,
+                  .int(boolInt(data["stretch"])), stretchGoal(data["stretch_goal"], rules["rank"]["stretch_goal_max"].int ?? 120)])
 
         case "match_canceled":
             try endPause(g("id"), at: ts)
@@ -185,11 +243,13 @@ extension Arena {
             INSERT OR REPLACE INTO matches (
                 id, champion_id, start_time, end_time, duration_minutes, planned_minutes,
                 outcome, note, blocker_note, task_id, deadline_id, is_warmup, energy, device,
-                lp_earned, is_win, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
+                lp_earned, is_win, created_at, stretch, stretch_goal, stretch_result
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?)
             """, [mid, g("champion_id"), start, end, .int(dur), g("planned_minutes"), .string(outcome),
                   g("note", ""), g("blocker_note", ""), g("task_id"), g("deadline_id"),
-                  .int(boolInt(data["is_warmup"])), g("energy"), device, ts])
+                  .int(boolInt(data["is_warmup"])), g("energy"), device, ts,
+                  .int(boolInt(data["stretch"])), stretchGoal(data["stretch_goal"], rules["rank"]["stretch_goal_max"].int ?? 120),
+                  boolInt(data["stretch"]) == 1 ? stretchResult(data["stretch_result"]) : .null])
             try endPause(mid, at: end)
             try db.run("DELETE FROM active_matches WHERE id = ? OR id = ?", [mid, g("start_id")])
 
@@ -286,20 +346,21 @@ extension Arena {
         case "tree_node_created":
             try db.run("""
             INSERT OR REPLACE INTO tree_nodes (
-                id, champion_id, branch_name, parent_id, title, state, order_index, created_at, done_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                id, champion_id, branch_name, parent_id, title, state, order_index, created_at, done_at, size
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [g("id", evID), g("champion_id"), g("branch_name", "Core"), g("parent_id"), g("title", "New node"),
-                  g("state", "ready"), .int(looseInt(data["order_index"], 0)), ts, g("done_at")])
+                  g("state", "ready"), .int(looseInt(data["order_index"], 0)), ts, g("done_at"),
+                  .string(nodeSize(data["size"]))])
 
         case "tree_node_updated":
             let nid = g("id")
             if nid.truthy {
                 var updates: [String] = []
                 var params: [JSON] = []
-                for key in ["state", "done_at", "title", "branch_name", "parent_id", "order_index"] {
+                for key in ["state", "done_at", "title", "branch_name", "parent_id", "order_index", "size"] {
                     guard let v = data[key] else { continue }
                     updates.append("\(key) = ?")
-                    params.append(v)
+                    params.append(key == "size" ? .string(nodeSize(v)) : v)
                 }
                 if !updates.isEmpty {
                     params.append(nid)

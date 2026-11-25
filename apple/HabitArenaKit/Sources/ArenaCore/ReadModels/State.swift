@@ -24,7 +24,7 @@ extension Arena {
         return true
     }
 
-    func bestRankEver(_ cid: String, _ currentLP: Int, _ currentStreak: Int) throws -> JSON {
+    func bestRankEver(_ cid: String, _ currentLP: Int, _ currentStreak: Int, _ skey: String, _ today: LocalDay) throws -> JSON {
         var bestLP = currentLP, bestStreak = currentStreak
         var bestKey: JSON = .null
         for r in try db.rows("SELECT season_key, final_lp, end_streak FROM season_results WHERE champion_id = ?", [.string(cid)]) {
@@ -34,7 +34,7 @@ extension Arena {
                 bestKey = r.v("season_key")
             }
         }
-        let rp = rankProgress(bestLP, bestStreak)
+        let rp = try seasonRank(cid, bestLP, bestStreak, bestKey.string ?? skey, today)
         return ["display_name": rp["display_name"], "tier": rp["crest_tier"], "lp": .int(bestLP), "season_key": bestKey]
     }
 
@@ -184,7 +184,8 @@ extension Arena {
         // balance
         let weekEnd = week + 6
         var lpWeek = 0, cpWeek = 0, cpToday = 0
-        for r in try db.rows("SELECT l.champion_id, l.source, l.points, l.local_day FROM lp_ledger l WHERE l.local_day >= ? AND l.local_day <= ?",
+        // The Balance meter uses reward points (today's values), so the 70/30 rule keeps its meaning.
+        for r in try db.rows("SELECT l.champion_id, l.source, l.reward_points AS points, l.local_day FROM lp_ledger l WHERE l.local_day >= ? AND l.local_day <= ?",
                              [.string(week.iso), .string(weekEnd.iso)]) {
             if r.v("champion_id") == "vitality" {
                 cpWeek += r.v("points").int ?? 0
@@ -201,7 +202,7 @@ extension Arena {
         for i in [2, 1] {
             let w0 = week - 7 * i
             var lp = 0, cp = 0
-            for r in try db.rows("SELECT champion_id, source, points FROM lp_ledger WHERE local_day >= ? AND local_day <= ?",
+            for r in try db.rows("SELECT champion_id, source, reward_points AS points FROM lp_ledger WHERE local_day >= ? AND local_day <= ?",
                                  [.string(w0.iso), .string((w0 + 6).iso)]) {
                 if r.v("champion_id") == "vitality" { cp += r.v("points").int ?? 0 }
                 else if !["season_carry", "balanced_week"].contains(r.v("source").stringValue) { lp += r.v("points").int ?? 0 }
@@ -228,7 +229,7 @@ extension Arena {
             placements[pyStr(r.v("champion_id"))] = r.v("placements_left")
             carry[pyStr(r.v("champion_id"))] = r.v("carry_lp")
         }
-        let lifetime = try db.scalar("SELECT COALESCE(SUM(points),0) AS p FROM lp_ledger WHERE source != 'season_carry'").int ?? 0
+        let lifetime = try db.scalar("SELECT COALESCE(SUM(reward_points),0) AS p FROM lp_ledger WHERE source != 'season_carry'").int ?? 0
         var nodesBy: [String: [JSON]] = [:]
         for n in try db.rows("SELECT * FROM tree_nodes ORDER BY branch_name, order_index ASC, created_at ASC") {
             nodesBy[pyStr(n.v("champion_id")), default: []].append(.object(n))
@@ -257,7 +258,7 @@ extension Arena {
             let streak = computeWeeklyStreaks(recs.map(\.0), currentWeek: week)
             let cur = recs.first { $0.0.weekStart == week }?.1
             let lp = seasonLP[cid] ?? 0
-            let rp = rankProgress(lp, streak.current)
+            let rp = try seasonRank(cid, lp, streak.current, skey, t)
             let minutes = minutesBy[cid] ?? 0
             let mastery = calculateMastery(minutes)
             let nextMastery = rules["mastery_levels"].arrayValue.first { $0["level"].int == mastery + 1 }?["hours"] ?? .null
@@ -280,7 +281,7 @@ extension Arena {
                 "is_inactive_10d": .bool(isVit ? false : isChampionInactive10d(last, localNow)),
                 "created_at": c.v("created_at"), "season_lp": .int(lp), "carry_lp": carry[cid] ?? .int(0),
                 "placements_left": placements[cid] ?? .int(0), "rank": rp,
-                "best_rank": try bestRankEver(cid, lp, streak.current),
+                "best_rank": try bestRankEver(cid, lp, streak.current, skey, t),
                 "weekly": ["goal": cur?.v("goal") ?? .int(0), "wins": cur?.v("wins") ?? .int(0),
                            "met": .bool(cur?.v("goal_met").truthy ?? false), "frozen": .bool(curFrozen)],
                 "effective_weekly_goal": cur?.v("goal") ?? c.v("weekly_goal"),
@@ -351,6 +352,7 @@ extension Arena {
                 "next_action": row.v("task_action").or(row.v("deadline_action").or(settings["last_shutdown_note"] ?? "")),
                 "start_time": row.v("start_time"), "planned_minutes": row.v("planned_minutes"),
                 "elapsed_seconds": .int(max(0, elapsed)), "is_warmup": .bool(row.v("is_warmup").truthy), "device": row.v("device"),
+                "stretch": .bool(row.v("stretch").truthy), "stretch_goal": row.v("stretch_goal"),
                 "paused": .bool(pauseNow != nil), "paused_at": row.v("paused_at"), "pause_seconds": .int(pauseNow ?? 0),
                 "paused_seconds": .int(pausedTotal), "pauses": .int(row.v("pauses").int ?? 0),
             ]

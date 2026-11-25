@@ -378,13 +378,19 @@ def init_db(db_path: Optional[str] = None) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
 
     with conn:
-        if _needs_reset(conn):
-            # The event log is the source of truth, so dropping the cache is safe.
+        reset = _needs_reset(conn)
+        if reset:
+            # The event log is the source of truth, so dropping the cache is safe. The frozen
+            # Season Recaps and Year Wrapped (and meta) are not in the log, so they stay
+            # (rank revamp, schema 6: a version change must never lose them).
             for table in ALL_TABLES:
-                conn.execute(f"DROP TABLE IF EXISTS {table}")
+                if table not in KEEP_ON_REPLAY:
+                    conn.execute(f"DROP TABLE IF EXISTS {table}")
         conn.executescript(SCHEMA_SQL)
         conn.execute(
-            "INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)",
+            f"INSERT OR {'REPLACE' if reset else 'IGNORE'} INTO meta (key, value) VALUES ('schema_version', ?)",
             (SCHEMA_VERSION,),
         )
+        if reset:
+            conn.execute("DELETE FROM meta WHERE key = 'ledger_day'")
     return conn

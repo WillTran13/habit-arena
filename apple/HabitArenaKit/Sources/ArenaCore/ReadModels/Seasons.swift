@@ -154,7 +154,7 @@ extension Arena {
         var ranks: [JSON] = []
         for r in try db.rows("SELECT * FROM season_results WHERE season_key = ?", [.string(skey)]) {
             guard let c = champs[pyStr(r.v("champion_id"))], !c.v("is_vitality").truthy else { continue }
-            let rp = rankProgress(r.v("final_lp").int ?? 0, r.v("end_streak").isNull ? 6 : (r.v("end_streak").int ?? 6))
+            let rp = try seasonRank(pyStr(r.v("champion_id")), r.v("final_lp").int ?? 0, r.v("end_streak").isNull ? nil : (r.v("end_streak").int ?? 6), skey)
             ranks.append(["champion_id": c.v("id"), "name": c.v("name"), "color": c.v("color"), "rank": rp["display_name"],
                           "tier": rp["crest_tier"], "lp": r.v("final_lp")])
         }
@@ -229,7 +229,7 @@ extension Arena {
             for n in 1...3 {
                 if let r = try db.row("SELECT final_lp, end_streak FROM season_results WHERE champion_id = ? AND season_key = ?",
                                       [.string(cid), .string("\(year)-S\(n)")]) {
-                    let rp = rankProgress(r.v("final_lp").int ?? 0, r.v("end_streak").isNull ? 6 : (r.v("end_streak").int ?? 6))
+                    let rp = try seasonRank(cid, r.v("final_lp").int ?? 0, r.v("end_streak").isNull ? nil : (r.v("end_streak").int ?? 6), "\(year)-S\(n)")
                     steps.append(["season": .int(n), "rank": rp["display_name"], "tier": rp["crest_tier"]])
                     if peak == nil || (r.v("final_lp").int ?? 0) > (peak?["lp"].int ?? 0) {
                         peak = ["name": c.v("name"), "rank": rp["display_name"], "tier": rp["crest_tier"], "lp": r.v("final_lp"), "season": .int(n)]
@@ -436,7 +436,7 @@ extension Arena {
         }
         var seasons: [JSON] = []
         for r in try db.rows("SELECT * FROM season_results WHERE champion_id = ? ORDER BY season_key DESC", [.string(championID)]) {
-            let rp = rankProgress(r.v("final_lp").int ?? 0, r.v("end_streak").isNull ? 6 : (r.v("end_streak").int ?? 6))
+            let rp = try seasonRank(championID, r.v("final_lp").int ?? 0, r.v("end_streak").isNull ? nil : (r.v("end_streak").int ?? 6), pyStr(r.v("season_key")))
             seasons.append(["season_key": r.v("season_key"), "final_lp": r.v("final_lp"), "carry_lp": r.v("carry_lp"),
                             "rank": rp["display_name"], "tier": rp["crest_tier"], "activity": r.v("activity"),
                             "is_current": .bool(r.v("season_key").string == skey)])
@@ -469,7 +469,7 @@ extension Arena {
         var results: [String: [JSON]] = [:]
         for r in try db.rows("SELECT * FROM season_results ORDER BY season_key DESC") {
             guard let c = names[pyStr(r.v("champion_id"))], !c.v("is_vitality").truthy else { continue }
-            let rp = rankProgress(r.v("final_lp").int ?? 0, r.v("end_streak").isNull ? 6 : (r.v("end_streak").int ?? 6))
+            let rp = try seasonRank(pyStr(r.v("champion_id")), r.v("final_lp").int ?? 0, r.v("end_streak").isNull ? nil : (r.v("end_streak").int ?? 6), pyStr(r.v("season_key")))
             results[pyStr(r.v("season_key")), default: []].append(["champion_id": c.v("id"), "name": c.v("name"), "color": c.v("color"),
                 "final_lp": r.v("final_lp"), "rank": rp["display_name"], "tier": rp["crest_tier"], "carry_lp": r.v("carry_lp"),
                 "activity": r.v("activity")])
@@ -503,6 +503,9 @@ extension Arena {
         let r = rules.json
         let s = r["scoring"], lim = r["limits"], care = r["care_points"], m = r["match"]
         let reset = r["season_reset"], dl = r["deadlines"], bal = r["balance"]
+        let rk = r["rank"]
+        var stdLines: [String: JSON] = [:]
+        for t in tierTable("standard") { stdLines[t["name"].stringValue.lowercased()] = t["start_lp"] }
         var v: [String: JSON] = [
             "day_start": .string(String(format: "%02d:00", r["day_start_hour"].int ?? 4)),
             "match_default": m["default_duration_minutes"], "min_win": m["min_win_minutes"],
@@ -524,9 +527,12 @@ extension Arena {
             "target_cp": .string(pyG(bal["target_cp_percent"])), "balanced_min": .string(pyG(bal["balanced_week_min_cp_percent"])),
             "overload_cp": .string(pyG(bal["overload_warning_cp_percent"])), "overload_weeks": bal["overload_consecutive_weeks"],
             "inactive_days": bal["inactive_champion_days_hint"], "apex_streak": r["apex_weekly_streak_requirement"],
-            "active_pct": .int(Int((reset["active_lp_multiplier"].double ?? 0) * 100)), "active_max": reset["active_max_lp"],
+            "active_pct": .int(Int((reset["active_lp_multiplier"].double ?? 0) * 100)),
+            "active_max": stdLines[reset["active_max_tier"].stringValue.lowercased()] ?? .null,
+            "active_max_tier": reset["active_max_tier"], "yearly_max_tier": reset["yearly_reset_max_tier"],
             "light_pct": .int(Int((reset["light_lp_multiplier"].double ?? 0) * 100)), "active_min_weeks": reset["active_min_weeks"],
-            "yearly_pct": .int(Int((reset["yearly_reset_multiplier"].double ?? 0) * 100)), "yearly_max": reset["yearly_reset_max_lp"],
+            "yearly_pct": .int(Int((reset["yearly_reset_multiplier"].double ?? 0) * 100)),
+            "yearly_max": stdLines[reset["yearly_reset_max_tier"].stringValue.lowercased()] ?? .null,
             "buffer_days": dl["buffer_days"], "size_small": dl["sizes"]["small"], "size_medium": dl["sizes"]["medium"],
             "size_large": dl["sizes"]["large"], "clash_days": dl["clash_max_duration_days"], "clash_trigger": dl["clash_trigger_days_before"],
             "clash_cooldown": dl["clash_recovery_cooldown_days"], "recovery_cp": .string(pyG(dl["recovery_cp_multiplier"])),
@@ -534,7 +540,23 @@ extension Arena {
             "checkup_window": "Sunday 16:00 – Monday 23:59",
             "max_branches": r["tree"]["max_branches"], "min_branches": r["tree"]["min_branches"],
             "tier_scale": .string(pyG(r.get("tier_scale", 1.0))),
+            // Rank revamp (docs/RANK_REVAMP.md)
+            "knee_full": rk["knee_full_minutes"], "knee_half": rk["knee_half_minutes"],
+            "pct_shipped": .string(pyG(.double(Double(rk["result_pct"]["shipped"].int ?? 0) / 100))),
+            "pct_progress": .string(pyG(.double(Double(rk["result_pct"]["progress"].int ?? 0) / 100))),
+            "pct_stuck": .string(pyG(.double(Double(rk["result_pct"]["stuck"].int ?? 0) / 100))),
+            "pct_stretch": .string(pyG(.double(Double(rk["stretch_pct"].int ?? 0) / 100))),
+            "rank_first_win": rk["first_win_of_day_bonus_lp"], "rank_weekly_goal": rk["weekly_goal_met_bonus_lp"],
+            "rank_balanced": rk["balanced_week_bonus_lp"], "rank_clash": rk["clash_victory_bonus_lp"],
+            "node_small": rk["node_bonus_lp"]["small"], "node_medium": rk["node_bonus_lp"]["medium"],
+            "node_large": rk["node_bonus_lp"]["large"], "ladder_weeks": rk["ladder_weeks"],
+            "decay_grace": rk["decay"]["grace_days"], "decay_per_day": rk["decay"]["lp_per_day"],
+            "decay_from": rk["decay"]["from_tier"],
         ]
+        let tierNames = r["tiers"].arrayValue.map { $0["name"].stringValue.lowercased() }
+        for (p, cfg) in rk["presets"].objectValue.pairs {
+            for (name, h) in zip(tierNames, cfg["hours_per_week"].arrayValue) { v["h_\(p)_\(name)"] = .string(pyG(h)) }
+        }
         let sc = r.get("schedule", [:])
         v["sleep_target"] = .string(pyG(sc.get("sleep_target_hours", 7.5)))
         v["travel"] = sc.get("travel_minutes", 0)
@@ -544,7 +566,7 @@ extension Arena {
         for (key, w) in r.get("prime_hours", [:]).objectValue.pairs where w.object != nil && w["start"].truthy {
             v["prime_\(key)"] = .string("\(w["start"].stringValue)–\(w["end"].stringValue)")
         }
-        for t in r["tiers"].arrayValue { v["t_\(t["name"].stringValue.lowercased())"] = t["start_lp"] }
+        for (name, lp) in stdLines { v["t_\(name)"] = lp }   // the Standard ladder (rank revamp)
         for x in r["seasons"].arrayValue {
             let key = "s\(pyStr(x["season"]))"
             v["\(key)_theme"] = x["theme"]
