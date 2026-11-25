@@ -1429,7 +1429,7 @@ final class WaterGarden: Composer {
                 return violin.contains(c) ? (k == "-" ? "V0" : k + "+V0") : k
             }.joined(separator: " ")
         }
-        plan = [round(18, violin: [9]), round(14, violin: [5]), round(36, violin: [6, 24]), round(36, violin: [12]),
+        plan = [round(18, violin: [9]), round(14, violin: [4]), round(36, violin: [6, 24]), round(36, violin: [12]),
                 round(36, violin: [6, 24]), round(36, violin: [6, 24])]
         conduct()
         let flutes = scale(50, [0, 2, 5, 7, 9], 62, 79)
