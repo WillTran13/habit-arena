@@ -32,7 +32,7 @@ struct MatchFoundView: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     /// Match Found dims the window: a dark moment. A light season draws it in the tower's dark
     /// colors, as the break screen and the moments do (its own were dark text on the dim, hard
-    /// to read: found on November 25, 2026, drawing the 2028 light season).
+    /// to read: found on November 25, 2026, drawing a light theme).
     private var p: Palette { seasonPalette.isLight ? .base : seasonPalette }
 
     init(found: MatchFound, energy: String = "medium", stretch: String? = nil) {

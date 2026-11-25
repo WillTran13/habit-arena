@@ -22,7 +22,7 @@ features (section 2). Written on November 25, 2026, from the fixes of the past w
 | P12 | **Stale state after a wait** | Code reads `state` or `recall` after an `await`, and it changed in the wait. | Check again after every `await` that can take time. Drop a read that a write overtook (`refresh`, see 3.2). |
 | P13 | **Text that no longer fits** | The DEMO chip pushed "HABIT ARENA" onto two lines. | Look at the shot at the smallest window size (980 x 680). Long Champion and season names must wrap or shorten, never overlap. |
 | P14 | **A generated asset that is wrong** | ComfyUI made iron as tiles, then with flowers; gold leaf as real leaves; glass with seams. | Look at every generated asset in a contact sheet before use. Keep the seed and the tool (`tools/season_art.py`). |
-| P15 | **A tool that fails quietly** | A replacement that was not found stopped the whole edit; a test suite failed for the machine's small disk, not the code. The shots run set its own clock back to 2026 halfway, so a run for a 2028 date showed 2026 in half its images. | Tools stop loudly on a miss. Read the failing test's reason before you trust a red or a green. A tool takes its clock from the run, never a date written in it. |
+| P15 | **A tool that fails quietly** | A replacement that was not found stopped the whole edit; a test suite failed for the machine's small disk, not the code. The shots run set its own clock back to 2026 halfway, so a run for a later date showed 2026 in half its images. | Tools stop loudly on a miss. Read the failing test's reason before you trust a red or a green. A tool takes its clock from the run, never a date written in it. |
 | P16 | **A screen made for dark only** | Match Found, Victory, the recap story and the wish moment draw their own dark screen, but took a light season's colors: dark text on dark. | Draw every overlay in a light season: `./build.sh lookshots` with a date in `build-output/look-dates` and `build-output/look-full` not empty. |
 | P17 | **Counts of one** | "Daily streak: 1 days". | `AppModel.t` picks a key's `_one` form when `n` is 1. Give every new count text a `_one` form. |
 | P18 | **Decoration that never stops** | The streak flames flickered forever and the rank crests' lights played forever: the window drew up to 120 times a second, a third of one core on Today and half on Champions, all day. | A moving thing plays for a few seconds (or while the pointer is on it), then rests. The self-test measures a page at rest (`cpu resting on today`, must be under 5%). |
@@ -56,10 +56,10 @@ features (section 2). Written on November 25, 2026, from the fixes of the past w
 4. **The season opening after its wait (P8).** `maybeReveal` checks again after it loads the
    season. A match or a break can start in that wait.
 5. **The Outcome sheet's Save** now ignores a second press while the first runs.
-6. **Light seasons (from May 2028): the dark moments were hard to read (P16).** Match Found,
+6. **A light theme: the dark moments were hard to read (P16).** Match Found,
    Victory, the recap story and the wish moment now draw in the tower's dark colors when the
-   season is light, as the break screen already did. Found by drawing a light season's every
-   screen.
+   season is light, as the break screen already did. Found by drawing every screen in a light
+   theme.
 7. **"1 days", "1 matches" (P17).** 28 count texts got a "one" form, and `t` uses it.
 8. **The app used a third of a core while it sat open (P18).** The flames now flicker a few
    times when they come into view; the crests' lights play for ten seconds and again when the

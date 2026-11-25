@@ -14,7 +14,7 @@ struct VictoryView: View {
     @Environment(\.palette) private var seasonPalette
     /// The result shows on a dark screen: a light season draws it in the tower's dark colors, as
     /// Match Found, the break card and the break screen do (its own were dark text on the dark:
-    /// found on November 25, 2026, drawing the 2028 light season).
+    /// found on November 25, 2026, drawing a light theme).
     private var p: Palette { seasonPalette.isLight ? .base : seasonPalette }
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State var shown = 0
