@@ -67,7 +67,14 @@ enum PaintBank {
     /// stops there: a break that closes while its art still loads leaves none of it behind.
     private static var generation = 0
 
-    struct Art { let image: Image; let size: CGSize }
+    struct Art {
+        let image: Image
+        let size: CGSize
+        /// For a layer stored cropped: where it goes in the painting (frame pixels; place.json).
+        var place: CGRect? = nil
+    }
+    /// Each scene's book of cropped layers (place.json): small, kept.
+    private static var places: [String: [String: CGRect]] = [:]
 
     /// Decodes all of a scene's art ahead of time (off the main thread, while the break fades in),
     /// so its first frames do not wait on the files.
@@ -131,7 +138,24 @@ enum PaintBank {
               let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let cg = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
         else { return nil }
-        return Art(image: Image(decorative: cg, scale: 1), size: CGSize(width: cg.width, height: cg.height))
+        return Art(image: Image(decorative: cg, scale: 1), size: CGSize(width: cg.width, height: cg.height),
+                   place: placement(scene, file))
+    }
+
+    /// Where a layer stored cropped goes in the painting (BreakPaint/<scene>/place.json, made by
+    /// tools/breakpaint/place.py); nil for a whole one.
+    private static func placement(_ scene: String, _ file: String) -> CGRect? {
+        lock.lock()
+        if let book = places[scene] { lock.unlock(); return book[file] }
+        lock.unlock()
+        var book: [String: CGRect] = [:]
+        if let url = Bundle.main.url(forResource: "place", withExtension: "json", subdirectory: "BreakPaint/" + scene),
+           let data = try? Data(contentsOf: url),
+           let read = try? JSONDecoder().decode([String: [Double]].self, from: data) {
+            for (name, v) in read where v.count == 4 { book[name] = CGRect(x: v[0], y: v[1], width: v[2], height: v[3]) }
+        }
+        lock.lock(); places[scene] = book; lock.unlock()
+        return book[file]
     }
 }
 
@@ -164,6 +188,12 @@ struct Painter {
     func len(_ v: Double) -> CGFloat { CGFloat(v) * s }
     var full: CGRect { r(0, 0, Self.frameW, Self.frameH) }
     func art(_ f: String) -> PaintBank.Art? { PaintBank.get(scene, f) }
+    /// Where a layer the size of the painting goes: all of it, or, for one stored cropped to what
+    /// it holds (place.json), its place in it.
+    func at(_ f: String) -> CGRect {
+        guard let pl = art(f)?.place else { return full }
+        return r(Double(pl.minX), Double(pl.minY), Double(pl.width), Double(pl.height))
+    }
 
     /// A sprite's height for a width, in frame pixels.
     func aspectH(_ f: String, _ w: Double) -> Double {
@@ -379,7 +409,7 @@ enum DeepPaint {
             p.sway(&g, k.file, p.standing(k.file, cx: k.cx, bottom: k.bottom, h: k.h), amp: k.amp,
                    phase: Calm.tau * (t / k.period + k.phase), wave: 2.4, power: 1.5)
         }
-        p.draw(&g, "near.png", p.full)
+        p.draw(&g, "near.png", p.at("near.png"))
         jelly(p, &g, t, jellies[1])
         jelly(p, &g, t, jellies[2])
         // Bubbles from two vents in the floor: a thin trickle, and in most 10 seconds a cluster,
@@ -508,7 +538,7 @@ enum KoiPaint {
             c.drawLayer { l in
                 l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(9)), .float(Calm.tau / p.len(260)), .float(Calm.wrap(t * 0.5, turns: 10))),
                                               maxSampleOffset: CGSize(width: p.len(14), height: p.len(5))))
-                l.draw(net.image, in: p.full)
+                l.draw(net.image, in: p.at("caustics.png"))
             }
         }
         for f in fish.prefix(2) { koi(p, &g, t, f, shadow: true) }
@@ -534,7 +564,7 @@ enum KoiPaint {
                          with: .color(Ink.rgb(0.9, 1, 0.97, a)), lineWidth: max(0.6, p.len(2.2)))
             }
         }
-        p.draw(&g, "pads.png", p.full)
+        p.draw(&g, "pads.png", p.at("pads.png"))
         // The lotus flowers glow softly, each on its own breath.
         for (k, l) in [(2310.0, 230.0), (2490.0, 590.0), (315.0, 1340.0)].enumerated() {
             p.glow(&g, l.0, l.1, 120, Ink.rgb(1, 0.82, 0.9), 0.05 + 0.05 * Calm.breath(t, 9 + 2 * Double(k), Double(k) * 0.3))
@@ -627,14 +657,14 @@ enum AuroraPaint {
             if k < 5 { p.flare(&g, st.x, st.y, 2, st.a * tw) } else { p.dot(&g, st.x, st.y, st.r, Ink.rgb(0.9, 0.95, 1, st.a * tw)) }
         }
         curtains(p, &g, t, 1)
-        p.draw(&g, "land.png", p.full)
+        p.draw(&g, "land.png", p.at("land.png"))
         // The snow on the peaks catches the aurora as it brightens.
-        p.draw(&g, "peaks.png", p.full, alpha: 0.1 + 0.12 * Calm.breath(t, 26) + 0.08 * Calm.breath(t, 10), blend: .plusLighter)
+        p.draw(&g, "peaks.png", p.at("peaks.png"), alpha: 0.1 + 0.12 * Calm.breath(t, 26) + 0.08 * Calm.breath(t, 10), blend: .plusLighter)
         // The reflection: the curtains flipped about the far shore, rippled, only on the water.
         if let mask = p.art("lake_mask.png") {
             var c = g
             c.clip(to: Path(p.r(330, 990, 2000, 500)))   // the lake's bounds (lake_mask.png: 354 ... 2307, 1008 ... 1473)
-            c.clipToLayer { m in m.draw(mask.image, in: p.full) }
+            c.clipToLayer { m in m.draw(mask.image, in: p.at("lake_mask.png")) }
             c.drawLayer { r in
                 let yh = p.p(0, horizon).y
                 r.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(6)), .float(Calm.tau / p.len(40)), .float(Calm.wrap(t * 0.9, turns: 10))),
@@ -646,7 +676,7 @@ enum AuroraPaint {
                 // mirror image takes the curtains out of the reflection (the plate paints their own).
                 var e = r
                 e.addFilter(.blur(radius: p.len(4)))
-                p.draw(&e, "land.png", p.full, blend: .destinationOut)
+                p.draw(&e, "land.png", p.at("land.png"), blend: .destinationOut)
             }
         }
         // Mist drifting low over the water.
@@ -656,7 +686,7 @@ enum AuroraPaint {
             let w = 3000.0, h = w * Double(fog.size.height / fog.size.width)
             c.draw(fog.image, in: p.r(-300 + 180 * sin(t / 80 * Calm.tau), 1060 - h / 2, w, h))
         }
-        p.draw(&g, "near.png", p.full)
+        p.draw(&g, "near.png", p.at("near.png"))
         p.vignette(&g, 0.3)
     }
 }
@@ -680,7 +710,7 @@ enum DunesPaint {
     static func draw(_ p: Painter, _ g: inout GraphicsContext, _ t: Double) {
         p.draw(&g, "plate.jpg", p.full)
         // The Milky Way glows and dims slowly, as if the air cleared and hazed.
-        p.draw(&g, "milkyway.png", p.full, alpha: 0.12 + 0.22 * Calm.breath(t, 23), blend: .plusLighter)
+        p.draw(&g, "milkyway.png", p.at("milkyway.png"), alpha: 0.12 + 0.22 * Calm.breath(t, 23), blend: .plusLighter)
         for (k, st) in stars.enumerated() {
             let tw = 0.65 + 0.35 * sin(t * st.speed + st.phase)
             if k < 6 { p.flare(&g, st.x, st.y, 2.2, st.a * tw) } else { p.dot(&g, st.x, st.y, st.r, Ink.rgb(0.95, 0.95, 1, st.a * tw)) }
@@ -707,7 +737,7 @@ enum DunesPaint {
         p.glow(&g, mx, my, 360, Ink.rgb(1, 0.93, 0.78), 0.05 + 0.035 * Calm.breath(t, 10))
         let mw = 330.0
         p.draw(&g, "moon.png", p.r(mx - mw / 2, my - mw / 2, mw, p.aspectH("moon.png", mw)))
-        p.draw(&g, "land.png", p.full)
+        p.draw(&g, "land.png", p.at("land.png"))
         // Veils of blown sand drifting low over the dunes.
         for k in 0..<5 {
             let (u, a) = Calm.loop(t, 70 + 13 * Double(k), Double(k) * 0.23, edge: 0.25)
@@ -815,7 +845,7 @@ enum HearthPaint {
         // Stars, only where the sky shows between the trees.
         if let mask = p.art("sky.png") {
             var c = g
-            c.clipToLayer { m in m.draw(mask.image, in: p.full) }
+            c.clipToLayer { m in m.draw(mask.image, in: p.at("sky.png")) }
             sky.draw(p, &c, t, flares: 2)
         }
         // Air shimmering in the heat above the fire: the same firelit painting, seen through a
@@ -966,7 +996,7 @@ enum PetalsPaint {
         // never on the hedges or the bushes.
         if let water = p.art("water.png") {
             var w = g
-            w.clipToLayer { m in m.draw(water.image, in: p.full) }
+            w.clipToLayer { m in m.draw(water.image, in: p.at("water.png")) }
             // Glints, slow and soft.
             for gl in glints {
                 let a = pow(max(0, sin(Calm.tau * (t / gl.period + gl.phase))), 3)
@@ -993,7 +1023,7 @@ enum PetalsPaint {
                    phase: Calm.tau * (t / tr.period + tr.phase),
                    wave: 1.5, power: 1.8, tint: Ink.rgb(0.86, 0.8, 0.88))
         }
-        p.draw(&g, "hedges.png", p.full)
+        p.draw(&g, "hedges.png", p.at("hedges.png"))
         // Two birds glide home far off, now and then.
         let (bu, ba) = Calm.loop(t, 64, 0.15, edge: 0.2)
         if ba > 0.01 {
@@ -1192,7 +1222,7 @@ enum ShorePaint {
                 c.drawLayer { l in
                     l.addFilter(.distortionShader(ShaderLibrary.paintRipple(.float(p.len(4)), .float(Calm.tau / p.len(18)), .float(Calm.wrap(t * (1.3 + 0.4 * Double(k)), turns: 10))),
                                                   maxSampleOffset: CGSize(width: p.len(7), height: p.len(2))))
-                    l.draw(path.image, in: p.full)
+                    l.draw(path.image, in: p.at("glitter.png"))
                 }
             }
         }

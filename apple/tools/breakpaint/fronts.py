@@ -7,6 +7,8 @@ import sys, os
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import place   # layers that hold part of the painting are stored cropped (place.json)
 
 SRC = os.path.join(sys.argv[1], 'masks', ''); NEW = os.path.join(sys.argv[2], '')
 W, H = 2624, 1632
@@ -56,7 +58,7 @@ def drop(a, seeds):
 def front(scene, a, out, plate='plate.jpg'):
     p = np.asarray(Image.open(NEW + scene + '/' + plate).convert('RGB')).copy()
     p[a == 0] = 0   # nothing to keep where it is clear: smaller files
-    Image.fromarray(np.dstack([p, (a * 255).astype(np.uint8)]), 'RGBA').save(NEW + scene + '/' + out, optimize=True)
+    place.save(np.dstack([p, (a * 255).astype(np.uint8)]), NEW + scene + '/' + out)
 
 
 # Aurora: the land (mountains, far trees, the lake) in front of the curtains; the near trees and
@@ -72,7 +74,7 @@ front('aurora', from_plate(a, 1 - smooth(0.09, 0.14, p[..., 1] - p[..., 0]), gro
 a = alpha('aurora', ['30_near_trees_rocks.png'])
 front('aurora', from_plate(a, 1 - smooth(0.08, 0.14, p[..., 2] - p[..., 0]), grow=10, until=(860, 900)), 'near.png')
 a = alpha('aurora', ['25_lake_with_reflection.png'])
-Image.fromarray(np.dstack([np.full(a.shape + (3,), 255, np.uint8), (a * 255).astype(np.uint8)]), 'RGBA').save(NEW + 'aurora/lake_mask.png', optimize=True)
+place.save(np.dstack([np.full(a.shape + (3,), 255, np.uint8), (a * 255).astype(np.uint8)]), NEW + 'aurora/lake_mask.png')
 
 # Deep: the near rocks and coral (the first reference's layer, already cleaned of pieces over open
 # water and fitted to the new rocks' edges: masks/deep/near_cleaned.png). Three blades of an old

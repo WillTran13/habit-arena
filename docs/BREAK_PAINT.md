@@ -13,7 +13,7 @@ whose art is missing from the app shows its drawn scene.
 | App art: plates, front layers, sprites | `apple/Art/BreakPaint/<theme>/` (Git LFS), copied into the app as `BreakPaint/` |
 | The renderer | `apple/HabitArena/Overlays/PaintedScenes.swift` |
 | The distortions (sway, jellyfish, swim, aurora folds, water) | `apple/HabitArena/Overlays/PaintShaders.metal` |
-| Tools that make the app art | `apple/tools/breakpaint/` (`build_assets.py`, `fronts.py`, `lights.py`, `thumbs.py`) |
+| Tools that make the app art | `apple/tools/breakpaint/` (`build_assets.py`, `fronts.py`, `lights.py`, `place.py`, `thumbs.py`) |
 
 Git LFS: on the Mac, run `brew install git-lfs && git lfs install` once. Without it, git shows the
 art as changed (it compares the files with their LFS pointers); the app still builds.
@@ -42,7 +42,10 @@ art as changed (it compares the files with their LFS pointers); the app still bu
    peaks, the koi pond's caustic net; and where light may fall: the sky between the campfire's
    trees (its stars) and the petals' lake (`water.png`: its glints and rings).
    Each scene's folder holds all the art it draws (the koi pond's floating petals and the
-   aurora's mist are copies), so a scene never loads another's.
+   aurora's mist are copies), so a scene never loads another's. A front or light layer that
+   holds under three quarters of the painting is stored cropped to what it holds, with a clear
+   margin of 4 px, and its place in the painting goes in the scene's `place.json` (`place.py`);
+   the renderer draws it there (`Painter.at`).
 4. **Motion** (`PaintedScenes.swift`): each scene draws its layers back to front in a Canvas, 30
    frames a second. Coordinates are pixels of the 2624 x 1632 painting; the painting fills the
    screen and a wider or taller screen crops its edges.
@@ -74,6 +77,9 @@ dunes, fireflies, shore and deep keep their moon, sun or jellyfish in view.
   loading, and art decoded across it is not kept).
 - A distortion (sway, swim, flame, ripple) runs on its sprite's rectangle and as far as it can move
   a pixel, not on the whole screen.
+- Cropped layers (`place.json`) hold less: decoded, the aurora went from 126 to 88 MB, the petals
+  from 72 to 44, the dunes, shore, campfire and deep 11 to 17 MB less each. Drawn, the scenes
+  match the uncropped ones to within 2 levels of 255.
 - Settings > Break screen shows all ten scenes as small previews. Those draw `thumb.jpg` (576 x 360,
   made by `tools/breakpaint/thumbs.py` from the breakshots) instead of the scene; ten scenes' art
   at once would be over a gigabyte. So does the card that offers a break (520 x 280, the petals):
