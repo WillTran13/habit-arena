@@ -248,34 +248,9 @@ enum Voices {
         return Rendered(left: l, right: r)
     }
 
-    /// One cello-like bowed voice: two bows close in tune, a warm body, a late vibrato.
+    /// One bowed low voice: the bowed string (`bowed`) with a cello's body, bowed in softly.
     static func cello(_ f: Double, _ v: Double, _ hold: Double, _ seed: UInt64) -> [Float] {
-        var rng = Noise(seed: seed)
-        let rel = 1.4, attack = 0.45
-        let n = max(1, Int((hold + rel) * soundRate))
-        var out = [Double](repeating: 0, count: n)
-        var p1 = rng.unit(), p2 = rng.unit()
-        let f1 = f * pow(2, -3.0 / 1200), f2 = f * pow(2, 3.0 / 1200)
-        let vibRate = 5.0 + rng.unit() * 0.5
-        var lp = Biquad(.lowpass, 2400, q: 0.7), body = Biquad(.bandpass, 280, q: 1.2), body2 = Biquad(.bandpass, 620, q: 1.4)
-        var bow = Biquad(.bandpass, 2200, q: 1.0)
-        let a = Int(attack * soundRate), h = Int(hold * soundRate)
-        for i in 0..<n {
-            let t = Double(i) / soundRate
-            let vib = 1 + 0.0032 * smooth(0.35, 1.2, t) * sin(2 * Double.pi * vibRate * t)
-            let d1 = f1 * vib / soundRate, d2 = f2 * vib / soundRate
-            let s = blepSaw(p1, d1) + blepSaw(p2, d2)
-            p1 += d1; if p1 >= 1 { p1 -= 1 }
-            p2 += d2; if p2 >= 1 { p2 -= 1 }
-            let x = lp.run(s)
-            var y = x * 0.55 + body.run(x) * 0.9 + body2.run(x) * 0.5
-            y += bow.run(rng.white()) * 0.02 * v * (0.4 + 0.6 * exp(-t / 0.3))
-            var env = smooth(0, Double(a), Double(i))
-            if i > h { env *= 0.5 + 0.5 * cos(Double.pi * Double(i - h) / Double(max(1, n - h))) }
-            out[i] = y * env
-        }
-        let g = 0.07 * (0.45 + 0.55 * v)
-        return out.map { Float($0 * g) }
+        bowed(.cello, f, v, hold, slide: 0, attack: 0.35, mute: false, seed: seed)
     }
 
     /// A pipe organ: flue ranks (16', 8', 4', 2 2/3', 2', 1 1/3'), a soft chiff of air at the
@@ -440,40 +415,73 @@ enum Voices {
         return out.map { Float($0 * g) }
     }
 
-    /// A violin's body: its main resonances (Hz, Q, gain): the air mode near 280 Hz, the corpus
-    /// modes near 470 and 540 Hz, a few higher, and the bridge hill near 2.7 kHz.
-    static let violinBody: [(f: Double, q: Double, g: Double)] = [(275, 8, 0.5), (410, 6, 0.3), (465, 10, 0.75), (545, 10, 0.65),
-                                                                  (780, 5, 0.3), (1150, 5, 0.22), (2700, 1.4, 0.28), (4200, 2.5, 0.08)]
+    /// A bowed string's make: its body's resonances (Hz, Q, gain), the high-pass under it, its
+    /// low-pass (base plus span times the velocity; muted, darker), the band of its bow noise, its
+    /// vibrato (speed in Hz, plus up to 0.6; depth in semitones each way), where the bow meets the
+    /// string (a share of its length, plus up to 0.04), its level and its release.
+    struct Bowed {
+        var body: [(f: Double, q: Double, g: Double)]
+        var low: Double
+        var cut: (base: Double, span: Double)
+        var muted: (base: Double, span: Double)
+        var hiss: Double
+        var rate: Double
+        var depth: Double
+        var bow: Double
+        var gain: Double
+        var release: Double
+
+        /// The violin: the air mode near 280 Hz, the corpus modes near 470 and 540 Hz, a few higher,
+        /// the bridge hill near 2.7 kHz.
+        static let violin = Bowed(body: [(275, 8, 0.5), (410, 6, 0.3), (465, 10, 0.75), (545, 10, 0.65),
+                                         (780, 5, 0.3), (1150, 5, 0.22), (2700, 1.4, 0.28), (4200, 2.5, 0.08)],
+                                  low: 185, cut: (2600, 2600), muted: (2000, 800), hiss: 2900, rate: 5.8, depth: 0.14, bow: 0.14,
+                                  gain: 0.3, release: 0.3)
+        /// The cello: its air mode near 105 Hz and its body near 180 to 600 Hz kept low, so its
+        /// lowest notes do not boom (they did, 7 dB over the old cello, on the prototype); a slower,
+        /// wider vibrato. One note at velocity 1: -14 to -18 dBFS peak, -23 dB RMS on average (the old
+        /// cello's -23.7), as even across its range.
+        static let cello = Bowed(body: [(105, 6, 0.22), (180, 7, 0.35), (225, 8, 0.4), (300, 6, 0.4),
+                                        (420, 5, 0.35), (600, 4, 0.28), (1400, 1.5, 0.2), (2600, 2.5, 0.06)],
+                                 low: 55, cut: (1500, 1700), muted: (1200, 600), hiss: 1800, rate: 5.0, depth: 0.16, bow: 0.13,
+                                 gain: 0.26, release: 0.45)
+    }
 
     /// A solo violin, bowed over the fingerboard (sul tasto: round and soft), for the break
-    /// pieces' new voice (docs/BREAK_MUSIC_RESEARCH.md, section 6). The string: a sawtooth with the
-    /// notches of the bow's place on it (about a sixth of the way along), and small irregularities
-    /// of pitch and level; then the body's resonances and a little bow noise. A vibrato that grows
-    /// into the long notes, about 6 times a second and a seventh of a semitone each way (as players
-    /// measure); a slide in from `slide` semitones away when asked, as an erhu slides, with the bow
-    /// a little lighter as it moves; a slow bow (`attack`, seconds) to begin a phrase and a quick
-    /// one within it; a small swell on long notes, the tone opening with it. `mute`: a mute on the
-    /// bridge, darker and farther. Measured on a prototype before it was ported: one note at
-    /// velocity 1 peaks at -11 to -15.5 dBFS, as the cello does; its brightness centre is near
-    /// 1.4 kHz at E5, 1.8 at A5 (a little darker as the bow bites).
+    /// pieces' new voice (docs/BREAK_MUSIC_RESEARCH.md, section 6). Measured on a prototype before
+    /// it was ported: one note at velocity 1 peaks at -11 to -15.5 dBFS, as the cello does; its
+    /// brightness centre is near 1.4 kHz at E5, 1.8 at A5 (a little darker as the bow bites).
     static func violin(_ f: Double, _ v: Double, _ hold: Double, slide: Double, attack: Double, mute: Bool, seed: UInt64) -> [Float] {
+        bowed(.violin, f, v, hold, slide: slide, attack: attack, mute: mute, seed: seed)
+    }
+
+    /// A bowed string. The string: a sawtooth with the notches of the bow's place on it, and small
+    /// irregularities of pitch and level; then the body's resonances and a little bow noise. A
+    /// vibrato that grows into the long notes (the violin's about 6 times a second and a seventh of
+    /// a semitone each way, as players measure), its speed wandering a little; a slide in from
+    /// `slide` semitones away when asked, as an erhu slides, with the bow a little lighter as it
+    /// moves; a slow bow (`attack`, seconds) to begin a phrase and a quick one within it; a small
+    /// swell on long notes. The tone follows the bow: darker as it bites, opening as the note
+    /// swells, darker again as it lifts (a real string brightens with the bow's weight). `mute`: a
+    /// mute on the bridge, darker and farther.
+    static func bowed(_ kind: Bowed, _ f: Double, _ v: Double, _ hold: Double, slide: Double, attack: Double, mute: Bool, seed: UInt64) -> [Float] {
         var rng = Noise(seed: seed)
-        let rel = 0.3
+        let rel = kind.release
         let n = max(1, Int((hold + rel) * soundRate))
         var out = [Double](repeating: 0, count: n)
         let glide = slide == 0 ? 0 : 0.1 + 0.035 * min(9, abs(slide))
-        let rate = 5.8 + 0.6 * rng.unit()
-        let depth = 0.14 * (0.7 + 0.3 * smooth(0.8, 2.5, hold))
+        let rate = kind.rate + 0.6 * rng.unit()
+        let depth = kind.depth * (0.7 + 0.3 * smooth(0.8, 2.5, hold))
         let vibOn = glide + 0.3, vibFull = glide + 1.0
         var phase = rng.unit(), vph = rng.unit() * 2 * Double.pi
-        let beta = 0.14 + 0.04 * rng.unit()
+        let beta = kind.bow + 0.04 * rng.unit()
         var jitter = 0.0, drift = 0.0, shimmer = 0.0
         let ja = 1 - exp(-2 * Double.pi * 40 / soundRate), da = 1 - exp(-2 * Double.pi * 1.2 / soundRate)
         let sa = 1 - exp(-2 * Double.pi * 9 / soundRate)
-        var body = violinBody.map { (filter: Biquad(.bandpass, $0.f, q: $0.q), gain: mute && $0.f > 2000 ? $0.g * 0.35 : $0.g) }
-        let cut = mute ? 2000 + 800 * v : 2600 + 2600 * v
-        var hp = Biquad(.highpass, 185, q: 0.7), lp = Biquad(.lowpass, cut * 0.7, q: 0.7)
-        var hiss = Biquad(.bandpass, 2900, q: 0.8)
+        var body = kind.body.map { (filter: Biquad(.bandpass, $0.f, q: $0.q), gain: mute && $0.f > 2000 ? $0.g * 0.35 : $0.g) }
+        let cut = mute ? kind.muted.base + kind.muted.span * v : kind.cut.base + kind.cut.span * v
+        var hp = Biquad(.highpass, kind.low, q: 0.7), lp = Biquad(.lowpass, cut * 0.7, q: 0.7)
+        var hiss = Biquad(.bandpass, kind.hiss, q: 0.8)
         let a = max(0.02, attack) * (1.25 - 0.5 * v)
         let swell = hold > 1.2 ? 0.1 : 0
         let w = 2 * Double.pi * rate / soundRate
@@ -481,7 +489,7 @@ enum Voices {
             let t = Double(i) / soundRate
             var semis = depth * smooth(vibOn, vibFull, t) * sin(vph)
             if glide > 0 { semis += slide * (1 - smooth(0, glide, t)) }
-            vph += w * (1 + 0.5 * drift)   // its speed wanders a little, as a player's does
+            vph += w * (1 + 0.5 * drift)
             jitter += ja * (rng.white() - jitter)
             drift += da * (rng.white() - drift)
             shimmer += sa * (rng.white() - shimmer)
@@ -500,20 +508,18 @@ enum Voices {
             if glide > 0 && t < glide { env *= 1 - 0.1 * sin(Double.pi * t / glide) }
             if swell > 0 { env *= 1 + swell * sin(Double.pi * min(1, t / max(0.3, hold))) }
             if t > hold { env *= 0.5 + 0.5 * cos(Double.pi * (t - hold) / rel) }
-            // The tone follows the bow: darker as it bites, opening as the note swells, darker
-            // again as it lifts (a real string brightens with the bow's weight).
             if i % 64 == 0 { lp.set(.lowpass, cut * (0.7 + 0.35 * min(1.1, env)), q: 0.7) }
             y = lp.run(hp.run(y))
             out[i] = y * env
         }
-        let g = 0.3 * (0.45 + 0.55 * v)
+        let g = kind.gain * (0.45 + 0.55 * v)
         return out.map { Float($0 * g) }
     }
 
     /// A plucked violin string (pizzicato): a short pluck through the violin's body.
     static func pizz(_ f: Double, _ v: Double, _ seed: UInt64) -> [Float] {
         let x = pluck(f, v, t60: max(0.4, min(1.2, 0.9 * pow(440 / f, 0.4))), loss: 0.55, bright: 0.45, body: false, seed: seed)
-        var body = violinBody.prefix(6).map { (filter: Biquad(.bandpass, $0.f, q: $0.q), gain: $0.g) }
+        var body = Bowed.violin.body.prefix(6).map { (filter: Biquad(.bandpass, $0.f, q: $0.q), gain: $0.g) }
         var out = [Float](repeating: 0, count: x.count)
         for i in 0..<x.count {
             let s = Double(x[i])

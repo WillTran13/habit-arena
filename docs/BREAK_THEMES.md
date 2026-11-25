@@ -124,7 +124,9 @@ short break hears a small journey and a long one the whole round (`Composer.part
   violin's body, played over the fingerboard, soft; a vibrato that grows into the long notes; slides
   into notes where a phrase marks them (an erhu's slide in the koi and the desert); a quick bow
   within a phrase, a slow one to begin it; a mute in the night rain and the deep. A plucked violin
-  (`Voice.pizz`) blinks with the fireflies' bells.
+  (`Voice.pizz`) blinks with the fireflies' bells. The cello, which now carries themes (the deep's
+  call, the campfire's old song, the petals' walking line), bows the same way with a cello's body
+  (`Voices.Bowed.cello`), at the old cello's level.
 - Each phrase is shaped as a player shapes it: the higher notes fuller, the last let go (about
   1.5 dB either way, `Phrase.lift`), and its last note comes a moment late (70 ms for the lead, 50
   for the violin), as a player breathes before a cadence; the lead's other notes spread by up to

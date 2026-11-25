@@ -324,6 +324,12 @@ final class AmbienceTests: XCTestCase {
         let soft = Voice.violin(slide: 0, attack: 0.3, mute: false).render(freq: hz(76), velocity: 0.3, hold: 2, seed: 7)
         let loud = Voice.violin(slide: 0, attack: 0.3, mute: false).render(freq: hz(76), velocity: 1, hold: 2, seed: 7)
         XCTAssertLessThan(soft.left.map(abs).max() ?? 1, (loud.left.map(abs).max() ?? 0) * 0.7)
+        // The cello bows the same way, with its own body: as soft as the violin, and even across its range.
+        for midi in [45.0, 50, 55, 60, 64] {
+            let r = Voice.cello.render(freq: hz(midi), velocity: 1, hold: 2, seed: 5)
+            let peak = 20 * log10(Double(r.left.map(abs).max() ?? 0))
+            XCTAssertTrue(r.left.allSatisfy(\.isFinite) && peak > -21 && peak < -10, "cello \(midi): peak \(peak) dBFS")
+        }
         let pizz = Voice.pizz.render(freq: hz(79), velocity: 0.5, hold: 1, seed: 3)
         let pizzPeak = pizz.left.map(abs).max() ?? 1
         XCTAssertTrue(pizz.left.allSatisfy(\.isFinite) && pizzPeak > 0.01 && pizzPeak < 0.9, "pizzicato peak \(pizzPeak)")
