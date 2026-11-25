@@ -191,8 +191,9 @@ class TestWorldProjects(unittest.TestCase):
 
 class TestProjectArt(unittest.TestCase):
     def test_every_drawing_named_in_content_exists_in_the_app(self):
+        """The Mac app draws them (ProjectMotifs.swift); the web app's copy is archived."""
         import re
         from core.content import PROJECT_ART
-        js = (Path(__file__).parent.parent / "static" / "js" / "projectart.js").read_text()
-        block = js[js.index("export const MOTIFS = {"):js.index("};", js.index("export const MOTIFS = {"))]
-        self.assertEqual(set(re.findall(r"^\s{2}([a-z]+):", block, re.M)), PROJECT_ART)
+        swift = (Path(__file__).parent.parent / "apple" / "HabitArena" / "Art" / "ProjectMotifs.swift").read_text()
+        block = swift[swift.index("let PROJECT_MOTIFS"):]
+        self.assertEqual(set(re.findall(r'^\s{4}"([a-z]+)": \[', block, re.M)), PROJECT_ART)

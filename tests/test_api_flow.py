@@ -132,8 +132,9 @@ class TestApiFlow(unittest.TestCase):
                      "/api/shortcuts/recipes", "/api/backups"]:
             data = self.get(path)
             self.assertNotIn("error", data if isinstance(data, dict) else {}, path)
-        self.assertIn(b"<html", self.get("/"))
-        self.assertIn(b"<html", self.get("/stats"))  # app routes fall back to the shell
+        # The web pages are archived (archive/web): every page says so; the API above still answers.
+        self.assertIn(b"retired", self.get("/"))
+        self.assertIn(b"retired", self.get("/stats"))
 
 
 if __name__ == "__main__":

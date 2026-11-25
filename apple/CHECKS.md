@@ -2,7 +2,7 @@
 
 The tests can't reach these, because they need your screen, your iCloud, or another app.
 Tick each one once. In read-only mode, the checks marked *(writer)* show the read-only tip
-instead; do those in the dev folder (Settings window → Data → Use dev folder) or after the switch.
+instead; do those in the demo copy (`./build.sh demo`, marked DEMO) or after the switch.
 
 ## Every day
 - [ ] The menu bar shows the flame and your daily streak; during a match, the time left.

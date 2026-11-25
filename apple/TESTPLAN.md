@@ -1,5 +1,7 @@
 # Test plan: both apps, before the switch
 
+> **Historical.** The switch happened on November 23, 2026: the Mac app writes. On November 25 the web app's pages, `run.sh` and `menubar.py` moved to `archive/web`, and the Xcode iPhone app to `archive/iphone-lite`. For data-writing tests, use the demo copy: `./build.sh demo`.
+
 **Goal:** prove the Mac app gives the same numbers as the web app on your real data for 7 days.
 Then switch with a safe way back.
 
@@ -82,8 +84,8 @@ Do this at the end of your day, after your last match or care action.
 
 ## Part 3. Mac-only features (once this week, about 20 minutes)
 
-These features write data, so test them in the **dev folder**, never on your real data:
-Mac app → Settings window → Data → **Use dev folder**.
+These features write data, so test them in the **demo copy**, never on your real data:
+`./build.sh demo` (it opens the dev folder, marked DEMO).
 
 Go through `apple/CHECKS.md` and tick each line. The most important ones:
 1. Start a match from the menu bar, wait 1 minute, then Finish now. Check that the numbers change.

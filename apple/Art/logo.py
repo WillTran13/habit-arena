@@ -306,8 +306,9 @@ LOGO_IMAGESET = """{
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MAC_SET = "apple/HabitArena/Resources/Assets.xcassets/AppIcon.appiconset"
-LITE_SET = "apple/HabitArenaLite/Assets.xcassets/AppIcon.appiconset"
-LITE_LOGO = "apple/HabitArenaLite/Assets.xcassets/AppLogo.imageset"
+# The Xcode iPhone app is archived (archive/iphone-lite); its icons stay up to date there.
+LITE_SET = "archive/iphone-lite/HabitArenaLite/Assets.xcassets/AppIcon.appiconset"
+LITE_LOGO = "archive/iphone-lite/HabitArenaLite/Assets.xcassets/AppLogo.imageset"
 
 
 def render(svg_path, png_path, w, h=None, opaque=False):

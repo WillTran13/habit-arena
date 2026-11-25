@@ -120,4 +120,4 @@ How the app finds its folders (core/paths.py): `HABIT_ARENA_HOME` (tests and dem
 
 The nightly check is `tools/nightly.py` (`core/nightly.py`), run by one macOS launch agent. Turn it on once: `python3 tools/nightly.py install`. Its numbers are in `config/rules.json` (`backup.nightly`): the time, how far a backup may fall behind (36 hours), and `push_code`. It never shows an alert. It writes `nightly.json` next to the data, and Settings → Data shows the result: "Every copy was current", or what to fix.
 
-**The web app is retired, not removed.** It gets no new features. Its engine is still the answer key for the tests and the contract, and the tools above are Python. Started with `./run.sh`, it opens read-only. The way back is in docs/RECOVERY.md, case 7.
+**The web app is retired, not removed.** It gets no new features. Its engine is still the answer key for the tests and the contract, and the tools above are Python. Its pages, `run.sh` and `menubar.py` are in `archive/web` (November 25, 2026). The way back is in docs/RECOVERY.md, case 7.

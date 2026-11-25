@@ -1,5 +1,7 @@
 # Habit Arena — System Architecture & Complete Build Documentation
 
+> **November 25, 2026:** the web app's pages, `run.sh` and `menubar.py`, and the Xcode iPhone app are archived (`archive/README.md`). The Mac app is the app; the phone runs the Scriptable scripts (`docs/PHONE.md`). Python tests: `python3 -m unittest discover tests`. This build log below keeps its history as it was.
+
 > **Theme:** dark art deco: navy, gold, and teal for live energy  
 > **Status:** Swift Mac app (November 22, 2026): `apple/` holds a native Mac app on a Swift engine that matches Python table for table. It builds, and 40 screenshots of every page and moment were reviewed. It opens your data read-only until the switch (decision 14). The web app stays the writer until you switch with `apple/tools/writer.py`. 192/192 Python tests passing  
 > **Architecture:** Zero-dependency, local-first, append-only event sourcing + SQLite  

@@ -104,13 +104,13 @@ Fixed:
     phone's file every 2 seconds by itself) and the NFC links the iPhone could not open
     (habitarena://) are gone; the links now open the phone script.
 
-Your call (not changed):
+Your call: Will chose to remove all three (November 25, 2026). How to bring each back: `archive/README.md`.
 
-| Feature | Why it may go | Why it may stay |
-|---|---|---|
-| Settings window > Data > "Use dev folder" | `./build.sh demo` opens the demo as a separate, marked copy. Switching your own app to the dev folder logs real matches into test data. | Quick look at the demo without Terminal. |
-| The Xcode iPhone app (HabitArenaLite) | The Scriptable phone app replaces it, with no 7-day reinstall. It is still built and tested in every `ios` and `verify` run. | It runs the full engine on the phone. |
-| The web app's pages (static/), run.sh, menubar.py | Retired on switch day (November 23): the Mac app writes. menubar.py talks only to the web server. | server.py and core/ stay either way: Python is the answer key for parity, and SPEC 4t keeps a way back. |
+| Feature | What happened |
+|---|---|
+| Settings window > Data > "Use dev folder" | Removed. `./build.sh demo` opens the demo as a separate, marked copy, so real matches never land in test data. |
+| The Xcode iPhone app (HabitArenaLite) | Moved to `archive/iphone-lite`. The Scriptable phone app replaces it. The `ios` modes of `build.sh` now print a note. |
+| The web app's pages (static/), run.sh, menubar.py | Moved to `archive/web`. server.py and core/ stay: Python is the answer key for parity. Without the pages, the server answers each page with a short note. |
 
 ### Watch list (not changed: each needs your decision or a real case)
 
@@ -122,6 +122,7 @@ Your call (not changed):
 | The arena in front costs about 40% of one core (it was 63%) | Measured by the self-test, part by part. The time digits roll for 0.42 s every second, and each frame of it drew the gold digits and their glow on the processor: they are drawn on the graphics card now (fix 14), which took a third off. Without the dial the arena costs 16%; halving its clocks or turning off the ring's blurs and shadows changed nothing (tried again after fix 14: the ring at 30 a second still cost 41%). Hidden (Esc) during a match: 1%. | Next: the roll itself (0.42 s of every second at the screen's full rate). Try the roll only on the digit that changes, then measure with the self-test (it fails above 80%) and compare the arena shots. |
 | Anything that shows only in a campaign season | It cannot be seen before January 1, 2027 in daily use: the whisper twice (fixed above) was there since the Mac app was built, and would first have shown on that day. | Before changing a page, draw it in a season: `./build.sh lookshots` (all thirty), or the self-test with `build-output/selftest-now`. |
 | A season recap with exactly 1 match won says "1 matches won" | The recap text is made by the engine (Python and Swift, parity-tested), not the app. | Rare in real use. Change both engines and the parity cases together if it shows. |
+| The self-test's two "at rest" CPU checks fail (November 25, from about 14:45) | Champions at rest costs about 31% of one core; the break card check sits on Champions, so it fails too. Today at rest is 0%. They passed at 14:24. They fail the same way on the committed code (dc6964a) and on a fresh demo copy, so the retirements did not cause it. | Find what keeps moving on Champions (a sample of the app during the check). Leads: a crest woken again and again, or a view made new every second. |
 | A match started on the iPhone while the Mac runs a break | The phone cannot see the break: a break lives only in the Mac app, not in the event log. So the match starts, and the Mac's break keeps running beside it. On the Mac, Space then opens the arena (`startMatch` checks for a running match before the break), so the arena and the break screen are both up. | Your call: when a phone match shows up, should the Mac end its break (and keep an earned break's points if its time is over)? Then add the case to the self-test with a phone line in the demo. |
 | An odd check-up answer gets a server error | The command fuzz sends odd values. The Swift engine answers two of them on `/api/checkup/submit` with 500 (a server error), for example "champion_plans must be a list of plans", where 400 (a bad request) fits. Nothing is written: the fuzz checks that. | The app never sends these values. When you next change the check-up, make both engines answer 400 and keep the case in the fuzz. |
 | A text field in a sheet and Space | Space types in the field (right). A field that keeps the cursor after its sheet closes would eat Space. | The self-test covers the Codex search. Add any new page field to it. |

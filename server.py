@@ -1,12 +1,15 @@
 """
 Habit Arena local web server.
 
-Python 3 standard library only. Serves the app from static/ and a small
-JSON API under /api/. Listens on 127.0.0.1 (this Mac only) by default.
+Python 3 standard library only. A small JSON API under /api/: the Python engine's door for the
+tests, the contract and the parity tools. Listens on 127.0.0.1 (this Mac only) by default.
+The web pages it used to serve (static/) were archived on November 25, 2026 (archive/web, see
+archive/README.md); without them, every page answers with a short note.
 
 Run:  python3 server.py [port] [--lan]
 """
 
+import html
 import http.server
 import json
 import os
@@ -54,6 +57,14 @@ from core.vitality import CareRefused, accept_overload_rest_day, log_care_action
 from shortcuts.generate_shortcuts import get_shortcut_recipes, simulate_shortcut_event  # noqa: E402
 
 STATIC_DIR = ROOT_DIR / "static"
+
+
+def retired_page() -> bytes:
+    """The note every page gets while the web pages are archived (its words: locales/en.json)."""
+    with open(ROOT_DIR / "locales" / "en.json", "r", encoding="utf-8") as f:
+        text = html.escape(json.load(f)["server"]["retired"])
+    return ("<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Habit Arena</title></head>"
+            f"<body><p>{text}</p></body></html>").encode("utf-8")
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
@@ -428,6 +439,15 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         except Exception as err:  # keep the app usable; report the error to the screen
             return self.send_json({"success": False, "error": str(err), "code": "server_error"}, 500)
 
+        # The web pages are archived (archive/web): every page gets a short note, the API stays.
+        if not STATIC_DIR.is_dir():
+            body = retired_page()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return None
         # Static files; unknown paths fall back to the app shell.
         if path == "/" or not (STATIC_DIR / path.lstrip("/")).is_file():
             self.path = "/index.html"

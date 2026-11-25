@@ -23,7 +23,7 @@ from core.events import WRITER_FILE, can_write, writer_lock_owner  # noqa: E402
 NEXT = {
     "swift": "Open the Mac app. It leaves read-only mode and copies the frozen recaps once.\n"
              "Then: one match, one care action and one Undo, and check the numbers.",
-    "python": "Start the web app (./run.sh). It reads what the Mac app wrote; nothing is lost.",
+    "python": "Bring the web app back from archive/web (archive/README.md), then start it with ./run.sh. It reads what the Mac app wrote; nothing is lost.",
 }
 
 

@@ -6,7 +6,7 @@
 
 **A habit tracker that plays like a ranked game.** Each skill I want to grow is a Champion. Each focus session is a match. Wins earn points, points earn ranks, and a missed day never takes anything away.
 
-It runs on my own devices only: a native Mac app and an iPhone companion in Swift. The first version, a Python web app, is still here as the reference engine. No account, no server, no tracking.
+It runs on my own devices only: a native Mac app in Swift, and an iPhone companion that runs as scripts in the free Scriptable app. The first version's Python engine is still here as the reference engine. No account, no server, no tracking.
 
 ![The match screen: a 25-minute focus session for the Deep Learning Champion](docs/images/match.jpg)
 
@@ -94,32 +94,23 @@ What kept the quality up was process, not typing speed:
 
 ## Run it
 
-**Web app** (retired, but the quickest way to look around; any computer with Python 3.9 or newer):
-
-```bash
-git clone https://github.com/WillTran13/habit-arena.git
-cd habit-arena
-./run.sh            # opens http://localhost:8080
-./run.sh test       # 262 tests; they never touch your data
-```
-
-To look around with three months of demo data instead of an empty app:
-
-```bash
-mkdir -p /tmp/arena-demo/events
-cp contract/cases/demo-three-months/events/*.jsonl /tmp/arena-demo/events/
-HABIT_ARENA_HOME=/tmp/arena-demo ./run.sh
-```
-
 **Mac app** (macOS 26 or newer, Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen)):
 
 ```bash
-cd apple
+git clone https://github.com/WillTran13/habit-arena.git
+cd habit-arena/apple
 ./build.sh test     # engine tests
-./build.sh demo     # build, then open the app on the demo data
+./build.sh demo     # build, then open the app on three months of demo data
+./build.sh verify   # every check: engine tests, parity with Python, the app build
 ```
 
-**iPhone app:** see [`docs/IPHONE.md`](docs/IPHONE.md). It needs your own Apple ID for signing.
+**iPhone:** the phone scripts run in [Scriptable](https://scriptable.app) (free). `./build.sh phone` copies them to iCloud Drive. See [`docs/PHONE.md`](docs/PHONE.md).
+
+**Python tests** (Python 3.9 or newer; they never touch your data):
+
+```bash
+python3 -m unittest discover tests     # from the repo root
+```
 
 ## Where things are
 
@@ -128,10 +119,11 @@ cd apple
 | [`SPEC.md`](SPEC.md) | The build spec: goals, rules, screens, guardrails |
 | [`config/rules.json`](config/rules.json) | Every number: points, caps, tiers, timings |
 | [`locales/en.json`](locales/en.json) | Every word the apps show |
-| `core/`, `server.py` | The Python engine and the local web server |
-| `static/` | The web interface |
+| `core/`, `server.py` | The Python engine and its local API: the answer key the Swift engine is tested against |
 | `apple/HabitArenaKit` | The Swift engine (ArenaCore) and sound (ArenaSound) |
-| `apple/HabitArena`, `apple/HabitArenaLite` | The Mac app and the iPhone app |
+| `apple/HabitArena` | The Mac app |
+| `phone/` | The iPhone scripts (Scriptable) |
+| [`archive/`](archive/README.md) | Retired parts: the web app's pages, `run.sh`, `menubar.py`, the Xcode iPhone app |
 | [`contract/`](contract/README.md) | The engine contract: event logs and the numbers they must give |
 | `tests/` | Python tests |
 | [`docs/`](docs) | Data and backup, recovery, iPhone, sound design, the Swift transition plan, algorithm research and its build plan |
@@ -141,19 +133,19 @@ cd apple
 
 - **No personal data is in this repo.** Event logs, the database and backups are in `.gitignore` and were never committed. The event logs under `contract/` and `apple/tools/cases/` are made up for tests.
 - **Nothing leaves the device** except files in the user's own iCloud Drive, the optional daily copy of the log to the user's own private Git repo, and the optional Trello import.
-- **The web server is local.** It listens on `127.0.0.1` and answers only requests addressed to `localhost`. A request from another website gets a 403. `./run.sh --lan` opens it to the local network: use it only on a network you trust.
+- **The Python server is local.** It listens on `127.0.0.1` and answers only requests addressed to `localhost`. A request from another website gets a 403. `python3 server.py --lan` opens it to the local network: use it only on a network you trust.
 - **Backups are checked.** Each backup is read back before it counts, and older ones are removed only after that. A nightly job restores the copies and compares the numbers. See [`docs/DATA_AND_BACKUP.md`](docs/DATA_AND_BACKUP.md).
 - **Sealed is not secret.** Future season content is packed so I do not read it early by accident. Anyone who reads the code can unpack it.
 
 ## Status
 
 - The Swift Mac app is the app I use. It became the writer of my data on November 23, 2026.
-- The Python web app is retired. It still runs, read-only, as a fallback, and its engine stays the answer key for the tests.
-- The iPhone app builds and runs in the simulator on the same engine.
+- The Python web app is retired and archived (`archive/web`). Its engine stays the answer key for the tests.
+- The phone runs Scriptable scripts that add to the same event log through iCloud Drive. The Xcode iPhone app is archived (`archive/iphone-lite`).
 
 ## Credits and license
 
-- Fonts: Cinzel, Inter, Cormorant Garamond, Fraunces and Nunito (SIL Open Font License 1.1), Syncopate (Apache License 2.0). Licenses are in `static/fonts/`.
+- Fonts: Cinzel, Inter, Cormorant Garamond, Fraunces and Nunito (SIL Open Font License 1.1), Syncopate (Apache License 2.0). Licenses are in `apple/HabitArena/Resources/Fonts/` (the Mac app's set) and `archive/web/static/fonts/` (the web app's set, with Inter).
 - The idea borrows from Strava (weekly streaks) and League of Legends (matches and ranks). This project is not affiliated with or endorsed by Strava or Riot Games. All art and sound here are original.
 - © 2026 Will Tran. All rights reserved. You are welcome to read the code and run it for yourself. Please ask before you reuse the code or the art.
 

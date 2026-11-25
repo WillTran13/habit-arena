@@ -18,9 +18,11 @@ struct SettingsView: View {
     }
 }
 
-/// Which data this app opens: your real data (it saves every action there) or a private dev
-/// folder for testing. The writer line shows only on the way back (the web app writes again,
-/// SPEC 4t), the one case where this app only reads.
+/// Which data this app opens: your real data (it saves every action there) or, in the demo copy
+/// (./build.sh demo), a private dev folder. The writer line shows only on the way back (the web app
+/// writes again, SPEC 4t), the one case where this app only reads. There is no switch: switched to
+/// the dev folder, your own app logged real matches into test data, and the demo copy already opens
+/// the dev folder on its own, marked DEMO (November 25, 2026).
 private struct DataModeTab: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
@@ -45,12 +47,6 @@ private struct DataModeTab: View {
             }
             Section {
                 HStack {
-                    // Only the switch that does something: to the dev folder, or back to your data.
-                    if real {
-                        Button(model.t("mac.use_dev")) { Task { await model.open(.dev(LaunchOptions.devFolder)) } }
-                    } else {
-                        Button(model.t("mac.use_real")) { Task { await model.open(.real) } }
-                    }
                     Spacer()
                     Button(model.t("settings.show")) {
                         let u = real ? (model.folders?.events ?? LaunchOptions.devFolder) : LaunchOptions.devFolder

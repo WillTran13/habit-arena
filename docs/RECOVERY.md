@@ -115,10 +115,11 @@ Privacy: the data repo holds your whole event log, including any Trello key you 
 
 ## Case 7: the Mac app misbehaves and you need the old web app
 
-The web app is retired, not removed. It reads the same event files.
+The web app is retired, not removed: its pages are in `archive/web` (November 25, 2026). It reads the same event files.
 
 1. Quit the Mac app.
-2. `cd ~/Developer/habit-arena && python3 apple/tools/writer.py python`
-3. `./run.sh`
+2. Bring the web app back: the `git mv` lines in `archive/README.md`.
+3. `cd ~/Developer/habit-arena && python3 apple/tools/writer.py python`
+4. `./run.sh`
 
 Nothing is lost either way: both apps write the same lines. To go forward again: stop the web app, then `python3 apple/tools/writer.py swift`, then open the Mac app.

@@ -21,4 +21,6 @@ apple/HabitArena.xcodeproj/
 apple/HabitArena/Info.plist
 apple/HabitArenaLite/Info.plist
 apple/HabitArenaLiteWidgets/Info.plist
+# the iPhone app's Info.plist files, written by XcodeGen, moved with it (archive/README.md)
+archive/iphone-lite/*/Info.plist
 apple/Art/SeasonTextures/raw/

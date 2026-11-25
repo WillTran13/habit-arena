@@ -2,7 +2,7 @@
 
 Free, and nothing to reinstall every 7 days. Scriptable (a free App Store app) runs two
 JavaScript files from iCloud: `phone/scriptable/Habit Arena.js` and `HA Core.js`. They replace
-the Xcode-built iPhone app (docs/IPHONE.md) for daily use.
+the Xcode-built iPhone app, which is retired (archive/iphone-lite).
 
 ## What it does
 

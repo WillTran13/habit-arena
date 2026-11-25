@@ -481,6 +481,8 @@ Will can run these from Home Screen icons, the Action Button, Siri, Back Tap, or
 
 ### Phase B: native iPhone companion (after the Mac app is stable)
 
+> **Retired (November 25, 2026).** A free Apple ID signs an app for 7 days, so the Xcode app needed reinstalling every week. The phone now runs Habit Arena in Scriptable (`docs/PHONE.md`), with the same event file (`iphone.jsonl`) and summary.json. The app below is kept in `archive/iphone-lite`.
+
 - Build with Tauri 2 mobile from the same code, or a small SwiftUI app if the agent recommends it for widgets.
 - **Live Activity:** the running match timer shows on the Lock Screen and the Dynamic Island.
 - **Lock Screen widgets:** a small widget for the weekly streak flame, and a medium widget for today's main quest with a start button.

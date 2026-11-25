@@ -39,7 +39,7 @@ TOWER_ELEMENTS = {"stepped_border", "light_slits", "carved_relief", "iron_frame"
 COLOR_KEYS = ["bg", "surface", "raised", "line", "text", "muted", "primary", "accent", "accent2"]
 
 # The campaign is inspired by real places and stories but never names them.
-# Line drawings the app can draw for world projects (static/js/projectart.js, MOTIFS).
+# Line drawings the app can draw for world projects (apple/HabitArena/Art/ProjectMotifs.swift).
 PROJECT_ART = {"lamp", "anvil", "bell", "cairn", "well", "arcade", "lantern", "boat", "bridge", "beacon", "loom", "pier",
                "drum", "coral", "stilthouse", "stall", "sign", "stairs", "logs", "sled", "hall", "trough", "tower", "table",
                "oven", "windmill", "book", "dome", "bench", "house", "kite", "tent", "starmap", "lighthouse", "wall", "mask",

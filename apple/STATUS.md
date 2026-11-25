@@ -183,7 +183,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       per kind with a preview. One audio engine (Audio/SoundPlayer.swift) that sleeps after a quiet
       minute; frequent sounds made at launch (23 in 0.1 s), the rest on first use, 12 MB at most.
       Self-test checks the sound path silently. Tests: ArenaSoundTests (6).
-- [x] iPhone Lite (November 23, 2026; docs/IPHONE.md): SwiftUI app on the same ArenaCore and ArenaSound,
+- [x] iPhone Lite (November 23, 2026; retired November 25: archive/iphone-lite, replaced by the Scriptable phone app): SwiftUI app on the same ArenaCore and ArenaSound,
       run on a local copy of the event files; writes only events/iphone.jsonl. Today (capture,
       Main Quest, quests, streaks, ranks), Match (start, pause, finish, Lock Screen Live Activity,
       the time's-up bell as a notification), Log (Vitality, mood). Folder picked once in iCloud Drive
@@ -269,3 +269,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       quest done, stats, Undo, Shortcuts and Siri words. Events in the iPhone app's format into
       events/iphone.jsonl through a local outbox; summary.json now carries the running match's id,
       today's quests and each Champion's match length. ./build.sh phone copies the scripts.
+- [x] Retired (November 25, 2026; archive/README.md): the Xcode iPhone app (archive/iphone-lite; the
+      phone runs the Scriptable scripts), the web app's pages, run.sh and menubar.py (archive/web; the
+      Python engine and server.py stay as the answer key), and the Settings window's dev folder switch
+      (the demo copy, ./build.sh demo, opens the dev folder on its own).

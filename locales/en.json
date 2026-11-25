@@ -2228,13 +2228,11 @@
     "data_real": "Your data",
     "data_dev": "Dev folder",
     "data_real_hint": "This app saves every action to these files.",
-    "data_dev_hint": "A private test folder. Matches you log here never touch your real data.",
+    "data_dev_hint": "The demo copy (./build.sh demo): a private test folder. Matches you log here never touch your real data.",
     "writer": "Saves actions",
     "writer_swift": "This app",
     "writer_python": "The web app",
     "dock_energy": "{energy} ({min} min)",
-    "use_real": "Use your data",
-    "use_dev": "Use dev folder",
     "key_global": "Capture from any app",
     "key_pages": "Go to a page",
     "menu_bar": "Menu bar",
@@ -2561,5 +2559,8 @@
     "care_auto_shutdown_note": "The shutdown note counts when you save it on the Mac.",
     "care_auto_weekly_checkup": "The Weekly Checkup counts when you finish it on the Mac.",
     "care_unknown": "Unknown care action. Log a workout or run (run), a meal, time outside or with people (walk), or sleep in your window (sleep)."
+  },
+  "server": {
+    "retired": "Habit Arena's web pages are retired: use the Mac app. The API under /api/ still answers. To bring the pages back, see archive/README.md."
   }
 }
