@@ -82,6 +82,7 @@ function loadState() {
   s.sent = s.sent || []                // event ids already in iphone.jsonl
   s.ignored = s.ignored || []          // Mac match ids the user cleared ("it ended on the Mac")
   s.handled = s.handled || []          // Mac match ids this phone finished or canceled
+  s.recent = s.recent || []            // the last actions, for Undo
   return s
 }
 
@@ -92,9 +93,15 @@ function saveState(s) {
   local.writeString(statePath(), JSON.stringify(s))
 }
 
-/** Queue events, save, then try to write them to iCloud. Returns the flush result. */
-async function record(state, events) {
+/**
+ * Queue events, save, then try to write them to iCloud. Returns the flush result. With a label,
+ * the events can be undone from the menu (each phone event is its own action in the engine).
+ */
+async function record(state, events, label) {
   for (const e of events) state.outbox.push(e)
+  if (label && events.length) {
+    state.recent = (state.recent || []).concat([{ ids: events.map(e => e.event_id), label: label, at: iso(new Date()) }]).slice(-10)
+  }
   saveState(state)
   return await flush(state)
 }
@@ -355,6 +362,24 @@ function closeMatch(state, active) {
   if (state.active && state.active.id === active.id) state.active = null
 }
 
+// ── Undo ────────────────────────────────────────────────────────────────────
+
+/** The last action this phone logged that can still be undone, or null. */
+function lastUndoable(state) {
+  const r = (state.recent || []).filter(x => !x.undone)
+  const last = r[r.length - 1]
+  if (!last) return null
+  const when = parseTime(last.at)
+  return when && (new Date() - when) < rules().phone.undo_hours * 3600 * 1000 ? last : null
+}
+
+/** action_undone for each event of the action (the engine skips them; a finish takes its start). */
+function undoEvents(state, entry) {
+  entry.undone = true
+  const now = new Date()
+  return entry.ids.map(id => makeEvent("action_undone", { action_id: id }, now))
+}
+
 // ── Care, quests, capture ───────────────────────────────────────────────────
 
 function careEvents(type) {
@@ -391,5 +416,5 @@ function clock(seconds) {
 module.exports = {
   BOOKMARK, DEVICE, config, t, iso, parseTime, newID, makeEvent, loadState, saveState, record, flush, folder,
   summary, endedElsewhere, idsIn, joined, plannedMinutes, elapsedSeconds, endDate, currentMatch, startEvents, pauseEvents,
-  resumeEvents, counts, finishEvents, cancelEvents, careEvents, questDoneEvents, captureEvents, careTypes, clock,
+  resumeEvents, counts, lastUndoable, undoEvents, finishEvents, cancelEvents, careEvents, questDoneEvents, captureEvents, careTypes, clock,
 }

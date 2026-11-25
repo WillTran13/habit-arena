@@ -12,6 +12,8 @@ the Xcode-built iPhone app (docs/IPHONE.md) for daily use.
 - **Widgets:** the timer counts down live on the home screen and the lock screen; without a
   match, the daily streak and each Champion's rank and week.
 - **Log care, Quick capture, Quest done, Stats.**
+- **Undo** the last thing logged on the phone (within `phone.undo_hours` in rules.json): the
+  engine's own undo event, so the Mac drops it too. A finished match takes its start with it.
 - **A match started on the Mac** shows on the phone, and you can finish it there.
 - **Shortcuts and Siri:** the same actions by text (below).
 

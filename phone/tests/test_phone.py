@@ -180,6 +180,11 @@ class PhoneScripts(unittest.TestCase):
         # 6. Quick capture and Quest done.
         self.run_phone(90.5, "care walk")
         self.assertEqual(self.lines()[-1]["data"]["action_type"], "meal_outside_people", "an alias from rules.json")
+        walk = self.lines()[-1]["event_id"]
+        r = self.run_phone(90.7, "undo", [0])
+        self.assertEqual((self.lines()[-1]["event_type"], self.lines()[-1]["data"]), ("action_undone", {"action_id": walk}))
+        r = self.run_phone(90.8, "undo")                      # the match before it is next
+        self.assertIn("Progress", json.dumps(r["log"]))
         self.run_phone(91, "capture Call the bank tomorrow")
         cap = self.lines()[-1]
         self.assertEqual((cap["event_type"], cap["data"]["capture_text"]), ("task_created", "Call the bank tomorrow"))
@@ -280,9 +285,13 @@ class PhoneScripts(unittest.TestCase):
         self.assertIn("Call the bank", titles)
         self.assertEqual(titles["Call the bank"]["due_date"], "2026-11-22")
         care_ids = {c["id"] for c in state["tables"]["care_actions"]}
+        undone = {e["data"]["action_id"] for e in self.lines() if e["event_type"] == "action_undone"}
         for e in self.lines():
             if e["event_type"] == "care_action_logged":
-                self.assertIn(e["data"]["id"], care_ids)
+                if e["event_id"] in undone:
+                    self.assertNotIn(e["data"]["id"], care_ids, "Undo on the phone removes it")
+                else:
+                    self.assertIn(e["data"]["id"], care_ids)
 
         if os.environ.get("PHONE_WRITE_CASE"):
             case = ROOT / "apple" / "tools" / "cases" / "phone-scriptable"

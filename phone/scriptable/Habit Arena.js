@@ -151,7 +151,7 @@ async function finishMatch(state, active, outcomeWord) {
   let note = ""
   if (!outcomeWord) note = (await ask(t("note_title"), t("note_placeholder"))) || ""
   const out = HA.finishEvents(state, active, outcome, note, completeTask)
-  const result = await HA.record(state, out.events)
+  const result = await HA.record(state, out.events, t("undo_match", { name: active.champion_name || t("match"), outcome: HA.config().outcomes[out.outcome] }))
   clearEnd()
   await say(t("logged_title"), t("logged", { outcome: HA.config().outcomes[out.outcome], n: out.duration }) + "\n" + synced(result))
 }
@@ -178,14 +178,14 @@ async function logCare(state, type) {
   const aliases = HA.config().rules.care_aliases || {}
   type = aliases[String(type).toLowerCase()] || type                  // "run", "walk", "water" (rules.json)
   if (!HA.careTypes().includes(type)) type = "recall_break_finished"   // as the engine does
-  const result = await HA.record(state, HA.careEvents(type))
+  const result = await HA.record(state, HA.careEvents(type), careLabel(type))
   await say(t("care_logged", { what: careLabel(type) }), synced(result))
 }
 
 async function capture(state, text) {
   if (text == null) text = await ask(t("capture"), t("capture_placeholder"), t("capture_hint"))
   if (!text || !text.trim()) return
-  const result = await HA.record(state, HA.captureEvents(text))
+  const result = await HA.record(state, HA.captureEvents(text), t("undo_capture", { text: text.trim().slice(0, 40) }))
   await say(t("captured"), synced(result))
 }
 
@@ -198,7 +198,9 @@ async function questDone(state, sum) {
   const i = await choose(t("quest_done"), open.map(q => (q.is_main_quest ? "★ " : "") + q.title + "  ·  " + q.champion_name))
   if (i < 0) return
   state.done_quests = (state.done_quests || []).concat([open[i].id]).slice(-50)
-  const result = await HA.record(state, HA.questDoneEvents(open[i]))
+  const result = await HA.record(state, HA.questDoneEvents(open[i]), t("undo_quest", { title: open[i].title.slice(0, 40) }))
+  state.recent[state.recent.length - 1].quest_ids = [open[i].id]
+  HA.saveState(state)
   await say(t("quest_marked"), synced(result))
 }
 
@@ -235,6 +237,16 @@ async function showStats(state, sum) {
   await table.present()
 }
 
+async function undoLast(state) {
+  const last = HA.lastUndoable(state)
+  if (!last) return await say(t("nothing_to_undo", { h: HA.config().rules.phone.undo_hours }))
+  const i = await choose(t("undo_q", { what: last.label }), [t("undo_yes")])
+  if (i !== 0) return
+  const result = await HA.record(state, HA.undoEvents(state, last))
+  if (state.done_quests) state.done_quests = state.done_quests.filter(id => !last.quest_ids || !last.quest_ids.includes(id))
+  await say(t("undone", { what: last.label }), synced(result))
+}
+
 async function syncNow(state) {
   const result = await HA.flush(state)
   await say(t("sync"), result.ok ? t("all_saved") : synced(result))
@@ -257,6 +269,8 @@ async function menu(state, sum) {
     items.push(["start", t("start")])
   }
   items.push(["care", t("log_care")], ["capture", t("capture")], ["quest", t("quest_done")], ["stats", t("stats_title")])
+  const last = HA.lastUndoable(state)
+  if (last) items.push(["undo", t("undo", { what: last.label })])
   if (state.outbox.length > 0) items.push(["sync", t("sync_waiting", { n: state.outbox.length })])
   const message = running && running.from_mac ? t("mac_match") : (sum ? "" : t("no_summary"))
   const i = await choose(title, items.map(x => x[1]), message)
@@ -279,6 +293,7 @@ async function run(action, arg, state, sum) {
     case "quest": return await questDone(state, sum)
     case "stats": return await showStats(state, sum)
     case "sync": return await syncNow(state)
+    case "undo": return await undoLast(state)
     case "status": return status(state, sum)
   }
 }
@@ -375,9 +390,9 @@ function widget(state, sum, family, param) {
   }
   if (state.outbox.length > 0) text(w, t("waiting_short", { n: state.outbox.length }), Font.systemFont(10), MUTED)
   else if (sum) text(w, t("updated", { when: ago(HA.parseTime(sum.generated_at)) }), Font.systemFont(10), MUTED)
-  // Redraw when the timer ends, or in 15 minutes for fresh numbers.
+  // Redraw when the timer ends, or after a while for fresh numbers (rules.json phone).
   const end = running ? HA.endDate(running) : null
-  w.refreshAfterDate = end && end > new Date() ? end : new Date(Date.now() + 15 * 60 * 1000)
+  w.refreshAfterDate = end && end > new Date() ? end : new Date(Date.now() + HA.config().rules.phone.widget_refresh_minutes * 60 * 1000)
   return w
 }
 

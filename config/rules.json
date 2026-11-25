@@ -706,5 +706,10 @@
     "support_min_logs": 7,
     "support_low_share": 0.7,
     "history_weeks": 8
+  },
+  "phone": {
+    "_note": "The Scriptable phone scripts (phone/, docs/PHONE.md).",
+    "undo_hours": 12,
+    "widget_refresh_minutes": 15
   }
 }

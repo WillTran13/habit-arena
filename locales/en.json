@@ -2529,6 +2529,14 @@
     "status_line_one": "No match running. Daily streak: 1 day.",
     "inline_streak": "Streak {n}",
     "tap_resume": "Paused: tap to resume",
-    "tap_start": "Tap to start a match"
+    "tap_start": "Tap to start a match",
+    "undo": "Undo: {what}",
+    "undo_q": "Undo “{what}”?",
+    "undo_yes": "Undo",
+    "undone": "Undone: {what}",
+    "nothing_to_undo": "Nothing to undo from the last {h} hours.",
+    "undo_match": "{name}, {outcome}",
+    "undo_capture": "Quest added: {text}",
+    "undo_quest": "Quest done: {title}"
   }
 }
