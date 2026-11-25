@@ -189,6 +189,7 @@ struct OutcomeSheet: View {
     }
 
     private func save() {
+        guard !busy else { return }
         busy = true
         let hit: Bool? = model.state["active_match"]["stretch"].on ? stretchHit : nil
         Task { await model.finishMatch(outcome: outcome, note: note, blocker: blocker, complete: complete, stretchHit: hit); busy = false }

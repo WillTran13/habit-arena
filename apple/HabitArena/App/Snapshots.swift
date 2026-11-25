@@ -406,6 +406,27 @@ enum Snapshots {
         if let d = model.state["deadlines"].list.first(where: { !$0["is_done"].on }) {
             shot("deadline-due-editor", DueDateEditorSnapshot(d: d, plan: deadlinePlan).padding(20), width: 360)
         }
+        // A double click writes once (AppModel.oneShotWrites): the same care action twice in a
+        // row logs one; two at once (Done pressed while the first runs) log one; another goes.
+        let care: JSON = ["action_type": "meal_outside_people"]
+        let once = await model.post("/api/care/log", care, quiet: true)
+        let twice = await model.post("/api/care/log", care, quiet: true)
+        note("the same care action twice in a row: \(once != nil), \(twice != nil) -> \(once != nil && twice == nil ? "PASS" : "FAIL")")
+        try? await Task.sleep(for: .milliseconds(1100))
+        async let a = model.post("/api/care/log", care, quiet: true)
+        async let b = model.post("/api/care/log", care, quiet: true)
+        let (ra, rb) = await (a, b)
+        note("the same care action twice at once: \(ra != nil), \(rb != nil) -> \((ra != nil) != (rb != nil) ? "PASS" : "FAIL")")
+        let other = await model.post("/api/care/log", ["action_type": "workout_or_run"], quiet: true)
+        note("another care action right after: \(other != nil) -> \(other != nil ? "PASS" : "FAIL")")
+        // An earned break's Done once: a second Done finds no break and logs nothing.
+        model.recall = Recall(kind: "recall", minutes: 5, started: Date().addingTimeInterval(-400))
+        await model.finishRecall()
+        try? await Task.sleep(for: .milliseconds(1100))
+        let logBefore = await model.engine?.logSignature()
+        await model.finishRecall()
+        let logAfter = await model.engine?.logSignature()
+        note("an earned break's Done twice: one log -> \(model.recall == nil && logBefore == logAfter ? "PASS" : "FAIL")")
         note("done: \(saved) images")
     }
 

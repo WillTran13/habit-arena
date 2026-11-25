@@ -389,8 +389,12 @@ final class AppModel {
             await housekeeping()
         }
         do {
+            // A write (post) can land while this read waits for the engine: its state is newer,
+            // and this one may not have it (a quest done would come back, the arena would close
+            // right after its match started). Then this read is dropped; the write's stands.
+            let before = applied
             let s = try await e.state()
-            apply(s)
+            if applied == before { apply(s) }
             await maybeReveal()
         } catch {
             toast("\(error)", error: true)
@@ -465,16 +469,26 @@ final class AppModel {
     /// campaign season has begun (never while drawing snapshots).
     func maybeReveal() async {
         // Never over a match, a break or Match Found: the reveal waits for the next refresh.
-        guard options.snapshots == nil, layer == nil, sheet == nil, victory == nil, matchFound == nil,
-              !state["active_match"].on, breakSecondsLeft() == nil, revealDue(state["campaign"]), let e = engine else { return }
+        guard revealQuiet, revealDue(state["campaign"]), let e = engine else { return }
         guard let c = try? await e.campaign() else { return }
         pageData["campaign"] = c
         let pages = revealPages(c)
-        if !pages.isEmpty, layer == nil { layer = .reveal(pages: pages, index: 0) }
+        // Again after the wait: a match or a break can have started in it.
+        if !pages.isEmpty, revealQuiet { layer = .reveal(pages: pages, index: 0) }
     }
+
+    /// Nothing on the screen that the season opening would cover.
+    private var revealQuiet: Bool {
+        options.snapshots == nil && layer == nil && sheet == nil && victory == nil && matchFound == nil
+            && !state["active_match"].on && breakSecondsLeft() == nil && !(recallOpen && recall != nil)
+    }
+
+    /// How many states have been applied (refresh drops a read that a write overtook).
+    @ObservationIgnored private var applied = 0
 
     private func apply(_ s: JSON) {
         guard s["champions"].array != nil else { return }
+        applied += 1
         state = s
         stateAt = Date()
         // The season's look before its colors: the frames take their corners when made, and the
@@ -581,6 +595,20 @@ final class AppModel {
 
     // MARK: Commands
 
+    /// Writes that are never meant twice in a row: a quest done, a care action, a capture, a
+    /// match start or finish. The same one (path and body) again within a second, or while the
+    /// first is still running, is a double click or Return pressed twice: it is dropped
+    /// (docs/ERROR_PATTERNS.md, "one rule, many doors"). The engine wrote both before: a
+    /// quest done twice made two log lines, an earned break's Done gave its points twice.
+    static let oneShotWrites: Set<String> = [
+        "/api/tasks", "/api/tasks/complete", "/api/tasks/main", "/api/tasks/archive", "/api/care/log", "/api/care/rest-day",
+        "/api/quick-capture", "/api/matches/start", "/api/matches/finish", "/api/matches/cancel", "/api/deadlines",
+        "/api/deadlines/complete", "/api/champions", "/api/nodes/create", "/api/checkup/submit", "/api/clash/start",
+        "/api/clash/finish", "/api/shop/claim", "/api/shutdown", "/api/codex/propose",
+    ]
+    @ObservationIgnored private var oneShotSent: [String: Date] = [:]
+    @ObservationIgnored private var oneShotRunning: Set<String> = []
+
     /// POST a command. Errors become a toast; the new state redraws everything.
     @discardableResult
     func post(_ path: String, _ body: JSON = [:], quiet: Bool = false) async -> JSON? {
@@ -589,6 +617,18 @@ final class AppModel {
             toast(t("mac.shadow_tip"), error: true)
             return nil
         }
+        var oneShot: String?
+        if Self.oneShotWrites.contains(path) {
+            let key = path + " " + body.dumps(sortKeys: true)
+            let now = Date()
+            if oneShotRunning.contains(key) { return nil }
+            if let at = oneShotSent[key], now.timeIntervalSince(at) < 1 { return nil }
+            oneShotSent = oneShotSent.filter { now.timeIntervalSince($0.value) < 1 }
+            oneShotSent[key] = now
+            oneShotRunning.insert(key)
+            oneShot = key
+        }
+        defer { if let oneShot { oneShotRunning.remove(oneShot) } }
         let res = await e.perform(path, body)
         if res.status != 200 || res.body["success"] == .bool(false) {
             lastError = errorText(res.body)
@@ -855,6 +895,9 @@ final class AppModel {
     }
 
     func finishRecall() async {
+        // No break, no Done (a second press of Done, or one queued behind the first, used to
+        // log the break's care points again).
+        guard recall != nil else { return }
         if recall?.kind == "free" {
             recall = nil
             recallOpen = false
