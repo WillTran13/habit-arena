@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from core.events import create_event, append_event, rebuild_database
 from core.database import init_db
 from core.tree import update_node_state, can_set_in_progress, parse_quick_capture
+from core.scoring import node_bonus
 
 
 class TestSkillTreeAndWip(unittest.TestCase):
@@ -69,7 +70,7 @@ class TestSkillTreeAndWip(unittest.TestCase):
         # Complete node 1
         res = update_node_state("node_1", "done", events_dir=str(self.events_dir), db_path=str(self.db_path))
         self.assertTrue(res["success"])
-        self.assertEqual(res["lp_awarded"], 40)
+        self.assertEqual(res["lp_awarded"], node_bonus("medium"))  # rank revamp: the bonus follows the size
         self.assertIn("node_2", res["unlocked_node_ids"])
 
         # Check DB states

@@ -101,6 +101,36 @@ class TestLadder(unittest.TestCase):
         self.assertLess(r["mark_progress"], 0.7)
 
 
+class TestTierEdges(unittest.TestCase):
+    """Every tier line on every scale: the line itself is the new tier, one LP less is the old one."""
+
+    def test_every_line_on_every_scale(self):
+        for preset in ("light", "standard", "intense", "vitality"):
+            table = tier_table(preset)
+            for i, t in enumerate(table[1:], start=1):
+                with self.subTest(preset=preset, tier=t["name"]):
+                    at = calculate_rank(t["start_lp"], 6, preset, FULL)
+                    below = calculate_rank(t["start_lp"] - 1, 6, preset, FULL)
+                    self.assertEqual(at.tier, t["name"])
+                    self.assertEqual(below.tier, table[i - 1]["name"])
+                    if table[i - 1]["has_divisions"]:
+                        self.assertEqual((below.division, below.marks), ("I", 3))
+                    if t["has_divisions"]:
+                        self.assertEqual((at.division, at.marks), ("IV", 0))
+
+    def test_gate_and_streak_together(self):
+        master = start("standard", "Master")
+        half = TreeProof(branches_total=3, branches_done=2, nodes_total=10, nodes_done=5, fresh_nodes=1)
+        r = calculate_rank(master + 100, 3, "standard", FULL)          # tree ready, streak short
+        self.assertTrue(r.is_master_ready)
+        self.assertEqual(r.display_name, "Diamond I")
+        r = calculate_rank(master + 100, 6, "standard", half)          # streak fine, tree at 50%
+        self.assertEqual((r.tier, r.gate_tier, r.gate_need), ("Diamond", "Master", "tree75"))
+        self.assertEqual(r.banked_lp, 100)
+        r = calculate_rank(master + 100, 3, "standard", half)          # both short: the tree holds it
+        self.assertEqual((r.tier, r.gate_need), ("Diamond", "tree75"))
+
+
 class TestGates(unittest.TestCase):
     def test_platinum_needs_a_branch_and_a_new_node(self):
         lp = start("standard", "Platinum")

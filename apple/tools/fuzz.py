@@ -65,11 +65,14 @@ class Gen:
                     "default_duration": r.choice([10, 25, 45, 300, "30"]), "banked_section": r.choice(["data", "school", "life", "social", None])}
             if r.random() < 0.2:
                 body["is_benched"] = True
+            if r.random() < 0.3:   # rank revamp: a scale, sometimes an odd one
+                body["rank_preset"] = r.choice(["light", "standard", "intense", " Light ", "huge", 3, None])
             return {"post": "/api/champions", "body": body, "save": self.save("champion")}
         if k == "champ_upd":
             body = {"id": self.champ()}
             for key, vals in (("is_benched", [True, False]), ("is_retired", [True, False]), ("name", [self.text(1, 2)]),
-                              ("weekly_goal", [2, 6]), ("mode", ["ranked", "normal"])):
+                              ("weekly_goal", [2, 6]), ("mode", ["ranked", "normal"]),
+                              ("rank_preset", ["light", "intense", "standard", "odd", ""])):
                 if r.random() < 0.3:
                     body[key] = r.choice(vals)
             return {"post": "/api/champions/update", "body": body}
@@ -85,6 +88,9 @@ class Gen:
                 body["task_id"] = self.ref("task", "task.id")
             if r.random() < 0.15:
                 body["deadline_id"] = self.ref("deadline", "deadline_id")
+            if r.random() < 0.25:  # rank revamp: a stretch goal, sometimes missing or odd
+                body["stretch"] = r.choice([True, True, "yes", 1, False])
+                body["stretch_goal"] = r.choice([self.text(1, 4), self.text(1, 4), "", "  ", ["x"], 42, "y" * 150])
             return {"post": "/api/matches/start", "body": body}
         if k == "finish":
             body = {"outcome": r.choice(OUTCOMES)}
@@ -94,6 +100,8 @@ class Gen:
                 body["blocker_note"] = self.text()
             if r.random() < 0.2:
                 body["complete_task"] = True
+            if r.random() < 0.3:
+                body["stretch_result"] = r.choice(["hit", "missed", "HIT", "maybe", None, 3])
             return {"post": "/api/matches/finish", "body": body, "save": self.save("action")}
         if k == "cancel":
             return {"post": "/api/matches/cancel", "body": {}}
@@ -152,11 +160,16 @@ class Gen:
             return {"post": "/api/clash/finish", "body": {"clash_id": self.ref("clash", "clash_id"), "is_victorious": r.choice([True, False])}}
         if k == "node":
             body = {"champion_id": self.champ(), "title": self.text(1, 3), "branch_name": r.choice(["Core", "Theory", "Practice", "", "Four", "Five", "Six"])}
+            if r.random() < 0.5:
+                body["size"] = r.choice(["small", "medium", "large", "LARGE", "huge", None, 2])
             return {"post": "/api/nodes/create", "body": body, "save": self.save("node")}
         if k == "node_op":
             if r.random() < 0.8:
                 return {"post": "/api/nodes/update", "body": {"id": self.ref("node", "node_id"), "state": r.choice(["ready", "in_progress", "done", "locked", "x"])}}
-            return {"post": "/api/nodes/edit", "body": {"id": self.ref("node", "node_id"), "title": self.text(1, 2)}}
+            body = {"id": self.ref("node", "node_id"), "title": self.text(1, 2)}
+            if r.random() < 0.5:
+                body["size"] = r.choice(["small", "large", "Medium", "x", None])
+            return {"post": "/api/nodes/edit", "body": body}
         if k == "checkup":
             plans = [{"champion_id": self.champ(), "weekly_goal": r.choice([1, 3, 5]), "mode": r.choice(["ranked", "normal", "bench", "x"])}
                      for _ in range(r.randint(0, 3))]

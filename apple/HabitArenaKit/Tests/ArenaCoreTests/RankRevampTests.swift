@@ -56,6 +56,33 @@ final class RankRevampTests: XCTestCase {
         XCTAssertEqual(arena.nodeBonus("large"), 240)
     }
 
+    func testEveryLineOnEveryScale() {
+        let full = TreeProof(branchesTotal: 3, branchesDone: 3, nodesTotal: 10, nodesDone: 10, freshNodes: 1)
+        for p in ["light", "standard", "intense", "vitality"] {
+            let table = arena.tierTable(p)
+            for i in 1..<table.count {
+                let t = table[i], prev = table[i - 1]
+                let line = t["start_lp"].int ?? 0
+                let at = arena.calculateRank(line, currentWeeklyStreak: 6, preset: p, proof: full)
+                let below = arena.calculateRank(line - 1, currentWeeklyStreak: 6, preset: p, proof: full)
+                XCTAssertEqual(at.tier, t["name"].stringValue, "\(p) \(t["name"])")
+                XCTAssertEqual(below.tier, prev["name"].stringValue, "\(p) below \(t["name"])")
+                if prev["has_divisions"].truthy { XCTAssertEqual(below.division, "I"); XCTAssertEqual(below.marks, 3) }
+                if t["has_divisions"].truthy { XCTAssertEqual(at.division, "IV"); XCTAssertEqual(at.marks, 0) }
+            }
+        }
+        let master = arena.tierTable("standard").first { $0["name"] == "Master" }!["start_lp"].int!
+        let half = TreeProof(branchesTotal: 3, branchesDone: 2, nodesTotal: 10, nodesDone: 5, freshNodes: 1)
+        let ready = arena.calculateRank(master + 100, currentWeeklyStreak: 3, preset: "standard", proof: full)
+        XCTAssertTrue(ready.isMasterReady)
+        XCTAssertEqual(ready.displayName, "Diamond I")
+        let held = arena.calculateRank(master + 100, currentWeeklyStreak: 6, preset: "standard", proof: half)
+        XCTAssertEqual(held.tier, "Diamond")
+        XCTAssertEqual(held.gateNeed, "tree75")
+        XCTAssertEqual(held.bankedLP, 100)
+        XCTAssertEqual(arena.calculateRank(master + 100, currentWeeklyStreak: 3, preset: "standard", proof: half).gateNeed, "tree75")
+    }
+
     func testGatesHoldTheTierAndBankTheLP() {
         let plat = arena.tierTable("standard").first { $0["name"] == "Platinum" }!["start_lp"].int!
         let none = TreeProof()
