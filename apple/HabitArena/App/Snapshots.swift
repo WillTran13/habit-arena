@@ -208,6 +208,13 @@ enum Snapshots {
             await model.reloadPageData()
             shot("page-\(page.rawValue)", PageBody(page: page))
         }
+        // The Settings tabs after the first (page-settings shows Work).
+        model.show(.settings)
+        for tab in SETTINGS_TABS.dropFirst() {
+            model.pageData["settings_tab"] = .string(tab)
+            shot("page-settings-\(tab)", PageBody(page: .settings))
+        }
+        model.pageData["settings_tab"] = nil
         if let c = model.activeChampions.first {
             model.showProfile(c["id"].str)
             await model.reloadPageData()

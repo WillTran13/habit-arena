@@ -1502,6 +1502,13 @@
   "settings": {
     "title": "Settings",
     "subtitle": "Everything stays on this Mac, unless you turn on a link.",
+    "tabs": {
+      "work": "Work",
+      "screen": "Look and sound",
+      "links": "Links and iPhone",
+      "data": "Data and backups",
+      "keys": "Keyboard"
+    },
     "prime": "Prime hours",
     "prime_hint": "Your best focus hours outside work, by day type. The Start button glows during them. Clear both times for none.",
     "from": "From",

@@ -6,108 +6,140 @@ import AppKit
 import ArenaCore
 import SwiftUI
 
+/// The Settings page's tabs, so it is not one long page: work, look and sound, links and the
+/// iPhone, data and backups, the keyboard. The tab you are on stays while the app runs.
+let SETTINGS_TABS = ["work", "screen", "links", "data", "keys"]
+
 struct SettingsPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
 
     var body: some View {
-        let s = model.state
-        let st = s["settings"]
+        let tab = model.pageData["settings_tab"]?.string ?? SETTINGS_TABS[0]
+        let pick = Binding<String>(get: { tab }, set: { v in withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.25)) { model.pageData["settings_tab"] = .string(v) } })
         VStack(alignment: .leading, spacing: 0) {
             PageHead(title: model.t("settings.title"), sub: model.t("settings.subtitle"))
             if !model.canWrite {
                 Notice(tone: .hex, symbol: "eye", title: model.t("mac.shadow_title"), bodyText: model.t("mac.shadow_settings")).padding(.bottom, 26)
             }
-            SettingsGroup(title: model.t("settings.work")) {
-                SettingRow(label: model.t("settings.shift_times"), hint: model.t("settings.shift_times_hint")) {
-                    Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
-                        ForEach(["am", "pm", "full"], id: \.self) { ty in
-                            GridRow {
-                                Text(model.t("schedule.types_long.\(ty)")).font(.body(12.5)).foregroundStyle(p.faint.color)
-                                TimeText(value: st["day_\(ty)_start"].str) { v in save("day_\(ty)_start", .string(v)) }
-                                    .accessibilityLabel("\(model.t("schedule.types_long.\(ty)")) \(model.t("settings.from"))")
-                                Text(model.t("settings.to")).font(.body(12.5)).foregroundStyle(p.faint.color)
-                                TimeText(value: st["day_\(ty)_end"].str) { v in save("day_\(ty)_end", .string(v)) }
-                                    .accessibilityLabel("\(model.t("schedule.types_long.\(ty)")) \(model.t("settings.to"))")
-                            }
-                        }
-                    }
-                }
-                SettingRow(label: model.t("settings.regular_bedtime"), hint: model.t("settings.regular_bedtime_hint", ["h": model.rules.at("limits.bedtime_cutoff_hours")])) {
-                    TimeText(value: st["regular_bedtime"].str) { v in save("regular_bedtime", .string(v)) }
-                }
-                minutesRow("get_ready_minutes", "settings.get_ready", st)
-                minutesRow("wind_down_minutes", "settings.wind_down", st)
-                minutesRow("travel_minutes", "settings.travel", st)
-                SettingRow(label: model.t("settings.prime"), hint: model.t("settings.prime_hint")) {
-                    Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
-                        ForEach(SHIFT_TYPES, id: \.self) { ty in
-                            GridRow {
-                                Text(model.t("settings.prime_\(ty)")).font(.body(12.5)).foregroundStyle(p.faint.color)
-                                OptionalTimeText(value: st["prime_\(ty)_start"].str) { v in save("prime_\(ty)_start", .string(v)) }
-                                    .accessibilityLabel("\(model.t("settings.prime_\(ty)")) \(model.t("settings.from"))")
-                                Text(model.t("settings.to")).font(.body(12.5)).foregroundStyle(p.faint.color)
-                                OptionalTimeText(value: st["prime_\(ty)_end"].str) { v in save("prime_\(ty)_end", .string(v)) }
-                                    .accessibilityLabel("\(model.t("settings.prime_\(ty)")) \(model.t("settings.to"))")
-                            }
-                        }
-                    }
-                }
-                SettingRow(label: model.t("settings.capacity"), hint: model.t("settings.capacity_hint")) {
-                    HStack(spacing: 8) {
-                        NumberText(value: Int(st["capacity"].n), range: 1...80, width: 100) { n in save("capacity", .string(String(n))) }
-                        Text(model.t("common.matches")).font(.body(12.5)).foregroundStyle(p.faint.color)
-                    }
-                }
-                HStack {
-                    Spacer()
-                    Button { model.show(.schedule) } label: { HStack { Image(systemName: "calendar"); Text(model.t("settings.edit_schedule")) } }.arenaButton(.plain, .sm)
-                }
-                .padding(.top, 10)
-            }
-            SettingsGroup(title: model.t("settings.focus")) {
-                SettingRow(label: model.t("settings.low_decision"), hint: model.t("settings.low_decision_hint")) {
-                    SettingToggle(on: s["low_decision_mode"].on) { v in save("low_decision_mode", .bool(v)) }
-                }
-            }
-            SettingsGroup(title: model.t("settings.experience")) {
-                SettingRow(label: model.t("settings.reduce_motion"), hint: model.t("settings.reduce_motion_hint")) {
-                    SettingToggle(on: s["reduce_motion"].on) { v in save("reduce_motion", .bool(v)) }
-                }
-                SettingRow(label: model.t("settings.macos_focus"), hint: model.t("settings.macos_focus_hint")) {
-                    SettingToggle(on: st["focus_mode"].on) { v in save("focus_mode", .bool(v)) }
-                }
-                SettingRow(label: model.t("settings.notifications"), hint: model.t("mac.notify_hint")) {
-                    SettingsLink { HStack { Image(systemName: "bell"); Text(model.t("mac.open_settings")) } }.buttonStyle(.plain)
-                        .font(.body(13, .medium)).foregroundStyle(p.goldHi.color)
-                }
-            }
-            SoundGroup()
-            BreakThemeGroup()
-            SettingsGroup(title: model.t("settings.links")) {
-                SettingRow(label: model.t("settings.obsidian"), hint: model.t("settings.obsidian_hint")) {
-                    CommitField(value: st["obsidian_vault"].str, placeholder: "~/Obsidian/Vault") { v in save("obsidian_vault", .string(v)) }
-                }
-                SettingRow(label: model.t("settings.icloud"), hint: model.t("settings.icloud_hint")) {
-                    CommitField(value: st["icloud_folder"].str, placeholder: "iCloud Drive/HabitArena") { v in save("icloud_folder", .string(v)) }
-                }
-                TrelloRow(st: st)
-            }
-            IPhoneGroup()
-            DataGroup()
-            SettingsGroup(title: model.t("keys.title")) {
-                let keys: [(String, String)] = [("Space", "keys.space"), ("N", "keys.n"), ("⌘K", "keys.k"), ("⌥⌘K", "mac.key_global"), ("⌘Z", "keys.undo"),
-                                                ("⇧⌘Z", "keys.redo"), ("?", "keys.q"), ("1–5", "keys.digits"), ("Esc", "keys.esc"), ("← →", "keys.arrows"),
-                                                ("G then T/C/D/S", "keys.g"), ("⌘1–9", "mac.key_pages")]
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], alignment: .leading, spacing: 10) {
-                    ForEach(keys, id: \.0) { k, d in
-                        HStack(spacing: 12) { Kbd(key: k).frame(minWidth: 64, alignment: .leading); Text(model.t(d)).font(.body(13.5)).foregroundStyle(p.slate.color) }
-                    }
-                }
-                .padding(.top, 6)
+            Segmented(options: SETTINGS_TABS.map { ($0, model.t("settings.tabs.\($0)")) }, selection: pick).padding(.bottom, 26)
+            switch tab {
+            case "screen": screenTab
+            case "links": linksTab
+            case "data": DataGroup()
+            case "keys": keysTab
+            default: workTab
             }
             Text("\(model.t("settings.version")) · \(model.t("settings.timezone", ["h": String(format: "%02d", model.rules.at("time.day_start_hour").int ?? 4)]))")
                 .font(.body(12.5)).foregroundStyle(p.faint.color).padding(.top, 34)
+        }
+    }
+
+    /// Work and sleep, and the Today view.
+    @ViewBuilder private var workTab: some View {
+        let s = model.state
+        let st = s["settings"]
+        SettingsGroup(title: model.t("settings.work")) {
+            SettingRow(label: model.t("settings.shift_times"), hint: model.t("settings.shift_times_hint")) {
+                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
+                    ForEach(["am", "pm", "full"], id: \.self) { ty in
+                        GridRow {
+                            Text(model.t("schedule.types_long.\(ty)")).font(.body(12.5)).foregroundStyle(p.faint.color)
+                            TimeText(value: st["day_\(ty)_start"].str) { v in save("day_\(ty)_start", .string(v)) }
+                                .accessibilityLabel("\(model.t("schedule.types_long.\(ty)")) \(model.t("settings.from"))")
+                            Text(model.t("settings.to")).font(.body(12.5)).foregroundStyle(p.faint.color)
+                            TimeText(value: st["day_\(ty)_end"].str) { v in save("day_\(ty)_end", .string(v)) }
+                                .accessibilityLabel("\(model.t("schedule.types_long.\(ty)")) \(model.t("settings.to"))")
+                        }
+                    }
+                }
+            }
+            SettingRow(label: model.t("settings.regular_bedtime"), hint: model.t("settings.regular_bedtime_hint", ["h": model.rules.at("limits.bedtime_cutoff_hours")])) {
+                TimeText(value: st["regular_bedtime"].str) { v in save("regular_bedtime", .string(v)) }
+            }
+            minutesRow("get_ready_minutes", "settings.get_ready", st)
+            minutesRow("wind_down_minutes", "settings.wind_down", st)
+            minutesRow("travel_minutes", "settings.travel", st)
+            SettingRow(label: model.t("settings.prime"), hint: model.t("settings.prime_hint")) {
+                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
+                    ForEach(SHIFT_TYPES, id: \.self) { ty in
+                        GridRow {
+                            Text(model.t("settings.prime_\(ty)")).font(.body(12.5)).foregroundStyle(p.faint.color)
+                            OptionalTimeText(value: st["prime_\(ty)_start"].str) { v in save("prime_\(ty)_start", .string(v)) }
+                                .accessibilityLabel("\(model.t("settings.prime_\(ty)")) \(model.t("settings.from"))")
+                            Text(model.t("settings.to")).font(.body(12.5)).foregroundStyle(p.faint.color)
+                            OptionalTimeText(value: st["prime_\(ty)_end"].str) { v in save("prime_\(ty)_end", .string(v)) }
+                                .accessibilityLabel("\(model.t("settings.prime_\(ty)")) \(model.t("settings.to"))")
+                        }
+                    }
+                }
+            }
+            SettingRow(label: model.t("settings.capacity"), hint: model.t("settings.capacity_hint")) {
+                HStack(spacing: 8) {
+                    NumberText(value: Int(st["capacity"].n), range: 1...80, width: 100) { n in save("capacity", .string(String(n))) }
+                    Text(model.t("common.matches")).font(.body(12.5)).foregroundStyle(p.faint.color)
+                }
+            }
+            HStack {
+                Spacer()
+                Button { model.show(.schedule) } label: { HStack { Image(systemName: "calendar"); Text(model.t("settings.edit_schedule")) } }.arenaButton(.plain, .sm)
+            }
+            .padding(.top, 10)
+        }
+        SettingsGroup(title: model.t("settings.focus")) {
+            SettingRow(label: model.t("settings.low_decision"), hint: model.t("settings.low_decision_hint")) {
+                SettingToggle(on: s["low_decision_mode"].on) { v in save("low_decision_mode", .bool(v)) }
+            }
+        }
+    }
+
+    /// Motion, focus and notifications; sound; the break screen.
+    @ViewBuilder private var screenTab: some View {
+        let s = model.state
+        let st = s["settings"]
+        SettingsGroup(title: model.t("settings.experience")) {
+            SettingRow(label: model.t("settings.reduce_motion"), hint: model.t("settings.reduce_motion_hint")) {
+                SettingToggle(on: s["reduce_motion"].on) { v in save("reduce_motion", .bool(v)) }
+            }
+            SettingRow(label: model.t("settings.macos_focus"), hint: model.t("settings.macos_focus_hint")) {
+                SettingToggle(on: st["focus_mode"].on) { v in save("focus_mode", .bool(v)) }
+            }
+            SettingRow(label: model.t("settings.notifications"), hint: model.t("mac.notify_hint")) {
+                SettingsLink { HStack { Image(systemName: "bell"); Text(model.t("mac.open_settings")) } }.buttonStyle(.plain)
+                    .font(.body(13, .medium)).foregroundStyle(p.goldHi.color)
+            }
+        }
+        SoundGroup()
+        BreakThemeGroup()
+    }
+
+    /// Links (Obsidian, iCloud, Trello) and the iPhone.
+    @ViewBuilder private var linksTab: some View {
+        let st = model.state["settings"]
+        SettingsGroup(title: model.t("settings.links")) {
+            SettingRow(label: model.t("settings.obsidian"), hint: model.t("settings.obsidian_hint")) {
+                CommitField(value: st["obsidian_vault"].str, placeholder: "~/Obsidian/Vault") { v in save("obsidian_vault", .string(v)) }
+            }
+            SettingRow(label: model.t("settings.icloud"), hint: model.t("settings.icloud_hint")) {
+                CommitField(value: st["icloud_folder"].str, placeholder: "iCloud Drive/HabitArena") { v in save("icloud_folder", .string(v)) }
+            }
+            TrelloRow(st: st)
+        }
+        IPhoneGroup()
+    }
+
+    /// The keyboard shortcuts.
+    @ViewBuilder private var keysTab: some View {
+        SettingsGroup(title: model.t("keys.title")) {
+            let keys: [(String, String)] = [("Space", "keys.space"), ("N", "keys.n"), ("⌘K", "keys.k"), ("⌥⌘K", "mac.key_global"), ("⌘Z", "keys.undo"),
+                                            ("⇧⌘Z", "keys.redo"), ("?", "keys.q"), ("1–5", "keys.digits"), ("Esc", "keys.esc"), ("← →", "keys.arrows"),
+                                            ("G then T/C/D/S", "keys.g"), ("⌘1–9", "mac.key_pages")]
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], alignment: .leading, spacing: 10) {
+                ForEach(keys, id: \.0) { k, d in
+                    HStack(spacing: 12) { Kbd(key: k).frame(minWidth: 64, alignment: .leading); Text(model.t(d)).font(.body(13.5)).foregroundStyle(p.slate.color) }
+                }
+            }
+            .padding(.top, 6)
         }
     }
 
