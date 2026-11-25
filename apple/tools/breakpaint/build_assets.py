@@ -111,3 +111,9 @@ rgba(c,a).save(p+'window.png',optimize=True)
 gm=1-a; ys,xs=np.where(gm>0.5); man['rain_glass']=[xs.min()/im.shape[1],ys.min()/im.shape[0],xs.max()/im.shape[1],ys.max()/im.shape[0]]
 json.dump(man,open(OUT+'manifest.json','w'),indent=1)
 print(json.dumps(man,indent=1))
+
+# Each scene holds all the art it draws: the koi pond's floating petals and the aurora's mist are
+# copies of the petals' and the fireflies' own (then fronts.py, lights.py; thumbs.py after breakshots).
+import shutil
+for n in [3, 8, 13, 18, 23, 4]: shutil.copyfile(OUT+'petals/petal%02d.png'%n, OUT+'koi/petal%02d.png'%n)
+shutil.copyfile(OUT+'fireflies/fog.png', OUT+'aurora/mist.png')

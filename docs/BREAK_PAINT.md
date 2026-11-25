@@ -101,8 +101,9 @@ in and out, so nothing pops.
   (`preview-*`), and PASS lines: each theme's painted art and preview picture are in the app; the
   koi swim forward all day (their pace keeps its sign every quarter second); the shaders' wrapped
   phases read as unwrapped (largest change 1.5e-10).
-- `fronts.py` and `lights.py` remake the shipped layers exactly from the sources and masks
-  (checked November 24, pixel for pixel).
+- From the sources and masks alone, `build_assets.py`, then `fronts.py`, then `lights.py` remake
+  every plate, sprite and layer the app ships, pixel for pixel (checked November 24: all 102 files, and the place.json books);
+  `thumbs.py` makes the previews from the breakshots.
 - `./build.sh breakframes`: 6 seconds of each scene at 24 frames a second, small, in
   `build-output/breakframes/`, and each scene at 30 moments over 15 minutes (`sweep-*`). For the
   light at every breath: link the sweep pictures as `break-<theme>-<n>.png` in a folder and run
