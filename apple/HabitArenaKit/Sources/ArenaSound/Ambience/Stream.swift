@@ -84,6 +84,13 @@ protocol Score: AnyObject {
     func begin(at t: Double)
     /// The break ends `t` seconds into the piece: it closes there.
     func end(at t: Double)
+    /// The scene's clock when the piece began (AmbienceStream's `sceneClock`), for music that
+    /// answers something on the screen.
+    func align(clock: Double)
+}
+
+extension Score {
+    func align(clock: Double) {}
 }
 
 /// A sound that runs underneath the music, sample by sample (rain, waves, crickets).
@@ -224,6 +231,7 @@ public final class AmbienceStream {
         self.from = max(0, from)
         self.sceneClock = sceneClock
         for layer in nature { layer.align(clock: self.from + sceneClock) }
+        score.align(clock: sceneClock)
         if let ending { score.end(at: ending) }
         if self.from > 0 { score.begin(at: self.from) }
     }

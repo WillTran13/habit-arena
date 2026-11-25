@@ -27,6 +27,9 @@ enum Voice {
     case choir                    // a hummed "oo"
     case sub                      // a low sine swell
     case whale(to: Double)        // a sliding call, to `to` times the start pitch
+    case violin(slide: Double, attack: Double, mute: Bool)   // a solo violin: it slides in from `slide`
+                                  // semitones away, bows in over `attack` seconds; muted, darker
+    case pizz                     // a plucked violin string
 
     /// The bed (pads, strings, organ): it swells and settles with the scenes' breathing light,
     /// six times a minute (AmbienceStream.breath). The lines and the bells over it do not.
@@ -58,6 +61,9 @@ enum Voice {
             return Rendered(left: Voices.scaled(x, 0.035 * v))
         case .sub: return Rendered(left: Voices.sub(f, v, hold))
         case .whale(let to): return Rendered(left: Voices.whale(f, v, hold, to, seed))
+        case .violin(let slide, let attack, let mute):
+            return Rendered(left: Voices.violin(f, v, hold, slide: slide, attack: attack, mute: mute, seed: seed))
+        case .pizz: return Rendered(left: Voices.pizz(f, v, seed))
         }
     }
 }
@@ -432,5 +438,84 @@ enum Voices {
         }
         let g = 0.08 * v
         return out.map { Float($0 * g) }
+    }
+
+    /// A violin's body: its main resonances (Hz, Q, gain): the air mode near 280 Hz, the corpus
+    /// modes near 470 and 540 Hz, a few higher, and the bridge hill near 2.7 kHz.
+    static let violinBody: [(f: Double, q: Double, g: Double)] = [(275, 8, 0.5), (410, 6, 0.3), (465, 10, 0.75), (545, 10, 0.65),
+                                                                  (780, 5, 0.3), (1150, 5, 0.22), (2700, 1.4, 0.28), (4200, 2.5, 0.08)]
+
+    /// A solo violin, bowed over the fingerboard (sul tasto: round and soft), for the break
+    /// pieces' new voice (docs/BREAK_MUSIC_RESEARCH.md, section 6). The string: a sawtooth with the
+    /// notches of the bow's place on it (about a sixth of the way along), and small irregularities
+    /// of pitch and level; then the body's resonances and a little bow noise. A vibrato that grows
+    /// into the long notes, about 6 times a second and a seventh of a semitone each way (as players
+    /// measure); a slide in from `slide` semitones away when asked, as an erhu slides, with the bow
+    /// a little lighter as it moves; a slow bow (`attack`, seconds) to begin a phrase and a quick
+    /// one within it; a small swell on long notes. `mute`: a mute on the bridge, darker and
+    /// farther. Measured on a prototype before it was ported: one note at velocity 1 peaks at -11
+    /// to -15.5 dBFS, as the cello does; its brightness centre is near 1.4 kHz at E5, 1.8 at A5.
+    static func violin(_ f: Double, _ v: Double, _ hold: Double, slide: Double, attack: Double, mute: Bool, seed: UInt64) -> [Float] {
+        var rng = Noise(seed: seed)
+        let rel = 0.3
+        let n = max(1, Int((hold + rel) * soundRate))
+        var out = [Double](repeating: 0, count: n)
+        let glide = slide == 0 ? 0 : 0.1 + 0.035 * min(9, abs(slide))
+        let rate = 5.8 + 0.6 * rng.unit()
+        let depth = 0.14 * (0.7 + 0.3 * smooth(0.8, 2.5, hold))
+        let vibOn = glide + 0.3, vibFull = glide + 1.0
+        var phase = rng.unit(), vph = rng.unit() * 2 * Double.pi
+        let beta = 0.14 + 0.04 * rng.unit()
+        var jitter = 0.0, drift = 0.0, shimmer = 0.0
+        let ja = 1 - exp(-2 * Double.pi * 40 / soundRate), da = 1 - exp(-2 * Double.pi * 1.2 / soundRate)
+        let sa = 1 - exp(-2 * Double.pi * 9 / soundRate)
+        var body = violinBody.map { (filter: Biquad(.bandpass, $0.f, q: $0.q), gain: mute && $0.f > 2000 ? $0.g * 0.35 : $0.g) }
+        var hp = Biquad(.highpass, 185, q: 0.7), lp = Biquad(.lowpass, mute ? 2000 + 800 * v : 2600 + 2600 * v, q: 0.7)
+        var hiss = Biquad(.bandpass, 2900, q: 0.8)
+        let a = max(0.02, attack) * (1.25 - 0.5 * v)
+        let swell = hold > 1.2 ? 0.1 : 0
+        let w = 2 * Double.pi * rate / soundRate
+        for i in 0..<n {
+            let t = Double(i) / soundRate
+            var semis = depth * smooth(vibOn, vibFull, t) * sin(vph)
+            if glide > 0 { semis += slide * (1 - smooth(0, glide, t)) }
+            vph += w
+            jitter += ja * (rng.white() - jitter)
+            drift += da * (rng.white() - drift)
+            shimmer += sa * (rng.white() - shimmer)
+            let dt = f * pow(2, semis / 12) * (1 + 0.0035 * jitter + 0.012 * drift) / soundRate
+            var p2 = phase + beta
+            if p2 >= 1 { p2 -= 1 }
+            let x = blepSaw(phase, dt) - 0.5 * blepSaw(p2, dt)
+            phase += dt
+            if phase >= 1 { phase -= 1 }
+            // Bow noise, most as the string slips (once a period), more as the bow bites.
+            let bow = hiss.run(rng.white()) * (0.6 + 0.4 * cos(2 * Double.pi * phase)) * (0.035 + 0.06 * exp(-t / 0.12))
+            let s = x * (1 + 0.04 * shimmer) + bow
+            var y = 0.18 * s
+            for k in 0..<body.count { y += body[k].filter.run(s) * body[k].gain }
+            y = lp.run(hp.run(y))
+            var env = smooth(0, a, t)
+            if glide > 0 && t < glide { env *= 1 - 0.1 * sin(Double.pi * t / glide) }
+            if swell > 0 { env *= 1 + swell * sin(Double.pi * min(1, t / max(0.3, hold))) }
+            if t > hold { env *= 0.5 + 0.5 * cos(Double.pi * (t - hold) / rel) }
+            out[i] = y * env
+        }
+        let g = 0.3 * (0.45 + 0.55 * v)
+        return out.map { Float($0 * g) }
+    }
+
+    /// A plucked violin string (pizzicato): a short pluck through the violin's body.
+    static func pizz(_ f: Double, _ v: Double, _ seed: UInt64) -> [Float] {
+        let x = pluck(f, v, t60: max(0.4, min(1.2, 0.9 * pow(440 / f, 0.4))), loss: 0.55, bright: 0.45, body: false, seed: seed)
+        var body = violinBody.prefix(6).map { (filter: Biquad(.bandpass, $0.f, q: $0.q), gain: $0.g) }
+        var out = [Float](repeating: 0, count: x.count)
+        for i in 0..<x.count {
+            let s = Double(x[i])
+            var y = 0.5 * s
+            for k in 0..<body.count { y += body[k].filter.run(s) * body[k].gain }
+            out[i] = Float(y * 0.8)
+        }
+        return out
     }
 }

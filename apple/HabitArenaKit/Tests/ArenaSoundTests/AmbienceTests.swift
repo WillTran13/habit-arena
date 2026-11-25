@@ -226,6 +226,146 @@ final class AmbienceTests: XCTestCase {
         }
     }
 
+    // MARK: The written themes and the violin (docs/BREAK_SCORES.md)
+
+    /// A phrase reads its notes: names and octaves, lengths in beats, rests, slides.
+    func testAPhraseReadsItsNotes() {
+        XCTAssertEqual(Phrase.midi("C4"), 60)
+        XCTAssertEqual(Phrase.midi("F#5"), 78)
+        XCTAssertEqual(Phrase.midi("Bb4"), 70)
+        XCTAssertNil(Phrase.midi("-"))
+        let p = Phrase("-:2 Ab4:1 | ~F5:3 D5:0.5")
+        XCTAssertEqual(p.beats, 6.5)
+        XCTAssertEqual(p.notes, [Phrase.Note(beat: 2, beats: 1, midi: 68, slide: false), Phrase.Note(beat: 3, beats: 3, midi: 77, slide: true),
+                                 Phrase.Note(beat: 6, beats: 0.5, midi: 74, slide: false)])
+        XCTAssertEqual(p.starting(at: 3).map(\.midi), [77])
+        XCTAssertTrue(p.joins(p.notes[0]))
+        XCTAssertEqual(p.prefix(4).notes.count, 2)
+        XCTAssertEqual(p.prefix(4).beats, 4)
+        XCTAssertGreaterThan(p.lift(p.notes[1]), p.lift(p.notes[0]), "the high note fullest")
+    }
+
+    /// Every theme of every piece fills whole cycles of its progression, on the grid of half beats,
+    /// and no note held a beat or more rubs against a chord it sounds over (tools/break_themes.py
+    /// checks the same in the source); every plan names phrases its sections have.
+    func testEveryThemeSitsOnItsChords() {
+        for theme in BreakTheme.allCases {
+            guard let c = Compositions.make(theme, seed: 1).score as? Composer else { XCTFail("\(theme)"); continue }
+            var phrases = 0
+            for (table, role) in [(c.leadPhrases, "lead"), (c.violinPhrases, "violin")] {
+                for (section, list) in table.enumerated() {
+                    let chords = c.progressions[section]
+                    let cycle = c.beatsPerChord * Double(chords.count)
+                    for (k, phrase) in list.enumerated() {
+                        phrases += 1
+                        let cycles = phrase.beats / cycle
+                        XCTAssertEqual(cycles, cycles.rounded(), accuracy: 1e-9, "\(theme) \(role) \(section) \(k): whole cycles")
+                        for note in phrase.notes {
+                            XCTAssertEqual(note.beat * 2, (note.beat * 2).rounded(), accuracy: 1e-9, "\(theme) \(role) \(section) \(k): on the grid")
+                            guard note.beats >= 1 else { continue }
+                            var b = note.beat
+                            while b < note.beat + note.beats - 1e-9 {
+                                let chord = chords[Int(b / c.beatsPerChord) % chords.count]
+                                let pc = pitchClass(note.midi), tones = chord.classes
+                                XCTAssertFalse(!tones.contains(pc) && (tones.contains((pc + 1) % 12) || tones.contains((pc + 11) % 12)),
+                                               "\(theme) \(role) \(section) \(k): \(note.midi) at beat \(note.beat) rubs")
+                                b = (Double(Int(b / c.beatsPerChord)) + 1) * c.beatsPerChord
+                            }
+                        }
+                    }
+                }
+            }
+            XCTAssertGreaterThan(phrases, 0, "\(theme) has written themes")
+            for part in 0..<6 {
+                let section = c.form[part]
+                let leads = section < c.leadPhrases.count ? c.leadPhrases[section] : []
+                let own = section < c.violinPhrases.count ? c.violinPhrases[section] : []
+                let bows = own.isEmpty ? leads : own
+                for cycle in 0..<40 {
+                    for cue in c.cues(part: part, cycle: cycle) {
+                        let i = Int(cue.dropFirst()) ?? 0
+                        switch cue.first ?? " " {
+                        case "M", "I": XCTAssertFalse(leads.isEmpty, "\(theme) part \(part): \(cue)")
+                        case "P", "D": XCTAssertLessThan(i, leads.count, "\(theme) part \(part): \(cue)")
+                        case "B": XCTAssertTrue(i < leads.count && i < bows.count, "\(theme) part \(part): \(cue)")
+                        case "V": XCTAssertLessThan(i, bows.count, "\(theme) part \(part): \(cue)")
+                        default: XCTFail("\(theme) part \(part): \(cue)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The violin is the new voice in every piece: it comes in before the first five minutes are
+    /// over (in the opening or the second part), and in a ten-minute break more than once.
+    func testTheViolinSingsInEveryPiece() {
+        for theme in BreakTheme.allCases {
+            guard let c = Compositions.make(theme, seed: 2).score as? Composer else { XCTFail("\(theme)"); continue }
+            let bows = c.notes(until: 600).filter { if case .violin = $0.voice { return true } else { return false } }
+            guard let first = bows.first?.at else { XCTFail("\(theme): no violin"); continue }
+            XCTAssertLessThan(first, 300, "\(theme): the violin by 5:00")
+            XCTAssertGreaterThan(Set(bows.map { Int($0.at / 60) }).count, 1, "\(theme): the violin comes back")
+        }
+    }
+
+    /// The violin renders clean, as soft as the other voices (one note at velocity 1 peaks near
+    /// -12 dBFS), muted or not, slid into or not, and it lets go after its release.
+    func testTheViolinRendersCleanAndSoft() {
+        for (midi, slide, mute) in [(55.0, 0.0, false), (69, -3, false), (76, 0, true), (84, 5, false), (93, -9, false)] {
+            let r = Voice.violin(slide: slide, attack: 0.3, mute: mute).render(freq: hz(midi), velocity: 1, hold: 2, seed: 7)
+            XCTAssertTrue(r.left.allSatisfy(\.isFinite), "\(midi)")
+            let peak = 20 * log10(Double(r.left.map(abs).max() ?? 0))
+            XCTAssertTrue(peak > -20 && peak < -8, "\(midi): peak \(peak) dBFS")
+            XCTAssertEqual(Double(r.left.count) / soundRate, 2.3, accuracy: 0.01)
+            XCTAssertLessThan(abs(r.left.last ?? 1), 1e-3, "\(midi): it ends in silence")
+        }
+        let soft = Voice.violin(slide: 0, attack: 0.3, mute: false).render(freq: hz(76), velocity: 0.3, hold: 2, seed: 7)
+        let loud = Voice.violin(slide: 0, attack: 0.3, mute: false).render(freq: hz(76), velocity: 1, hold: 2, seed: 7)
+        XCTAssertLessThan(soft.left.map(abs).max() ?? 1, (loud.left.map(abs).max() ?? 0) * 0.7)
+        let pizz = Voice.pizz.render(freq: hz(79), velocity: 0.5, hold: 1, seed: 3)
+        let pizzPeak = pizz.left.map(abs).max() ?? 1
+        XCTAssertTrue(pizz.left.allSatisfy(\.isFinite) && pizzPeak > 0.01 && pizzPeak < 0.9, "pizzicato peak \(pizzPeak)")
+    }
+
+    /// The shore's high piano notes ring like foam on the waves you see: each lands just after a
+    /// wave breaks on the scene's clock (half a second into each 10 seconds), however the scene's
+    /// clock stood when the break began.
+    func testTheFoamRingsOnTheWaves() {
+        for phase in [0.0, 3.3, 86_395.0] {
+            guard let c = Compositions.make(.shore, seed: 5).score as? Composer else { return XCTFail("shore") }
+            c.align(clock: phase)
+            let foam = c.notes(until: 400).filter { if case .piano = $0.voice { return $0.reverb == 1.2 } else { return false } }
+            XCTAssertGreaterThan(foam.count, 10, "phase \(phase)")
+            for e in foam {
+                var since = (phase + e.at - 0.5).truncatingRemainder(dividingBy: 10)
+                if since < 0 { since += 10 }
+                XCTAssertTrue(abs(since - 0.12) < 0.06 || abs(since - 0.55) < 0.06, "phase \(phase): a note \(since) s after its wave")
+            }
+        }
+    }
+
+    /// When snow slides off a near branch (BranchSnow), a celesta now and then answers it with two
+    /// falling notes, a moment after it, from the branch's side of the screen.
+    func testTheCelestaAnswersTheSnow() {
+        let clock = 1_000.0
+        guard let c = Compositions.make(.snow, seed: 3).score as? Composer else { return XCTFail("snow") }
+        c.align(clock: clock)
+        let bells = c.notes(until: 900).filter { if case .celesta = $0.voice { return true } else { return false } }
+        let slides = BranchSnow.slides(from: clock, to: clock + 898)
+        var answered = 0
+        for s in slides {
+            let at = s.at - clock + 0.35
+            guard let first = bells.first(where: { abs($0.at - at) < 1e-6 }) else { continue }
+            answered += 1
+            guard let second = bells.first(where: { abs($0.at - at - 0.32) < 1e-6 }) else { XCTFail("no second note at \(at)"); continue }
+            XCTAssertLessThan(second.freq, first.freq, "falling")
+            XCTAssertEqual(first.pan, (s.x - 0.5) * 1.4, accuracy: 1e-9, "from the branch's side")
+        }
+        XCTAssertGreaterThan(answered, slides.count / 4)
+        XCTAssertLessThan(answered, slides.count)
+    }
+
     /// A voicing never puts two neighbours closer than its gap.
     func testVoicingsDoNotRub() {
         let low = voiced(Chord(root: 39, tones: [0, 7, 10, 14, 15]).notes(50, 67), 4)   // E-flat minor 9th: F and G-flat close
