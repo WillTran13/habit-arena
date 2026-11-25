@@ -648,6 +648,7 @@ class Composer: Score {
         var violin: Bool
         var line: Bool
         var from: Double
+        var memory = false   // the opening's first notes in an interlude: softer, farther off
     }
     private var singing: [Singing] = []
     private var singingPart = -1
@@ -707,7 +708,7 @@ class Composer: Score {
                     switch cue.first ?? " " {
                     case "M":   // in a section with no phrases of its own (an interlude), the opening's: a memory of it
                         if let p = leads.first ?? self.leadPhrases.first?.first {
-                            self.singing.append(Singing(phrase: p.prefix(self.mottoBeats), violin: false, line: false, from: beat))
+                            self.singing.append(Singing(phrase: p.prefix(self.mottoBeats), violin: false, line: false, from: beat, memory: n.section != 0))
                         }
                     case "P", "D", "B":
                         if i < leads.count { self.singing.append(Singing(phrase: leads[i], violin: false, line: cue.first == "D", from: beat)) }
@@ -732,7 +733,15 @@ class Composer: Score {
                         events.append(self.bow(note, s.phrase, at: t + (last ? 0.05 : 0), wanted: note.beats * perBeat, n, part, level))
                     } else {
                         let when = t + (last ? 0.07 : 0) + self.dice.range(0, 0.012)
-                        events += lead(note.midi, when, self.hold(note.midi, at: when, note.beats * perBeat + ring, n), s.phrase.lift(note), n)
+                        let made = lead(note.midi, when, self.hold(note.midi, at: when, note.beats * perBeat + ring, n), s.phrase.lift(note), n)
+                        // A memory sounds farther off: softer (so a little darker), and more of
+                        // it in the room (docs/BREAK_MUSIC_RESEARCH.md, rule 7: memory sound).
+                        events += s.memory ? made.map { e in
+                            var m = e
+                            m.velocity *= 0.8
+                            m.reverb = min(1.5, m.reverb * 1.4)
+                            return m
+                        } : made
                     }
                 }
                 // Under a "D" phrase the violin holds a chord tone through each chord, moving by

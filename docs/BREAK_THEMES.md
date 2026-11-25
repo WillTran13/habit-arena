@@ -134,7 +134,7 @@ short break hears a small journey and a long one the whole round (`Composer.part
   12 ms. The accompaniment plays lighter under a theme, as an accompanist does
   (`Composer.sings`): the petals' piano figure, the night rain's second chord touch, the aurora's
   high figure. In the petals' and the night rain's interludes the opening's first notes return
-  once, alone: a memory of it.
+  once, alone, softer and farther into the room: a memory of it (the research's memory sound).
 - **A soft surprise** (`Composer.surprise`; Cheung et al. 2019: pleasure from a clear pattern and
   one well-placed surprise; Sloboda 1991: shivers at an unprepared harmony): in each return of the
   opening, never its first hearing, the first cycle with no theme borrows one chord at one place,
