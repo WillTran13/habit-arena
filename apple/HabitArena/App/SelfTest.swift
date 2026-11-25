@@ -226,6 +226,11 @@ enum SelfTest {
                 // The arena in front costs about 60% of one core (November 25, 2026: SwiftUI blurs
                 // its glows on the processor). Not fixed yet; this catches it getting worse.
                 await cpuNote("with the arena open in a match", limit: 80)
+                model.arenaOpen = false
+                await wait(1)
+                await cpuNote("in a match with the arena hidden", limit: 80)
+                model.arenaOpen = true
+                await wait(1)
                 press(w, " ", 49, [], queued: true); await wait(1.2)
                 let paused = model.matchPaused
                 press(w, " ", 49, [], queued: true); await wait(1.2)
