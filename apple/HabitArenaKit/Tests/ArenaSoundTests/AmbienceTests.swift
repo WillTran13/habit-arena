@@ -285,7 +285,8 @@ final class AmbienceTests: XCTestCase {
                     for cue in c.cues(part: part, cycle: cycle) {
                         let i = Int(cue.dropFirst()) ?? 0
                         switch cue.first ?? " " {
-                        case "M", "I": XCTAssertFalse(leads.isEmpty, "\(theme) part \(part): \(cue)")
+                        case "M": XCTAssertFalse(leads.isEmpty && (c.leadPhrases.first ?? []).isEmpty, "\(theme) part \(part): \(cue)")
+                        case "I": XCTAssertFalse(leads.isEmpty, "\(theme) part \(part): \(cue)")
                         case "P", "D": XCTAssertLessThan(i, leads.count, "\(theme) part \(part): \(cue)")
                         case "B": XCTAssertTrue(i < leads.count && i < bows.count, "\(theme) part \(part): \(cue)")
                         case "V": XCTAssertLessThan(i, bows.count, "\(theme) part \(part): \(cue)")

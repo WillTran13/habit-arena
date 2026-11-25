@@ -600,7 +600,8 @@ class Composer: Score {
     var violinPhrases: [[Phrase]] = []
     /// What begins in each cycle of a part's progression, part by part through the round (a later
     /// round sings the returns' plans): "-" nothing; "M" the motto, the first `mottoBeats` of the
-    /// lead's first phrase; "P1" the lead's phrase 1; "V0" the violin's phrase 0; "D1" the lead's
+    /// lead's first phrase (in an interlude, the opening's: a memory of it); "P1" the lead's phrase
+    /// 1; "V0" the violin's phrase 0; "D1" the lead's
     /// phrase 1 over long notes from the violin; "B0" the lead's and the violin's phrase 0 together
     /// (written to answer each other); "I" the lead improvises (the koi's koto); "+" joins two. A
     /// phrase longer than a cycle sings on through the next; a new part stops what was singing.
@@ -625,6 +626,15 @@ class Composer: Score {
         let tokens = plan[min(k, plan.count - 1)].split(separator: " ")
         guard c < tokens.count, tokens[c] != "-" else { return [] }
         return tokens[c].split(separator: "+")
+    }
+
+    /// Whether anything sings in the cycle that holds `n`, the lead or the violin (or a phrase sings
+    /// on into it): the accompaniment plays lighter under a theme, as an accompanist does.
+    func sings(_ n: Now) -> Bool {
+        let chords = max(1, progressions[n.section].count)
+        if !cues(part: n.part, cycle: n.count / chords).isEmpty { return true }
+        let beat = Double(n.count) * beatsPerChord
+        return singingPart == n.part && singing.contains { beat >= $0.from - 1e-9 && beat < $0.from + $0.phrase.beats - 1e-9 }
     }
 
     /// Whether the lead sings in the cycle that holds `n` (or a phrase of its own sings on into it).
@@ -660,8 +670,10 @@ class Composer: Score {
                 for cue in self.cues(part: n.part, cycle: n.count / chords) {
                     let i = Int(cue.dropFirst()) ?? 0
                     switch cue.first ?? " " {
-                    case "M":
-                        if let p = leads.first { self.singing.append(Singing(phrase: p.prefix(self.mottoBeats), violin: false, line: false, from: beat)) }
+                    case "M":   // in a section with no phrases of its own (an interlude), the opening's: a memory of it
+                        if let p = leads.first ?? self.leadPhrases.first?.first {
+                            self.singing.append(Singing(phrase: p.prefix(self.mottoBeats), violin: false, line: false, from: beat))
+                        }
                     case "P", "D", "B":
                         if i < leads.count { self.singing.append(Singing(phrase: leads[i], violin: false, line: cue.first == "D", from: beat)) }
                         if cue.first == "B", i < bows.count { self.singing.append(Singing(phrase: bows[i], violin: true, line: false, from: beat)) }
@@ -801,7 +813,7 @@ final class DuskGarden: Composer {
         plan = ["M P0 P1 V1 -",
                 "V0 D1 -",
                 "- P0 D1 - V0 P1 - - -",
-                "- - - V0 - - - - V1 - - - - - - - -",
+                "- - - V0 - - - - V1 - - - M - - - -",
                 "- V0 D1 - P0 V1 - - -",
                 "- P0 V1 - D0 P1 - - -"]
         mottoBeats = 7
@@ -826,10 +838,12 @@ final class DuskGarden: Composer {
             let tones = g.now.chord.notes(61, 78)
             let shape = [0, 1, 2, 1, 3, 1, 2, 1]
             let note = tones[shape[g.k % shape.count] % tones.count]
-            let density = smooth(20, 60, t) * self.breath(t) * (g.now.section == 2 ? 0.5 : 1)
+            // Lighter under a theme: fewer notes and softer, so the melody stands clear of it.
+            let under = self.sings(g.now) ? 0.7 : 1
+            let density = smooth(20, 60, t) * self.breath(t) * (g.now.section == 2 ? 0.5 : 1) * under
             guard self.dice.unit() < 0.12 + 0.88 * density else { return ([], g.next) }
             let accent = g.k % 4 == 0 ? 0.07 : 0
-            let v = (0.24 + accent + 0.05 * self.dice.unit()) * (0.6 + 0.4 * density) * self.intensity(t)
+            let v = (0.24 + accent + 0.05 * self.dice.unit()) * (0.6 + 0.4 * density) * self.intensity(t) * (0.8 + 0.2 * under)
             return ([NoteEvent(at: t + self.dice.range(0, 0.012), voice: .piano, freq: hz(note), velocity: v,
                                length: self.hold(note, at: t, g.step * 2.5, g.now), pan: g.k % 2 == 0 ? -0.18 : 0.12, reverb: 0.9)], g.next)
         })
@@ -987,7 +1001,7 @@ final class NightRain: Composer {
         plan = ["M P0 P1 V0 -",
                 "V0 P1 -",
                 "- P0 D1 - V0 P1 - - -",
-                "- - - V0 - - - - V1 - - - - - - - -",
+                "- - - V0 - - - - V1 - - - M - - - -",
                 "- V0 P1 - D0 V1 - - -",
                 "- P0 P1 - V0 D1 - - -"]
         mottoBeats = 4
@@ -995,7 +1009,7 @@ final class NightRain: Composer {
         layers.append(Layer(0) { [unowned self] t in    // rolled chords, a second touch halfway
             let g = self.grid(t, 2)
             let tones = voiced(g.now.chord.notes(57, 77), 4, fromTop: true)
-            guard g.k == 0 || self.dice.chance(0.55) else { return ([], g.next) }
+            guard g.k == 0 || self.dice.chance(self.sings(g.now) ? 0.25 : 0.55) else { return ([], g.next) }   // under a theme, seldom
             let soft = g.k == 0 ? 1.0 : 0.7
             let v = 0.36 * soft * self.intensity(t)
             let picked = g.k == 0 ? tones : Array(tones.suffix(3))
@@ -1101,7 +1115,7 @@ final class Aurora: Composer {
             guard t >= 70, g.now.section != 2 else { return ([], g.next) }
             let tones = g.now.chord.notes(69, 88)
             let shape = [0, 1, 2, 3, 2, 1]
-            let density = smooth(70, 130, t) * self.breath(t)
+            let density = smooth(70, 130, t) * self.breath(t) * (self.sings(g.now) ? 0.6 : 1)   // sparser under a theme
             guard self.dice.unit() < density else { return ([], g.next) }
             let note = tones[shape[g.k % shape.count] % tones.count]
             return ([NoteEvent(at: t, voice: .organ, freq: hz(note), velocity: 0.2 * self.intensity(t), length: g.step * 1.4,

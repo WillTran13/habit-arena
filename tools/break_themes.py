@@ -129,7 +129,7 @@ def main():
             bows = (violin[sec] if sec < len(violin) else []) or leads
             for c, token in enumerate(row.split()):
                 for cue in ([] if token == "-" else token.split("+")):
-                    ok = cue in ("M", "I") and (cue == "I" or leads) or (
+                    ok = cue == "M" and bool(leads or (lead[0] if lead else [])) or cue == "I" and bool(leads) or (
                         re.fullmatch(r"[PDBV]\d+", cue) is not None
                         and (cue[0] == "V" or int(cue[1:]) < len(leads))
                         and (cue[0] not in "VB" or int(cue[1:]) < len(bows)))

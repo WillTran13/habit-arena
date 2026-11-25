@@ -126,7 +126,12 @@ short break hears a small journey and a long one the whole round (`Composer.part
   within a phrase, a slow one to begin it; a mute in the night rain and the deep. A plucked violin
   (`Voice.pizz`) blinks with the fireflies' bells.
 - Each phrase is shaped as a player shapes it: the higher notes fuller, the last let go (about
-  1.5 dB either way, `Phrase.lift`).
+  1.5 dB either way, `Phrase.lift`), and its last note comes a moment late (70 ms for the lead, 50
+  for the violin), as a player breathes before a cadence; the lead's other notes spread by up to
+  12 ms. The accompaniment plays lighter under a theme, as an accompanist does
+  (`Composer.sings`): the petals' piano figure, the night rain's second chord touch, the aurora's
+  high figure. In the petals' and the night rain's interludes the opening's first notes return
+  once, alone: a memory of it.
 - The bed breathes with the light (fourth pass): the pads, strings and organ swell and settle every
   10 seconds, six times a minute, in step with each scene's breathing light (both follow the scene's
   clock), 1.3 dB up and 1.5 dB down (`AmbienceStream.breath`). In the whole mix the swell measures
