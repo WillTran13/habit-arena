@@ -6,7 +6,7 @@ import Foundation
 
 enum Schema {
     /// "swift-1" keeps this database apart from Python's (each app owns its own file).
-    static let version = "swift-2"   // swift-2: rank revamp columns (docs/RANK_REVAMP.md)
+    static let version = "swift-3"   // swift-2: rank revamp columns (docs/RANK_REVAMP.md); swift-3: parallel_branches
 
     static let sql = """
 
@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS champions (
     created_at TEXT NOT NULL,
     is_vitality INTEGER NOT NULL DEFAULT 0,
     is_retired INTEGER NOT NULL DEFAULT 0,
-    rank_preset TEXT NOT NULL DEFAULT 'standard'  -- light, standard, intense (rank revamp)
+    rank_preset TEXT NOT NULL DEFAULT 'standard',  -- light, standard, intense (rank revamp)
+    parallel_branches INTEGER NOT NULL DEFAULT 0   -- 1: one node In Progress per branch (several books at once)
 );
 
 -- Every change to goal, mode, bench, or retire, with the time it happened.

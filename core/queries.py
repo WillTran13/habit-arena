@@ -366,6 +366,7 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
             "placements_left": placements.get(cid, 0),
             "rank": rp,
             "rank_preset": c["rank_preset"],
+            "parallel_branches": bool(c["parallel_branches"]),
             "rested_lp": rested_pool.get(cid, 0),
             "best_rank": best_rank_ever(conn, cid, lp, streak.current_streak, skey, today),
             "weekly": {

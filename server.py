@@ -567,6 +567,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
         }
         if "rank_preset" in body:  # rank revamp: Light, Standard or Intense
             data["rank_preset"] = clean_preset(body["rank_preset"])
+        if "parallel_branches" in body:  # one node In Progress per branch (several books at once)
+            data["parallel_branches"] = bool(body["parallel_branches"])
         _event("champion_created", data)
         return {"champion": data, "auto_benched": auto_benched}
 
@@ -585,7 +587,7 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 raise ApiError("Limit reached: 5 active Champions. Bench one first.", code="max_active")
         allowed = {k: v for k, v in body.items() if k in ("id", "name", "role", "icon", "color", "mode", "is_benched",
                                                           "weekly_goal", "default_duration", "is_retired",
-                                                          "banked_section", "rank_preset")}
+                                                          "banked_section", "rank_preset", "parallel_branches")}
         if "rank_preset" in allowed:
             allowed["rank_preset"] = clean_preset(allowed["rank_preset"])
         _event("champion_updated", allowed)

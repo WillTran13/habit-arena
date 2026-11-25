@@ -388,6 +388,7 @@ extension Arena {
             "color": b.get("color", "#C8AA6E"), "icon": b.get("icon", "shield"), "is_vitality": false,
         ]
         if b.has("rank_preset") { data["rank_preset"] = .string(rankPreset(b["rank_preset"])) }  // rank revamp
+        if b.has("parallel_branches") { data["parallel_branches"] = .bool(b["parallel_branches"].truthy) }  // several books at once
         try event("champion_created", data)
         return ["champion": data, "auto_benched": .bool(auto)]
     }
@@ -404,7 +405,7 @@ extension Arena {
             }
         }
         var data = pick(b, ["id", "name", "role", "icon", "color", "mode", "is_benched", "weekly_goal",
-                            "default_duration", "is_retired", "banked_section", "rank_preset"])
+                            "default_duration", "is_retired", "banked_section", "rank_preset", "parallel_branches"])
         if data.has("rank_preset") { data["rank_preset"] = .string(rankPreset(data["rank_preset"])) }
         try event("champion_updated", data)
         return [:]
@@ -671,6 +672,27 @@ extension Arena {
         return ["node_id": .string(nid)]
     }
 
+    /// wip_blocker() in core/tree.py. Section 4g: 1 node In Progress across Champions. A Champion
+    /// with parallel_branches (several books at once) has one per branch instead, and its nodes
+    /// never block the others. A retired Champion's node never blocks.
+    func wipBlocker(_ node: Row) throws -> (String, String)? {
+        let par = try db.row("SELECT parallel_branches FROM champions WHERE id = ?", [node.v("champion_id")])
+        if let par, par.v("parallel_branches").truthy {
+            let r = try db.row("""
+                SELECT n.id, n.title FROM tree_nodes n
+                                    WHERE n.state = 'in_progress' AND n.champion_id = ? AND n.branch_name = ?
+                                    ORDER BY n.created_at, n.id LIMIT 1
+                """, [node.v("champion_id"), node.v("branch_name")])
+            return r.map { ("wip_branch", pyStr($0.v("title"))) }
+        }
+        let r = try db.row("""
+            SELECT n.id, n.title FROM tree_nodes n JOIN champions c ON c.id = n.champion_id
+                         WHERE n.state = 'in_progress' AND c.parallel_branches = 0 AND c.is_retired = 0
+                         ORDER BY n.created_at, n.id LIMIT 1
+            """)
+        return r.map { ("wip_limit", pyStr($0.v("title"))) }
+    }
+
     /// update_node_state(): one node in progress at a time; Done unlocks the next node.
     func updateNodeState(_ nodeID: JSON, _ newState: JSON) throws -> JSON {
         guard let st = newState.string, ["locked", "ready", "in_progress", "done"].contains(st) else {
@@ -680,10 +702,9 @@ extension Arena {
             return ["success": false, "error": "Node not found"]
         }
         let prev = node.v("state")
-        if st == "in_progress" && prev != "in_progress",
-           let cur = try db.row("SELECT id, title FROM tree_nodes WHERE state = 'in_progress'") {
-            return ["success": false, "error": .string("WIP limit reached: Node: \(pyStr(cur.v("title"))) is already in progress"),
-                    "code": "wip_limit"]
+        if st == "in_progress" && prev != "in_progress", let (code, title) = try wipBlocker(node) {
+            return ["success": false, "error": .string("WIP limit reached: Node: \(title) is already in progress"),
+                    "code": .string(code)]
         }
         let nowISO = nowUTC().iso
         var lp: JSON = 0

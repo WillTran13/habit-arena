@@ -1,0 +1,247 @@
+{
+ "name": "parallel-branches",
+ "about": "Several branches at once (November 25, 2026): a Champion with parallel_branches has one node In Progress per branch and never blocks the others; odd values; turning it off; a retired Champion never blocks; Undo.",
+ "tz": "America/Los_Angeles",
+ "start": "2026-11-23T18:00:00Z",
+ "steps": [
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Books",
+    "parallel_branches": true
+   },
+   "save": "bk"
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Work"
+   },
+   "save": "wk"
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Odd",
+    "parallel_branches": "yes"
+   },
+   "save": "od"
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Zero",
+    "parallel_branches": 0
+   }
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:od.champion.id",
+    "parallel_branches": "no"
+   }
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:od.champion.id",
+    "parallel_branches": null
+   }
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:bk.champion.id",
+    "branch_name": "AI",
+    "title": "Book A1"
+   },
+   "save": "a1"
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:bk.champion.id",
+    "branch_name": "AI",
+    "title": "Book A2"
+   },
+   "save": "a2"
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:bk.champion.id",
+    "branch_name": "Product",
+    "title": "Book B1"
+   },
+   "save": "b1"
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:bk.champion.id",
+    "branch_name": "Mind",
+    "title": "Book C1"
+   },
+   "save": "c1"
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:wk.champion.id",
+    "branch_name": "Ops",
+    "title": "Task W1"
+   },
+   "save": "w1"
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:wk.champion.id",
+    "branch_name": "People",
+    "title": "Task W2"
+   },
+   "save": "w2"
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:a1.node_id",
+    "state": "in_progress"
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:b1.node_id",
+    "state": "in_progress"
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:c1.node_id",
+    "state": "in_progress"
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:w1.node_id",
+    "state": "in_progress"
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:w2.node_id",
+    "state": "in_progress"
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:a2.node_id",
+    "state": "in_progress"
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:a1.node_id",
+    "state": "done"
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:a2.node_id",
+    "state": "in_progress"
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:a2.node_id",
+    "state": "in_progress"
+   }
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:bk.champion.id",
+    "parallel_branches": false
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:w1.node_id",
+    "state": "ready"
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:w2.node_id",
+    "state": "in_progress"
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:bk.champion.id",
+    "parallel_branches": true
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:w2.node_id",
+    "state": "in_progress"
+   }
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:bk.champion.id",
+    "parallel_branches": false
+   }
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:bk.champion.id",
+    "is_retired": true
+   }
+  },
+  {
+   "post": "/api/nodes/update",
+   "body": {
+    "id": "$ref:w1.node_id",
+    "state": "in_progress"
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "read": "profile",
+   "args": [
+    "$ref:wk.champion.id"
+   ]
+  },
+  {
+   "post": "/api/actions/undo",
+   "body": {}
+  },
+  {
+   "read": "state"
+  }
+ ]
+}

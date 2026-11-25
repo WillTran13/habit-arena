@@ -21,7 +21,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.clock import now_utc
-from core.database import init_db
+from core.database import SCHEMA_VERSION, init_db
 from core.events import append_event, create_event
 from core.ledger import compute_ledger
 from core.scoring import (TreeProof, calculate_mastery, calculate_rank, load_rules, node_bonus,
@@ -447,7 +447,7 @@ class TestSchemaUpgradeKeepsRecaps(unittest.TestCase):
             conn.close()
             conn = init_db(db)
             meta = dict(conn.execute("SELECT key, value FROM meta").fetchall())
-            self.assertEqual(meta["schema_version"], "6")
+            self.assertEqual(meta["schema_version"], SCHEMA_VERSION)
             self.assertEqual(meta.get("kept_key"), "x")
             self.assertNotIn("ledger_day", meta)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM season_snapshots").fetchone()[0], 1)
@@ -506,7 +506,8 @@ import test_api_flow  # noqa: E402  (a real server on a free port, in the sandbo
 
 
 class TestDemoCase(unittest.TestCase):
-    """The demo log keeps the app's own rules: one node In Progress at most, across Champions."""
+    """The demo log keeps the app's own rules: one node In Progress across Champions, and one per
+    branch for a Champion with several branches at once (Reading)."""
 
     def test_one_node_in_progress_at_most(self):
         from core.queries import get_current_app_state
@@ -517,8 +518,16 @@ class TestDemoCase(unittest.TestCase):
             st = get_current_app_state(events_dir=str(Path(tmp) / "events"), db_path=str(Path(tmp) / "a.db"))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-        busy = [(c["name"], n["title"]) for c in st["champions"] for n in c["tree_nodes"] if n["state"] == "in_progress"]
+        busy = [(c["name"], n["title"]) for c in st["champions"] if not c["parallel_branches"]
+                for n in c["tree_nodes"] if n["state"] == "in_progress"]
         self.assertLessEqual(len(busy), 1, busy)
+        for c in st["champions"]:
+            if c["parallel_branches"]:     # one per branch
+                branches = [n["branch_name"] for n in c["tree_nodes"] if n["state"] == "in_progress"]
+                self.assertEqual(len(branches), len(set(branches)), (c["name"], branches))
+        reading = next(c for c in st["champions"] if c["id"] == "c_read")
+        self.assertTrue(reading["parallel_branches"])
+        self.assertEqual(sum(n["state"] == "in_progress" for n in reading["tree_nodes"]), 2)
 
 
 class TestRankCommandsOverHttp(test_api_flow.TestApiFlow):
@@ -556,6 +565,45 @@ class TestRankCommandsOverHttp(test_api_flow.TestApiFlow):
         self.assertEqual(nodes[small]["size"], "small")
         self.assertEqual(self.post("/api/nodes/update", {"id": big, "state": "done"})["lp_awarded"], 240)
         self.assertEqual(self.post("/api/nodes/update", {"id": small, "state": "done"})["lp_awarded"], 30)
+
+    def test_several_branches_at_once(self):
+        """A Champion with parallel_branches: one node In Progress per branch, outside the global limit."""
+        books = self.post("/api/champions", {"name": "Books", "parallel_branches": True})["champion"]["id"]
+        work = self.post("/api/champions", {"name": "Work"})["champion"]["id"]
+        self.assertTrue(self.champ_state(books)["parallel_branches"])
+        self.assertFalse(self.champ_state(work)["parallel_branches"])
+        node = lambda cid, branch, title: self.post("/api/nodes/create", {"champion_id": cid, "branch_name": branch,
+                                                                         "title": title})["node_id"]
+        a1, a2, b1 = node(books, "AI", "Book A1"), node(books, "AI", "Book A2"), node(books, "Product", "Book B1")
+        w1, w2 = node(work, "Ops", "Task W1"), node(work, "People", "Task W2")
+        start = lambda nid, ok=True: self.post("/api/nodes/update", {"id": nid, "state": "in_progress"}, expect_ok=ok)
+        start(a1)
+        start(b1)                                       # another branch of the same Champion: fine
+        start(w1)                                       # Books never blocks the other Champions
+        self.assertEqual(start(w2, ok=False)["code"], "wip_limit")
+        self.post("/api/nodes/update", {"id": a1, "state": "done"})   # A2 unlocks
+        start(a2)
+        self.post("/api/nodes/update", {"id": a2, "state": "ready"})
+        # Turn the option off: Books' node now counts, and only one node may be In Progress.
+        self.post("/api/champions/update", {"id": books, "parallel_branches": False})
+        self.post("/api/nodes/update", {"id": w1, "state": "ready"})
+        self.assertEqual(start(w2, ok=False)["code"], "wip_limit")    # B1 (Books) blocks now
+        # A retired Champion's node never blocks.
+        self.post("/api/champions/update", {"id": books, "is_retired": True})
+        start(w2)
+
+    def test_same_branch_waits(self):
+        books = self.post("/api/champions", {"name": "Books", "parallel_branches": "yes"})["champion"]["id"]
+        n1 = self.post("/api/nodes/create", {"champion_id": books, "branch_name": "AI", "title": "One"})["node_id"]
+        self.post("/api/nodes/create", {"champion_id": books, "branch_name": "AI", "title": "Two"})
+        conn = init_db()
+        n2 = conn.execute("SELECT id FROM tree_nodes WHERE title = 'Two'").fetchone()["id"]
+        conn.close()
+        self.post("/api/nodes/update", {"id": n1, "state": "in_progress"})
+        # Two is locked in the app; force it ready to test the branch rule itself.
+        append_event(create_event("tree_node_updated", {"id": n2, "champion_id": books, "state": "ready"}))
+        res = self.post("/api/nodes/update", {"id": n2, "state": "in_progress"}, expect_ok=False)
+        self.assertEqual(res["code"], "wip_branch")
 
     def test_stretch_goal_is_needed_and_counts(self):
         cid = self.champ()

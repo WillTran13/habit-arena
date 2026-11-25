@@ -345,7 +345,9 @@
       "light": "For a side skill or a habit.",
       "standard": "For a main project or a class.",
       "intense": "For your main craft, close to full time."
-    }
+    },
+    "parallel": "Several branches at once",
+    "parallel_hint": "One node In Progress in each branch, for example a few books at the same time. These nodes do not count toward the limit of 1 node In Progress across Champions."
   },
   "profile": {
     "rank": "Rank",
@@ -436,7 +438,8 @@
     },
     "size_lp": "{size}: +{lp} LP when done",
     "size_saved": "Node size: {size}",
-    "wip_named": "Only 1 node can be In Progress at a time, across all Champions. {name} ({champion}) is In Progress: finish it or reopen it first."
+    "wip_named": "Only 1 node can be In Progress at a time, across all Champions. {name} ({champion}) is In Progress: finish it or reopen it first.",
+    "wip_branch_named": "This branch already has {name} In Progress. Finish it or reopen it first."
   },
   "quests": {
     "add_title": "Add quest",
@@ -1309,7 +1312,7 @@
           "Up to {max_active} Champions can be active, not counting Vitality. Others wait on the Bench and lose nothing.",
           "A skill tree has {min_branches} to {max_branches} branches. Each branch is a row of nodes. A node unlocks when the one before it is done.",
           "Each node has a size: Small, Medium, or Large. A finished node gives +{node_small}, +{node_medium}, or +{node_large} LP. The tree also opens the high ranks (see Ranks and Marks).",
-          "Only one node can be In Progress at a time (WIP limit of 1).",
+          "Only one node can be In Progress at a time, across all Champions (WIP limit of 1). A Champion set to \"Several branches at once\" (for example Reading, with a few books at the same time) can have one node In Progress in each branch instead, and those nodes do not count toward the limit.",
           "Quests are tasks. Today shows the Main Quest first, then up to 3 more.",
           "Ranked mode has a weekly goal. Normal mode has no goal and no streak risk, and still earns LP.",
           "A Champion with no match for {inactive_days} days dims a little and says \"Ready when you are\"."
@@ -1325,7 +1328,7 @@
           },
           {
             "item": "In Progress at once",
-            "value": "1"
+            "value": "1 (or 1 per branch with \"Several branches at once\")"
           },
           {
             "item": "Node bonus",
@@ -1760,7 +1763,8 @@
     "too_many": "Too many steps at once.",
     "done": "This deadline is done already.",
     "bad_date": "Pick a day for this.",
-    "no_due_date": "Give this deadline a due date first."
+    "no_due_date": "Give this deadline a due date first.",
+    "wip_branch": "This branch already has a node In Progress. Finish that one first."
   },
   "recaps": {
     "season_1_title": "Season Summary",

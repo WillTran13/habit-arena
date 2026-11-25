@@ -67,12 +67,15 @@ class Gen:
                 body["is_benched"] = True
             if r.random() < 0.3:   # rank revamp: a scale, sometimes an odd one
                 body["rank_preset"] = r.choice(["light", "standard", "intense", " Light ", "huge", 3, None])
+            if r.random() < 0.25:  # several branches at once
+                body["parallel_branches"] = r.choice([True, False, "yes", 0, None])
             return {"post": "/api/champions", "body": body, "save": self.save("champion")}
         if k == "champ_upd":
             body = {"id": self.champ()}
             for key, vals in (("is_benched", [True, False]), ("is_retired", [True, False]), ("name", [self.text(1, 2)]),
                               ("weekly_goal", [2, 6]), ("mode", ["ranked", "normal"]),
-                              ("rank_preset", ["light", "intense", "standard", "odd", ""])):
+                              ("rank_preset", ["light", "intense", "standard", "odd", ""]),
+                              ("parallel_branches", [True, False, "no"])):
                 if r.random() < 0.3:
                     body[key] = r.choice(vals)
             return {"post": "/api/champions/update", "body": body}

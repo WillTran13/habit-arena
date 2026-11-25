@@ -13,13 +13,43 @@ from core.scoring import load_rules
 from core.streaks import to_logical_day
 
 
-def can_set_in_progress(db_path: Optional[str] = None) -> Tuple[bool, Optional[str]]:
-    """Section 4g: WIP limit of 1. Only one node can be In Progress at a time."""
+# Section 4g: WIP limit of 1 node In Progress across Champions. A Champion with
+# parallel_branches (several books at once, November 25, 2026) has its own limit instead:
+# one node In Progress per branch, and its nodes never block the other Champions. A retired
+# Champion's node never blocks (it can not be seen any more).
+WIP_SQL = """SELECT n.id, n.title FROM tree_nodes n JOIN champions c ON c.id = n.champion_id
+             WHERE n.state = 'in_progress' AND c.parallel_branches = 0 AND c.is_retired = 0
+             ORDER BY n.created_at, n.id LIMIT 1"""
+WIP_BRANCH_SQL = """SELECT n.id, n.title FROM tree_nodes n
+                    WHERE n.state = 'in_progress' AND n.champion_id = ? AND n.branch_name = ?
+                    ORDER BY n.created_at, n.id LIMIT 1"""
+
+
+def wip_blocker(conn, node) -> Optional[Tuple[str, str]]:
+    """(code, title) of the node that keeps `node` from going In Progress, or None."""
+    champ = conn.execute("SELECT parallel_branches FROM champions WHERE id = ?", (node["champion_id"],)).fetchone()
+    if champ is not None and champ["parallel_branches"]:
+        row = conn.execute(WIP_BRANCH_SQL, (node["champion_id"], node["branch_name"])).fetchone()
+        return ("wip_branch", row["title"]) if row else None
+    row = conn.execute(WIP_SQL).fetchone()
+    return ("wip_limit", row["title"]) if row else None
+
+
+def can_set_in_progress(db_path: Optional[str] = None, node_id: Optional[str] = None) -> Tuple[bool, Optional[str]]:
+    """Section 4g: can a node go In Progress now? Without a node: is any counted node In Progress?"""
     conn = init_db(db_path)
-    node = conn.execute("SELECT id, title FROM tree_nodes WHERE state = 'in_progress'").fetchone()
-    conn.close()
-    if node:
-        return False, f"Node: {node['title']}"
+    try:
+        node = conn.execute("SELECT * FROM tree_nodes WHERE id = ?", (node_id,)).fetchone() if node_id else None
+        if node is not None:
+            block = wip_blocker(conn, node)
+            title = block[1] if block else None
+        else:
+            row = conn.execute(WIP_SQL).fetchone()
+            title = row["title"] if row else None
+    finally:
+        conn.close()
+    if title is not None:
+        return False, f"Node: {title}"
     return True, None
 
 
@@ -41,11 +71,11 @@ def update_node_state(node_id: str, new_state: str, events_dir: Optional[str] = 
 
     prev_state = node["state"]
     if new_state == "in_progress" and prev_state != "in_progress":
-        allowed, current = can_set_in_progress(db_path)
-        if not allowed:
+        block = wip_blocker(conn, node)
+        if block:
             conn.close()
-            return {"success": False, "error": f"WIP limit reached: {current} is already in progress",
-                    "code": "wip_limit"}
+            return {"success": False, "error": f"WIP limit reached: Node: {block[1]} is already in progress",
+                    "code": block[0]}
 
     rules = load_rules()
     now_iso = now_utc().isoformat()

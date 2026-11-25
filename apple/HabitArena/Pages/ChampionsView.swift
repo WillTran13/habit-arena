@@ -590,12 +590,17 @@ struct NodeChip: View {
         .help("\(n["title"].str) · \(model.t("tree.\(st)")) · \(sizeLabel(size))")
         .disabled(!model.canWrite)
     }
-    /// The node that is In Progress now (any Champion), if it is not this one.
-    private func otherInProgress() -> (JSON, JSON)? {
-        for c in model.state["champions"].list {
-            if let o = c["tree_nodes"].list.first(where: { $0["state"].str == "in_progress" && $0["id"].str != n["id"].str }) {
-                return (o, c)
-            }
+    /// The node that keeps this one from going In Progress (wip_blocker in core/tree.py), its
+    /// Champion, and whether it is in the same branch (a Champion with several branches at once).
+    private func otherInProgress() -> (JSON, JSON, Bool)? {
+        let champs = model.state["champions"].list
+        let busy = { (x: JSON) in x["state"].str == "in_progress" && x["id"].str != n["id"].str }
+        if let mine = champs.first(where: { $0["id"].str == n["champion_id"].str }), mine["parallel_branches"].on {
+            let o = mine["tree_nodes"].list.first { busy($0) && $0["branch_name"].str == n["branch_name"].str }
+            return o.map { ($0, mine, true) }
+        }
+        for c in champs where !c["parallel_branches"].on {
+            if let o = c["tree_nodes"].list.first(where: busy) { return (o, c, false) }
         }
         return nil
     }
@@ -612,8 +617,9 @@ struct NodeChip: View {
     }
     private func set(_ s: String) {
         // Section 4g: one node In Progress at a time, across all Champions. Say which one blocks.
-        if s == "in_progress", let (other, champ) = otherInProgress() {
-            model.toast(model.t("tree.wip_named", ["name": other["title"].str, "champion": champ["name"].str]), error: true)
+        if s == "in_progress", let (other, champ, sameBranch) = otherInProgress() {
+            model.toast(sameBranch ? model.t("tree.wip_branch_named", ["name": other["title"].str])
+                                   : model.t("tree.wip_named", ["name": other["title"].str, "champion": champ["name"].str]), error: true)
             return
         }
         Task {

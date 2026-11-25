@@ -24,7 +24,7 @@ from core.scoring import load_rules
 
 TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired", "rank_preset"]
 UPDATABLE_CHAMPION_KEYS = ["name", "role", "icon", "color", "mode", "is_benched", "weekly_goal",
-                           "default_duration", "is_retired", "banked_section", "rank_preset"]
+                           "default_duration", "is_retired", "banked_section", "rank_preset", "parallel_branches"]
 RANK_PRESETS = ("light", "standard", "intense")
 NODE_SIZES = ("small", "medium", "large")
 
@@ -288,8 +288,8 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
         conn.execute("""
         INSERT OR REPLACE INTO champions (
             id, name, role, mode, is_benched, banked_section,
-            weekly_goal, default_duration, color, icon, created_at, is_vitality, rank_preset
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            weekly_goal, default_duration, color, icon, created_at, is_vitality, rank_preset, parallel_branches
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             cid,
             data.get("name", "Untitled Champion"),
@@ -304,6 +304,7 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
             ts,
             _bool_int(data.get("is_vitality")),
             _preset(data.get("rank_preset")),
+            _bool_int(data.get("parallel_branches")),
         ))
         hist = {"weekly_goal": _int(data.get("weekly_goal"), 4), "mode": data.get("mode", "ranked"),
                 "is_benched": _bool_int(data.get("is_benched")), "is_retired": 0,
@@ -320,7 +321,7 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
             for key in UPDATABLE_CHAMPION_KEYS:
                 if key in data:
                     value = data[key]
-                    if key in ("is_benched", "is_retired"):
+                    if key in ("is_benched", "is_retired", "parallel_branches"):
                         value = _bool_int(value)
                     elif key in ("weekly_goal", "default_duration"):
                         value = _int(value, 1)

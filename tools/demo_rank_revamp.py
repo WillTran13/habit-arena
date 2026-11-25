@@ -62,14 +62,15 @@ TREES = {
     # Reading: a branch is a shelf (a theme), a node is one book, and the size is the book's
     # length (Small under 250 pages, Medium 250 to 450, Large over 450). No shelf is finished
     # yet, so the tree still holds the rank at Gold I: one finished shelf opens Platinum.
+    # Reading is set to "Several branches at once": two books are In Progress (one per shelf).
     "c_read": [
         ("AI and Data", "Hands-On Machine Learning", "large", "2026-10-10", None),
-        ("AI and Data", "Designing Data-Intensive Applications", "large", None, None),
+        ("AI and Data", "Designing Data-Intensive Applications", "large", None, "2026-11-08"),
         ("Product", "The Mom Test", "small", "2026-09-12", None),
         ("Product", "Inspired", "medium", "2026-10-24", None),
         ("Product", "Escaping the Build Trap", "medium", None, None),
         ("Mind and Habits", "Atomic Habits", "medium", "2026-10-05", None),
-        ("Mind and Habits", "Deep Work", "medium", None, None),
+        ("Mind and Habits", "Deep Work", "medium", None, "2026-10-20"),
         ("Mind and Habits", "Thinking, Fast and Slow", "large", None, None),
     ],
 }
@@ -118,6 +119,7 @@ def main() -> int:
     made = datetime(2026, 9, 1, 1, 5, tzinfo=timezone.utc)
     for i, (cid, preset) in enumerate(PRESETS.items()):
         add("champion_updated", made + timedelta(seconds=i), {"id": cid, "rank_preset": preset})
+    add("champion_updated", made + timedelta(seconds=9), {"id": "c_read", "parallel_branches": True})
 
     # 2. Deep Learning: sizes, then the Exam Prep branch gets finished (it opens Platinum).
     sized = datetime(2026, 9, 2, 2, 10, tzinfo=timezone.utc)

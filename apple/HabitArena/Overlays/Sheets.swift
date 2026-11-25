@@ -306,6 +306,7 @@ struct ChampionForm: View {
     @State var icon = "book"
     @State var mode = "ranked"
     @State var preset = "standard"
+    @State var parallel = false
     @State var loaded = false
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
@@ -343,6 +344,15 @@ struct ChampionForm: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    // Several books at once: one node In Progress per branch, outside the limit of 1.
+                    Toggle(isOn: $parallel) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.t("champion_form.parallel")).font(.body(14)).foregroundStyle(p.ivory.color)
+                            Text(model.t("champion_form.parallel_hint")).font(.body(12.5)).foregroundStyle(p.slate.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .toggleStyle(.checkbox)
                 }
                 FieldBox(label: model.t("champion_form.color")) {
                     HStack(spacing: 10) {
@@ -413,6 +423,7 @@ struct ChampionForm: View {
             icon = c?["icon"].string ?? "book"
             mode = c?["mode"].string ?? "ranked"
             preset = c?["rank_preset"].string ?? (model.rules.at("rank.default_preset").string ?? "standard")
+            parallel = c?["parallel_branches"].on ?? false
         }
     }
 
@@ -436,6 +447,7 @@ struct ChampionForm: View {
             body["role"] = .string(role); body["banked_section"] = .string(banked)
             body["weekly_goal"] = .int(goal); body["default_duration"] = .int(duration)
             body["rank_preset"] = .string(preset)
+            body["parallel_branches"] = .bool(parallel)
         }
         Task {
             if let c {

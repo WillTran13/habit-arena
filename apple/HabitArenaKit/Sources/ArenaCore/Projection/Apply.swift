@@ -6,7 +6,7 @@ import Foundation
 
 let TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired", "rank_preset"]
 let UPDATABLE_CHAMPION_KEYS = ["name", "role", "icon", "color", "mode", "is_benched", "weekly_goal",
-                               "default_duration", "is_retired", "banked_section", "rank_preset"]
+                               "default_duration", "is_retired", "banked_section", "rank_preset", "parallel_branches"]
 let RANK_PRESETS = ["light", "standard", "intense"]
 let NODE_SIZES = ["small", "medium", "large"]
 
@@ -138,14 +138,14 @@ extension Arena {
             try db.run("""
             INSERT OR REPLACE INTO champions (
                 id, name, role, mode, is_benched, banked_section,
-                weekly_goal, default_duration, color, icon, created_at, is_vitality, rank_preset
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                weekly_goal, default_duration, color, icon, created_at, is_vitality, rank_preset, parallel_branches
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [cid, g("name", "Untitled Champion"), g("role", "Personal"), g("mode", "ranked"),
                   .int(boolInt(data["is_benched"])), g("banked_section", "life"),
                   .int(looseInt(data["weekly_goal"], 4)),
                   .int(looseInt(data["default_duration"], rules["match"]["default_duration_minutes"].int ?? 25)),
                   g("color", "#C8AA6E"), g("icon", "shield"), ts, .int(boolInt(data["is_vitality"])),
-                  .string(rankPreset(data["rank_preset"]))])
+                  .string(rankPreset(data["rank_preset"])), .int(boolInt(data["parallel_branches"]))])
             let hist: JSONObject = JSONObject([("weekly_goal", .int(looseInt(data["weekly_goal"], 4))),
                                                ("mode", g("mode", "ranked")),
                                                ("is_benched", .int(boolInt(data["is_benched"]))),
@@ -163,7 +163,7 @@ extension Arena {
                 var params: [JSON] = []
                 for key in UPDATABLE_CHAMPION_KEYS {
                     guard var value = data[key] else { continue }
-                    if key == "is_benched" || key == "is_retired" { value = .int(boolInt(value)) }
+                    if key == "is_benched" || key == "is_retired" || key == "parallel_branches" { value = .int(boolInt(value)) }
                     else if key == "weekly_goal" || key == "default_duration" { value = .int(looseInt(value, 1)) }
                     else if key == "rank_preset" { value = .string(rankPreset(value)) }
                     updates.append("\(key) = ?")

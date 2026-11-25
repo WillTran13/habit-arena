@@ -291,6 +291,7 @@ extension Arena {
                 "created_at": c.v("created_at"), "season_lp": .int(lp), "carry_lp": carry[cid] ?? .int(0),
                 "placements_left": placements[cid] ?? .int(0), "rank": rp,
                 "rank_preset": c.v("rank_preset"), "rested_lp": .int(restedPool[cid] ?? 0),
+                "parallel_branches": .bool(c.v("parallel_branches").truthy),
                 "best_rank": try bestRankEver(cid, lp, streak.current, skey, t),
                 "weekly": ["goal": cur?.v("goal") ?? .int(0), "wins": cur?.v("wins") ?? .int(0),
                            "met": .bool(cur?.v("goal_met").truthy ?? false), "frozen": .bool(curFrozen)],
