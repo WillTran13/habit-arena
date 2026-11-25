@@ -208,9 +208,12 @@ struct FoundRing<Center: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
     private let drain: Double = 12
+    /// After a minute of breathing the ring holds still: Match Found left open (you walked away)
+    /// no longer draws thirty times a second all day (ERROR_PATTERNS P18).
+    @State private var asleep = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { ctx in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: still || asleep)) { ctx in
             let t = still ? drain * 0.3 : ctx.date.timeIntervalSince(opened)
             let left = t < drain ? 1 - t / drain : min(1, (t - drain) / 1.6)
             let resting = t >= drain
@@ -255,6 +258,12 @@ struct FoundRing<Center: View>: View {
                 }
             }
             .frame(width: 280, height: 280)
+        }
+        .task(id: opened) {
+            asleep = false
+            guard !still else { return }
+            try? await Task.sleep(for: .seconds(drain + 60))
+            if !Task.isCancelled { asleep = true }
         }
     }
 }

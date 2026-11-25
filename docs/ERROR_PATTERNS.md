@@ -77,6 +77,8 @@ features (section 2). Written on November 25, 2026, from the fixes of the past w
 12. **The card that offers a break after a win played its living scene until you answered it
     (P18).** If you walked away, it drew all day: 42% of one core. It now plays for a minute,
     then rests on that moment: 2%.
+13. **Match Found left open breathed forever (P18).** Its ring now holds still a minute after
+    it refills.
 
 The checks are in the shots run (`./build.sh shots`, shots.txt): the same care action twice in
 a row, twice at once, another one after it, and a break's Done twice. The light-season screens
