@@ -430,6 +430,19 @@ private struct SnapshotWindow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
     var body: some View {
+        ZStack {
+            window
+            // As in the window (ShellView): the match pill is centred on the whole window, like
+            // the toasts. (Glass does not draw offscreen, so the pill itself does not show here.)
+            if model.state["active_match"].on {
+                TimerPill().padding(.bottom, 22)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
+        }
+        .frame(width: 1440, height: 900)
+    }
+
+    private var window: some View {
         HStack(spacing: 0) {
             Sidebar()
                 .frame(width: 236)
@@ -448,12 +461,10 @@ private struct SnapshotWindow: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 848, alignment: .top)
                         .clipped()
-                    if model.state["active_match"].on { TimerPill().padding(.bottom, 22) }
                 }
                 .frame(height: 848)
             }
         }
-        .frame(width: 1440, height: 900)
     }
 }
 

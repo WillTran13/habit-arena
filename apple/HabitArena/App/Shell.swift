@@ -38,6 +38,7 @@ struct ShellView: View {
             .toolbar(removing: .title)
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
 
+            BottomPill().zIndex(0.5)
             if let f = model.matchFound {
                 MatchFoundView(found: f)
                     .id("\(f.champion ?? "")-\(f.task ?? "")")
@@ -107,31 +108,22 @@ struct ShellView: View {
     }
 
     @ViewBuilder private var detail: some View {
-        ZStack(alignment: .bottom) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if !model.canWrite { ShadowBanner().padding(.bottom, 18) }
-                    page
-                }
-                .padding(.horizontal, 40)
-                .padding(.top, 14)
-                .padding(.bottom, 90)
-                .frame(maxWidth: 1240, alignment: .leading)
-                .frame(maxWidth: .infinity)
-                .id(model.page.rawValue + (model.profileID ?? ""))
-                .transition(.opacity.combined(with: .offset(y: 8)))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if !model.canWrite { ShadowBanner().padding(.bottom, 18) }
+                page
             }
-            .scrollContentBackground(.hidden)
-            .safeAreaInset(edge: .top, spacing: 0) { TopBar() }
-            .scrollEdgeEffectStyle(.soft, for: .top)
-            if model.state["active_match"].on && !model.arenaOpen {
-                TimerPill().padding(.bottom, 22)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if model.recall != nil, !model.recallOpen {
-                RecallPill().padding(.bottom, 22)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+            .padding(.horizontal, 40)
+            .padding(.top, 14)
+            .padding(.bottom, 90)
+            .frame(maxWidth: 1240, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .id(model.page.rawValue + (model.profileID ?? ""))
+            .transition(.opacity.combined(with: .offset(y: 8)))
         }
+        .scrollContentBackground(.hidden)
+        .safeAreaInset(edge: .top, spacing: 0) { TopBar() }
+        .scrollEdgeEffectStyle(.soft, for: .top)
     }
 
     @ViewBuilder private var page: some View {
@@ -558,6 +550,28 @@ struct RecallPill: View {
                 .glassEffect(.regular.tint(Color(red: 1, green: 0.7, blue: 0.82).opacity(0.10)).interactive(), in: .capsule)
             }
         }
+    }
+}
+
+/// The running match's pill, or the break's, at the bottom of the window. It is centred on the
+/// whole window, on the same line as the toasts above it (ToastStack): in the page column it sat
+/// half a sidebar to the right of them, which looked off.
+struct BottomPill: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let match = model.state["active_match"].on && !model.arenaOpen
+        let rest = !match && model.recall != nil && !model.recallOpen
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            if match {
+                TimerPill().transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if rest {
+                RecallPill().transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .padding(.bottom, 22)
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(match || rest)
     }
 }
 
