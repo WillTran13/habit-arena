@@ -145,7 +145,10 @@ short break hears a small journey and a long one the whole round (`Composer.part
   notes before it know it is coming (`Composer.upcoming`), so nothing rubs; the petals' wind
   chimes, which play outside the score, ring only notes that sit well with it (`Composer.fits`).
   The koi pond and the desert borrow nothing: they keep to their one scale (the koto's ritual,
-  the desert's drone).
+  the desert's drone). The borrowed minor chords are plain minor sixths (the night rain's keeps
+  its added 9th): an added 9th sits a semitone under the minor third, and the voicings, which keep
+  semitones apart, dropped the third, the very note that makes the chord sad (measured in the
+  renders: the shore's, fireflies' and campfire's minor third at 2 to 5% of the loudest note).
 - The bed breathes with the light (fourth pass): the pads, strings and organ swell and settle every
   10 seconds, six times a minute, in step with each scene's breathing light (both follow the scene's
   clock), 1.3 dB up and 1.5 dB down (`AmbienceStream.breath`). In the whole mix the swell measures

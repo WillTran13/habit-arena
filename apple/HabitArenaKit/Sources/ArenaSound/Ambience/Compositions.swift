@@ -969,7 +969,7 @@ final class Tide: Composer {
                 "- - V0 - - - V1 - - -",
                 "- V0 D1 - P1 -",
                 "- P0 V1 - D0 -"]
-        surprise = (2, Chord(root: 45, tones: [0, 3, 7, 9, 14]))       // A minor 6, added 9th, for the A major 7th: the borrowed minor fourth
+        surprise = (2, Chord(root: 45, tones: [0, 3, 7, 9]))       // A minor 6th, for the A major 7th: the borrowed minor fourth (no added 9th: a semitone under the minor third, it pushed the third out of the voicings)
         conduct()
         layers.append(Layer(0) { [unowned self] t in    // the chords
             let n = self.now(t)
@@ -1228,7 +1228,7 @@ final class SummerNight: Composer {
                 "- V0 V1 - P0 D1 - -",
                 "- P0 P1 - V0 D1 - -"]
         mottoBeats = 6
-        surprise = (2, Chord(root: 48, tones: [0, 3, 7, 9, 14]))  // C minor 6, added 9th, for the C major 9th: the borrowed minor fourth
+        surprise = (2, Chord(root: 48, tones: [0, 3, 7, 9]))  // C minor 6th, for the C major 9th: the borrowed minor fourth (no added 9th: it pushed the minor third out)
         conduct()
         layers.append(Layer(0) { [unowned self] t in    // the harp: after each bar's low note, up and down the chord in eighths
             let g = self.grid(t, 24)
@@ -1612,7 +1612,7 @@ final class Hearth: Composer {
                 "-",
                 "- V0 V1 - P0 D1 - - -",
                 "- P0 P1 - V0 D1 - - -"]
-        surprise = (2, Chord(root: 48, tones: [0, 3, 7, 9, 14]))       // C minor 6, added 9th, for the C added 9th: the borrowed minor fourth
+        surprise = (2, Chord(root: 48, tones: [0, 3, 7, 9]))       // C minor 6th, for the C added 9th: the borrowed minor fourth (no added 9th: it pushed the minor third out)
         conduct()
         layers.append(Layer(0) { [unowned self] t in    // fingerpicking: a bass on every beat, the treble between
             let g = self.grid(t, 16)
