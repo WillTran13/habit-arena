@@ -538,6 +538,7 @@
     "start": "Start recall",
     "long_title": "Long break",
     "long_body": "{n} matches in a row. Take {min} minutes away from the screen.",
+    "long_body_one": "1 match in a row. Take {min} minutes away from the screen.",
     "start_long": "Start {min}-minute break",
     "running": "Break",
     "done": "Finish break",

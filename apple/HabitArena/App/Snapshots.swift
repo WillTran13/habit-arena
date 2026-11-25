@@ -309,8 +309,11 @@ enum Snapshots {
             shot("recall-small-screen", BreakOverlay(), width: 1024, height: 640)
             shot("panel-menubar-recall", MenuBarPanel(), width: 340)
             shot("pill-recall", RecallPill().padding(20), width: 320)
-            model.recall = Recall(kind: "long", minutes: 15, started: nil, created: Date())
+            model.recall = Recall(kind: "long", minutes: 15, started: nil, created: Date(), inRow: 4)
             shot("recall-ready", RecallView(), width: 900, height: 640)
+            // A long break earned by one match in a row (a threshold of 1) reads "1 match", not "1 matches".
+            let one = model.t("recall.long_body_one", ["min": 15])
+            note("long break line for one match: \(one) -> \(one.hasPrefix("1 match in a row") ? "PASS" : "FAIL")")
             shot("panel-menubar-break-ready", MenuBarPanel(), width: 340)
             shot("pill-break-ready", RecallPill().padding(20), width: 320)
             model.recall = Recall(kind: "recall", minutes: model.breakMinutes("recall"), started: Date().addingTimeInterval(-3600))

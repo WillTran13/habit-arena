@@ -210,6 +210,8 @@ struct Recall: Equatable, Codable {
     var created: Date? = nil
     /// The theme it shows (ArenaSound BreakTheme), drawn when it starts (BreakThemes.next).
     var theme: String? = nil
+    /// A long break: the matches in a row that earned it, counted when its match ended.
+    var inRow: Int? = nil
 }
 
 // MARK: - The store
@@ -765,7 +767,9 @@ final class AppModel {
         guard let v = victory else { return }
         victory = nil
         if v["is_win"].on {
-            recall = Recall(kind: v["suggest_long_break"].on ? "long" : "recall", minutes: breakMinutes(v["suggest_long_break"].on ? "long" : "recall"), started: nil, created: Date())
+            let long = v["suggest_long_break"].on
+            recall = Recall(kind: long ? "long" : "recall", minutes: breakMinutes(long ? "long" : "recall"), started: nil, created: Date(),
+                            inRow: long ? state["matches_in_row"].i : nil)
             if showBreak { recallOpen = true }
             Sound.play(.breakReady)
         }

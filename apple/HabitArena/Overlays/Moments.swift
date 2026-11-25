@@ -155,13 +155,20 @@ struct VictoryView: View {
 
 // MARK: - Recall break
 
-/// A break that was earned but not started: a small card over the window, with a picture of
-/// the calm scene (the painted petals). Start opens the full-screen break (BreakScene.swift); Later keeps
+/// A break that was earned but not started: a small card over the window, with a living
+/// preview of the calm scene. Start opens the full-screen break (BreakScene.swift); Later keeps
 /// it in the menu bar as "Break ready"; Skip drops it. Return starts, Esc is Later.
 struct RecallView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.snapshotting) private var snap
     @Environment(\.accessibilityReduceMotion) private var reduce
+
+    /// A long break's line: the matches in a row that earned it (counted when its match ended, so
+    /// it still reads right after Later; never under the rule's threshold), "1 match" for one.
+    private func longBody(_ r: Recall) -> String {
+        let n = r.inRow ?? max(model.state["matches_in_row"].i, model.rules.at("match.long_break_threshold_matches").int ?? 3)
+        return n == 1 ? model.t("recall.long_body_one", ["min": r.minutes]) : model.t("recall.long_body", ["n": n, "min": r.minutes])
+    }
 
     var body: some View {
         ZStack {
@@ -175,7 +182,7 @@ struct RecallView: View {
                         Text(model.breakTitle(r))
                             .font(.display(24)).foregroundStyle(Color(red: 0.99, green: 0.94, blue: 0.95))
                     }
-                    Text(r.kind == "long" ? model.t("recall.long_body", ["n": model.state["matches_in_row"].i, "min": r.minutes]) : model.t("recall.body", ["min": r.minutes, "cp": cp]))
+                    Text(r.kind == "long" ? longBody(r) : model.t("recall.body", ["min": r.minutes, "cp": cp]))
                         .font(.body(14)).foregroundStyle(Color.white.opacity(0.8))
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 8)
@@ -198,9 +205,10 @@ struct RecallView: View {
                 .frame(width: 520, height: 280, alignment: .topLeading)
                 .background {
                     ZStack {
-                        // A still picture of the painted petals (their thumb.jpg): a live scene here would
-                        // load a whole scene's art, some 70 MB, for a card.
-                        BreakScene(still: true, time: 120, picture: true)
+                        // The living petals (Will's choice). Their art, some 45 MB, goes when the card
+                        // closes without a break starting (Later, Skip), not at the next break's end.
+                        BreakScene(still: snap || reduce)
+                            .onDisappear { if model.recall?.started == nil { PaintBank.purge() } }
                         // darker at the top and bottom, so the words and buttons stay easy to read
                         LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.5),
                                                .init(color: .black.opacity(0.35), location: 1)], startPoint: .top, endPoint: .bottom)

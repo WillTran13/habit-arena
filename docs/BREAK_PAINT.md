@@ -82,10 +82,11 @@ dunes, fireflies, shore and deep keep their moon, sun or jellyfish in view.
   match the uncropped ones to within 2 levels of 255.
 - Settings > Break screen shows all ten scenes as small previews. Those draw `thumb.jpg` (576 x 360,
   made by `tools/breakpaint/thumbs.py` from the breakshots) instead of the scene; ten scenes' art
-  at once would be over a gigabyte. So does the card that offers a break (520 x 280, the petals):
-  a live scene there loaded a whole scene's art, some 70 MB, for a card, and kept it until the
-  next break closed. The card asks for the picture (`BreakScene(picture: true)`); any view up to
-  400 x 260 draws it anyway. Run `thumbs.py` again after changing a scene.
+  at once would be over a gigabyte (they ask for it, `BreakScene(picture: true)`, and any view up
+  to 400 x 260 gets it anyway). Run `thumbs.py` again after changing a scene.
+- The card that offers a break (520 x 280) shows the living petals, Will's choice. Their art (some
+  45 MB) is let go when the card closes without a break starting (Later, Skip); it used to stay
+  until the next break ended.
 - Shaders count in Float. The scene clock reaches 86,400 s at the end of a UTC day (4 PM in
   California), where Float steps by up to 0.03: motion would stutter in the afternoon. Every
   shader phase is wrapped to a few whole turns first (`Calm.wrap`), so it never shows.
