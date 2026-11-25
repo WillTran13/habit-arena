@@ -80,6 +80,10 @@ struct StartMatchIntent: AppIntent {
         let model = AppModel.shared
         await model.waitUntilReady()
         if model.state["active_match"].on { return .result(dialog: "\(model.t("errors.match_running"))") }
+        // No match during a break (asked for on November 25, 2026).
+        if let left = model.breakSecondsLeft() {
+            return .result(dialog: "\(model.t("recall.no_match_now", ["min": max(1, Int((left / 60).rounded(.up)))]))")
+        }
         guard let id = champion?.id ?? model.activeChampions.first?["id"].str else {
             throw ArenaIntentError(message: model.t("errors.champion_required"))
         }

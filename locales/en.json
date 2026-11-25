@@ -735,7 +735,9 @@
       "You are doing better than your tired mind says.",
       "You are allowed to grow slowly.",
       "Rest is not a prize you earn. It is part of the work."
-    ]
+    ],
+    "no_match_now": "Break time: {min} min left. The next match can start after the break. To stop the break early, open the break screen.",
+    "free_after_match": "Finish or end the match first, then take a break."
   },
   "deadlines": {
     "title": "Deadlines",
@@ -2222,7 +2224,8 @@
     "story_pause": "Pause",
     "story_play": "Play",
     "key_pause": "Pause or resume a match from any app",
-    "status_paused": "{name} match paused, {time} left"
+    "status_paused": "{name} match paused, {time} left",
+    "dock_on_break": "On a break: {min} min left"
   },
   "wellbeing": {
     "title": "Wellbeing",

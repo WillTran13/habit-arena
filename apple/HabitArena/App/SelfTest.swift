@@ -213,6 +213,19 @@ enum SelfTest {
                 model.arenaOpen = false
                 await wait(0.8)
                 note("test match cancelled: \(!model.state["active_match"].on)")
+                // A break and a match never overlap (November 25, 2026): during a break that runs
+                // (its screen hidden), Space shows a calm note and no way in starts a match.
+                model.startFreeBreak(minutes: 5)
+                model.recallOpen = false
+                await wait(0.8)
+                press(w, " ", 49, [], queued: true); await wait(1.0)
+                let noFound = model.matchFound == nil
+                await model.beginMatch(champion: c, task: nil, deadline: nil, warmup: false, energy: "medium")
+                await wait(0.8)
+                let noMatch = !model.state["active_match"].on
+                note("Space during a break: match found \(!noFound), a match started \(!noMatch) -> \(noFound && noMatch ? "PASS" : "FAIL")")
+                model.skipRecall()
+                await wait(0.5)
             }
         }
 

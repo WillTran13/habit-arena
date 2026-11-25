@@ -461,7 +461,9 @@ final class AppModel {
     /// maybeReveal() in main.js: the season opening plays once, on its own, when a new
     /// campaign season has begun (never while drawing snapshots).
     func maybeReveal() async {
-        guard options.snapshots == nil, layer == nil, sheet == nil, victory == nil, revealDue(state["campaign"]), let e = engine else { return }
+        // Never over a match, a break or Match Found: the reveal waits for the next refresh.
+        guard options.snapshots == nil, layer == nil, sheet == nil, victory == nil, matchFound == nil,
+              !state["active_match"].on, breakSecondsLeft() == nil, revealDue(state["campaign"]), let e = engine else { return }
         guard let c = try? await e.campaign() else { return }
         pageData["campaign"] = c
         let pages = revealPages(c)
@@ -717,8 +719,28 @@ final class AppModel {
         return (activeChampions.first?["id"].str, nil)
     }
 
+    // MARK: A break and a match never overlap (asked for on November 25, 2026)
+
+    /// Seconds left in the break that is running now, or nil when none runs. A break whose time
+    /// is over is not running any more: it only waits for its Done.
+    func breakSecondsLeft(now: Date = Date()) -> Double? {
+        guard let r = recall, let s = r.started else { return nil }
+        let left = Double(max(1, r.minutes) * 60) - now.timeIntervalSince(s)
+        return left > 0 ? left : nil
+    }
+
+    /// While a break runs, no match starts: a calm note says how long the break has left (the
+    /// break screen's Skip ends a break early, on purpose). True when it held the start.
+    func holdForBreak() -> Bool {
+        guard let left = breakSecondsLeft() else { return false }
+        matchFound = nil
+        toast(t("recall.no_match_now", ["min": max(1, Int((left / 60).rounded(.up)))]))
+        return true
+    }
+
     func startMatch(champion: String? = nil, task: String? = nil, deadline: String? = nil) {
         if state["active_match"].on { arenaOpen = true; return }
+        if holdForBreak() { return }
         if activeChampions.isEmpty { sheet = .champion(id: nil); return }
         var c = champion, tk = task
         if c == nil { (c, tk) = heroTarget() }
@@ -730,8 +752,12 @@ final class AppModel {
 
     func beginMatch(champion: String, task: String?, deadline: String?, warmup: Bool, energy: String,
                     stretchGoal: String? = nil) async {
-        // A new match ends any break, and the notice its end would have sent (it came in the
-        // middle of the match).
+        // No match during a running break (every way in passes here or through startMatch).
+        if holdForBreak() { return }
+        // An earned break whose time is over keeps its points: its Done comes first.
+        if let r = recall, r.started != nil, AppModel.doneWrites(r) { await finishRecall() }
+        // A new match ends a break that waits (offered, never started, or a free one that is
+        // over), and the notice its end would have sent.
         if recall != nil { recall = nil; Notifier.recallEnded() }
         var body: JSON = ["champion_id": .string(champion), "task_id": JSON(task), "deadline_id": JSON(deadline),
                           "is_warmup": .bool(warmup), "energy": .string(energy)]
@@ -810,6 +836,7 @@ final class AppModel {
 
     func startRecall() {
         guard var r = recall else { return }
+        matchFound = nil   // a break and a match never overlap
         r.started = Date()
         if r.theme == nil { r.theme = BreakThemes.next(self).rawValue }
         recall = r
@@ -861,7 +888,8 @@ final class AppModel {
         case .startEarned: startRecall(); recallOpen = true; return
         case .startNew: break
         }
-        guard !state["active_match"].on else { return }
+        guard !state["active_match"].on else { toast(t("recall.free_after_match")); return }
+        matchFound = nil
         let r = Recall(kind: "free", minutes: max(1, minutes), started: Date(), created: Date(), theme: BreakThemes.next(self).rawValue)
         recall = r
         recallOpen = true

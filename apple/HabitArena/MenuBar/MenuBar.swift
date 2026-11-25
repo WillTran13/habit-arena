@@ -889,7 +889,12 @@ enum DockMenu {
     static func make(_ model: AppModel) -> NSMenu {
         let menu = NSMenu()
         // Like the menu bar: a match starts in place, at the energy picked (no window comes up).
-        if !model.state["active_match"].on {
+        // During a break no match starts: a calm line says how long it has left.
+        if let left = model.breakSecondsLeft() {
+            let item = NSMenuItem(title: model.t("mac.dock_on_break", ["min": max(1, Int((left / 60).rounded(.up)))]), action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            menu.addItem(item)
+        } else if !model.state["active_match"].on {
             for c in model.activeChampions.prefix(5) {
                 let item = NSMenuItem(title: "\(model.t("home.start_match")): \(c["name"].str)", action: nil, keyEquivalent: "")
                 let sub = NSMenu()
