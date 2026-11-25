@@ -310,6 +310,7 @@ final class AppModel {
             BootTrace.note("engine ready")
             engine = e
             mode = m
+            DemoLook.apply()   // the demo copy's Dock icon carries a DEMO band
             words = await e.words
             rules = await e.rules
             canWrite = await e.canWrite

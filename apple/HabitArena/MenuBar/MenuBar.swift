@@ -17,25 +17,27 @@ struct MenuBarLabel: View {
     var model: AppModel
     var body: some View {
         let _ = BootTrace.once("menu bar label")
+        // The demo copy puts a "D" box before the crest (DemoLook), so the two never look alike.
+        let demo = model.mode != .real
         let streak = model.state.at("daily_streak.current").i
         if model.state["active_match"].on, let n = model.matchNumbers(at: MenuTicker.shared.now) {
             if model.matchPaused {
-                Image(nsImage: MenuBarIcon.image(text: Fmt.clock(n.left), paused: true))
+                Image(nsImage: MenuBarIcon.image(text: Fmt.clock(n.left), paused: true, demo: demo))
                     .accessibilityLabel("Habit Arena, \(model.t("mac.status_paused", ["name": n.m["champion_name"].str, "time": Fmt.clock(max(0, n.left))]))")
             } else {
-                Image(nsImage: MenuBarIcon.image(text: n.left > 0 ? Fmt.clock(n.left) : "00:00"))
+                Image(nsImage: MenuBarIcon.image(text: n.left > 0 ? Fmt.clock(n.left) : "00:00", demo: demo))
                     .accessibilityLabel("Habit Arena, \(n.m["champion_name"].str), \(Fmt.clock(max(0, n.left)))")
             }
         } else if let r = model.recall, let s = r.started {
             // A break shows a petal, not the mark, so it never looks like a match.
             let left = Double(r.minutes * 60) - MenuTicker.shared.now.timeIntervalSince(s)
-            Image(nsImage: MenuBarIcon.image(text: left > 0 ? Fmt.clock(left) : "✓", petal: true))
+            Image(nsImage: MenuBarIcon.image(text: left > 0 ? Fmt.clock(left) : "✓", petal: true, demo: demo))
                 .accessibilityLabel("Habit Arena, \(model.breakTitle(r)), \(Fmt.clock(max(0, left)))")
         } else if model.recall != nil {
-            Image(nsImage: MenuBarIcon.image(text: model.t("recall.menu_ready"), petal: true))
+            Image(nsImage: MenuBarIcon.image(text: model.t("recall.menu_ready"), petal: true, demo: demo))
                 .accessibilityLabel("Habit Arena, \(model.t("recall.menu_ready"))")
         } else {
-            Image(nsImage: MenuBarIcon.image(text: "\(streak)"))
+            Image(nsImage: MenuBarIcon.image(text: "\(streak)", demo: demo))
                 .accessibilityLabel("Habit Arena, \(model.t("mac.status_streak", ["n": streak]))")
         }
     }
@@ -49,15 +51,28 @@ struct MenuBarLabel: View {
 enum MenuBarIcon {
     static let height: CGFloat = 18
 
-    static func image(text: String, resting: Bool = false, paused: Bool = false, petal: Bool = false) -> NSImage {
+    static func image(text: String, resting: Bool = false, paused: Bool = false, petal: Bool = false, demo: Bool = false) -> NSImage {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
         let words = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.black])
         let size = text.isEmpty ? .zero : words.size()
         let crest: CGFloat = 14, gap: CGFloat = text.isEmpty ? 0 : 5
         let bars: CGFloat = paused ? 9 : 0
-        let width = ceil(crest + bars + gap + size.width)
+        // The demo copy: a small box with a "D" before everything (DemoLook).
+        let lead: CGFloat = demo ? 16 : 0
+        let width = ceil(lead + crest + bars + gap + size.width)
         let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
             NSColor.black.set()
+            if demo {
+                let box = NSBezierPath(roundedRect: NSRect(x: 0.75, y: 2.75, width: 11.5, height: 12.5), xRadius: 2.5, yRadius: 2.5)
+                box.lineWidth = 1.5
+                box.stroke()
+                let d = NSAttributedString(string: "D", attributes: [.font: NSFont.systemFont(ofSize: 9, weight: .bold), .foregroundColor: NSColor.black])
+                let ds = d.size()
+                d.draw(at: NSPoint(x: 6.5 - ds.width / 2, y: 9 - ds.height / 2))
+            }
+            let t = NSAffineTransform()
+            t.translateX(by: lead, yBy: 0)
+            t.concat()
             if petal { drawPetal() } else { drawCrest(hollow: resting) }
             if paused {
                 for x in [crest + 3, crest + 7] {

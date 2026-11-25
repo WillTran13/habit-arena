@@ -64,10 +64,11 @@ enum DockTile {
             }
             return
         }
-        let key = DockTileArt.key(s)
+        let demo = DemoLook.isOn
+        let key = DockTileArt.key(s) + (demo ? "|demo" : "")
         guard key != drawn else { return }
         drawn = key
-        view.image = DockTileArt.image(s)
+        view.image = demo ? DemoLook.marked(DockTileArt.image(s)) : DockTileArt.image(s)
         view.imageScaling = .scaleProportionallyUpOrDown
         view.frame = NSRect(origin: .zero, size: tile.size)
         tile.contentView = view

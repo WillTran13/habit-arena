@@ -2225,7 +2225,9 @@
     "story_play": "Play",
     "key_pause": "Pause or resume a match from any app",
     "status_paused": "{name} match paused, {time} left",
-    "dock_on_break": "On a break: {min} min left"
+    "dock_on_break": "On a break: {min} min left",
+    "demo_badge": "DEMO",
+    "demo_badge_help": "This copy shows demo data, not your real data."
   },
   "wellbeing": {
     "title": "Wellbeing",

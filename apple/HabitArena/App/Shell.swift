@@ -378,6 +378,18 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 LogoMark(size: 32)
+                    // The demo copy wears the Dock icon's DEMO band on its logo too (DemoLook).
+                    .overlay(alignment: .bottom) {
+                        if model.mode != .real {
+                            Text(model.t("mac.demo_badge")).font(.body(8, .heavy)).tracking(0.6).foregroundStyle(.white)
+                                .fixedSize()
+                                .padding(.horizontal, 4).padding(.vertical, 1)
+                                .background(Color(nsColor: DemoLook.band), in: Capsule())
+                                .overlay(Capsule().strokeBorder(Color(nsColor: DemoLook.edge).opacity(0.85), lineWidth: 0.75))
+                                .offset(y: 8)
+                                .help(model.t("mac.demo_badge_help"))
+                        }
+                    }
                 VStack(alignment: .leading, spacing: 3) {
                     Text("HABIT ARENA").font(.display(14, bold: true)).tracking(2.2).foregroundStyle(p.goldHi.color)
                     Text(model.t("tagline")).font(.body(11.5, .medium)).foregroundStyle(p.faint.color)

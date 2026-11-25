@@ -271,6 +271,11 @@ enum Snapshots {
         shot("menubar-icon", MenuBarIconStrips(), width: 760)
         // The Dock tile in each state, beside the app's own icon (the tile is never bigger).
         shot("dock-tiles", DockTileStrip(), width: 1140)
+        // The demo copy's Dock icon (DemoLook): the app icon with its DEMO band, and a demo match tile.
+        shot("dock-demo", HStack(spacing: 40) {
+            Image(nsImage: DemoLook.marked(NSApp.applicationIconImage)).resizable().frame(width: 256, height: 256)
+            Image(nsImage: DemoLook.marked(DockTileArt.image(DockTileState(kind: .match, fraction: 0.4, left: 900, hex: "#3987E5")))).resizable().frame(width: 256, height: 256)
+        }.padding(22).background(Color(white: 0.24)), width: 640)
         // Every rank emblem at the sizes the pages use, on the page and on a white desk.
         shot("crest-ladder", CrestLadder(), width: 2400)
         // The forms as they open for something new (an edit form fills itself when it appears,
@@ -524,6 +529,7 @@ private struct MenuBarIconStrips: View {
         HStack(spacing: 26) {
             Image(systemName: "wifi").foregroundStyle(ink)
             Image(nsImage: MenuBarIcon.image(text: "12")).renderingMode(.template).foregroundStyle(ink)
+            Image(nsImage: MenuBarIcon.image(text: "12", demo: true)).renderingMode(.template).foregroundStyle(ink)
             Image(nsImage: MenuBarIcon.image(text: "18:42")).renderingMode(.template).foregroundStyle(ink)
             Image(nsImage: MenuBarIcon.image(text: "03:25", resting: true)).renderingMode(.template).foregroundStyle(ink)
             Image(nsImage: MenuBarIcon.image(text: "12:40", paused: true)).renderingMode(.template).foregroundStyle(ink)
