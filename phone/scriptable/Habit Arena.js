@@ -80,7 +80,7 @@ async function scheduleEnd(active) {
   n.title = active.champion_name || t("match")
   n.body = t("times_up")
   n.sound = "complete"
-  n.scriptName = Script.name()
+  n.openURL = URLScheme.forRunningScript()   // a tap opens the script's menu: Finish is first
   n.setTriggerDate(end)
   await n.schedule()
 }
@@ -371,7 +371,8 @@ function widget(state, sum, family, param) {
     w.addSpacer(4)
     timerText(w, running, Font.boldRoundedSystemFont(family === "small" ? 30 : 40))
     w.addSpacer(2)
-    text(w, running.paused_at ? t("tap_resume") : t("left_label"), Font.systemFont(11), MUTED)
+    const over = !running.paused_at && HA.endDate(running) <= new Date()   // the timer counts on past the plan
+    text(w, running.paused_at ? t("tap_resume") : over ? t("over_label") : t("left_label"), Font.systemFont(11), over ? GOLD : MUTED)
     if (running.task_title) { w.addSpacer(6); text(w, running.task_title, Font.systemFont(12)) }
     w.addSpacer()
   } else {
@@ -419,7 +420,7 @@ if (config.runsInWidget) {
     const action = words.shift().toLowerCase()
     await run(action, words.join(" "), state, sum)
     if (action !== "status" && !answered) status(HA.loadState(), sum)
-  } else if (config.runsInApp || config.runsFromHomeScreen || !config.runsWithSiri) {
+  } else if (!config.runsWithSiri && !config.runsInNotification) {
     await menu(state, sum)
   }
 }

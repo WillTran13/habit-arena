@@ -141,6 +141,7 @@ class PhoneScripts(unittest.TestCase):
         self.assertEqual(planned, champ.get("default_duration") or 25)
         sched = [n for n in r["notifications"] if n["op"] == "schedule"]
         self.assertEqual(sched[-1]["at"], at(2 + planned).replace("Z", ".000Z"))
+        self.assertEqual(sched[-1]["url"], "scriptable:///run/Habit%20Arena")
         self.run_phone(7, "pause")
         self.assertIsNotNone(self.phone_state()["active"]["paused_at"])
         w = self.run_phone(9, widget={"family": "small"})
@@ -266,6 +267,8 @@ class PhoneScripts(unittest.TestCase):
         for fam in ("small", "medium", "accessoryRectangular", "accessoryCircular", "accessoryInline"):
             w = self.run_phone(171, widget={"family": fam})
             self.assertTrue(any(i.get("applyTimerStyleCalled") for i in w["widget"]["items"]), fam)
+        w = self.run_phone(200, widget={"family": "small"})
+        self.assertIn("past the plan", json.dumps(w["widget"]))
         r = self.run_phone(172, None, [6])        # the menu with a match: Finish, Pause, End, Care, Capture, Quest, Stats
         self.assertTrue(any("table" in x for x in r["log"]), r["log"])
         self.run_phone(200, "finish progress")

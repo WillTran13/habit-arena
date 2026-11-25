@@ -2537,6 +2537,7 @@
     "nothing_to_undo": "Nothing to undo from the last {h} hours.",
     "undo_match": "{name}, {outcome}",
     "undo_capture": "Quest added: {text}",
-    "undo_quest": "Quest done: {title}"
+    "undo_quest": "Quest done: {title}",
+    "over_label": "past the plan: tap to finish"
   }
 }

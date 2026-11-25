@@ -88,7 +88,7 @@ class Alert {
 }
 
 class Notification {
-  async schedule() { notifications.push({ op: "schedule", id: this.identifier, at: this.triggerDate && this.triggerDate.toISOString(), title: this.title }) }
+  async schedule() { notifications.push({ op: "schedule", id: this.identifier, at: this.triggerDate && this.triggerDate.toISOString(), title: this.title, url: this.openURL }) }
   setTriggerDate(d) { this.triggerDate = d }
   static removePending(ids) { notifications.push({ op: "remove", ids: ids }) }
 }
@@ -132,6 +132,7 @@ const context = {
   config: {
     runsInWidget: !!step.widget, widgetFamily: step.widget ? step.widget.family : null,
     runsWithSiri: !!step.siri, runsInApp: !step.widget && !step.siri, runsFromHomeScreen: false,
+    runsInNotification: !!step.notification, runsInAccessoryWidget: !!(step.widget && /^accessory/.test(step.widget.family)),
   },
   args: {
     shortcutParameter: step.input || null,
