@@ -118,6 +118,7 @@ def generate_summary_json(db_path: Optional[str] = None) -> Dict[str, Any]:
             "total_hours": c["total_hours"],
             "mastery_level": c["mastery_level"],
             "weekly_goal": c["weekly_goal"],
+            "default_duration": c.get("default_duration"),
             "effective_weekly_goal": c.get("effective_weekly_goal", c["weekly_goal"]),
             "wins_this_week": c["wins_this_week"],
             "rank": {
@@ -154,7 +155,14 @@ def generate_summary_json(db_path: Optional[str] = None) -> Dict[str, Any]:
         "active_match": {
             "champion_id": active["champion_id"], "champion_name": active["champion_name"],
             "start_time": active["start_time"], "planned_minutes": active["planned_minutes"],
+            # The phone (Scriptable, phone/) finishes a match the Mac started by its id.
+            "id": active["id"], "task_id": active.get("task_id"), "device": active.get("device"),
         } if active else None,
+        # Today's quests for the phone to check off (Scriptable, phone/).
+        "today_quests": [{
+            "id": q["id"], "title": q["title"], "champion_id": q["champion_id"],
+            "champion_name": q.get("champion_name", ""), "is_main_quest": bool(q.get("is_main_quest")),
+        } for q in state.get("today_quests", [])[:12]],
         "app_name": "Habit Arena",
         "generated_at": now_iso,
         "season": state.get("season", {}),

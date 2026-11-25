@@ -27,6 +27,8 @@
 #   ./build.sh install  release, then put it in /Applications and open it
 #   ./build.sh sounds   every take of every sound as WAV + measurements in build-output/sounds/
 #   ./build.sh ambience the break sounds as WAV + measurements in build-output/ambience/
+#   ./build.sh phone    the phone scripts (phone/scriptable) into Scriptable's iCloud folder,
+#                       with HA Config.json; then they show up in Scriptable on the iPhone
 set -uo pipefail
 export NO_COLOR=1 TERM=dumb
 cd "$(dirname "$0")"
@@ -352,6 +354,22 @@ EOF
         open -n "$OUT/HabitArena.app" --args -ApplePersistenceIgnoreState YES --demo --repo "$ROOT" --selftest "$OUT/selftest"
       fi
     fi
+    ;;
+  phone)
+    # The Scriptable phone scripts (phone/, docs/PHONE.md): copied into Scriptable's iCloud folder,
+    # with HA Config.json (numbers from config/rules.json, words from locales/en.json). iCloud then
+    # brings them to Scriptable on the iPhone. Nothing here touches your data.
+    DEST="$HOME/Library/Mobile Documents/iCloud~dk~simonbs~Scriptable/Documents"
+    if [ ! -d "$DEST" ]; then
+      echo "== Scriptable's iCloud folder is not on this Mac yet:"
+      echo "   $DEST"
+      echo "== On the iPhone: open Scriptable once (with iCloud Drive on), wait a minute, run this again."
+      exit 1
+    fi
+    $PY "$ROOT/phone/make_config.py" > "$OUT/HA Config.json" || exit 1
+    cp "$ROOT/phone/scriptable/"*.js "$DEST/" && cp "$OUT/HA Config.json" "$DEST/HA Config.json" || exit 1
+    echo "== copied to $DEST:"
+    ls -la "$DEST" | grep -E "Habit Arena|HA "
     ;;
   seenrepair)
     # A season self-test run on November 25, 2026 showed 2027-S1's opening in a sandbox and, as the

@@ -467,7 +467,7 @@ extension Arena {
         let champs: [JSON] = state.get("champions", []).arrayValue.map { c in
             ["id": c["id"], "name": c["name"], "role": c["role"], "mode": c["mode"], "color": c["color"], "icon": c["icon"],
              "is_benched": c["is_benched"], "is_vitality": c["is_vitality"], "season_lp": c["season_lp"], "total_hours": c["total_hours"],
-             "mastery_level": c["mastery_level"], "weekly_goal": c["weekly_goal"],
+             "mastery_level": c["mastery_level"], "weekly_goal": c["weekly_goal"], "default_duration": c.get("default_duration") ?? .null,
              "effective_weekly_goal": c.get("effective_weekly_goal", c["weekly_goal"]), "wins_this_week": c["wins_this_week"],
              "rank": .object(JSONObject(["tier", "division", "marks", "marks_total", "display_name", "sub_label", "crest_tier", "is_apex"].map { ($0, c["rank"][$0]) })),
              "weekly_streak": ["current": c["weekly_streak"]["current"], "best": c["weekly_streak"]["best"], "status_message": c["weekly_streak"]["status_message"]]]
@@ -480,7 +480,13 @@ extension Arena {
         return [
             "app_version": "2.0.0", "weekly_streak": state.get("weekly_streak", [:]),
             "active_match": active.truthy ? ["champion_id": active["champion_id"], "champion_name": active["champion_name"],
-                                             "start_time": active["start_time"], "planned_minutes": active["planned_minutes"]] : .null,
+                                             "start_time": active["start_time"], "planned_minutes": active["planned_minutes"],
+                                             // The phone (Scriptable, phone/) finishes a match the Mac started by its id.
+                                             "id": active["id"], "task_id": active.get("task_id") ?? .null, "device": active.get("device") ?? .null] : .null,
+            // Today's quests for the phone to check off (Scriptable, phone/).
+            "today_quests": .array(tq.prefix(12).map { q in
+                ["id": q["id"], "title": q["title"], "champion_id": q["champion_id"],
+                 "champion_name": q.get("champion_name", ""), "is_main_quest": .bool(q["is_main_quest"].truthy)] }),
             "app_name": "Habit Arena", "generated_at": .string(nowUTC().iso), "season": state.get("season", [:]),
             "daily_streak": .object(daily), "balance": state.get("balance", [:]), "focus": state.get("focus", [:]),
             "main_quest": main, "champions": .array(champs), "active_clash": state.get("clash") ?? .null,
