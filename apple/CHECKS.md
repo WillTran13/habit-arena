@@ -9,6 +9,8 @@ instead; do those in the demo copy (`./build.sh demo`, marked DEMO) or after the
 - [ ] Option+Cmd+K opens Capture over any app; Escape closes it.
 - [ ] Closing the window keeps the app in the menu bar; Cmd+Q quits it.
 - [ ] During a match the Dock icon has a thin ring; right-click the icon for its menu.
+- [ ] During a break, hide its screen (Esc): the music plays on. The pill at the bottom of the window
+      and the menu bar each mute it and change its volume; Skip stops it.
 - [ ] `habitarena://start?champion=<id>` (paste it in Safari) opens the app and starts a match. *(writer)*
 
 ## Shortcuts and system

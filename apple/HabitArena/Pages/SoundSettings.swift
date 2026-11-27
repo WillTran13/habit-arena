@@ -21,7 +21,10 @@ struct SoundGroup: View {
     var body: some View {
         SettingsGroup(title: model.t("settings.sound_title")) {
             SettingRow(label: model.t("settings.sound"), hint: model.t("settings.sound_hint")) {
-                SoundSwitch(on: on) { v in on = v; SoundPlayer.shared.isOn = v; if v { Sound.play(.toggleOn) } }
+                SoundSwitch(on: on) { v in
+                    on = v; SoundPlayer.shared.isOn = v
+                    if v { Sound.play(.toggleOn) } else { BreakAmbience.stop() }   // a break's music too
+                }
             }
             SettingRow(label: model.t("settings.sound_volume")) {
                 HStack(spacing: 10) {
@@ -48,7 +51,12 @@ struct SoundGroup: View {
                         }
                         .arenaButton(.ghost, .sm)
                         .help(model.t("settings.sound_preview"))
-                        SoundSwitch(on: kinds[k] ?? true) { v in kinds[k] = v; SoundPlayer.shared.set(k, v); if v { SoundPlayer.shared.play(sample(k), force: true) } }
+                        SoundSwitch(on: kinds[k] ?? true) { v in
+                            kinds[k] = v; SoundPlayer.shared.set(k, v)
+                            // Break is the break music's own switch: a running break follows it.
+                            if k == .rest { BreakAmbience.set(v, model) }
+                            if v { SoundPlayer.shared.play(sample(k), force: true) }
+                        }
                     }
                     .opacity(on ? 1 : 0.45).disabled(!on)
                 }

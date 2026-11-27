@@ -280,6 +280,7 @@ final class AppModel {
         Notifier.prefix = stateKey("")
         SoundPlayer.shared.muted = o.snapshots != nil || o.selftest != nil
         SoundPlayer.shared.warmUp()
+        BreakAmbience.load(self)
         // Snapshots always draw the demo case in a throwaway folder, never your data.
         if o.snapshots != nil {
             var so = o
@@ -1002,6 +1003,9 @@ final class AppModel {
             let want = self.recallOpen && self.recall?.started != nil && self.options.snapshots == nil
             if want, !BreakWindow.isShown { BreakWindow.show(self) }
             if !want, BreakWindow.isShown { BreakWindow.hide() }
+            // The music follows the break, not the screen: no started break, no music (Done,
+            // Skip, a break let go or a new one offered, with the screen shown or hidden).
+            if self.recall?.started == nil, BreakAmbience.state.playing { BreakAmbience.stop() }
         }
     }
 

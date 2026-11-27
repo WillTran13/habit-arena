@@ -89,9 +89,40 @@ enum SelfTest {
 
         // 5. The break, as a function: it needs no main window, so it runs even when that is missing.
         func breakSteps() async {
+            // The break's music follows the break, not its screen (November 27, 2026): it plays on
+            // when the screen hides, and the pill and the menu bar mute it and set its volume. The
+            // test copy is muted (SoundPlayer.muted), so the music runs at level 0 and nothing is heard.
+            let minutes = model.breakMinutes("recall")
+            let volumeBefore = BreakAmbience.state.volume
+            UserDefaults.standard.set(true, forKey: model.stateKey("break.sound"))
+            model.recall = Recall(kind: "recall", minutes: minutes, started: Date(), created: Date())
+            model.recallOpen = true
+            await wait(2)
+            let plays = BreakAmbience.state.playing
+            note("break music starts with the screen: playing \(plays) -> \(plays ? "PASS" : "FAIL")")
+            model.recallOpen = false
+            await wait(1.5)
+            let goesOn = !BreakWindow.isShown && BreakAmbience.state.playing
+            note("break music with the screen hidden: shown \(BreakWindow.isShown), playing \(BreakAmbience.state.playing) -> \(goesOn ? "PASS" : "FAIL")")
+            BreakAmbience.set(false, model)
+            await wait(0.5)
+            let muted = !BreakAmbience.state.playing
+            BreakAmbience.set(true, model)
+            await wait(0.5)
+            let again = BreakAmbience.state.playing
+            note("mute and play with the screen hidden: muted \(muted), playing again \(again) -> \(muted && again ? "PASS" : "FAIL")")
+            BreakAmbience.setVolume(0.3, model)
+            let level = BreakAmbience.level ?? -1
+            let set = abs(BreakAmbience.state.volume - 0.3) < 0.001 && abs(level - 0.3) < 0.001
+            note(String(format: "break volume with the screen hidden: control %.2f, music %.2f -> %@", BreakAmbience.state.volume, level, set ? "PASS" : "FAIL"))
+            BreakAmbience.setVolume(volumeBefore, model)
+            model.skipRecall()
+            await wait(0.5)
+            let stopped = !BreakAmbience.state.playing && BreakAmbience.level == nil
+            note("skip with the screen hidden: the music stops \(stopped) -> \(stopped ? "PASS" : "FAIL")")
+
             UserDefaults.standard.set(false, forKey: model.stateKey("break.sound"))
             for theme in BreakTheme.allCases { note("break sound \(BreakAmbience.offlineCheck(theme)), rendered offline and not played") }
-            let minutes = model.breakMinutes("recall")
             model.recall = Recall(kind: "recall", minutes: minutes, started: Date().addingTimeInterval(24 - Double(minutes * 60)), created: Date())
             model.recallOpen = true
             await wait(2)

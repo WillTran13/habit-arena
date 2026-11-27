@@ -317,6 +317,8 @@ struct MenuBarPanel: View {
                                 }
                                 Button(model.t("recall.show")) { model.recallOpen = true }.arenaButton(.plain, .sm)
                             }
+                            // Mute and volume for the break's music, with its screen hidden too.
+                            if left > 0 { BreakSoundControl(width: 90) }
                         }
                         Spacer(minLength: 0)
                     }
@@ -936,6 +938,10 @@ enum DockMenu {
             menu.addItem(ClosureMenuItem(title: model.t(started ? "recall.show" : "recall.start_short")) {
                 if started { model.recallOpen = true } else { model.startRecall() }
             })
+            if let st = r.started, Date().timeIntervalSince(st) < Double(r.minutes * 60), SoundPlayer.shared.isOn {
+                let playing = BreakAmbience.state.playing
+                menu.addItem(ClosureMenuItem(title: model.t(playing ? "recall.sound_off" : "recall.sound_on")) { BreakAmbience.set(!playing, model) })
+            }
         } else if !model.state["active_match"].on {
             let item = NSMenuItem(title: model.t("recall.free_start"), action: nil, keyEquivalent: "")
             let sub = NSMenu()

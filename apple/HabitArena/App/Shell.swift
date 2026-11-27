@@ -547,22 +547,27 @@ struct RecallPill: View {
             if let r = model.recall {
                 let left = r.started.map { Double(r.minutes * 60) - ctx.date.timeIntervalSince($0) }
                 let over = (left ?? 1) <= 0
-                Button { model.recallOpen = true } label: {
-                    HStack(spacing: 10) {
-                        PetalShape().fill(Color(red: 1, green: 0.76, blue: 0.85).opacity(over ? 1 : 0.85))
-                            .frame(width: 12, height: 15).rotationEffect(.degrees(-24))
-                        if let left {
-                            Text(left > 0 ? Fmt.clock(left) : model.t("recall.ready")).font(.body(15, .semibold)).monospacedDigit()
-                                .foregroundStyle(over ? p.goldHi.color : p.ivory.color)
-                            Text(model.breakTitle(r)).font(.body(13)).foregroundStyle(p.slate.color)
-                        } else {
-                            Text(model.t("recall.menu_ready")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
-                            Text(model.t("recall.minutes", ["min": r.minutes])).font(.body(13)).foregroundStyle(p.slate.color)
+                // A running break's music can be muted or turned down here (BreakSoundControl).
+                let running = (left ?? 0) > 0
+                HStack(spacing: 0) {
+                    Button { model.recallOpen = true } label: {
+                        HStack(spacing: 10) {
+                            PetalShape().fill(Color(red: 1, green: 0.76, blue: 0.85).opacity(over ? 1 : 0.85))
+                                .frame(width: 12, height: 15).rotationEffect(.degrees(-24))
+                            if let left {
+                                Text(left > 0 ? Fmt.clock(left) : model.t("recall.ready")).font(.body(15, .semibold)).monospacedDigit()
+                                    .foregroundStyle(over ? p.goldHi.color : p.ivory.color)
+                                Text(model.breakTitle(r)).font(.body(13)).foregroundStyle(p.slate.color)
+                            } else {
+                                Text(model.t("recall.menu_ready")).font(.body(14, .semibold)).foregroundStyle(p.ivory.color)
+                                Text(model.t("recall.minutes", ["min": r.minutes])).font(.body(13)).foregroundStyle(p.slate.color)
+                            }
                         }
+                        .padding(.leading, 18).padding(.trailing, running ? 10 : 18).frame(height: 44).contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 18).frame(height: 44).contentShape(Capsule())
+                    .buttonStyle(PressStyle(depth: 0.97))
+                    if running { BreakSoundControl(width: 80).padding(.trailing, 14) }
                 }
-                .buttonStyle(PressStyle(depth: 0.97))
                 .glassEffect(.regular.tint(Color(red: 1, green: 0.7, blue: 0.82).opacity(0.10)).interactive(), in: .capsule)
             }
         }

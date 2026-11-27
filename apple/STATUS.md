@@ -273,3 +273,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       phone runs the Scriptable scripts), the web app's pages, run.sh and menubar.py (archive/web; the
       Python engine and server.py stay as the answer key), and the Settings window's dev folder switch
       (the demo copy, ./build.sh demo, opens the dev folder on its own).
+- [x] Break music (November 27, 2026; P22): it plays on when the break screen hides and stops when
+      the break ends, is skipped or done, or is muted. The screen, the pill and the menu bar each have
+      a mute button and the music's own volume (match.break_volume_default). A display going to sleep
+      no longer leaves the music playing with no screen. Self-test: 5 new checks.

@@ -54,13 +54,17 @@ enum BreakThemes {
 
 /// The break's sound: the theme's own music and nature (ArenaSound/Ambience), made as it plays,
 /// for as long as the break lasts. It plays as normal audio (Will chose that on November 24, 2026:
-/// exact timing for music; AirPods may switch to the Mac during a break). It fades in, fades out
-/// when the break ends or the screen hides, and a soft bell marks the end. It has its own switch
-/// on the break screen (on unless you turn it off). The app's short chimes stay sound effects.
+/// exact timing for music; AirPods may switch to the Mac during a break). It starts with the break
+/// screen and follows the break, not the screen (November 27, 2026): it plays on when the screen
+/// hides, and stops when the break ends (a soft bell), is skipped or done, or you mute it. Its
+/// switch and its own volume are on the break screen, the pill at the bottom of the window and the
+/// menu bar (BreakSoundControl). The app's short chimes stay sound effects.
 @MainActor
 enum BreakAmbience {
     private static var music: BreakMusic?
     private static var endTask: Task<Void, Never>?
+    /// What every sound control shows, so the break screen, the pill and the menu bar agree.
+    static let state = BreakSoundState()
 
     /// The break screen's own switch (Settings > Sound > Break is the same one), under the app's
     /// sound switch.
@@ -72,6 +76,27 @@ enum BreakAmbience {
         UserDefaults.standard.set(on, forKey: model.stateKey("break.sound"))
         if on { start(model) } else { stop() }
     }
+
+    /// The music's own level, 0 ... 1, kept on this Mac (rules match.break_volume_default until
+    /// you move a break volume slider). It is under the app's switch and the Mac's own volume.
+    static func volume(_ model: AppModel) -> Double {
+        let v = UserDefaults.standard.object(forKey: model.stateKey("break.volume")) as? Double
+            ?? model.rules.at("match.break_volume_default").double ?? 1
+        return max(0, min(1, v))
+    }
+
+    static func setVolume(_ v: Double, _ model: AppModel) {
+        let v = max(0, min(1, v))
+        UserDefaults.standard.set(v, forKey: model.stateKey("break.volume"))
+        state.volume = v
+        music?.setLevel(v)
+    }
+
+    /// Reads the saved volume into the controls (at launch).
+    static func load(_ model: AppModel) { state.volume = volume(model) }
+
+    /// For the self-test: the level the music plays at now, or nil with no music.
+    static var level: Double? { music?.level }
 
     /// The break screen's sound button for these switches: whether it shows the sound on, whether
     /// it can be pressed, and its label (a recall.* key). With the app's sound off (Settings >
@@ -100,13 +125,17 @@ enum BreakAmbience {
             let m = BreakMusic(theme: theme, seed: UInt64(max(1, started.timeIntervalSinceReferenceDate.rounded())),
                                from: max(0, Date().timeIntervalSince(started)), ending: Double(r.minutes * 60),
                                sceneClock: started.timeIntervalSinceReferenceDate - SceneClock(started).day)
+            state.volume = volume(model)
+            m.setLevel(state.volume)
             m.start()
             music = m
         }
+        state.playing = true
         endTask?.cancel()
+        // The end rings with the screen shown or hidden: the music plays on when it hides.
         endTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(left))
-            guard !Task.isCancelled, BreakWindow.isShown else { return }
+            guard !Task.isCancelled else { return }
             if let m = music {
                 // The piece closes on its home chord and rings its own bell, in its key (the
                 // app's bell, A and E, rubbed against some of the home chords): let it ring out.
@@ -115,12 +144,14 @@ enum BreakAmbience {
             } else {
                 Sound.play(.breakEnd)
             }
+            state.playing = false
         }
     }
 
     static func stop() {
         endTask?.cancel()
         endTask = nil
+        state.playing = false
         fadeOut()
     }
 
@@ -138,6 +169,16 @@ enum BreakAmbience {
         let finite = b.left.allSatisfy(\.isFinite) && b.right.allSatisfy(\.isFinite)
         return String(format: "%@: peak %.1f dB, loudest %.1f dB, %@", theme.rawValue, m.peakDB, m.loudDB, finite ? "finite" : "NOT FINITE")
     }
+}
+
+/// The break sound as the controls see it. BreakAmbience changes it; the views follow it.
+@MainActor
+@Observable
+final class BreakSoundState {
+    /// The music plays now: a started break, its sound on, the piece not over.
+    var playing = false
+    /// 0 ... 1: the music's own level (BreakAmbience.volume).
+    var volume: Double = 1
 }
 
 /// Plays one theme's sound on an audio engine. A serial queue renders it a second at a time and
@@ -160,6 +201,9 @@ final class BreakMusic: @unchecked Sendable {
     private var pending = 0
     private var generation = 0
     private var observer: NSObjectProtocol?
+    /// The break volume, 0 ... 1 (main thread). The test copies play at 0 (SoundPlayer.muted).
+    private(set) var level: Double = 1
+    private var outputLevel: Float = 1
 
     init(theme: BreakTheme, seed: UInt64, from: Double = 0, ending: Double? = nil, sceneClock: Double = 0) {
         self.theme = theme
@@ -185,6 +229,13 @@ final class BreakMusic: @unchecked Sendable {
         stream = AmbienceStream(theme: theme, seed: seed, from: streamFrom, ending: ending, sceneClock: sceneClock)
     }
 
+    /// The music's own level, on the mixer: the fades work on the player, so the two never fight.
+    @MainActor func setLevel(_ v: Double) {
+        level = max(0, min(1, v))
+        outputLevel = SoundPlayer.shared.muted ? 0 : Float(level)
+        engine.mainMixerNode.outputVolume = outputLevel
+    }
+
     func start() {
         guard format != nil else { return }
         do { try engine.start() } catch { return }
@@ -203,6 +254,7 @@ final class BreakMusic: @unchecked Sendable {
                     // running"). If no output can start yet, stay quiet: the next change, when
                     // an output appears, tries again.
                     guard (try? self.engine.start()) != nil, self.engine.isRunning else { return }
+                    self.engine.mainMixerNode.outputVolume = self.outputLevel
                     self.player.play()
                     self.queue.async { self.fill() }
                 }

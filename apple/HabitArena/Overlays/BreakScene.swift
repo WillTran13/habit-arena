@@ -298,7 +298,6 @@ struct BreakOverlay: View {
     @Environment(\.snapshotting) private var snap
     @State private var tip: String?
     @State private var lastMove = Date()
-    @State private var soundOn = true
 
     /// The break's theme, drawn when it started (BreakThemes.next).
     private var theme: BreakTheme { BreakTheme(rawValue: model.recall?.theme ?? "") ?? .petals }
@@ -344,7 +343,6 @@ struct BreakOverlay: View {
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
         .onContinuousHover { _ in if Date().timeIntervalSince(lastMove) > 0.5 { lastMove = Date() } }
-        .onAppear { soundOn = BreakAmbience.isOn(model) }
         .task(id: primary) { await rotateTips() }
         .task { await restCursor() }
     }
@@ -355,8 +353,6 @@ struct BreakOverlay: View {
         let over = left <= 0
         let awake = snap || over || now.timeIntervalSince(lastMove) < 4
         let cp = model.rules.at("care_points.recall_break_finished").int ?? 2
-        let control = BreakAmbience.control(appSound: SoundPlayer.shared.isOn, breakSound: soundOn)
-        let sound = model.t(control.label)
         return VStack(spacing: 0) {
             Text(over ? model.t("recall.over") : Fmt.clock(left))
                 .font(.system(size: 26, weight: .light)).monospacedDigit()
@@ -387,12 +383,8 @@ struct BreakOverlay: View {
                 }
                 Button { model.recallOpen = false } label: { HStack(spacing: 6) { Text(model.t("common.hide")); Kbd(key: "esc") } }
                     .arenaButton(.ghost, .sm).keyboardShortcut(.cancelAction)
-                Button {
-                    soundOn.toggle()
-                    BreakAmbience.set(soundOn, model)
-                } label: { Image(systemName: control.on ? "speaker.wave.2" : "speaker.slash").frame(width: 16) }
-                    .arenaButton(.ghost, .sm).help(sound).accessibilityLabel(sound)
-                    .disabled(!control.enabled)
+                // Mute and the music's volume, the same control as the pill's and the menu bar's.
+                if !over { BreakSoundControl(tint: BreakScenes.accent(theme)) }
             }
             .padding(.top, 22)
             .opacity(awake ? 1 : 0.25)
@@ -497,10 +489,12 @@ enum BreakWindow {
                         // Drawn again only when a screen came, went or changed size: each time
                         // the screen goes dark and fades back in over a second.
                         guard isShown, NSScreen.screens.map(\.frame) != frames else { return }
-                        // Only the windows are drawn again: the music plays on (before, it faded
-                        // out while a new copy started again from the beginning).
-                        close(fade: false, giveBack: false, keepSound: true)
+                        // Only the windows are drawn again (the music follows the break, not the
+                        // windows). With no screen to draw on (a display going to sleep), the
+                        // break goes to the pill, so it can be opened again.
+                        close(fade: false, giveBack: false, redraw: true)
                         show(model)
+                        if !isShown { model.recallOpen = false }
                     }
                 },
             ]
@@ -519,9 +513,12 @@ enum BreakWindow {
 
     /// `giveBack`: hand the keyboard back to the app you were in (Escape, Done). Never when
     /// you already went elsewhere (another app, or another window of this one), and not when
-    /// the screens change and the windows are only drawn again. `keepSound`: the music plays on
-    /// (the windows are drawn again at once).
-    private static func close(fade: Bool, giveBack: Bool = true, keepSound: Bool = false) {
+    /// the screens change and the windows are only drawn again. `redraw`: the windows are drawn
+    /// again at once, so the painted art stays. Closing never stops the music: it follows the
+    /// break (BreakAmbience), so it plays on with the screen hidden (November 27, 2026). Before,
+    /// closing stopped it, and a close with no windows left (a display gone to sleep) left it
+    /// playing with nothing to stop it.
+    private static func close(fade: Bool, giveBack: Bool = true, redraw: Bool = false) {
         watchTask?.cancel()
         watchTask = nil
         for w in watchers { NotificationCenter.default.removeObserver(w) }
@@ -531,7 +528,6 @@ enum BreakWindow {
         guard !windows.isEmpty else { return }
         let closing = windows
         windows = []
-        if !keepSound { BreakAmbience.stop() }
         for w in closing { w.onEscape = nil }
         if giveBack, let back, !back.isTerminated, NSApp.isActive,
            NSApp.keyWindow == nil || NSApp.keyWindow is BreakPanel {
@@ -539,7 +535,7 @@ enum BreakWindow {
         }
         guard fade else {
             for w in closing { w.orderOut(nil); w.close() }
-            if !keepSound { PaintBank.purge() }   // the break is over: let its painted art go
+            if !redraw { PaintBank.purge() }   // the screen is gone: let its painted art go
             return
         }
         NSAnimationContext.runAnimationGroup({ ctx in
@@ -548,7 +544,7 @@ enum BreakWindow {
         }, completionHandler: {
             Task { @MainActor in
                 for w in closing { w.orderOut(nil); w.close() }
-                if !keepSound { PaintBank.purge() }   // the break is over: let its painted art go
+                if !redraw { PaintBank.purge() }   // the screen is gone: let its painted art go
             }
         })
     }

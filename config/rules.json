@@ -18,6 +18,7 @@
     "pause_check_minutes": 30,
     "break_ready_hours": 2,
     "break_tip_seconds": 45,
+    "break_volume_default": 1.0,
     "free_break_minutes": [5, 10, 15, 20],
     "_pause_note": "A paused match stops its clock: paused time is never match time. After pause_check_minutes paused, the app asks once: resume, finish with the time so far, or cancel."
   },
