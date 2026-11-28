@@ -4,6 +4,8 @@ Status: **plan, not built yet.** Written November 26, 2026.
 Owner: Will. Builder: Claude.
 Before the build starts, Will does the steps in `CLOUDFLARE_CHECKLIST.md`.
 
+**Update, November 27, 2026:** the phone side is planned in `PHONE_WEB_APP_PLAN.md`. That plan runs the same engine on the phone and adds alerts. Its section 11 lists what it changes here (the summary upload becomes optional, new alert routes, a CSP change).
+
 This plan follows the project rules in `CLAUDE.md`: numbers go in `config/rules.json`, words go in
 `locales/en.json`, the event log is the source of truth, tests come first, and every working step
 gets its own commit. When Will approves this plan, Claude adds it to `SPEC.md` as a new section
