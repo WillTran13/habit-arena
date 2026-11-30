@@ -1,0 +1,188 @@
+{
+ "sp_back.jpg": {
+  "from": "raw:p00_back.png",
+  "plate_at": [
+   464,
+   0,
+   2730,
+   1535
+  ],
+  "wide_from": "raw:p00w_back_wide.png",
+  "match": 0.99,
+  "size": [
+   3654,
+   1535
+  ]
+ },
+ "sp_keeper.png": {
+  "size": [
+   840,
+   1100
+  ],
+  "from": "raw:p01_keeper.png",
+  "scale": 0.5303
+ },
+ "sp_keeper_open.png": {
+  "size": [
+   840,
+   1100
+  ],
+  "from": "raw:p02_keeper_open.png",
+  "scale": 0.5303
+ },
+ "sp_column_left.png": {
+  "size": [
+   880,
+   2160
+  ],
+  "from": "raw:p03_column_left.png",
+  "scale": 0.9214
+ },
+ "sp_column_right.png": {
+  "size": [
+   1040,
+   1080
+  ],
+  "from": "raw:p04_column_right.png",
+  "scale": 0.7774
+ },
+ "sp_lantern_round.png": {
+  "size": [
+   512,
+   640
+  ],
+  "from": "raw:p05_lanterns.png",
+  "part": 0,
+  "scale": 0.597
+ },
+ "sp_lantern_tall.png": {
+  "size": [
+   320,
+   720
+  ],
+  "from": "raw:p05_lanterns.png",
+  "part": 1,
+  "scale": 0.5557
+ },
+ "sp_lantern_small.png": {
+  "size": [
+   512,
+   448
+  ],
+  "from": "raw:p05_lanterns.png",
+  "part": 2,
+  "scale": 0.7229
+ },
+ "sp_river_lotus.png": {
+  "size": [
+   448,
+   320
+  ],
+  "from": "raw:p06_river.png",
+  "part": 0,
+  "scale": 0.536
+ },
+ "sp_river_boat.png": {
+  "size": [
+   448,
+   320
+  ],
+  "from": "raw:p06_river.png",
+  "part": 1,
+  "scale": 0.6136
+ },
+ "sp_idea_lantern.png": {
+  "size": [
+   448,
+   512
+  ],
+  "from": "raw:p06_river.png",
+  "part": 2,
+  "scale": 0.5287
+ },
+ "sp_storm_forming.png": {
+  "size": [
+   768,
+   768
+  ],
+  "from": "raw:p07_storms.png",
+  "part": 0,
+  "scale": 1.1518
+ },
+ "sp_storm_full.png": {
+  "size": [
+   768,
+   768
+  ],
+  "from": "raw:p07_storms.png",
+  "part": 1,
+  "scale": 0.9748
+ },
+ "sp_storm_breaking.png": {
+  "size": [
+   768,
+   768
+  ],
+  "from": "raw:p07_storms.png",
+  "part": 2,
+  "scale": 0.9132
+ },
+ "sp_koi_straight.png": {
+  "size": [
+   640,
+   384
+  ],
+  "from": "raw:p08_koi.png",
+  "part": 0,
+  "scale": 0.573
+ },
+ "sp_koi_left.png": {
+  "size": [
+   640,
+   384
+  ],
+  "from": "raw:p08_koi.png",
+  "part": 1,
+  "scale": 0.3965
+ },
+ "sp_stone.png": {
+  "size": [
+   256,
+   160
+  ],
+  "from": "raw:p09_stones.png",
+  "part": 0,
+  "scale": 0.295
+ },
+ "sp_altar.png": {
+  "size": [
+   800,
+   608
+  ],
+  "from": "raw:p10_altar.png",
+  "scale": 0.457
+ },
+ "sp_tablet.png": {
+  "size": [
+   448,
+   800
+  ],
+  "from": "raw:p11_tablet.png.jpeg",
+  "scale": 0.3899
+ },
+ "sp_card_stone.jpg": {
+  "size": [
+   1400,
+   1400
+  ],
+  "from": "raw:p12_card_stone.png"
+ },
+ "sp_card_corner.png": {
+  "size": [
+   384,
+   384
+  ],
+  "from": "raw:p13_card_corner.png",
+  "scale": 0.3575
+ }
+}

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """The Still Pool's composition guide (docs/STILL_POOL_PROMPTS.md, Prompt 0).
 
-Draws two pictures from apple/Art/StillPool/scene.json:
+Draws two pictures from the first, guessed layout (guide-layout.json, beside this file):
   guide   a rough value sketch with no words: upload it with Prompt 0, so the image AI puts the
-          pool, the moonbeam, the steps and the stream where the app expects them.
-  layout  the same sketch with every place named: for the plan and for checking a painting.
+          pool, the moonbeam, the steps and the stream where the first plan expected them.
+  layout  the same sketch with every place named.
+The painting did not have to match it: the app's real places were measured on the painting
+afterwards (apple/Art/StillPool/scene.json, which this tool does not read).
 
-Usage: guide.py <scene.json> <guide.png> <layout.png>
+Usage: guide.py <guide-layout.json> <guide.png> <layout.png>
 """
 import json
 import math

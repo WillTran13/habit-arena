@@ -1,73 +1,35 @@
 {
-  "version": 1,
-  "about": "Where things sit in the Still Pool, in pixels of the 3840 x 2160 background (sp_back.jpg). These are the defaults the prompts aim for; after Prompt 0 is painted they are measured again on the real painting (docs/STILL_POOL_PIPELINE.md, step 6). The app reads this file; a missing value falls back to the default in PoolStage.swift.",
+  "version": 2,
+  "about": "Where things sit in the Still Pool, in plate pixels: the 16:9 painting is 3840 x 2160, and the wider background reaches past it on both sides (back.rect). Measured on the real painting (docs/STILL_POOL_PIPELINE.md, step 8). The app reads this file (PoolStage.swift); a missing value falls back to its default there.",
   "plate": [3840, 2160],
-  "wide_offset_x": 600,
-  "edge_margin": 96,
-  "reading_zone_x": 2560,
-  "safe": [96, 40, 2424, 2024],
-  "focus": [1500, 1200],
-  "crack": [[1500, 46], [1580, 78], [1660, 58], [1750, 96], [1840, 70], [1930, 104], [2020, 84]],
-  "beam": [[1640, 92], [1880, 92], [2030, 1300], [1410, 1300]],
-  "moon": {
-    "center": [1720, 1290],
-    "radius": [300, 70]
-  },
+  "back": { "file": "sp_back.jpg", "rect": [-653, 0, 5142, 2160] },
+  "focus": [1500, 1300],
+  "card_edge_x": 2420,
+  "min_left": 430,
+  "keep_left": 480,
+  "crack": [1810, 50],
+  "beam": [[1700, 90], [1930, 90], [1668, 1336], [1168, 1336]],
+  "moon": { "center": [1418, 1336], "radius": [250, 74] },
   "pool": {
-    "ellipse": [1700, 1300, 790, 245],
-    "outline": [[2490, 1300], [2463, 1363], [2384, 1422], [2259, 1473], [2095, 1512], [1904, 1537], [1700, 1545], [1496, 1537], [1305, 1512], [1141, 1473], [1016, 1422], [937, 1363], [910, 1300], [937, 1237], [1016, 1178], [1141, 1127], [1305, 1088], [1496, 1063], [1700, 1055], [1904, 1063], [2095, 1088], [2259, 1127], [2384, 1178], [2463, 1237]]
+    "center": [1440, 1415],
+    "squash": 0.3,
+    "outline": [[600, 1340], [650, 1290], [720, 1262], [870, 1288], [885, 1222], [1060, 1214], [1300, 1196], [1560, 1188], [1800, 1198], [1960, 1216], [2110, 1222], [2240, 1275], [2282, 1340], [2265, 1402], [2180, 1452], [2100, 1497], [2098, 1562], [2000, 1598], [1800, 1606], [1620, 1632], [1320, 1642], [1100, 1620], [940, 1542], [760, 1460], [612, 1394]]
   },
-  "steps": {
-    "from": [80, 640],
-    "to": [980, 1460],
-    "count": 7
-  },
-  "stream": {
-    "path": [[2290, 1480], [2350, 1700], [2410, 1930], [2450, 2200]],
-    "width": [230, 340]
-  },
-  "keeper": {
-    "anchor": [880, 1500],
-    "height": 820,
-    "box": [480, 680, 1290, 1500],
-    "stone": [1250, 1180],
-    "drop": [1270, 1360]
-  },
-  "tablet": {
-    "anchor": [520, 2010],
-    "height": 460,
-    "aspect": 0.74
-  },
-  "altar": {
-    "anchor": [1990, 1960],
-    "height": 420,
-    "aspect": 1.25
-  },
-  "lanterns": [[1760, 520], [2240, 660], [1300, 470]],
-  "lantern_heights": {
-    "round": 240,
-    "tall": 300,
-    "small": 170
-  },
-  "storms": [[1560, 1440], [2220, 1220], [2000, 1460]],
+  "stream": { "path": [[1985, 1590], [2080, 1700], [2230, 1810], [2310, 1930], [2370, 2050], [2430, 2180]], "width": [190, 330] },
+  "keeper": { "foot": [668, 1490], "height": 430, "drop": [858, 1500] },
+  "tablet": { "foot": [1210, 1165], "height": 300 },
+  "altar": { "foot": [1780, 2030], "height": 330 },
+  "lanterns": [[1480, 690], [1960, 830], [930, 940]],
+  "lantern_heights": { "round": 250, "tall": 300, "small": 170 },
+  "storms": [[1130, 1470], [1940, 1345], [1600, 1440]],
   "storm_width": 380,
-  "river": [0.1, 0.24, 0.38],
-  "river_width": 150,
-  "ideas": [[2320, 1800], [2350, 1890], [2380, 1980]],
-  "idea_height": 220,
-  "koi": {
-    "area": [1700, 1300, 660, 190],
-    "count": 3,
-    "length": 150
-  },
-  "columns": {
-    "left": {
-      "height_share": 1.0,
-      "overhang": 0.25
-    },
-    "right": {
-      "height_share": 0.55,
-      "overhang": 0.2
-    }
-  }
+  "river": [0.08, 0.26, 0.44],
+  "river_width": 130,
+  "ideas": [[1830, 1574], [1640, 1598], [1450, 1608]],
+  "idea_height": 170,
+  "koi": { "center": [1440, 1420], "radius": [620, 150], "count": 3, "length": 190 },
+  "column": { "x": 60, "height": 2330 },
+  "stump": { "x": 3500, "height": 1190 },
+  "mist": [{ "y": [1150, 1460], "x": [500, 2400], "density": 0.08, "speed": 12, "depth": 0.2 },
+           { "y": [1820, 2160], "x": [-653, 4489], "density": 0.1, "speed": -18, "depth": 0.8 }]
 }

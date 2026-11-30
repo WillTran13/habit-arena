@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""The Still Pool's art, from the image AI's files to the app (docs/STILL_POOL_PIPELINE.md).
+
+Reads <source>/manifest.json and <source>/raw/, and writes the app's art into <out>:
+cuts each piece off its gray backdrop, splits the rows of three, sizes every piece onto its
+canvas, keeps the Keeper's two frames lined up, and makes the background and the card's stone.
+It never writes into raw/. Each output is made again from its raw file.
+
+Usage: build.py <source> <out> [--only p01_keeper] [--sheet review.jpg]
+"""
+import json
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+LO, HI = 5.0, 15.0      # colour distance from the backdrop (CIE Lab): clear below LO, solid above HI
+HOLE = 3.2              # an enclosed patch this close to the backdrop is backdrop too (a cord's loop)
+
+
+def find_raw(raw_dir, key):
+    """The raw file for a manifest key: any file whose name holds the key (raw:p01_keeper.png)."""
+    hits = sorted(f for f in os.listdir(raw_dir) if key + "." in f or f.split(".")[0].endswith(key))
+    return os.path.join(raw_dir, hits[0]) if hits else None
+
+
+def load(path):
+    return np.asarray(Image.open(path).convert("RGB")).astype(np.float32) / 255
+
+
+def lab(rgb):
+    """sRGB (0..1) to CIE Lab (D65)."""
+    c = np.where(rgb > 0.04045, ((rgb + 0.055) / 1.055) ** 2.4, rgb / 12.92)
+    m = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]], dtype=np.float32)
+    xyz = c @ m.T / np.array([0.9505, 1.0, 1.089], dtype=np.float32)
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def backdrop(im):
+    """The gray behind the piece at every pixel: a smooth surface fitted to the picture's border."""
+    h, w, _ = im.shape
+    ring = max(12, int(min(h, w) * 0.02))
+    yy, xx = np.mgrid[0:h, 0:w]
+    edge = (yy < ring) | (yy >= h - ring) | (xx < ring) | (xx >= w - ring)
+    x, y = (xx / w - 0.5).astype(np.float32), (yy / h - 0.5).astype(np.float32)
+    basis = np.stack([np.ones_like(x), x, y, x * x, y * y, x * y], -1)
+    a = basis[edge][::7]
+    out = np.empty_like(im)
+    for c in range(3):
+        coef, *_ = np.linalg.lstsq(a, im[..., c][edge][::7], rcond=None)
+        out[..., c] = basis @ coef.astype(np.float32)
+    return out
+
+
+def sstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def cut(im, soft=False):
+    """Colour and alpha for a piece painted on a flat gray backdrop."""
+    bg = backdrop(im)
+    de = np.linalg.norm(lab(im) - lab(bg), axis=-1)
+    de = ndi.gaussian_filter(de, 0.6)
+    if soft:
+        # Smoke: how solid it is follows how far its colour is from the gray.
+        a = sstep(2.5, 16.0, de)
+        a[ndi.gaussian_filter(a, 6) < 0.02] = 0          # lone specks of noise
+        col = np.clip((im - (1 - a[..., None]) * bg) / np.maximum(a[..., None], 0.08), 0, 1)
+        return col, a
+    near = de < LO
+    lab_n, _ = ndi.label(near)
+    border = np.unique(np.concatenate([lab_n[0], lab_n[-1], lab_n[:, 0], lab_n[:, -1]]))
+    back = np.isin(lab_n, border[border > 0])
+    # Enclosed patches of backdrop: the inside of a cord's loop, a gap between fins.
+    holes_n, n = ndi.label((de < HOLE) & ~back)
+    if n:
+        idx = np.arange(1, n + 1)
+        area = ndi.sum(np.ones_like(de), holes_n, idx)
+        mean = ndi.mean(de, holes_n, idx)
+        keep = idx[(area >= 220) & (mean < 2.0)]
+        hole = np.isin(holes_n, keep)
+        hole = ndi.binary_dilation(hole, iterations=2) & (de < LO)
+        back |= hole
+    dist = ndi.distance_transform_edt(~back)
+    a = np.where(back, 0.0, np.where(dist > 3.5, 1.0, sstep(LO, HI, de))).astype(np.float32)
+    # Pull the edge in about a pixel and smooth it; edge colours come from the nearest solid pixel,
+    # so no gray is left in them.
+    a = sstep(0.45, 0.95, ndi.gaussian_filter(a, 0.9)).astype(np.float32)
+    solid = dist > 3.5
+    if solid.any():
+        _, (iy, ix) = ndi.distance_transform_edt(~solid, return_indices=True)
+        edge = (a < 0.995) & ~solid
+        col = im.copy()
+        col[edge] = im[iy[edge], ix[edge]]
+    else:
+        col = im
+    return col, a
+
+
+def spans(a, count):
+    """The x ranges of `count` pieces in a row: split at the widest empty gaps."""
+    cols = (a > 0.3).sum(0) > 2
+    xs = np.flatnonzero(cols)
+    if xs.size == 0:
+        raise SystemExit("nothing found in the row")
+    gaps, start = [], None
+    for x in range(xs[0], xs[-1] + 1):
+        if not cols[x] and start is None:
+            start = x
+        if cols[x] and start is not None:
+            gaps.append((x - start, start, x)); start = None
+    gaps = sorted(sorted(gaps, reverse=True)[:count - 1], key=lambda g: g[1])
+    if len(gaps) != count - 1:
+        raise SystemExit(f"found {len(gaps) + 1} pieces, expected {count}: two pieces touch (fix F2)")
+    cuts = [xs[0]] + [(g[1] + g[2]) // 2 for g in gaps] + [xs[-1] + 1]
+    return [(cuts[i], cuts[i + 1]) for i in range(count)]
+
+
+def bbox(a, thr=0.02):
+    ys, xs = np.flatnonzero((a > thr).any(1)), np.flatnonzero((a > thr).any(0))
+    return xs[0], ys[0], xs[-1] + 1, ys[-1] + 1
+
+
+def premul(col, a):
+    return np.dstack([col * a[..., None], a])
+
+
+def to_image(pm):
+    """Premultiplied float RGBA to a straight-alpha image."""
+    a = pm[..., 3:4]
+    rgb = np.where(a > 1e-4, pm[..., :3] / np.maximum(a, 1e-4), 0)
+    return Image.fromarray((np.clip(np.dstack([rgb, a]), 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
+def resize_pm(pm, size):
+    chans = [Image.fromarray(pm[..., c], "F").resize(size, Image.LANCZOS) for c in range(4)]
+    return np.clip(np.dstack([np.asarray(c) for c in chans]), 0, 1)
+
+
+def rotate_pm(pm, degrees):
+    if not degrees:
+        return pm
+    chans = [Image.fromarray(pm[..., c], "F").rotate(degrees, Image.BICUBIC, expand=True) for c in range(4)]
+    return np.clip(np.dstack([np.asarray(c) for c in chans]), 0, 1)
+
+
+def margins(m):
+    return [m] * 4 if isinstance(m, (int, float)) else list(m)   # top, right, bottom, left
+
+
+def fit(pm, canvas, anchor, margin, box=None):
+    """The piece trimmed (to `box` when given), scaled to fit its canvas less the margins, pushed to its anchor."""
+    x0, y0, x1, y1 = box or bbox(pm[..., 3])
+    pm = pm[y0:y1, x0:x1]
+    cw, ch = canvas
+    mt, mr, mb, ml = margins(margin)
+    scale = min((cw - ml - mr) / pm.shape[1], (ch - mt - mb) / pm.shape[0])
+    w, h = max(1, round(pm.shape[1] * scale)), max(1, round(pm.shape[0] * scale))
+    small = resize_pm(pm, (w, h))
+    out = np.zeros((ch, cw, 4), np.float32)
+    x = ml if "left" in anchor else cw - mr - w if "right" in anchor else ml + (cw - ml - mr - w) // 2
+    y = mt if "top" in anchor else ch - mb - h if "bottom" in anchor else mt + (ch - mt - mb - h) // 2
+    out[y:y + h, x:x + w] = small
+    return out, scale
+
+
+def match_wide(wide0, base):
+    """The wide painting scaled so the 16:9 one fits inside it, how well they match, and where it sits."""
+    small = np.asarray(base.convert("L").resize((base.width // 4, base.height // 4), Image.BOX), dtype=np.float32)
+    c = small - small.mean()
+    best = None
+    for scale in [1.0, 1.005, 1.01, 1.015, 1.02, 1.03, 1.04]:
+        wh = round(base.height * scale)
+        wide = wide0.resize((round(wide0.width * wh / wide0.height), wh), Image.LANCZOS)
+        w = np.asarray(wide.convert("L").resize((wide.width // 4, wide.height // 4), Image.BOX), dtype=np.float32)
+        for dy in range(0, w.shape[0] - small.shape[0] + 1):
+            for dx in range(0, w.shape[1] - small.shape[1] + 1, 1):
+                if abs(dx - (w.shape[1] - small.shape[1]) / 2) > small.shape[1] * 0.08:
+                    continue                                    # it sits near the middle
+                a = w[dy:dy + small.shape[0], dx:dx + small.shape[1]]
+                a = a - a.mean()
+                r = float((a * c).sum() / np.sqrt((a * a).sum() * (c * c).sum()))
+                if best is None or r > best[1]:
+                    best = (wide, r, (dx * 4, dy * 4))
+    return best
+
+
+def main():
+    argv, opts, args = sys.argv[1:], {}, []
+    while argv:
+        a = argv.pop(0)
+        if a in ("--only", "--sheet") and argv:
+            opts[a] = argv.pop(0)
+        else:
+            args.append(a)
+    if len(args) != 2:
+        sys.exit(__doc__)
+    src, out = args
+    only = opts.get("--only")
+    manifest = json.load(open(os.path.join(src, "manifest.json"), encoding="utf-8"))
+    raw = os.path.join(src, "raw")
+    os.makedirs(out, exist_ok=True)
+    report, cuts = {}, {}
+
+    def piece(key):
+        if key not in cuts:
+            path = find_raw(raw, key)
+            if not path:
+                raise SystemExit(f"missing raw file for {key}")
+            # The outermost pixels of an AI picture often hold a line or a frame: leave them out.
+            cuts[key] = premul(*cut(load(path)[8:-8, 8:-8], soft=manifest[key].get("soft", False)))
+        return cuts[key]
+
+    for key, m in manifest.items():
+        if only and key != only and m.get("pair") != only:
+            continue
+        path = find_raw(raw, key)
+        if not path:
+            if m.get("optional"):
+                continue
+            raise SystemExit(f"missing raw file for {key}")
+        kind = m["kind"]
+        if kind == "plate":
+            im = Image.open(path).convert("RGB")
+            rw, rh = m["ratio"]
+            w = min(im.width, im.height * rw // rh) // 2 * 2
+            h = w * rh // rw
+            x, y = (im.width - w) // 2, (im.height - h) // 2
+            im = im.crop((x, y, x + w, y + h))
+            info = {"from": os.path.basename(path), "plate_at": [0, 0, w, h]}
+            wide_path = find_raw(raw, m["wide"]) if m.get("wide") else None
+            if wide_path:
+                # The same cave painted wider: find where the 16:9 painting sits in it, keep the
+                # 16:9 painting in the middle (it is sharper) and blend its sides into the wide one.
+                wide, r, (dx, dy) = match_wide(Image.open(wide_path).convert("RGB"), im)
+                if r < 0.9:
+                    print(f"  the wide painting does not match the 16:9 one (match {r:.2f}): left out")
+                else:
+                    wide = wide.crop((0, dy, wide.width, dy + h))
+                    feather = m.get("feather", 220)
+                    ramp = np.clip(np.minimum(np.arange(w), w - 1 - np.arange(w)) / feather, 0, 1)
+                    ramp = ramp * ramp * (3 - 2 * ramp)
+                    wide.paste(im, (dx, 0), Image.fromarray((np.tile(ramp, (h, 1)) * 255).astype(np.uint8), "L"))
+                    im = wide
+                    info.update({"wide_from": os.path.basename(wide_path), "match": round(r, 3), "plate_at": [dx, 0, w, h]})
+            im.save(os.path.join(out, m["out"]), quality=93, subsampling=0)
+            info["size"] = list(im.size)
+            report[m["out"]] = info
+        elif kind == "swatch":
+            im = Image.open(path).convert("RGB").resize(tuple(m["size"]), Image.LANCZOS)
+            im.save(os.path.join(out, m["out"]), quality=90)
+            report[m["out"]] = {"size": list(im.size), "from": os.path.basename(path)}
+        elif kind == "cutout":
+            pm = piece(key)
+            box = None
+            if m.get("pair"):
+                # The Keeper's two frames: one crop and one scale for both, so they stay lined up.
+                a, b = bbox(pm[..., 3]), bbox(piece(m["pair"])[..., 3])
+                box = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+            fitted, scale = fit(pm, m["canvas"], m["anchor"], m["margin"], box)
+            to_image(fitted).save(os.path.join(out, m["out"]), optimize=True)
+            report[m["out"]] = {"size": m["canvas"], "from": os.path.basename(path), "scale": round(scale, 4)}
+        elif kind == "row":
+            pm = piece(key)
+            parts = spans(pm[..., 3], m["count"])
+            picks = m.get("pick", list(range(m["count"])))
+            for n, i in enumerate(picks):
+                x0, x1 = parts[i]
+                part = pm[:, x0:x1]
+                part = rotate_pm(part, (m.get("rotate") or [0] * m["count"])[i])
+                fitted, scale = fit(part, m["canvas"][n], m["anchor"], m["margin"])
+                to_image(fitted).save(os.path.join(out, m["out"][n]), optimize=True)
+                report[m["out"][n]] = {"size": m["canvas"][n], "from": os.path.basename(path), "part": i, "scale": round(scale, 4)}
+        print("made", key)
+
+    # Where each piece sits on its canvas (the app places and sizes pieces by this box).
+    sprites = {}
+    for name in sorted(os.listdir(out)):
+        if name.endswith(".png"):
+            im = Image.open(os.path.join(out, name))
+            al = np.asarray(im.getchannel("A"), dtype=np.float32) / 255
+            x0, y0, x1, y1 = bbox(al, 0.04)
+            sprites[name] = {"size": [im.width, im.height], "box": [int(x0), int(y0), int(x1), int(y1)]}
+    a, b = os.path.join(out, "sp_keeper.png"), os.path.join(out, "sp_keeper_open.png")
+    if os.path.exists(a) and os.path.exists(b):
+        # The stone: the bright part that is in her hands in one frame and gone in the other.
+        ia, ib = (np.asarray(Image.open(q).convert("RGBA"), dtype=np.float32) / 255 for q in (a, b))
+        la = ia[..., :3].mean(-1) * ia[..., 3]
+        lb = ib[..., :3].mean(-1) * ib[..., 3]
+        gone = ndi.binary_opening((la - lb) > 0.25, iterations=2)
+        if gone.any():
+            lab_n, n = ndi.label(gone)
+            big = 1 + int(np.argmax(ndi.sum(gone, lab_n, range(1, n + 1))))
+            ys, xs = np.nonzero(lab_n == big)
+            sprites["sp_keeper.png"]["stone"] = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+    json.dump(sprites, open(os.path.join(out, "sprites.json"), "w"), indent=1)
+    if "--sheet" in opts:
+        sheet(out, report, opts["--sheet"])
+    if not only:
+        json.dump(report, open(os.path.join(src, "built.json"), "w"), indent=1)
+
+
+def sheet(out, report, path):
+    """Every cut piece on the cave's own dark blue and on white, to check the edges by eye."""
+    names = [n for n in report if n.endswith(".png")]
+    cell = 360
+    cols = 6
+    rows = -(-len(names) // cols)
+    img = Image.new("RGB", (cols * cell, rows * cell * 2), (10, 16, 30))
+    for i, n in enumerate(names):
+        im = Image.open(os.path.join(out, n))
+        im.thumbnail((cell - 16, cell - 16), Image.LANCZOS)
+        for k, bgc in enumerate([(10, 16, 30), (235, 235, 235)]):
+            x, y = (i % cols) * cell, (i // cols) * cell * 2 + k * cell
+            tile = Image.new("RGB", (cell, cell), bgc)
+            tile.paste(im, ((cell - im.width) // 2, (cell - im.height) // 2), im)
+            img.paste(tile, (x, y))
+    img.save(path, quality=88)
+
+
+if __name__ == "__main__":
+    main()

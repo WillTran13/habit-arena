@@ -1,0 +1,20 @@
+{
+  "p00_back":         { "kind": "plate", "out": "sp_back.jpg", "ratio": [16, 9], "wide": "p00w_back_wide" },
+  "p01_keeper":       { "kind": "cutout", "out": "sp_keeper.png", "canvas": [840, 1100], "anchor": "bottom", "margin": 20, "pair": "p02_keeper_open" },
+  "p02_keeper_open":  { "kind": "cutout", "out": "sp_keeper_open.png", "canvas": [840, 1100], "anchor": "bottom", "margin": 20, "pair": "p01_keeper" },
+  "p03_column_left":  { "kind": "cutout", "out": "sp_column_left.png", "canvas": [880, 2160], "anchor": "bottom", "margin": [16, 12, 0, 12] },
+  "p04_column_right": { "kind": "cutout", "out": "sp_column_right.png", "canvas": [1040, 1080], "anchor": "bottom", "margin": [16, 12, 0, 12] },
+  "p05_lanterns":     { "kind": "row", "count": 3, "out": ["sp_lantern_round.png", "sp_lantern_tall.png", "sp_lantern_small.png"],
+                        "canvas": [[512, 640], [320, 720], [512, 448]], "anchor": "top", "margin": 16 },
+  "p06_river":        { "kind": "row", "count": 3, "out": ["sp_river_lotus.png", "sp_river_boat.png", "sp_idea_lantern.png"],
+                        "canvas": [[448, 320], [448, 320], [448, 512]], "anchor": "bottom", "margin": 12 },
+  "p07_storms":       { "kind": "row", "count": 3, "soft": true, "out": ["sp_storm_forming.png", "sp_storm_full.png", "sp_storm_breaking.png"],
+                        "canvas": [[768, 768], [768, 768], [768, 768]], "anchor": "center", "margin": 16 },
+  "p08_koi":          { "kind": "row", "count": 3, "pick": [0, 1], "out": ["sp_koi_straight.png", "sp_koi_left.png"],
+                        "rotate": [0, -46, 138], "canvas": [[640, 384], [640, 384]], "anchor": "center", "margin": 12 },
+  "p09_stones":       { "kind": "row", "count": 3, "pick": [0], "out": ["sp_stone.png"], "canvas": [[256, 160]], "anchor": "center", "margin": 10 },
+  "p10_altar":        { "kind": "cutout", "out": "sp_altar.png", "canvas": [800, 608], "anchor": "bottom", "margin": 12 },
+  "p11_tablet":       { "kind": "cutout", "out": "sp_tablet.png", "canvas": [448, 800], "anchor": "bottom", "margin": 12 },
+  "p12_card_stone":   { "kind": "swatch", "out": "sp_card_stone.jpg", "size": [1400, 1400] },
+  "p13_card_corner":  { "kind": "cutout", "out": "sp_card_corner.png", "canvas": [384, 384], "anchor": "top-left", "margin": 2 }
+}

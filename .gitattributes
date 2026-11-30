@@ -1,3 +1,7 @@
 # Painted break-scene art (apple/Art/BreakPaint) lives in Git LFS. On a Mac: brew install git-lfs && git lfs install
 apple/Art/BreakPaint/** filter=lfs diff=lfs merge=lfs -text
 apple/Art/BreakPaintSource/** filter=lfs diff=lfs merge=lfs -text
+# The Still Pool's art (apple/Art/StillPool) and the image AI's files it is made from, the same way.
+apple/Art/StillPool/*.png filter=lfs diff=lfs merge=lfs -text
+apple/Art/StillPool/*.jpg filter=lfs diff=lfs merge=lfs -text
+apple/Art/StillPoolSource/raw/** filter=lfs diff=lfs merge=lfs -text
