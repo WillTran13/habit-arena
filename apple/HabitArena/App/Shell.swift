@@ -141,6 +141,7 @@ struct ShellView: View {
             case .season: SeasonView()
             case .rewards: RewardsView()
             case .codex: CodexView()
+            case .insider: InsiderView()
             case .settings: SettingsPage()
             }
         }

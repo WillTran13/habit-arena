@@ -615,6 +615,16 @@ extension Arena {
             v["hz_ex7"] = .string(pyG(.double(max(std * 7, topFloor))))
             v["hz_ex7_week"] = .string(pyG(.double(std * 7)))
         }
+        // The All-Being Insider (Insider.swift): its sizes, for its chapter (codex.py, the same).
+        let ins = r.get("insider", [:])
+        if ins.object != nil, !ins.objectValue.isEmpty {
+            for (k, key) in [("in_weeks", "weeks"), ("in_span", "span_hours"), ("in_facts", "max_facts"), ("in_min", "min_wins"),
+                             ("in_threats", "max_threats"), ("in_peaks", "max_peaks"), ("in_orders", "orders"),
+                             ("in_steps_min", "idea_steps_min"), ("in_steps_max", "idea_steps_max")] {
+                v[k] = ins[key]
+            }
+            v["in_late"] = .string(String(format: "%02d:00", ins["late_hour"].int ?? 23))
+        }
         // The wellbeing check (Wellbeing.swift): its lines, for the Wellbeing chapter.
         for (k, x) in r.get("wellbeing", [:]).objectValue.pairs where !k.hasPrefix("_") {
             if case .double = x { v["wb_\(k)"] = .string(pyG(x)) } else { v["wb_\(k)"] = x }

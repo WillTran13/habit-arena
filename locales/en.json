@@ -92,7 +92,8 @@
     "schedule": "Schedule",
     "rewards": "Rewards",
     "show_sidebar": "Show sidebar",
-    "hide_sidebar": "Hide sidebar"
+    "hide_sidebar": "Hide sidebar",
+    "insider": "Insider"
   },
   "common": {
     "save": "Save",
@@ -327,7 +328,7 @@
       "best_days": "Strongest days: {day1} ({h1} h) and {day2} ({h2} h).",
       "best_day": "Strongest day: {day1} ({h1} h).",
       "weak_day": "Weakest free day: {day}, with {hours} focused hours over {free} free {day}s.",
-      "prime_use": "{pct}% of focus falls in your prime hours. Prime hours went unused on {unused} of {days} days.",
+      "prime_use": "{pct}% of focus falls in your prime hours. You used prime hours on {used} of {days} days.",
       "late_start": "On {type_name}, the first match starts at {avg} on average: {hours} h after prime hours begin ({prime}), over {days} days.",
       "goal_missed": "{name} met its weekly goal in {met} of {of} weeks: {avg} wins a week against a goal of {goal}.",
       "goal_steady": "{name} met its weekly goal in all {of} weeks.",
@@ -361,6 +362,70 @@
       "not_eligible": "The Insider sleeps: this Mac cannot run Apple Intelligence. The facts below still count.",
       "not_ready": "The Insider is waking: Apple Intelligence is still downloading its model. Try again later. The facts below still count.",
       "unknown": "The Insider sleeps: Apple Intelligence is not available right now. The facts below still count."
+    },
+    "title": "All-Being Insider",
+    "subtitle": "It reads your last {weeks} weeks on this Mac. The app counts; the Insider explains.",
+    "tab_dossier": "Dossier",
+    "tab_ideas": "Big Idea Log",
+    "oracle_name": "The All-Being Insider",
+    "consult": "Consult",
+    "consult_again": "Consult again",
+    "consulting": "The Insider reads your weeks…",
+    "first_time": "Consult the Insider for a reading of your last {weeks} weeks.",
+    "oracle_default": "The Insider has read your weeks.",
+    "read_of": "Read {from} to {to}",
+    "consulted": "Consulted {date}",
+    "dropped": "{n} items that cited no fact were left out.",
+    "threats": "Threats",
+    "no_threats": "No threats in this reading.",
+    "orders": "Orders for the next 7 days",
+    "no_orders": "No orders in this reading.",
+    "peaks": "Peak windows",
+    "no_peaks": "No peak window in this reading.",
+    "any_champion": "Any Champion",
+    "make_quest": "Make it a Quest",
+    "quest_made": "Quest added to {name}: {title}",
+    "facts_title": "The count",
+    "facts_sub": "What the app counted, {from} to {to}. The Insider reads only this.",
+    "past": "Past readings",
+    "errors": {
+      "read": "The Insider could not finish this reading. Try again in a minute.",
+      "plan": "The Insider could not break this idea into steps. Try again in a minute."
+    },
+    "checkup_title": "The Insider's last reading ({date}): what got in the way",
+    "checkup_threat": "{name}: {counter}",
+    "checkup_none": "Tip: consult the Insider (in the sidebar) before your Checkup to see your patterns.",
+    "ideas": {
+      "capture_title": "Capture a Big Idea",
+      "capture_hint": "A long-term goal. The Insider breaks it into first steps, and you turn the ones you like into quests.",
+      "title_placeholder": "The idea, for example: Write a novel",
+      "why_placeholder": "Why it matters (optional)",
+      "someday": "Someday date (optional)",
+      "add": "Add idea",
+      "added": "Big Idea added: {title}",
+      "empty": "No Big Ideas yet. Capture one above.",
+      "by": "By {date}",
+      "ask": "Ask the Insider for steps",
+      "ask_again": "Ask again",
+      "thinking": "The Insider is breaking it down…",
+      "steps_title": "First steps",
+      "steps_hint": "Untick the steps you don't want, pick a Champion, and make them quests.",
+      "first_action": "First action: {text}",
+      "champion": "Champion",
+      "no_champion": "Activate a Champion first: quests belong to a Champion.",
+      "make_quests": "Make {n} quests",
+      "made": "{n} quests added to {name}",
+      "quests": "Quests: {done} of {n} done",
+      "done": "Mark done",
+      "archive": "Archive",
+      "reopen": "Reopen",
+      "status_done": "Done",
+      "status_archived": "Archived",
+      "sizes": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      }
     }
   },
   "champion_form": {
@@ -1659,6 +1724,50 @@
           "vitality-balance",
           "deadlines-busy-clash",
           "weekly-checkup"
+        ]
+      },
+      {
+        "id": "all-being-insider",
+        "title": "The All-Being Insider and the Big Idea Log",
+        "one_line": "An oracle on this Mac reads what the app counted and names your patterns. The app counts; the Insider explains.",
+        "how_it_works": [
+          "The Insider uses Apple Intelligence on this Mac (macOS 26 or later, with Apple Intelligence on). Nothing leaves the Mac.",
+          "First the app counts your last {in_weeks} weeks: focus by weekday and hour, your peak window (up to {in_span} hours), prime hours, late starts, weekly goals, canceled matches, Stuck results, overdue quests, deadlines, matches that end after {in_late}, idle days off, and low energy. It keeps at most {in_facts} facts, each with an id like F1.",
+          "Consult asks the Insider to read only those facts. It answers in fixed sections: up to {in_threats} threats (what keeps work from happening), up to {in_peaks} peak windows, and {in_orders} orders for the next 7 days.",
+          "Every item must cite the facts it uses. An item that cites no real fact is left out. Every number you see comes from the app's count, never from the Insider.",
+          "It needs at least {in_min} wins in {in_weeks} weeks to read patterns.",
+          "Each reading is saved as it was written, so you can look back. Undo takes back the last one. Make it a Quest turns an order into a quest on its Champion.",
+          "The Weekly Checkup shows the last reading's threats in its Reflect step.",
+          "Big Idea Log: capture a long-term goal, ask the Insider for {in_steps_min} to {in_steps_max} first steps, untick the ones you don't want, pick a Champion, and make them quests. The idea shows how many of its quests are done.",
+          "If Apple Intelligence is off, the Insider sleeps, and the count still shows."
+        ],
+        "numbers": [
+          {
+            "item": "Weeks read",
+            "value": "{in_weeks}"
+          },
+          {
+            "item": "Facts, at most",
+            "value": "{in_facts}"
+          },
+          {
+            "item": "Wins needed",
+            "value": "{in_min}"
+          },
+          {
+            "item": "Threats, peak windows, orders",
+            "value": "{in_threats}, {in_peaks}, {in_orders}"
+          },
+          {
+            "item": "First steps for a Big Idea",
+            "value": "{in_steps_min} to {in_steps_max}"
+          }
+        ],
+        "example": "Four weeks with most focus from 19:00 to 22:00, and 5 matches canceled after {in_late}: the count states both as facts, and the Insider might name the threat 'Late cancels' and give the order 'Start Tuesday's match at 19:00', citing both facts.",
+        "related": [
+          "matches-breaks",
+          "weekly-checkup",
+          "champions-trees-quests"
         ]
       },
       {

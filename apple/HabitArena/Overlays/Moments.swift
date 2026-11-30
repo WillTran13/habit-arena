@@ -289,6 +289,8 @@ struct CheckupSheet: View {
     @State var schedSaved: [String: JSON] = [:]
     /// The reviewed week's wellbeing check (WellbeingViews.swift).
     @State var wellbeing: JSON = .null
+    /// The Insider's readings (InsiderView.swift): the last one's threats help Reflect.
+    @State var insider: JSON = .null
     private let steps = ["look", "reflect", "plan", "commit"]
 
     /// The sheet opens on Look. Snapshots open any step, with the data already loaded.
@@ -443,6 +445,26 @@ struct CheckupSheet: View {
             FieldBox(label: model.t("checkup.q_worked")) { ArenaField(placeholder: "", text: limited($worked)) }
             FieldBox(label: model.t("checkup.q_blocked")) { ArenaField(placeholder: "", text: limited($blocked)) }
             FieldBox(label: model.t("checkup.q_change")) { ArenaField(placeholder: "", text: limited($change)) }
+            insiderHint
+        }
+        .task { if !insider.on { insider = (try? await model.engine?.insiderReadings()) ?? .null } }
+    }
+
+    /// The Insider's last reading, read only: what it saw get in the way (November 30, 2026).
+    @ViewBuilder private var insiderHint: some View {
+        if let r = insider.list.first, !r.at("reading.threats").list.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(model.t("insider.checkup_title", ["date": Fmt.longDate(r["created_at"].str)])).font(.body(13, .semibold)).foregroundStyle(p.gold.color)
+                ForEach(Array(r.at("reading.threats").list.enumerated()), id: \.offset) { _, th in
+                    Text(model.t("insider.checkup_threat", ["name": th["name"].str, "counter": th["counter"].str]))
+                        .font(.body(13)).foregroundStyle(p.slate.color).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(p.well.color, in: RoundedRectangle(cornerRadius: 3))
+        } else {
+            Text(model.t("insider.checkup_none")).font(.body(12.5)).foregroundStyle(p.faint.color)
         }
     }
 

@@ -183,7 +183,8 @@ public enum Insider {
         if primeDays >= 3 {
             let inside = wins.filter(inPrime).reduce(0) { $0 + $1.minutes }
             let p = pct(inside, total)
-            add("prime_use", p >= 50 ? "good" : "watch", p >= 50 ? 0.55 : 0.75, ["pct": "\(p)", "unused": "\(unused)", "days": "\(primeDays)"])
+            add("prime_use", p >= 50 ? "good" : "watch", p >= 50 ? 0.55 : 0.75,
+                ["pct": "\(p)", "used": "\(primeDays - unused)", "unused": "\(unused)", "days": "\(primeDays)"])
         }
 
         // A late start: the first match of the day, hours after prime hours begin (by day type).

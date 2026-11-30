@@ -39,7 +39,7 @@ class TestApiServerDirect(unittest.TestCase):
 
     def test_codex_loading(self):
         chapters = get_codex_chapters()
-        self.assertEqual(len(chapters), 14)  # 11 from 4h, plus Rewards (Revision 5), Wellbeing and Target End Dates (November 2026)
+        self.assertEqual(len(chapters), 15)  # 11 from 4h, plus Rewards (Revision 5), Wellbeing, Target End Dates and the Insider (November 2026)
         self.assertEqual(chapters[0]["id"], "quick-start")
         self.assertEqual(chapters[2]["id"], "lp-scoring")
         self.assertEqual(chapters[3]["id"], "ranks-marks")

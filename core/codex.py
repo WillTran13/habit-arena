@@ -121,6 +121,13 @@ def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
         v["hz_top"] = ", ".join(hz["top_tiers"][:-1]) + " and " + hz["top_tiers"][-1]
         std, top_floor = hz["top_hours_per_day"]["standard"][-1], hz["floor_hours"][-1]
         v.update(hz_ex30=f"{max(std * 30, top_floor):g}", hz_ex7=f"{max(std * 7, top_floor):g}", hz_ex7_week=f"{std * 7:g}")
+    # The All-Being Insider (Swift app, Insider.swift): its sizes, for its chapter.
+    ins = r.get("insider") or {}
+    if ins:
+        v.update(in_weeks=ins["weeks"], in_span=ins["span_hours"], in_late=f"{int(ins['late_hour']):02d}:00",
+                 in_facts=ins["max_facts"], in_min=ins["min_wins"], in_threats=ins["max_threats"],
+                 in_peaks=ins["max_peaks"], in_orders=ins["orders"], in_steps_min=ins["idea_steps_min"],
+                 in_steps_max=ins["idea_steps_max"])
     # The wellbeing check (Swift app, Wellbeing.swift): its lines, for the Wellbeing chapter.
     for k, x in r.get("wellbeing", {}).items():
         if not k.startswith("_"):

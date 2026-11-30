@@ -486,6 +486,47 @@ enum Snapshots {
             await model.reloadPageData()
             shot("notice-horizon-over", TodayNotices().padding(20), width: 900)
         }
+        // 8. The All-Being Insider (November 30, 2026): a reading written here by hand, the way the
+        //    on-device model answers (shots never call the model), then a Big Idea with steps and
+        //    one quest made from it. All in the throwaway demo folder.
+        let sheet = (try? await model.engine?.insiderFacts()) ?? .null
+        let facts = sheet["facts"].list
+        func factID(_ codes: [String]) -> JSON { .string(facts.first { codes.contains($0["code"].str) }?["id"].str ?? "F1") }
+        let threatFact = facts.first { ["stuck", "stuck_plain", "late_start", "goal_missed", "canceled", "overdue", "overdue_one"].contains($0["code"].str) }
+        let threat: JSON = .string(threatFact?["id"].str ?? "F1")
+        let named: (String, String) = threatFact?["code"].str.hasPrefix("stuck") == true
+            ? ("Stuck on the same blocker", "Write the blocker down before you stop, and ask one person about it.")
+            : ("A slow start on free days", "Start one short match before noon on your next free day.")
+        let peak = factID(["peak_span", "best_days"])
+        let champs = model.activeChampions
+        let reading: JSON = [
+            "oracle": "Your mornings carry the work. Guard them, and write down what blocks you.",
+            "threats": [["name": .string(named.0), "facts": [threat], "counter": .string(named.1)]],
+            "peaks": [["fact": peak, "use": "Put your hardest quest in this window twice this week."]],
+            "orders": [["action": "Plan two morning matches this week", "champion": champs.first?["name"] ?? .null, "when": "Tuesday 08:00", "fact": peak],
+                       ["action": "Finish the oldest open quest first", "champion": .null, "when": "Tomorrow morning", "fact": threat]],
+        ]
+        let readingSaved = await model.post("/api/insider/save", ["facts": sheet["facts"], "heat": sheet["heat"], "from": sheet["from"], "to": sheet["to"],
+                                                           "reading": reading], quiet: true)
+        note("insider facts: \(facts.count), enough: \(sheet["enough"].on), reading saved: \(readingSaved != nil ? "PASS" : "FAIL")")
+        model.pageData["insider_tab"] = "dossier"
+        model.show(.insider)
+        await model.reloadPageData()
+        shot("page-insider-dossier", PageBody(page: .insider))
+        if let idea = await model.post("/api/ideas/add", ["title": "Write a short novel", "why": "A story I keep thinking about on the commute.",
+                                                          "someday": "2027-12-31"], quiet: true) {
+            let steps: JSON = [["title": "Write a one-page story summary", "size": "small", "first_action": "Open a blank note"],
+                               ["title": "Sketch the three main characters", "size": "medium", "first_action": "List their names"],
+                               ["title": "Draft the first scene", "size": "medium", "first_action": "Write the first sentence"]]
+            _ = await model.post("/api/ideas/plan", ["id": idea.at("idea.id"), "steps": steps], quiet: true)
+            if let c = champs.first { _ = await model.post("/api/ideas/accept", ["id": idea.at("idea.id"), "champion_id": c["id"], "steps": [steps[0]]], quiet: true) }
+        }
+        _ = await model.post("/api/ideas/add", ["title": "Run a half marathon"], quiet: true)
+        model.pageData["insider_tab"] = "ideas"
+        await model.reloadPageData()
+        note("big ideas: \(model.pageData["big_ideas"]?.list.count ?? 0) -> \(model.pageData["big_ideas"]?.list.count == 2 ? "PASS" : "FAIL")")
+        shot("page-insider-ideas", PageBody(page: .insider))
+        model.pageData["insider_tab"] = nil
         note("done: \(saved) images")
     }
 
@@ -534,6 +575,7 @@ private struct PageBody: View {
             case .season: SeasonView()
             case .rewards: RewardsView()
             case .codex: CodexView()
+            case .insider: InsiderView()
             case .settings: SettingsPage()
             }
         }

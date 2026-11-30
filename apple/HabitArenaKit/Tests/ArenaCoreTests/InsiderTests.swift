@@ -61,7 +61,7 @@ final class InsiderTests: XCTestCase {
         let late = try fact(r, "late_start")
         XCTAssertEqual([late.vars["type"], late.vars["avg"], late.vars["prime"], late.vars["hours"], late.vars["days"]], ["off", "14:00", "09:00", "5.0", "6"])
         let prime = try fact(r, "prime_use")
-        XCTAssertEqual([prime.vars["pct"], prime.vars["unused"], prime.vars["days"]], ["0", "27", "27"])
+        XCTAssertEqual([prime.vars["pct"], prime.vars["used"], prime.vars["unused"], prime.vars["days"]], ["0", "0", "27", "27"])
         XCTAssertEqual(prime.tone, "watch")
         XCTAssertEqual(try fact(r, "idle_off_days").vars, ["n": "21", "of": "27", "weeks": "4"])
         XCTAssertLessThan(codes(r).firstIndex(of: "late_start")!, codes(r).firstIndex(of: "prime_use")!)

@@ -209,5 +209,20 @@ class TestHorizonCodex(unittest.TestCase):
         self.assertIn("give only 35 in a week", ch["example"])
 
 
+class TestInsiderCodex(unittest.TestCase):
+    """The Insider's Codex chapter (November 30, 2026) shows its sizes from rules.json."""
+
+    def test_every_number_is_filled_in(self):
+        from core.codex import get_codex_chapters
+        ch = next(c for c in get_codex_chapters() if c["id"] == "all-being-insider")
+        texts = [ch["one_line"], ch["example"], *ch["how_it_works"], *(n["value"] for n in ch["numbers"])]
+        self.assertFalse([t for t in texts if "{" in t])
+        self.assertIn("your last 4 weeks", ch["how_it_works"][1])
+        self.assertIn("at most 12 facts", ch["how_it_works"][1])
+        self.assertIn("up to 3 threats", ch["how_it_works"][2])
+        self.assertIn("3 to 5 first steps", ch["how_it_works"][7])
+        self.assertIn("after 23:00", ch["example"])
+
+
 if __name__ == "__main__":
     unittest.main()

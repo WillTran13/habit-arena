@@ -97,6 +97,10 @@ actor Engine {
     func seasonRecap(_ season: Int, _ year: Int) throws -> JSON { try arena.seasonRecapView(season, year) }
     func yearWrapped(_ year: Int) throws -> JSON { try arena.yearWrappedView(year) }
     func summary() throws -> JSON { try arena.summaryJSON() }
+    // The All-Being Insider (Insider.swift, InsiderLog.swift).
+    func insiderFacts() throws -> JSON { try arena.insiderFacts() }
+    func insiderReadings() throws -> JSON { try arena.insiderReadings() }
+    func bigIdeas() throws -> JSON { try arena.bigIdeas() }
 
     // iCloud and backups (core/sync.py, core/backup.py): they write only when this app is the writer.
     func setExportsSummary(_ on: Bool) { arena.exportsSummary = on }
@@ -127,7 +131,7 @@ actor Engine {
 // MARK: - Pages and layers
 
 enum Page: String, CaseIterable, Identifiable {
-    case today, champions, deadlines, schedule, stats, season, rewards, codex, settings
+    case today, champions, deadlines, schedule, stats, season, rewards, codex, insider, settings
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -139,6 +143,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .season: "crown"
         case .rewards: "flame"
         case .codex: "book.closed"
+        case .insider: "eye"
         case .settings: "gearshape"
         }
     }
@@ -1146,6 +1151,10 @@ final class AppModel {
             pageData["shop"] = (try? await e.shop()) ?? .null
         case .codex:
             pageData["codex"] = (try? await e.codex()) ?? .null
+        case .insider:
+            pageData["insider_facts"] = (try? await e.insiderFacts()) ?? .null
+            pageData["insider_readings"] = (try? await e.insiderReadings()) ?? .null
+            pageData["big_ideas"] = (try? await e.bigIdeas()) ?? .null
         case .settings:
             pageData["sync"] = await e.syncStatus()
             pageData["backups"] = await e.backups()

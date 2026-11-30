@@ -182,9 +182,10 @@ struct ArenaCommands: Commands {
             }
             .keyboardShortcut("s", modifiers: [.command, .control])
             Divider()
+            // Cmd+1 to Cmd+9, then Cmd+0 for the tenth page (Settings since the Insider came, November 30, 2026).
             ForEach(Array(Page.allCases.enumerated()), id: \.offset) { i, p in
                 Button(model.t("nav.\(p.rawValue)")) { model.show(p) }
-                    .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: .command)
+                    .keyboardShortcut(KeyEquivalent(Character(String((i + 1) % 10))), modifiers: .command)
             }
         }
     }
