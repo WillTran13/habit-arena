@@ -277,3 +277,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       the break ends, is skipped or done, or is muted. The screen, the pill and the menu bar each have
       a mute button and the music's own volume (match.break_volume_default). A display going to sleep
       no longer leaves the music playing with no screen. Self-test: 5 new checks.
+- [x] Match screen at once from every page (November 30, 2026; P23): Accept opens the match screen
+      before the engine writes the start (AppModel.pendingMatch: the match as it will be written). It
+      used to wait for the write, in line behind the page's own reads, so it came late from every page
+      but Today. A refused start closes it again. Self-test 2f checks every page and the keys.

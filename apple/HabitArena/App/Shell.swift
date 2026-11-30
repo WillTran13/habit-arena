@@ -45,7 +45,7 @@ struct ShellView: View {
                     .transition(.opacity)
                     .zIndex(5.5)
             }
-            if model.arenaOpen, model.state["active_match"].on {
+            if model.arenaOpen, model.state["active_match"].on || model.pendingMatch != nil {
                 ArenaView()
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97)), removal: .opacity))
                     .zIndex(5)

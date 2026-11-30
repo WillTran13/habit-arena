@@ -244,6 +244,10 @@ final class AppModel {
         }
     }
     var arenaOpen = false
+    /// The match just accepted, until the engine has written its start: the match screen opens
+    /// at once on it (November 30, 2026). The write can wait in line behind a page's own reads.
+    var pendingMatch: JSON? = nil
+    @ObservationIgnored var pendingAt = Date()
     /// The sidebar with the pages. It always opens shown; the top bar's sidebar button and
     /// View > Hide Sidebar (Control-Command-S) hide and show it.
     var sidebarShown = true
@@ -502,7 +506,7 @@ final class AppModel {
         }
         palette = Self.palette(for: s)
         SoundPlayer.shared.inMatch = s["active_match"].on && !s["active_match"]["paused"].on
-        if !s["active_match"].on && arenaOpen { arenaOpen = false }
+        if !s["active_match"].on && arenaOpen && pendingMatch == nil { arenaOpen = false }
     }
 
     static func palette(for s: JSON) -> Palette {
@@ -708,11 +712,13 @@ final class AppModel {
 
     /// The match clock: the state's elapsed time plus the time since the state was built.
     func matchNumbers(at date: Date = Date()) -> (m: JSON, total: Double, elapsed: Double, left: Double, progress: Double)? {
-        let m = state["active_match"]
+        let live = state["active_match"]
+        // Until its start is written, the match just accepted (its clock runs from the Accept).
+        let m = live.on ? live : (pendingMatch ?? .null)
         guard m.on else { return nil }
         let total = max(60, m["planned_minutes"].n * 60)
         // A paused match's clock stands still: paused time is never match time.
-        let running = m["paused"].on ? 0 : date.timeIntervalSince(stateAt)
+        let running = m["paused"].on ? 0 : date.timeIntervalSince(live.on ? stateAt : pendingAt)
         let elapsed = max(0, m["elapsed_seconds"].n + running)
         return (m, total, elapsed, max(0, total - elapsed), min(1, elapsed / total))
     }
@@ -794,7 +800,7 @@ final class AppModel {
     }
 
     func startMatch(champion: String? = nil, task: String? = nil, deadline: String? = nil) {
-        if state["active_match"].on { arenaOpen = true; return }
+        if state["active_match"].on || pendingMatch != nil { arenaOpen = true; return }
         if holdForBreak() { return }
         if activeChampions.isEmpty { sheet = .champion(id: nil); return }
         var c = champion, tk = task
@@ -809,6 +815,8 @@ final class AppModel {
                     stretchGoal: String? = nil) async {
         // No match during a running break (every way in passes here or through startMatch).
         if holdForBreak() { return }
+        // A second Accept while the first start is being written.
+        if pendingMatch != nil { return }
         // An earned break whose time is over keeps its points: its Done comes first.
         if let r = recall, r.started != nil, AppModel.doneWrites(r) { await finishRecall() }
         // A new match ends a break that waits (offered, never started, or a free one that is
@@ -821,18 +829,50 @@ final class AppModel {
             body["stretch"] = true
             body["stretch_goal"] = .string(g)
         }
-        if await post("/api/matches/start", body) != nil {
+        // The match screen opens now, on the match as the engine will write it; the write follows.
+        // It used to open only once the write was done, in line behind any page still loading its
+        // data (Today loads none, so it came late from the other pages). A refused start closes it.
+        let early = canWrite
+        if early {
+            pendingMatch = provisionalMatch(champion: champion, task: task, deadline: deadline, warmup: warmup,
+                                            energy: energy, stretchGoal: body["stretch_goal"])
+            pendingAt = Date()
             sheet = nil
             matchFound = nil
             withAnimation(.spring(duration: 0.5, bounce: 0.2)) { arenaOpen = true }
-            Notifier.matchStarted(state, body: t("mac.notify_match_body"))
         }
+        let started = await post("/api/matches/start", body) != nil
+        pendingMatch = nil
+        if started {
+            sheet = nil
+            matchFound = nil
+            if !early { withAnimation(.spring(duration: 0.5, bounce: 0.2)) { arenaOpen = true } }
+            Notifier.matchStarted(state, body: t("mac.notify_match_body"))
+        } else if early {
+            withAnimation(.easeOut(duration: 0.2)) { arenaOpen = false }
+        }
+    }
+
+    /// The running match as the engine will show it once its start is written (active_match in
+    /// State.swift), from what the window already knows. The match screen shows it for that moment.
+    private func provisionalMatch(champion: String, task: String?, deadline: String?, warmup: Bool, energy: String,
+                                  stretchGoal: JSON) -> JSON {
+        let c = self.champion(champion) ?? .null
+        let q = task.flatMap { id in state["open_tasks"].list.first { $0["id"].str == id } } ?? .null
+        let d = deadline.flatMap { id in state["deadlines"].list.first { $0["id"].str == id } } ?? .null
+        let minutes = warmup ? (rules.at("match.warmup_minutes").int ?? 10) : energyMinutes(c["default_duration"].int ?? 25, energy)
+        let step = q["physical_action"].on ? q["physical_action"] : d["next_action"].on ? d["next_action"] : state["last_shutdown_note"]
+        return ["id": "pending", "champion_id": .string(champion), "champion_name": c["name"], "champion_color": c["color"],
+                "champion_icon": c["icon"], "task_id": JSON(task), "task_title": q["title"], "deadline_id": JSON(deadline),
+                "deadline_title": d["title"], "next_action": step, "planned_minutes": .int(minutes), "elapsed_seconds": 0,
+                "is_warmup": .bool(warmup), "stretch": .bool(stretchGoal.on), "stretch_goal": stretchGoal,
+                "paused": false, "pause_seconds": 0]
     }
 
     /// A match started from the menu bar or the Dock menu: no Match Found screen and no window,
     /// so the app you are in keeps the keyboard. The energy was picked there (Low is the warm-up).
     func quickMatch(champion: String, energy: String) async {
-        guard !state["active_match"].on else { return }
+        guard !state["active_match"].on, pendingMatch == nil else { return }
         var c = champion
         if let cc = self.champion(c), cc["is_vitality"].on, let first = activeChampions.first?["id"].string { c = first }
         await beginMatch(champion: c, task: nil, deadline: nil, warmup: energy == "low", energy: energy)

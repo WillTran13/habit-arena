@@ -287,6 +287,63 @@ enum SelfTest {
             }
         }
 
+        // 2f. The match screen opens at once from every page (November 30, 2026: from a page other
+        //     than Today it came late). It used to wait for the engine to write the start, in line
+        //     behind the page's own reads (390 to 535 ms on the demo data, more on a big log). Each
+        //     page is opened, and 0.6 s later the match is accepted (the call Accept makes); the
+        //     screen must be open before the start is written, and still open after it.
+        //     On the Schedule page (time fields) the keys do it too: Space offers, Return accepts.
+        if !model.state["active_match"].on, let c = model.activeChampions.first?["id"].str {
+            let stops: [(String, () -> Void)] = Page.allCases.map { pg in (pg.rawValue, { model.show(pg) }) }
+                + [("profile", { model.showProfile(c) })]
+            var slow: [String] = []
+            for (name, go) in stops {
+                model.show(.today)
+                await wait(1.0)
+                go()
+                await wait(0.6)
+                let t0 = Date(), before = model.pendingAt
+                let start = Task { await model.beginMatch(champion: c, task: nil, deadline: nil, warmup: false, energy: "medium") }
+                // The first look after Accept ran: the screen is already open while the start is
+                // still being written (it no longer waits for the engine).
+                while model.pendingAt == before && Date().timeIntervalSince(t0) < 3 { await Task.yield() }
+                let early = model.arenaOpen && model.pendingMatch != nil && model.matchNumbers() != nil
+                // Then how long the window takes to draw it (the next time the main thread is free).
+                try? await Task.sleep(for: .milliseconds(1))
+                let drawnMs = Date().timeIntervalSince(model.pendingAt) * 1000
+                await start.value
+                let writtenMs = Date().timeIntervalSince(model.pendingAt) * 1000
+                await wait(1)
+                let running = model.arenaOpen && model.state["active_match"].on
+                note(String(format: "match screen from %@: open before the start was written %@ (drawn after %.0f ms, written after %.0f ms), running and up after 1 s %@",
+                            name, "\(early)", drawnMs, writtenMs, "\(running)"))
+                if !early || !running { slow.append(name) }
+                if model.state["active_match"].on { _ = await model.post("/api/matches/cancel", quiet: true) }
+                model.arenaOpen = false
+                await wait(0.6)
+            }
+            note("match screen at once from every page: \(slow.isEmpty ? "all" : "waited on " + slow.joined(separator: ", ")) -> \(slow.isEmpty ? "PASS" : "FAIL")")
+            model.show(.schedule)
+            await wait(1.0)
+            let k0 = Date()
+            press(w, " ", 49, [], queued: true)
+            var keyMs = -1.0, accepted = false
+            while Date().timeIntervalSince(k0) < 4 {
+                try? await Task.sleep(for: .milliseconds(5))
+                if model.matchFound != nil && !accepted { accepted = true; press(w, "\r", 36, [], queued: true) }
+                if accepted && model.arenaOpen && model.matchNumbers() != nil { keyMs = Date().timeIntervalSince(k0) * 1000; break }
+            }
+            await wait(1.5)
+            let keyRunning = model.arenaOpen && model.state["active_match"].on
+            note(String(format: "keys on Schedule: Space offered %@, Return: screen up after %@, running %@ -> %@", "\(accepted)",
+                        keyMs < 0 ? "never" : String(format: "%.0f ms", keyMs), "\(keyRunning)", keyMs >= 0 && keyRunning ? "PASS" : "FAIL"))
+            if model.state["active_match"].on { _ = await model.post("/api/matches/cancel", quiet: true) }
+            model.matchFound = nil
+            model.arenaOpen = false
+            model.show(.today)
+            await wait(0.8)
+        }
+
         // 2e. The sounds (docs/SOUND.md), silent: the sounds are made, registered as the Mac's sound
         //     effects, and play (at level 0).
         let sp = SoundPlayer.shared
