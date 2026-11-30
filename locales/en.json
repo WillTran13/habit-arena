@@ -319,6 +319,37 @@
     "over_body": "{date} has passed. Retire it to keep {rank} as its final rank, or pick a new end date to keep going.",
     "new_end_date": "New end date"
   },
+  "insider": {
+    "facts": {
+      "total": "Last {weeks} weeks: {hours} focused hours in {matches} wins, on {active} of {days} days. {shipped}% Shipped.",
+      "not_enough": "Too few wins to read patterns yet: the Insider needs {need} wins in {weeks} weeks.",
+      "peak_span": "Peak window {start}–{end}: {hours} focused hours ({share}% of all), {shipped}% Shipped.",
+      "best_days": "Strongest days: {day1} ({h1} h) and {day2} ({h2} h).",
+      "best_day": "Strongest day: {day1} ({h1} h).",
+      "weak_day": "Weakest free day: {day}, with {hours} focused hours over {free} free {day}s.",
+      "prime_use": "{pct}% of focus falls in your prime hours. Prime hours went unused on {unused} of {days} days.",
+      "late_start": "On {type_name}, the first match starts at {avg} on average: {hours} h after prime hours begin ({prime}), over {days} days.",
+      "goal_missed": "{name} met its weekly goal in {met} of {of} weeks: {avg} wins a week against a goal of {goal}.",
+      "goal_steady": "{name} met its weekly goal in all {of} weeks.",
+      "canceled": "{n} matches were canceled or ended early, most between {start} and {end}. {late} of them late at night.",
+      "stuck": "{n} matches ended Stuck, most on {name}. Latest blocker: \"{note}\"",
+      "stuck_plain": "{n} matches ended Stuck, most on {name}.",
+      "overdue": "{n} open quests are past their due date. Oldest: \"{title}\", {days} days late.",
+      "overdue_one": "1 open quest is past its due date: \"{title}\", {days} days late.",
+      "done_late": "{n} of {of} quests with a due date were finished after it.",
+      "deadline_late": "Deadline \"{title}\" is behind pace: at this pace it will be late.",
+      "deadline_tight": "Deadline \"{title}\" is tight: little room is left in the plan.",
+      "late_nights": "{n} matches ended after {hour}, on {days} different days.",
+      "idle_off_days": "{n} of {of} days off had no match.",
+      "low_energy": "{pct}% of matches started on low energy."
+    },
+    "day_types": {
+      "am": "AM shift days",
+      "pm": "PM shift days",
+      "full": "full days",
+      "off": "days off"
+    }
+  },
   "champion_form": {
     "create_title": "Create Champion",
     "edit_title": "Edit Champion",
