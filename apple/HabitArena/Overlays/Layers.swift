@@ -44,6 +44,8 @@ struct ClaimSheet: View {
         .padding(30)
         .frame(width: 460)
         .background(p.modalBg.color)
+        // The fanfare is made now, so it plays the moment the claim is written.
+        .onAppear { SoundPlayer.shared.prepare(.claim) }
     }
 
     private func claim(_ bal: Int) async {

@@ -131,6 +131,18 @@ final class SoundPlayer {
         }
     }
 
+    /// Makes a long sound ahead of its moment, off the main thread (the claim's fanfare, while its
+    /// sheet is open): a sound made only when it plays is dropped if it takes over 0.35 s.
+    func prepare(_ cue: SoundCue) {
+        guard !muted, isOn, isOn(cue.kind), SoundBook.variants(cue) == 1 else { return }
+        let key = "\(cue.rawValue).0"
+        guard cache[key] == nil else { return }
+        renderQueue.async {
+            let b = SoundBook.render(cue, variant: 0)
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.store(key, b) } }
+        }
+    }
+
     func stopAll() { stop { _ in true } }
 
     // MARK: Sound effects

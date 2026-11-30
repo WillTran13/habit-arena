@@ -23,14 +23,14 @@ public enum Cue: String, CaseIterable, Sendable {
     case tap, toggleOn, toggleOff, select, page, sheetOpen, sheetClose, undo, error
     // Actions
     case questAdded, questDone, mainQuest, care, mood1, mood2, mood3, mood4, mood5, saved, deadlineAdded,
-         steps, restDay, shutdown, checkup, claim, unlock
+         steps, restDay, shutdown, checkup, fund, unlock
     // Match cues
     case matchFound, matchStart, lastMinute, timesUp, pause, resume, endEarly
     // A match that counted but earned 0 LP (a daily limit, bedtime): calm, never a fanfare.
     case noPoints
     // Big moments
     case win, points, mark1, mark2, mark3, mark4, rankUp, rankDown, streak, shield, deadlineDone, clash,
-         storyCard, storyStat, season
+         storyCard, storyStat, season, claim
     // Break
     case breakReady, breakStart, breakEnd
 
@@ -38,18 +38,18 @@ public enum Cue: String, CaseIterable, Sendable {
         switch self {
         case .tap, .toggleOn, .toggleOff, .select, .page, .sheetOpen, .sheetClose, .undo, .error: .interface
         case .questAdded, .questDone, .mainQuest, .care, .mood1, .mood2, .mood3, .mood4, .mood5, .saved,
-             .deadlineAdded, .steps, .restDay, .shutdown, .checkup, .claim, .unlock, .pause, .resume, .endEarly,
+             .deadlineAdded, .steps, .restDay, .shutdown, .checkup, .fund, .unlock, .pause, .resume, .endEarly,
              .noPoints: .actions
         case .matchFound, .matchStart, .lastMinute, .timesUp: .cues
         case .win, .points, .mark1, .mark2, .mark3, .mark4, .rankUp, .rankDown, .streak, .shield, .deadlineDone,
-             .clash, .storyCard, .storyStat, .season: .moments
+             .clash, .storyCard, .storyStat, .season, .claim: .moments
         case .breakReady, .breakStart, .breakEnd: .rest
         }
     }
 
     /// The long, layered moments: a new one fades out the one before it. Small moment sounds
     /// (points, marks, story) play over them.
-    public var isBig: Bool { [.win, .rankUp, .rankDown, .season, .deadlineDone, .clash].contains(self) }
+    public var isBig: Bool { [.win, .rankUp, .rankDown, .season, .deadlineDone, .clash, .claim].contains(self) }
 
     /// The mood face (1 to 5) as its sound.
     public static func mood(_ v: Int) -> Cue { [.mood1, .mood2, .mood3, .mood4, .mood5][max(1, min(5, v)) - 1] }
@@ -265,7 +265,9 @@ public enum SoundBook {
                 b.add(Instrument.bowl(Note.D4, t60: 2.4, seed: seed &+ 1), at: 0.02)
                 return Reverb.apply(b, Reverb.hall, tail: 1.2)
             }]
-        case .claim:
+        // Funding a world project (before it is built): the small crystal cascade, rising. It was
+        // the claim's sound until November 30, 2026.
+        case .fund:
             return [{ _ in
                 var b = StereoBuffer(seconds: 1.3)
                 for (i, f) in [Note.D6, Note.E6, Note.Fs6, Note.A6, Note.D7].enumerated() {
@@ -461,6 +463,41 @@ public enum SoundBook {
                 b.add(ch, at: 0.2, gain: 0.45)
                 b.add(Instrument.bell(Note.D4, t60: 3.0, mallet: 3200, seed: seed &+ 5), at: 1.6, gain: 0.5)
                 return Reverb.apply(b, Reverb.temple, tail: 2.6)
+            }]
+        // An Ember reward claimed (November 30, 2026; it was the small cascade, now .fund): the
+        // embers flare (rising air and a quick crystal run up the D chord), two drum pick-ups land
+        // on a full D major chord (deep drum, choir, bells D5 and A5 together, a high crystal),
+        // then sparks: tiny crystal notes scattered high, thinning out. Grander than a win's
+        // swell, shorter than a promotion.
+        case .claim:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 3.4)
+                b.add(Synth.air(320, 2800, seconds: 0.6, attack: 0.5, release: 0.1, q: 1.1, seed: seed), gain: 0.3)
+                for (i, f) in [Note.D6, Note.Fs6, Note.A6, Note.D7].enumerated() {
+                    b.add(Instrument.crystal(f, t60: 0.5, seed: seed &+ UInt64(1 + i)), at: 0.05 + Double(i) * 0.08,
+                          gain: 0.4, pan: -0.45 + 0.3 * Double(i))
+                }
+                b.add(Synth.drum(Note.A2, seconds: 0.6, t60: 0.35, drop: 0.12, slap: 0.3, seed: seed &+ 10), at: 0.26, gain: 0.4, pan: -0.15)
+                b.add(Synth.drum(Note.A2, seconds: 0.6, t60: 0.35, drop: 0.12, slap: 0.3, seed: seed &+ 11), at: 0.42, gain: 0.5, pan: 0.15)
+                let hit = 0.58
+                b.add(Synth.drum(Note.D2, seconds: 1.6, t60: 1.2, drop: 0.12, slap: 0.35, seed: seed &+ 12), at: hit, gain: 0.95)
+                var ch = StereoBuffer(seconds: 0.01)
+                ch.add(Synth.choir([Note.D3, Note.A3, Note.D4, Note.Fs4, Note.A4], seconds: 2.4, attack: 0.12, release: 1.2,
+                                   voices: 3, seed: seed &+ 13), pan: -0.25)
+                ch.add(Synth.choir([Note.A3, Note.D4, Note.Fs4, Note.D5], seconds: 2.4, attack: 0.15, release: 1.2,
+                                   voices: 2, seed: seed &+ 14), pan: 0.25)
+                b.add(ch, at: hit, gain: 0.5)
+                b.add(Instrument.bell(Note.D5, t60: 2.2, mallet: 4800, seed: seed &+ 15), at: hit + 0.01, gain: 0.55, pan: -0.2)
+                b.add(Instrument.bell(Note.A5, t60: 2.0, mallet: 5000, seed: seed &+ 16), at: hit + 0.03, gain: 0.45, pan: 0.2)
+                b.add(Instrument.crystal(Note.D7, t60: 1.0, seed: seed &+ 17), at: hit + 0.02, gain: 0.3)
+                var rng = Noise(seed: seed &+ 20)
+                let sparks = [Note.A6, Note.D7, Note.Fs6 * 2, Note.E6 * 2]
+                for k in 0..<12 {
+                    let at = hit + 0.14 + 0.11 * Double(k) + 0.05 * rng.unit()
+                    b.add(Instrument.crystal(sparks[k % sparks.count], t60: 0.18, seed: seed &+ UInt64(30 + k)), at: at,
+                          gain: 0.2 * (1 - Double(k) / 14), pan: rng.unit() * 1.4 - 0.7)
+                }
+                return Reverb.apply(b, Reverb.temple, tail: 2.2)
             }]
 
         // Break: soft and slow.

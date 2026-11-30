@@ -28,6 +28,23 @@ final class ArenaSoundTests: XCTestCase {
         }
     }
 
+    /// Claiming an Ember reward is a big moment (November 30, 2026): a fanfare at the big moments'
+    /// level, clean, louder and longer than funding a project (which keeps the small crystal
+    /// cascade), and shorter than a promotion, which stays the grandest.
+    func testClaimIsAGrandMomentAndFundStaysLight() {
+        XCTAssertEqual(Cue.claim.kind, .moments)
+        XCTAssertTrue(Cue.claim.isBig)
+        XCTAssertEqual(Cue.fund.kind, .actions)
+        let claim = SoundBook.render(.claim)
+        XCTAssertTrue(claim.left.allSatisfy(\.isFinite) && claim.right.allSatisfy(\.isFinite))
+        let c = SoundMeter.measure(claim), f = SoundMeter.measure(SoundBook.render(.fund)), r = SoundMeter.measure(SoundBook.render(.rankUp))
+        XCTAssertLessThanOrEqual(c.peakDB, SoundKind.moments.ceiling + 0.01)
+        XCTAssertGreaterThan(c.loudDB, f.loudDB + 4)
+        XCTAssertGreaterThan(c.seconds, 2.0)
+        XCTAssertLessThan(c.seconds, r.seconds)
+        XCTAssertLessThan(f.seconds, c.seconds)
+    }
+
     /// Calm by design: interface sounds are quieter than actions, actions than cues, cues than big moments.
     func testKindsAreOrderedByLevel() {
         let order: [SoundKind] = [.interface, .actions, .cues, .moments]

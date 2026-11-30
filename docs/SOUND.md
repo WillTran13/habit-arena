@@ -61,7 +61,7 @@ Break -30 (-14). Short sounds get a mix trim (`SoundBook.trim`), so a pip never 
 | | rest day | rest day chosen | low bowl (G3) with wind | 1.5 s |
 | | shutdown | shutdown note | low soft bell (D3): the day closes | 2 s |
 | | checkup | weekly Checkup sent | bowl + soft low drum | 1.6 s |
-| | claim | reward claimed, project funded | crystal cascade, rising | 1.2 s |
+| | fund | a world project funded (not yet built) | crystal cascade, rising (the claim's sound until November 30, 2026) | 1.2 s |
 | | unlock | season unlock | crystal + bowl | 1.5 s |
 | Match cues | match found | the Match found moment | rising air into a soft drum and bowl | 1.5 s |
 | | start | match starts | temple bell strike (D3, hum D2) + soft drum; then silence | 2.5 s |
@@ -81,6 +81,7 @@ Break -30 (-14). Short sounds get a mix trim (`SoundBook.trim`), so a pip never 
 | | clash | Clash starts | two low war-drum hits | 1.2 s |
 | | story | a story card appears / a number lands | breath + tap / crystal pip | 0.3 s |
 | | new season | season opening | deep gong + choir + drums | 5 s |
+| | claim | an Ember reward claimed | the embers flare (rising air, a quick crystal run up the D chord), two drum pick-ups, then a full D major chord (deep drum, choir, bells D5 and A5) and scattered crystal sparks; grander than a win, shorter than a promotion. Made while the claim sheet is open (November 30, 2026) | 3.4 s |
 | Break | break ready | a break is offered | soft petal bell (E6) | 1.0 s |
 | | break start | the break screen opens | soft bowl; the theme's music fades in (its own switch; docs/BREAK_THEMES.md) | 1.0 s |
 | | break end | the break is over | bell (A4, E5) | 2 s |

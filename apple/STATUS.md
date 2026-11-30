@@ -288,3 +288,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       swam under the upper rock 23% of the time); a smooth push bends each path away near a rock
       (KoiPaint.steer). The small koi is black and white (the red-and-white art, red turned black,
       mirrored). Shots check: every koi's body stays outside both rocks for an hour of swimming.
+- [x] Claim sound (November 30, 2026): claiming an Ember reward plays a fanfare in the app's own
+      synthesized style (a big moment: flare, drum pick-ups, a D major chord with choir and bells,
+      sparks), made while the claim sheet is open. Funding a project keeps the old crystal cascade
+      (the new cue fund). Test: the claim is louder and longer than fund, shorter than a promotion.

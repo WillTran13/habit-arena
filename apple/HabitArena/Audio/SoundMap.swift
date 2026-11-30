@@ -23,7 +23,7 @@ enum SoundMap {
         case "/api/clash/start": return .clash
         case "/api/clash/finish": return body["is_victorious"].on ? .win : .care
         case "/api/shop/claim": return .claim
-        case "/api/shop/fund": return result["built_now"].on ? .win : .claim
+        case "/api/shop/fund": return result["built_now"].on ? .win : .fund
         case "/api/champions": return .unlock
         case "/api/season/transition": return .season
         case "/api/matches/start": return .matchStart

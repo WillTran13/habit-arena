@@ -399,6 +399,12 @@ enum SelfTest {
         let winStill = sp.isPlaying(.win)
         sp.play(.rankUp, force: true); await wait(0.3)
         note("sounds: win still playing under 8 pips \(winStill), then rank up replaces it \(!sp.isPlaying(.win) && sp.isPlaying(.rankUp)) -> \(winStill && !sp.isPlaying(.win) && sp.isPlaying(.rankUp) ? "PASS" : "FAIL")")
+        // The claim's fanfare (November 30, 2026), made while its sheet is open, plays the moment it is
+        // asked for (a long sound made only when asked is dropped after 0.35 s).
+        sp.stopAll()
+        sp.prepare(.claim); await wait(2.0)
+        sp.play(.claim, force: true); await wait(0.1)
+        note("sounds: the claim fanfare, made ahead, plays at once \(sp.isPlaying(.claim)) -> \(sp.isPlaying(.claim) ? "PASS" : "FAIL")")
         sp.stopAll(); sp.muted = true; sp.silentTest = false
 
         // 3. The sidebar hidden, then full screen
