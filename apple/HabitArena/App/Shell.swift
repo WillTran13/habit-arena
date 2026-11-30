@@ -109,6 +109,21 @@ struct ShellView: View {
     }
 
     @ViewBuilder private var detail: some View {
+        if model.page == .insider, model.state["champions"].array != nil {
+            // The Still Pool is a place, not a page of rows: it fills the window and does not scroll.
+            VStack(spacing: 0) {
+                if !model.canWrite { ShadowBanner().padding(.horizontal, 40).padding(.vertical, 10) }
+                StillPoolView()
+            }
+            .id(model.page.rawValue)
+            .transition(.opacity)
+            .safeAreaInset(edge: .top, spacing: 0) { TopBar() }
+        } else {
+            scrolled
+        }
+    }
+
+    @ViewBuilder private var scrolled: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if !model.canWrite { ShadowBanner().padding(.bottom, 18) }
@@ -141,7 +156,7 @@ struct ShellView: View {
             case .season: SeasonView()
             case .rewards: RewardsView()
             case .codex: CodexView()
-            case .insider: InsiderView()
+            case .insider: StillPoolView()
             case .settings: SettingsPage()
             }
         }
@@ -153,7 +168,9 @@ struct ShellView: View {
         // While a text field has the cursor, every key is text, not a shortcut.
         if TextEntry.active { return .ignored }
         // Match found has its own keys (buttons with shortcuts): Enter, Esc, 1 2 3, the arrows.
-        guard model.sheet == nil, model.victory == nil, model.matchFound == nil, press.modifiers.isEmpty || press.modifiers == .shift else { return .ignored }
+        // (An arrow key can also carry "numeric pad" and "function": they are not held keys.)
+        let held = press.modifiers.intersection([.command, .option, .control, .shift])
+        guard model.sheet == nil, model.victory == nil, model.matchFound == nil, held.isEmpty || held == .shift else { return .ignored }
         // The card that offers a break has its own keys (Return starts it, Esc is Later).
         if model.recallOpen, model.recall != nil {
             if press.key == .escape { model.recallOpen = false; return .handled }
@@ -174,6 +191,9 @@ struct ShellView: View {
             if press.key == .space || press.characters == " " { Task { await model.togglePause() }; return .handled }
             return .ignored
         }
+        // The Still Pool has its own keys (StillPoolView.keys): Space drops the stone, the arrows walk
+        // the cave. G then a letter still goes to a page.
+        if model.page == .insider, Date().timeIntervalSince(gPressed) >= 0.9, let pool = model.poolKeys, pool(press) { return .handled }
         let k = press.characters
         switch k {
         case " ": model.startMatch(); return .handled

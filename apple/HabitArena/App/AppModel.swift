@@ -415,6 +415,12 @@ final class AppModel {
 
     /// Opens the main window from code (set by the app's menu commands, which always exist).
     @ObservationIgnored var openMainWindow: (() -> Void)?
+    /// The Still Pool's keys while it is open (StillPoolView.keys); Shell asks it first. True: used.
+    @ObservationIgnored var poolKeys: ((KeyPress) -> Bool)? = nil
+    /// The thing whose card is open in the Still Pool (for the self-test).
+    @ObservationIgnored var poolOpen: String? = nil
+    /// Where a thing of the Still Pool is in the window, by its id or its kind (for the self-test).
+    @ObservationIgnored var poolSpot: ((String) -> CGPoint?)? = nil
 
     // MARK: Wellbeing (Planning/Wellbeing.swift; the views are in Pages/WellbeingViews.swift)
 

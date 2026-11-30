@@ -186,6 +186,97 @@ enum SelfTest {
         note("pid \(me), window \(w.windowNumber), frame \(Int(w.frame.width))x\(Int(w.frame.height))")
         note("window chrome: \(chrome(w))")
 
+        // The Still Pool only (./build.sh pooltest): the page in the real window. It draws, its keys
+        // work, Space drops the stone and a reading from the on-device model arrives, and it stays
+        // light on the CPU while it moves. Demo data only.
+        if model.options.only == "pool" {
+            model.show(.insider)
+            await wait(3)
+            let missing = PoolArt.files.filter { PoolArt.ready($0) == nil }
+            let drawn = missing.isEmpty && model.poolKeys != nil
+            note("still pool: page \(model.page.rawValue), art decoded \(PoolArt.files.count - missing.count) of \(PoolArt.files.count), keys ready \(model.poolKeys != nil) -> \(drawn ? "PASS" : "FAIL")")
+            await cpuNote("while the still pool rests", limit: 60)
+            press(w, "t", 17, [], queued: true); await wait(0.7)
+            let tablet = model.poolOpen == "tablet"
+            press(w, "b", 11, [], queued: true); await wait(0.7)
+            let altar = model.poolOpen == "altar"
+            press(w, "k", 40, [], queued: true); await wait(0.7)
+            let keeper = model.poolOpen == "keeper"
+            press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
+            let closed = model.poolOpen == nil
+            note("still pool keys: T opens the tablet \(tablet), B the altar \(altar), K the Keeper \(keeper), Esc closes \(closed) -> \(tablet && altar && keeper && closed ? "PASS" : "FAIL")")
+            // The arrows walk the cave (the Keeper first), Return opens what is pointed at.
+            let right = String(UnicodeScalar(NSRightArrowFunctionKey)!)
+            press(w, right, 124, [.function, .numericPad], queued: true); await wait(0.4)
+            press(w, right, 124, [.function, .numericPad], queued: true); await wait(0.4)
+            press(w, "\r", 36, [], queued: true); await wait(0.7)
+            let walked = model.poolOpen != nil && model.poolOpen != "keeper"
+            note("still pool arrows: two steps right and Return opened \(model.poolOpen ?? "nothing") -> \(walked ? "PASS" : "FAIL")")
+            press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
+            // Clicks: on the altar (its card opens), on the card (it stays), on empty rock (it closes).
+            func click(_ at: CGPoint) async {
+                let h = w.contentView?.bounds.height ?? w.frame.height
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    if let e = NSEvent.mouseEvent(with: type, location: CGPoint(x: at.x, y: h - at.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                  windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                        NSApp.postEvent(e, atStart: false)
+                    }
+                    await wait(0.08)
+                }
+                await wait(0.7)
+            }
+            if let altarAt = model.poolSpot?("altar") {
+                await click(altarAt)
+                let opened = model.poolOpen == "altar"
+                let size = w.contentView?.bounds.size ?? w.frame.size
+                await click(CGPoint(x: size.width - 120, y: 180))
+                let stays = model.poolOpen == "altar"
+                if let tabletAt = model.poolSpot?("tablet") { await click(tabletAt) }
+                let switched = model.poolOpen == "tablet"
+                if let keeperAt = model.poolSpot?("keeper") { await click(CGPoint(x: keeperAt.x + 30, y: keeperAt.y - 260)) }
+                let shut = model.poolOpen == nil
+                note("still pool clicks: the altar opens its card \(opened), a click on the card keeps it \(stays), the tablet takes over \(switched), empty rock closes it \(shut) -> \(opened && stays && switched && shut ? "PASS" : "FAIL")")
+            } else {
+                note("still pool clicks: FAIL (no place for the altar)")
+            }
+            func readings() -> Int { (model.pageData["insider_readings"] ?? .null).list.count }
+            var before = readings()
+            if InsiderOracle.status == .ready, (model.pageData["insider_facts"] ?? .null)["enough"].on, model.canWrite {
+                // A click on the Keeper drops the stone: a reading comes from the on-device model.
+                var waited = 0.0
+                if let keeperAt = model.poolSpot?("keeper") {
+                    await click(keeperAt)
+                    while readings() == before, waited < 60 { await wait(0.5); waited += 0.5 }
+                    note(String(format: "a click on the Keeper drops the stone: a reading came after %.1f s (readings %d -> %d) -> %@", waited, before, readings(),
+                                readings() == before + 1 ? "PASS" : "FAIL"))
+                    await wait(6.5)
+                    press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
+                }
+                before = readings()
+                press(w, " ", 49, [], queued: true)
+                waited = 0.0
+                while readings() == before, waited < 60 { await wait(0.5); waited += 0.5 }
+                let came = readings() == before + 1
+                note(String(format: "Space drops the stone: a reading came after %.1f s (readings %d -> %d), the Keeper's card open %@, no match offered %@ -> %@",
+                            waited, before, readings(), "\(model.poolOpen == "keeper")", "\(model.matchFound == nil)",
+                            came && model.poolOpen == "keeper" && model.matchFound == nil ? "PASS" : "FAIL"))
+                await cpuNote("while the reading's lanterns rise", limit: 80)
+                await wait(3)
+            } else {
+                note("Space drops the stone: skipped (status \(InsiderOracle.status.rawValue), enough \((model.pageData["insider_facts"] ?? .null)["enough"].on))")
+            }
+            if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("pool-window.png"))
+            }
+            press(w, "\u{1b}", 53, [], queued: true); await wait(0.5)
+            press(w, "g", 5, [], queued: true); await wait(0.15); press(w, "t", 17, [], queued: true); await wait(0.8)
+            note("G then T on the still pool: page \(model.page.rawValue) -> \(model.page == .today ? "PASS" : "FAIL")")
+            note("art let go after leaving: \(PoolArt.ready("sp_back.jpg") == nil ? "PASS" : "FAIL")")
+            note("done")
+            NSApp.terminate(nil); return
+        }
+
         // 1. Typing in the Codex search
         model.show(.codex)
         await wait(1.5)

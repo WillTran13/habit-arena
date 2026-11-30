@@ -51,6 +51,10 @@ targets:
       - path: Art/SeasonScenes
         type: folder
         buildPhase: resources
+      # The Still Pool's painted layers and sprites (StillPool/PoolArt.swift, docs/STILL_POOL.md).
+      - path: Art/StillPool
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: HabitArenaKit
         product: ArenaCore

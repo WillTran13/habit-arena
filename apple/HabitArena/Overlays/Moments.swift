@@ -289,7 +289,7 @@ struct CheckupSheet: View {
     @State var schedSaved: [String: JSON] = [:]
     /// The reviewed week's wellbeing check (WellbeingViews.swift).
     @State var wellbeing: JSON = .null
-    /// The Insider's readings (InsiderView.swift): the last one's threats help Reflect.
+    /// The Well Keeper's readings (the Still Pool): the last one's storms help Reflect.
     @State var insider: JSON = .null
     private let steps = ["look", "reflect", "plan", "commit"]
 
@@ -452,11 +452,14 @@ struct CheckupSheet: View {
 
     /// The Insider's last reading, read only: what it saw get in the way (November 30, 2026).
     @ViewBuilder private var insiderHint: some View {
-        if let r = insider.list.first, !r.at("reading.threats").list.isEmpty {
+        // The storms of the last reading (a reading from before the Still Pool calls them threats).
+        let last = insider.list.first
+        let storms = StillPool.parts((last ?? .null)["reading"]).storms
+        if let r = last, !storms.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text(model.t("insider.checkup_title", ["date": Fmt.longDate(r["created_at"].str)])).font(.body(13, .semibold)).foregroundStyle(p.gold.color)
-                ForEach(Array(r.at("reading.threats").list.enumerated()), id: \.offset) { _, th in
-                    Text(model.t("insider.checkup_threat", ["name": th["name"].str, "counter": th["counter"].str]))
+                ForEach(Array(storms.enumerated()), id: \.offset) { _, th in
+                    Text(model.t("insider.checkup_threat", ["name": th["name"].str, "counter": th["action"].str]))
                         .font(.body(13)).foregroundStyle(p.slate.color).fixedSize(horizontal: false, vertical: true)
                 }
             }

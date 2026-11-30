@@ -83,7 +83,58 @@ enum Snapshots {
             return
         }
 
-        // The All-Being Insider live (./build.sh insidershots, November 30, 2026): Apple's on-device
+        // The Still Pool moving (./build.sh poolframes): 16 seconds at 4 frames a second, to check the
+        // stone's drop, the Keeper listening, a reading arriving and a release (build-output/poolframes/).
+        if model.options.only == "poolframes" {
+            let sheet = (try? await model.engine?.insiderFacts()) ?? .null
+            let facts = sheet["facts"].list
+            func fact(_ tone: String) -> JSON { .string(facts.first { $0["tone"].str == tone }?["id"].str ?? "F1") }
+            let reading: JSON = [
+                "oracle": "Your mornings carry the work. Guard them.",
+                "lanterns": [["title": "A steady month", "insight": "You kept showing up.", "facts": [fact("info")]],
+                             ["title": "Your mornings carry the work", "insight": "Put your hardest quest there.", "facts": [fact("good")]]],
+                "storms": [["name": "Stuck on the same blocker", "cause": "Nobody else hears about it.", "action": "Write the blocker down", "facts": [fact("threat")]],
+                           ["name": "A thin day in the week", "cause": "One weekday gets almost no focus.", "action": "Plan one short match", "facts": [fact("watch")]]],
+                "river": [["action": "Plan two morning matches", "champion": .null, "when": "Tuesday 08:00", "fact": fact("good")],
+                          ["action": "Finish the oldest open quest", "champion": .null, "when": "Tomorrow", "fact": fact("threat")],
+                          ["action": "Write tomorrow's first step tonight", "champion": .null, "when": "Sunday 21:00", "fact": fact("info")]],
+            ]
+            _ = await model.post("/api/insider/save", ["facts": sheet["facts"], "heat": sheet["heat"], "from": sheet["from"], "to": sheet["to"], "reading": reading], quiet: true)
+            _ = await model.post("/api/ideas/add", ["title": "Write a short novel"], quiet: true)
+            model.show(.insider)
+            await model.reloadPageData()
+            let layout = PoolLayout.shared
+            let things = StillPool.things(reading: (model.pageData["insider_readings"] ?? .null).list.first, ideas: (model.pageData["big_ideas"] ?? .null).list,
+                                          openQuests: [], places: layout.places)
+            let motion = PoolMotion()
+            let drop = 1.0, arrive = 5.0, release = 12.0
+            motion.dropAt = drop
+            motion.listenFrom = drop + PoolScene.fall
+            motion.ripples.append((layout.dropPoint, drop + PoolScene.fall, 10))
+            for k in 0..<66 {
+                let t = 0.25 + Double(k) * 0.25
+                if t >= arrive, motion.arrivedAt == nil {
+                    motion.arrivedAt = arrive
+                    motion.stoneBackAt = arrive + 5
+                    for th in things where th.kind == .lantern {
+                        motion.ripples.append((CGPoint(x: layout.home(th).x, y: layout.poolCenter.y + 40), arrive + 0.3 + Double(th.order) * 0.5, 5))
+                    }
+                }
+                if t >= release, motion.floats.isEmpty {
+                    if let first = things.first(where: { $0.kind == .river }) { motion.gone[first.id] = release }
+                    motion.floats.append((PoolLayout.point(layout.ideas[0]), release, 3))
+                }
+                let hovered = t >= 10 && t < 12 ? things.first { $0.kind == .storm }?.id : nil
+                shot("pool-\(String(format: "%03d", k))", StillPoolView(check: PoolCheck(t: t, motion: motion, consulting: t >= drop && t < arrive, asleep: false, hovered: hovered)),
+                     width: 903, height: 636)
+            }
+            // The Keeper asleep (Apple Intelligence off), and a hover label.
+            shot("pool-asleep", StillPoolView(check: PoolCheck(t: 40, motion: PoolMotion(), asleep: true, hovered: "keeper")), width: 903, height: 636)
+            note("done: \(saved) frames")
+            return
+        }
+
+        // The Well Keeper live (./build.sh insidershots, November 30, 2026): Apple's on-device
         // model reads the demo facts, then breaks a demo Big Idea into steps. Demo data only.
         if model.options.only == "insider" {
             let status = InsiderOracle.status
@@ -97,17 +148,22 @@ enum Snapshots {
                 let out = try await InsiderOracle.read(sheet, t: { k, v in model.t(k, v) }, rules: model.rules)
                 note("insider reading in \(String(format: "%.1f", Date().timeIntervalSince(started))) s, \(out.dropped) dropped")
                 note("  \(out.reading.dumps(ensureASCII: false))")
-                let ok = !out.reading["orders"].list.isEmpty && !out.reading["oracle"].str.isEmpty
-                note("insider live reading: \(ok ? "PASS" : "FAIL")")
+                let ok = !out.reading["river"].list.isEmpty && !out.reading["oracle"].str.isEmpty
+                    && (!out.reading["lanterns"].list.isEmpty || !out.reading["storms"].list.isEmpty)
+                note("insider live reading: \(ok ? "PASS" : "FAIL") (\(out.reading["lanterns"].list.count) lanterns, \(out.reading["storms"].list.count) storms, \(out.reading["river"].list.count) river lanterns)")
                 _ = await model.post("/api/insider/save", ["facts": sheet["facts"], "heat": sheet["heat"], "from": sheet["from"], "to": sheet["to"],
                                                            "reading": out.reading, "dropped": .int(out.dropped)], quiet: true)
             } catch {
                 note("insider live reading: FAIL \(error)")
             }
-            model.pageData["insider_tab"] = "dossier"
             model.show(.insider)
             await model.reloadPageData()
-            shot("insider-live-dossier", PageBody(page: .insider))
+            let missing = PoolArt.files.filter { PoolArt.load($0) == nil }
+            note("pool art: \(missing.isEmpty ? "PASS" : "FAIL " + missing.joined(separator: ", "))")
+            shot("pool-live", StillPoolView(), width: 1204, height: 848)
+            for kind in ["keeper", "lantern", "storm", "river"] {
+                shot("pool-live-\(kind)", StillPoolView(open: kind), width: 1204, height: 848)
+            }
             if let idea = await model.post("/api/ideas/add", ["title": "Write a short novel", "why": "A story I keep thinking about on the commute."], quiet: true) {
                 started = Date()
                 do {
@@ -119,9 +175,8 @@ enum Snapshots {
                     note("insider steps: FAIL \(error)")
                 }
             }
-            model.pageData["insider_tab"] = "ideas"
             await model.reloadPageData()
-            shot("insider-live-ideas", PageBody(page: .insider))
+            shot("pool-live-idea", StillPoolView(open: "idea"), width: 1204, height: 848)
             note("done: \(saved) images")
             return
         }
@@ -529,33 +584,46 @@ enum Snapshots {
             await model.reloadPageData()
             shot("notice-horizon-over", TodayNotices().padding(20), width: 900)
         }
-        // 8. The All-Being Insider (November 30, 2026): a reading written here by hand, the way the
+        // 8. The Still Pool (November 30, 2026): a reading written here by hand, the way the
         //    on-device model answers (shots never call the model), then a Big Idea with steps and
         //    one quest made from it. All in the throwaway demo folder.
         let sheet = (try? await model.engine?.insiderFacts()) ?? .null
         let facts = sheet["facts"].list
-        func factID(_ codes: [String]) -> JSON { .string(facts.first { codes.contains($0["code"].str) }?["id"].str ?? "F1") }
-        let threatFact = facts.first { ["stuck", "stuck_plain", "late_start", "goal_missed", "canceled", "overdue", "overdue_one"].contains($0["code"].str) }
+        func factID(_ codes: [String]) -> JSON? { facts.first { codes.contains($0["code"].str) }.map { .string($0["id"].str) } }
+        let total = factID(["total"]) ?? "F1"
+        let peak = factID(["peak_span", "best_days", "best_day"]) ?? total
+        let strength = factID(["goal_steady", "prime_use", "best_days"])
+        let threatFact = facts.first { $0["tone"].str == "threat" }
         let threat: JSON = .string(threatFact?["id"].str ?? "F1")
-        let named: (String, String) = threatFact?["code"].str.hasPrefix("stuck") == true
-            ? ("Stuck on the same blocker", "Write the blocker down before you stop, and ask one person about it.")
-            : ("A slow start on free days", "Start one short match before noon on your next free day.")
-        let peak = factID(["peak_span", "best_days"])
+        let watch = facts.first { $0["tone"].str == "watch" }.map { JSON.string($0["id"].str) }
+        let named: (String, String, String) = threatFact?["code"].str.hasPrefix("stuck") == true
+            ? ("Stuck on the same blocker", "The same blocker comes back because nobody else hears about it.", "Write the blocker down before you stop, and ask one person about it.")
+            : ("A slow start on free days", "Free days have no first match planned, so the day starts late.", "Start one short match before noon on your next free day.")
         let champs = model.activeChampions
+        var lanterns: [JSON] = [["title": "A steady month", "insight": "You kept showing up. Keep the same rhythm this week.", "facts": [total]],
+                                ["title": "Your mornings carry the work", "insight": "Put your hardest quest in this window twice this week.", "facts": [peak]]]
+        if let strength { lanterns.append(["title": "Goals you can trust", "insight": "Your weekly goal is the right size. Leave it as it is.", "facts": [strength]]) }
+        var storms: [JSON] = [["name": .string(named.0), "cause": .string(named.1), "action": .string(named.2), "facts": [threat]]]
+        if let watch { storms.append(["name": "A thin day in the week", "cause": "One weekday gets almost no focus.", "action": "Plan one short match on your weakest day.", "facts": [watch]]) }
         let reading: JSON = [
             "oracle": "Your mornings carry the work. Guard them, and write down what blocks you.",
-            "threats": [["name": .string(named.0), "facts": [threat], "counter": .string(named.1)]],
-            "peaks": [["fact": peak, "use": "Put your hardest quest in this window twice this week."]],
-            "orders": [["action": "Plan two morning matches this week", "champion": champs.first?["name"] ?? .null, "when": "Tuesday 08:00", "fact": peak],
-                       ["action": "Finish the oldest open quest first", "champion": .null, "when": "Tomorrow morning", "fact": threat]],
+            "lanterns": .array(lanterns), "storms": .array(storms),
+            "river": [["action": "Plan two morning matches this week", "champion": champs.first?["name"] ?? .null, "when": "Tuesday 08:00", "fact": peak],
+                      ["action": "Finish the oldest open quest first", "champion": .null, "when": "Tomorrow morning", "fact": threat],
+                      ["action": "Write tomorrow's first step tonight", "champion": .null, "when": "Sunday 21:00", "fact": total]],
         ]
+        // The pool before any reading: the hint, the Keeper waiting.
+        model.show(.insider)
+        await model.reloadPageData()
+        let missing = PoolArt.files.filter { PoolArt.load($0) == nil }
+        note("pool art: \(PoolArt.files.count - missing.count) of \(PoolArt.files.count) files -> \(missing.isEmpty ? "PASS" : "FAIL " + missing.joined(separator: ", "))")
+        let fallbackOK = (try? JSONDecoder.snake.decode(PoolLayout.self, from: Data(PoolLayout.fallback.utf8)))?.usable == true
+        note("pool layout: \(PoolLayout.shared.usable ? "PASS" : "FAIL"), fallback decodes: \(fallbackOK ? "PASS" : "FAIL")")
+        shot("page-pool-first", StillPoolView(), width: 1204, height: 848)
         let readingSaved = await model.post("/api/insider/save", ["facts": sheet["facts"], "heat": sheet["heat"], "from": sheet["from"], "to": sheet["to"],
                                                            "reading": reading], quiet: true)
         note("insider facts: \(facts.count), enough: \(sheet["enough"].on), reading saved: \(readingSaved != nil ? "PASS" : "FAIL")")
-        model.pageData["insider_tab"] = "dossier"
-        model.show(.insider)
         await model.reloadPageData()
-        shot("page-insider-dossier", PageBody(page: .insider))
         if let idea = await model.post("/api/ideas/add", ["title": "Write a short novel", "why": "A story I keep thinking about on the commute.",
                                                           "someday": "2027-12-31"], quiet: true) {
             let steps: JSON = [["title": "Write a one-page story summary", "size": "small", "first_action": "Open a blank note"],
@@ -565,11 +633,24 @@ enum Snapshots {
             if let c = champs.first { _ = await model.post("/api/ideas/accept", ["id": idea.at("idea.id"), "champion_id": c["id"], "steps": [steps[0]]], quiet: true) }
         }
         _ = await model.post("/api/ideas/add", ["title": "Run a half marathon"], quiet: true)
-        model.pageData["insider_tab"] = "ideas"
         await model.reloadPageData()
         note("big ideas: \(model.pageData["big_ideas"]?.list.count ?? 0) -> \(model.pageData["big_ideas"]?.list.count == 2 ? "PASS" : "FAIL")")
-        shot("page-insider-ideas", PageBody(page: .insider))
-        model.pageData["insider_tab"] = nil
+        let quests = Set(model.state["open_tasks"].list.map { StillPool.key($0["title"].str) })
+        let things = StillPool.things(reading: (model.pageData["insider_readings"] ?? .null).list.first, ideas: (model.pageData["big_ideas"] ?? .null).list,
+                                      openQuests: quests, places: PoolLayout.shared.places)
+        let kinds = Dictionary(grouping: things, by: \.kind).mapValues(\.count)
+        let seen = things.map { $0.variant.isEmpty ? $0.kind.rawValue : $0.kind.rawValue + ":" + $0.variant }.joined(separator: " ")
+        let thingsOK = kinds[.lantern] == lanterns.count && kinds[.storm] == storms.count && kinds[.river] == 3 && kinds[.idea] == 2
+        note("pool things: \(seen) -> \(thingsOK ? "PASS" : "FAIL")")
+        shot("page-pool", StillPoolView(), width: 1204, height: 848)
+        for kind in ["keeper", "lantern", "storm", "river", "idea", "altar", "tablet"] {
+            shot("page-pool-\(kind)", StillPoolView(open: kind), width: 1204, height: 848)
+        }
+        // Other window shapes: an ultrawide one, a small one, and a narrow one (the card comes from the bottom).
+        shot("page-pool-wide", StillPoolView(open: "lantern"), width: 1720, height: 720)
+        shot("page-pool-small", StillPoolView(), width: 900, height: 600)
+        shot("page-pool-narrow", StillPoolView(open: "storm"), width: 700, height: 900)
+        shot("window-pool", SnapshotWindow(page: .insider), width: 1440, height: 900)
         note("done: \(saved) images")
     }
 
@@ -607,6 +688,9 @@ private struct PageBody: View {
     var profile: String? = nil
     @Environment(AppModel.self) private var model
     var body: some View {
+        if page == .insider {
+            StillPoolView().frame(maxWidth: .infinity).frame(height: 848)
+        } else {
         VStack(alignment: .leading, spacing: 0) {
             if !model.canWrite { ShadowBanner().padding(.bottom, 18) }
             switch page {
@@ -618,12 +702,13 @@ private struct PageBody: View {
             case .season: SeasonView()
             case .rewards: RewardsView()
             case .codex: CodexView()
-            case .insider: InsiderView()
+            case .insider: EmptyView()     // the Still Pool fills the window (above)
             case .settings: SettingsPage()
             }
         }
         .padding(.horizontal, 40).padding(.vertical, 30)
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
     }
 }
 
