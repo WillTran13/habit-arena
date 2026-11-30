@@ -348,6 +348,19 @@
       "pm": "PM shift days",
       "full": "full days",
       "off": "days off"
+    },
+    "model": {
+      "instructions": "You are the All-Being Insider: an old oracle who watches over a habit-training arena and reads the player's patterns. You speak calmly and briefly. You get a fact sheet about the player's last {weeks} weeks. Each fact has an id like F1. Rules: use only the facts given. Never invent numbers, times, dates or names. Cite the ids of the facts you use. Write plain English with common words and short sentences. No idioms. Be direct and kind, and never judge the player.",
+      "prompt": "Champions (the player's projects): {champions}\n\nFacts:\n{facts}\n\nGive at most {threats} threats: patterns that keep work from happening. Give at most {peaks} peak windows: when the player works best. Give {orders} orders: concrete steps for the next 7 days, each for one Champion from the list, or Any. Every item cites the facts it uses.",
+      "idea_instructions": "You are the All-Being Insider: an old oracle who helps a player turn a long-term goal into first steps. Each step is a quest the player can finish in one to three focus sessions of 25 minutes. Write plain English with common words and short sentences. No idioms. Do not invent facts about the player.",
+      "idea_prompt": "Big idea: {title}\nWhy it matters: {why}\nSomeday date: {someday}\n\nGive {min} to {max} first steps, smallest and most certain first. Each step has a title that starts with a verb, a size, and the very first physical action."
+    },
+    "status": {
+      "ready": "Apple Intelligence is on. The Insider reads on this Mac; nothing leaves it.",
+      "off": "The Insider sleeps: Apple Intelligence is off. Turn it on in System Settings > Apple Intelligence & Siri. The facts below still count.",
+      "not_eligible": "The Insider sleeps: this Mac cannot run Apple Intelligence. The facts below still count.",
+      "not_ready": "The Insider is waking: Apple Intelligence is still downloading its model. Try again later. The facts below still count.",
+      "unknown": "The Insider sleeps: Apple Intelligence is not available right now. The facts below still count."
     }
   },
   "champion_form": {
@@ -1984,7 +1997,12 @@
       "rest_day_set": "Rest day: {date}",
       "rest_day_cleared": "Rest day removed: {date}",
       "mood_logged": "Mood: {date}",
-      "deadline_steps": "Steps for {title}: {n}"
+      "deadline_steps": "Steps for {title}: {n}",
+      "insider_reading": "Insider reading",
+      "big_idea_added": "Big Idea: {title}",
+      "big_idea_edited": "Big Idea changed: {title}",
+      "big_idea_planned": "Steps proposed for {title}",
+      "big_idea_quests": "Quests from {title}: {n}"
     }
   },
   "log": {

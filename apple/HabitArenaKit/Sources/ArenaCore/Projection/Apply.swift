@@ -346,6 +346,26 @@ extension Arena {
                 try db.run("INSERT OR REPLACE INTO moods (date, value, logged_at) VALUES (?, ?, ?)", [g("date"), .int(v), ts])
             }
 
+        case "insider_reading_saved":
+            // The Insider (InsiderLog.swift): a reading, kept as it was written.
+            if g("id").truthy { try db.run("INSERT OR REPLACE INTO insider_readings (id, created_at, data) VALUES (?, ?, ?)", [g("id"), ts, .string(JSON.object(data).dumps())]) }
+
+        case "big_idea_added":
+            if g("id").truthy && g("title").truthy {
+                try db.run("""
+                INSERT OR IGNORE INTO big_ideas (id, title, why, someday, status, plan, quest_ids, created_at, updated_at)
+                VALUES (?, ?, ?, ?, 'open', '[]', '[]', ?, ?)
+                """, [g("id"), g("title"), g("why", ""), g("someday", ""), ts, ts])
+            }
+
+        case "big_idea_updated":
+            var sets: [String] = [], args: [JSON] = []
+            for k in ["title", "why", "someday", "status"] where data[k] != nil { sets.append("\(k) = ?"); args.append(.string(pyStr(g(k)))) }
+            for k in ["plan", "quest_ids"] where data[k] != nil { sets.append("\(k) = ?"); args.append(.string(g(k).dumps())) }
+            if g("id").truthy && !sets.isEmpty {
+                try db.run("UPDATE big_ideas SET \(sets.joined(separator: ", ")), updated_at = ? WHERE id = ?", args + [ts, g("id")])
+            }
+
         case "busy_day_removed":
             if g("date").truthy { try db.run("DELETE FROM busy_days WHERE date = ?", [g("date")]) }
 

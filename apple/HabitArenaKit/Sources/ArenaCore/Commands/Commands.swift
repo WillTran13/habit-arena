@@ -40,6 +40,8 @@ let ACTION_KINDS: [String: String] = [
     "/api/clash/finish": "clash_finished", "/api/codex/propose": "rule_proposed", "/api/trello/import": "trello_import",
     "/api/schedule/week": "schedule_week", "/api/schedule/day": "schedule_day", "/api/schedule/apply": "schedule_apply",
     "/api/rest-day/set": "rest_day_set", "/api/rest-day/clear": "rest_day_cleared", "/api/mood": "mood_logged", "/api/deadlines/steps": "deadline_steps",
+    "/api/insider/save": "insider_reading", "/api/ideas/add": "big_idea_added", "/api/ideas/update": "big_idea_edited",
+    "/api/ideas/plan": "big_idea_planned", "/api/ideas/accept": "big_idea_quests",
     "/api/backup/confirm": "backup_done", "/api/shop/wish": "wish_added", "/api/shop/wish/update": "wish_edited",
     "/api/shop/wish/remove": "wish_removed", "/api/shop/claim": "wish_claimed", "/api/shop/fund": "project_funded",
 ]
@@ -237,6 +239,11 @@ extension Arena {
         case "/api/rest-day/clear": return clearRestDay
         case "/api/mood": return logMood
         case "/api/deadlines/steps": return deadlineSteps
+        case "/api/insider/save": return saveInsiderReading
+        case "/api/ideas/add": return addBigIdea
+        case "/api/ideas/update": return updateBigIdea
+        case "/api/ideas/plan": return planBigIdea
+        case "/api/ideas/accept": return acceptBigIdeaSteps
         case "/api/schedule/preview": return { b in
             let changes = b["days"].arrayValue.filter { $0.object != nil }.compactMap(cleanDay)
             var data = try self.schedule(b["week_start"].truthy ? pyStr(b["week_start"]) : nil, overrides: changes)
@@ -352,6 +359,10 @@ extension Arena {
             set("date", result["date"])
         } else if kind == "deadline_steps" {
             set("title", result["title"]); set("n", .int(result["tasks"].arrayValue.count))
+        } else if kind.hasPrefix("big_idea_") {
+            set("title", body["title"].truthy ? body["title"] : try lookup("big_ideas", "title", body["id"]))
+            if kind == "big_idea_quests" { set("n", .int(result["tasks"].arrayValue.count)) }
+            if kind == "big_idea_edited" && body["status"].truthy { set("status", body["status"]) }
         } else if kind == "mood_logged" {
             set("date", result["date"]); set("value", result["value"])
         } else if kind == "schedule_apply" {

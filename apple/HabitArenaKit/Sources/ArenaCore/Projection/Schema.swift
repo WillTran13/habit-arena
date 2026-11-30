@@ -196,6 +196,27 @@ CREATE TABLE IF NOT EXISTS deadline_steps (
     position INTEGER NOT NULL DEFAULT 0
 );
 
+-- The All-Being Insider (Planning/InsiderLog.swift, November 30, 2026). Swift only.
+-- Each reading as it was written: the facts the app counted and the on-device model's answer.
+CREATE TABLE IF NOT EXISTS insider_readings (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    data TEXT NOT NULL
+);
+
+-- The Big Idea Log: long-term goals, the steps the Insider proposed, the quests made from them.
+CREATE TABLE IF NOT EXISTS big_ideas (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    why TEXT NOT NULL DEFAULT '',
+    someday TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',      -- open, done, archived
+    plan TEXT NOT NULL DEFAULT '[]',           -- JSON: the steps proposed last
+    quest_ids TEXT NOT NULL DEFAULT '[]',      -- JSON: quests made from it
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS clashes (
     id TEXT PRIMARY KEY,
     champion_id TEXT NOT NULL,
@@ -343,7 +364,7 @@ CREATE TABLE IF NOT EXISTS year_snapshots (
 );
 """
 
-    static let allTables = ["meta", "processed_events", "champions", "champion_history", "matches", "active_matches", "match_pauses", "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants", "busy_days", "moods", "deadlines", "deadline_steps", "clashes", "checkups", "changelog", "lp_ledger", "weeks", "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history", "wishes", "project_funds", "backup_checks"]
+    static let allTables = ["meta", "processed_events", "champions", "champion_history", "matches", "active_matches", "match_pauses", "tree_nodes", "settings", "settings_history", "tasks", "care_actions", "shield_grants", "busy_days", "moods", "deadlines", "deadline_steps", "clashes", "checkups", "changelog", "lp_ledger", "weeks", "season_results", "season_snapshots", "year_snapshots", "actions", "schedule_days", "schedule_history", "wishes", "project_funds", "backup_checks", "insider_readings", "big_ideas"]
 
     /// Written outside the event log, so a replay keeps them.
     static let keepOnReplay: Set<String> = ["meta", "season_snapshots", "year_snapshots"]

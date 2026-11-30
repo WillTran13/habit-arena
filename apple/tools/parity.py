@@ -40,13 +40,15 @@ IGNORE_SUFFIX = ("rebuild_seconds",)
 INTENDED = re.compile(r"(^|[.\]])rest_plan($|[.\[])|health(\.\w+|\[\d+\])\.suggestions")
 SWIFT_ONLY = {
     "tables.match_pauses", "tables.moods", "mood_today", "tables.deadline_steps", "step_quests",
+    "tables.insider_readings", "tables.big_ideas",
     "active_match.paused", "active_match.paused_at", "active_match.pause_seconds",
     "active_match.paused_seconds", "active_match.pauses",
 }
 # Since switch day the Mac app writes your log, so a real log can hold the events behind those
 # fields. Python skips these events, so a log that has one may fill a Swift-only field: then the
 # field is not compared (and the run says so). Every other value is still compared.
-SWIFT_ONLY_EVENTS = {"match_paused", "match_resumed", "mood_logged"}
+SWIFT_ONLY_EVENTS = {"match_paused", "match_resumed", "mood_logged",
+                     "insider_reading_saved", "big_idea_added", "big_idea_updated"}   # the Insider (November 30, 2026)
 
 
 def swift_only_events(events_dir) -> set:
