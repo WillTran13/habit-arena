@@ -29,6 +29,11 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - App: `apple/HabitArena/Insider/InsiderModel.swift` (FoundationModels: a dynamic schema with counts from rules.json, fact labels, drops items that cite no matching fact; catches errors in general because `GenerationError` is listed for macOS 26 to 27 only) and `InsiderView.swift` (the Insider page; Settings moved to Cmd+0).
 - `./build.sh insidershots` runs the real model on the demo copy: last run, a reading in 6.0 s and 5 Big Idea steps in 3.6 s, nothing dropped.
 
+## The Still Pool (planned November 30, 2026; being built)
+- The Insider page becomes a place: the Well Keeper's cave. Plan: `docs/STILL_POOL.md` (revision 2: Will's second brief). Image prompts (one chat, Prompt 0 then 13 follow-ups, flat #808080 cutouts): `docs/STILL_POOL_PROMPTS.md`. From the AI's files to the app: `docs/STILL_POOL_PIPELINE.md`.
+- Done: the default layout (`apple/Art/StillPool/scene.json`, plate pixels of the 3840 x 2160 background), `apple/tools/stillpool/guide.py`, and the two pictures it draws (`docs/images/still-pool-guide.png` to attach to Prompt 0; `still-pool-layout.png` with every place named).
+- Written but not built or committed yet: the reading's new shape (lanterns, storms with a root cause, river lanterns), the pool's words, and the first page files in `apple/HabitArena/StillPool/` (revision 1 layout; the build steps in the plan, section 5, bring them to revision 2).
+
 ## Decisions taken during the build (deviations from the plan)
 - No GRDB and no KeyboardShortcuts: a small SQLite wrapper and a Carbon hot key. Zero outside packages.
 - One engine target (ArenaCore) with folders, instead of 4 targets: fewer public APIs to keep in sync.
