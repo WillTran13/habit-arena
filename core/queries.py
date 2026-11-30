@@ -71,6 +71,24 @@ def account_weekly_records(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
     return [by_week[k] for k in sorted(by_week)]
 
 
+def retired_on(conn: sqlite3.Connection, champion_id: str, dsh: int, today: date):
+    """
+    When a retired Champion retired: the last time its is_retired turned on (its logical day,
+    and the local time to sort by). No such change (an old record): today.
+    """
+    best = None
+    for r in conn.execute("SELECT value, effective_at FROM champion_history WHERE champion_id = ? "
+                          "AND key = 'is_retired' ORDER BY id", (champion_id,)):
+        if str(r["value"]).strip().lower() not in ("1", "true", "yes"):
+            continue
+        at = parse_local(r["effective_at"])
+        if at is not None and (best is None or at >= best):
+            best = at
+    if best is None:
+        return today, None
+    return min((best - timedelta(hours=dsh)).date(), today), best
+
+
 def season_points(conn: sqlite3.Connection, champion_id: str, skey: str) -> int:
     row = conn.execute("SELECT COALESCE(SUM(points), 0) AS p FROM lp_ledger WHERE champion_id = ? AND season_key = ?",
                        (champion_id, skey)).fetchone()
@@ -416,6 +434,52 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
                                "active_today": vit_daily.is_streak_active_today}
         vit["today_cp"] = cp_today
 
+    # -------------------------------------------------------- retired champions
+    # Read only (November 30, 2026): each keeps the rank it had on the day it retired (the LP of
+    # that day's season, the streak of that week), its hours, Mastery, tree and dates. Newest first.
+    retired_data = []
+    retired_sort = {}
+    for c in conn.execute("SELECT * FROM champions WHERE is_retired = 1 AND is_vitality = 0"):
+        cid = c["id"]
+        day, at = retired_on(conn, cid, dsh, today)
+        r_key = season_key(day, rules)
+        r_week = week_start_of(day)
+        streak = compute_weekly_streaks([r for r in weeks_by_champ.get(cid, []) if r["week_start"] <= r_week],
+                                        current_week_start=r_week)
+        lp = season_points(conn, cid, r_key)
+        minutes = minutes_by_champ.get(cid, 0)
+        nodes = nodes_by_champ.get(cid, [])
+        branches = {}
+        for n in nodes:
+            branches.setdefault(n["branch_name"], []).append(n)
+        retired_sort[cid] = (at or datetime.min, c["created_at"] or "", cid)
+        retired_data.append({
+            "id": cid,
+            "name": c["name"],
+            "role": c["role"],
+            "icon": c["icon"],
+            "color": c["color"],
+            "is_retired": True,
+            "is_vitality": False,
+            "created_at": c["created_at"],
+            "retired_on": day.isoformat(),
+            "season_key": r_key,
+            "end_date": c["end_date"] or None,
+            "horizon": horizon_info(c["created_at"], c["end_date"], day, dsh),
+            "rank_preset": c["rank_preset"],
+            "final_lp": lp,
+            "rank": season_rank(conn, cid, lp, streak.current_streak, r_key, day, rules),
+            "best_rank": best_rank_ever(conn, cid, lp, streak.current_streak, r_key, day),
+            "weekly_streak": {"current": streak.current_streak, "best": streak.best_streak},
+            "total_hours": round(minutes / 60.0, 1),
+            "mastery_level": calculate_mastery(minutes),
+            "nodes_total": len(nodes),
+            "nodes_done": sum(1 for n in nodes if n["state"] == "done"),
+            "branches": branches,
+            "tree_nodes": nodes,
+        })
+    retired_data.sort(key=lambda r: retired_sort[r["id"]], reverse=True)
+
     # ----------------------------------------------------------------- quests
     main = next((t for t in open_tasks if t["is_main_quest"]), None)
     others = [t for t in open_tasks if not t["is_main_quest"]]
@@ -559,6 +623,7 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
         "active_champions_count": active_count,
         "max_active_champions": rules["limits"]["max_active_champions"],
         "champions": champions_data,
+        "retired_champions": retired_data,
         "main_quest": main,
         "today_quests": visible,
         "other_quests": others_visible,

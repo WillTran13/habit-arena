@@ -303,6 +303,7 @@
     "retire": "Retire",
     "retire_confirm": "Retire {name}? It hides from the roster. Its history stays.",
     "retired": "{name} retired.",
+    "retired_on": "Retired {date}",
     "benched": "{name} is on the Bench. It keeps its stats.",
     "activated": "{name} is active.",
     "roles": {
@@ -362,6 +363,9 @@
   "profile": {
     "rank": "Rank",
     "season_lp": "{lp} LP this season",
+    "final_lp": "{lp} LP at the end",
+    "final_rank": "Final rank",
+    "target_end": "Target End Date: {date}",
     "carry": "Started the season at {lp} LP",
     "best": "Best rank ever: {rank}",
     "mastery": "Mastery",

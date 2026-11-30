@@ -20,6 +20,9 @@ from core.streaks import to_logical_day, week_start_of
 def champion_profile(champion_id: str) -> Optional[Dict[str, Any]]:
     state = get_current_app_state()
     champ = next((c for c in state["champions"] if c["id"] == champion_id), None)
+    if champ is None:
+        # A retired Champion: read only, with the rank it had on the day it retired.
+        champ = next((c for c in state.get("retired_champions", []) if c["id"] == champion_id), None)
     conn = init_db()
     if champ is None:
         row = conn.execute("SELECT * FROM champions WHERE id = ?", (champion_id,)).fetchone()

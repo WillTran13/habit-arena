@@ -382,6 +382,8 @@ extension Arena {
     public func championProfile(_ championID: String, state stateIn: JSON? = nil) throws -> JSON? {
         let state = try stateIn ?? currentAppState()
         var champ = state["champions"].arrayValue.first { $0["id"].string == championID }
+        // A retired Champion: read only, with the rank it had on the day it retired.
+        if champ == nil { champ = state["retired_champions"].arrayValue.first { $0["id"].string == championID } }
         if champ == nil {
             guard let row = try db.row("SELECT * FROM champions WHERE id = ?", [.string(championID)]) else { return nil }
             champ = ["id": row.v("id"), "name": row.v("name"), "color": row.v("color"), "icon": row.v("icon"), "role": row.v("role"),

@@ -16,9 +16,13 @@ final class WeekRecord {
     var wins = 0
     var goalMet = false
     var metAt: JSON = .null
-    init(_ cid: String, _ week: LocalDay, goal: Int, frozen: Bool) {
-        championID = cid; weekStart = week; self.goal = goal; self.frozen = frozen
+    let retiredInWeek: Bool
+    init(_ cid: String, _ week: LocalDay, goal: Int, frozen: Bool, retiredInWeek: Bool = false) {
+        championID = cid; weekStart = week; self.goal = goal; self.frozen = frozen; self.retiredInWeek = retiredInWeek
     }
+    /// Skipped by the streak, activity and decay: a frozen week, or the week the Champion retired in
+    /// when its goal was not met (November 30, 2026). A goal met before retiring keeps its bonus.
+    var sitsOut: Bool { frozen || (retiredInWeek && !goalMet) }
 }
 
 /// Values of a key over time, for example a Champion's weekly goal.
@@ -162,15 +166,19 @@ extension Arena {
             } else if cid == VITALITY_ID || c.v("is_vitality").truthy {
                 rec = WeekRecord(cid, week, goal: 1, frozen: false)
             } else {
+                // Retired at the week's start: frozen. Retired during the week: the week keeps its goal,
+                // so retiring never takes back a bonus it earned (WeekRecord.sitsOut).
+                let retiredAtStart = truthyValue(hh.valueAt("is_retired", ws, .int(0)))
+                let retiredInWeek = !retiredAtStart && hh.anyBetween("is_retired", ws, we, { truthyValue($0) })
                 let frozen = hh.anyBetween("mode", ws, we, { pyStr($0).lowercased() == "normal" })
                     || hh.anyBetween("is_benched", ws, we, { truthyValue($0) })
-                    || hh.anyBetween("is_retired", ws, we, { truthyValue($0) })
+                    || retiredAtStart
                     || frozenByClash(cid, week)
                 let goalRaw = hh.valueAt("weekly_goal", max(ws, cr), c.v("weekly_goal"))
                 let baseGoal = (try? pyInt(goalRaw.or(.int(0)))) ?? 0
                 let free = (0..<7).filter { !busy.contains(week + $0) }.count
                 let goal = frozen ? 0 : calculateEffectiveWeeklyGoal(baseGoal, freeDays: free, recovery: isRecoveryWeek(week))
-                rec = WeekRecord(cid, week, goal: goal, frozen: frozen || goal <= 0)
+                rec = WeekRecord(cid, week, goal: goal, frozen: frozen || goal <= 0, retiredInWeek: retiredInWeek)
             }
             res.weeks[key] = rec
             res.weekOrder.append(key)
@@ -261,7 +269,11 @@ extension Arena {
             tierTable(preset).first { $0["name"].string == tier }?["start_lp"].int ?? 0
         }
         /// Not an idle day for decay: a busy day, or a frozen week (Normal, Bench, retired, Clash).
-        func pausedDay(_ cid: String, _ d: LocalDay) -> Bool { busy.contains(d) || weekRecord(cid, d.weekStart).frozen }
+        func pausedDay(_ cid: String, _ d: LocalDay) -> Bool {
+            if busy.contains(d) { return true }
+            let rec = weekRecord(cid, d.weekStart)
+            return rec.frozen || rec.retiredInWeek
+        }
         /// Idle days after the grace remove LP at Diamond and up, into the rested pool.
         func applyDecay(_ cid: String, _ through: LocalDay) {
             guard let last = decayChecked[cid], through > last else { return }
@@ -307,7 +319,7 @@ extension Arena {
                     if w < firstWeek { break }
                     rec = weekRecord(cid, w)
                 }
-                if rec.frozen { w = w - 7; continue }
+                if rec.sitsOut { w = w - 7; continue }
                 if rec.goalMet { n += 1; w = w - 7 } else { break }
             }
             return n
@@ -350,7 +362,7 @@ extension Arena {
                     while counted < 8 && w >= firstWeek && guardN < 60 {
                         guardN += 1
                         let rec = weekRecord(cid, w)
-                        if !rec.frozen {
+                        if !rec.sitsOut {
                             counted += 1
                             if rec.goalMet { met += 1 }
                         }
@@ -637,7 +649,7 @@ extension Arena {
                    let cw = result.createdWeeks[r.championID], r.weekStart < cw { continue }
                 try db.run("INSERT INTO weeks (champion_id, week_start, goal, wins, goal_met, frozen, in_progress) VALUES (?, ?, ?, ?, ?, ?, ?)",
                            [.string(r.championID), .string(r.weekStart.iso), .int(r.goal), .int(r.wins), .int(r.goalMet ? 1 : 0),
-                            .int(r.frozen ? 1 : 0), .int(r.weekStart == currentWeek ? 1 : 0)])
+                            .int(r.sitsOut ? 1 : 0), .int(r.weekStart == currentWeek ? 1 : 0)])
             }
             for (cid, skey, v) in result.seasonResults {
                 try db.run("INSERT INTO season_results (champion_id, season_key, carry_lp, earned_lp, final_lp, activity, placements_left, end_streak) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

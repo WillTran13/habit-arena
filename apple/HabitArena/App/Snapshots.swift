@@ -461,6 +461,21 @@ enum Snapshots {
         await model.finishRecall()
         let logAfter = await model.engine?.logSignature()
         note("an earned break's Done twice: one log -> \(model.recall == nil && logBefore == logAfter ? "PASS" : "FAIL")")
+        // 6. Retired (November 30, 2026). Last, because the last active Champion retires (in the
+        //    throwaway demo folder): the Champions page with its Retired section, then its read-only
+        //    profile. It keeps the rank it had a moment before.
+        if let c = model.activeChampions.last {
+            let before = c.at("rank.display_name").str
+            _ = await model.post("/api/champions/update", ["id": c["id"], "is_retired": true], quiet: true)
+            let after = model.state["retired_champions"].list.first { $0["id"].str == c["id"].str }?.at("rank.display_name").str ?? "missing"
+            note("retired keeps its rank: \(before) -> \(after) -> \(after == before ? "PASS" : "FAIL")")
+            model.show(.champions)
+            await model.reloadPageData()
+            shot("page-champions-retired", PageBody(page: .champions))
+            model.showProfile(c["id"].str)
+            await model.reloadPageData()
+            shot("page-profile-retired", PageBody(page: .champions, profile: c["id"].str))
+        }
         note("done: \(saved) images")
     }
 

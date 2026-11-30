@@ -1,0 +1,330 @@
+{
+ "about": "Retired Champions (November 30, 2026): retire keeps the rank of the retire day, the hours, the dates and the tree; a horizon keeps its end date; Vitality cannot retire; newest first; the rank holds over the yearly season change; Activate brings one back.",
+ "start": "2026-11-23T18:00:00Z",
+ "steps": [
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Thesis",
+    "role": "School"
+   },
+   "save": "th"
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Sprint",
+    "role": "Work",
+    "end_date": "2026-12-06"
+   },
+   "save": "sp"
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Guitar",
+    "role": "Hobby"
+   },
+   "save": "gt"
+  },
+  {
+   "post": "/api/nodes/create",
+   "body": {
+    "champion_id": "$ref:th.champion.id",
+    "branch_name": "Draft",
+    "title": "Outline"
+   }
+  },
+  {
+   "at": "2026-11-24T16:00:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_th_0",
+    "champion_id": "$ref:th.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-24T17:10:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_th_1",
+    "champion_id": "$ref:th.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "progress"
+   }
+  },
+  {
+   "at": "2026-11-24T18:20:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_th_2",
+    "champion_id": "$ref:th.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-24T19:30:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_th_3",
+    "champion_id": "$ref:th.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "progress"
+   }
+  },
+  {
+   "at": "2026-11-25T16:00:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_sp_0",
+    "champion_id": "$ref:sp.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-25T17:10:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_sp_1",
+    "champion_id": "$ref:sp.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "progress"
+   }
+  },
+  {
+   "at": "2026-11-25T18:20:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_sp_2",
+    "champion_id": "$ref:sp.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-25T19:30:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_sp_3",
+    "champion_id": "$ref:sp.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "progress"
+   }
+  },
+  {
+   "at": "2026-11-25T20:40:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_sp_4",
+    "champion_id": "$ref:sp.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-26T16:00:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_gt_0",
+    "champion_id": "$ref:gt.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-26T17:10:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_gt_1",
+    "champion_id": "$ref:gt.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "progress"
+   }
+  },
+  {
+   "at": "2026-11-27T18:00:00Z"
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:th.champion.id",
+    "is_retired": true
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "read": "profile",
+   "args": [
+    "$ref:th.champion.id"
+   ]
+  },
+  {
+   "at": "2026-11-28T18:00:00Z"
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:sp.champion.id",
+    "is_retired": true
+   }
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "vitality",
+    "is_retired": true
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "at": "2026-12-03T18:00:00Z"
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:gt.champion.id",
+    "is_retired": true
+   }
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:gt.champion.id",
+    "is_benched": false,
+    "is_retired": false
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "at": "2027-01-02T18:00:00Z"
+  },
+  {
+   "post": "/api/season/transition",
+   "body": {}
+  },
+  {
+   "read": "state"
+  },
+  {
+   "read": "profile",
+   "args": [
+    "$ref:sp.champion.id"
+   ]
+  },
+  {
+   "read": "season_history"
+  },
+  {
+   "at": "2027-01-04T18:00:00Z"
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:th.champion.id",
+    "is_benched": false,
+    "is_retired": false
+   }
+  },
+  {
+   "read": "state"
+  }
+ ]
+}

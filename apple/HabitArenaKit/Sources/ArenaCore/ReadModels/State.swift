@@ -38,6 +38,19 @@ extension Arena {
         return ["display_name": rp["display_name"], "tier": rp["crest_tier"], "lp": .int(bestLP), "season_key": bestKey]
     }
 
+    /// retired_on() in core/queries.py: the last time is_retired turned on (its logical day, and the
+    /// local time to sort by). No such change (an old record): today.
+    func retiredOn(_ cid: String, today: LocalDay) throws -> (LocalDay, WallTime?) {
+        var best: WallTime? = nil
+        for r in try db.rows("SELECT value, effective_at FROM champion_history WHERE champion_id = ? AND key = 'is_retired' ORDER BY id",
+                             [.string(cid)]) {
+            guard truthyValue(r.v("value")) else { continue }
+            if let at = parseLocal(r.v("effective_at")), best == nil || at >= best! { best = at }
+        }
+        guard let b = best else { return (today, nil) }
+        return (min(logicalDayOf(b), today), b)
+    }
+
     func accountWeeklyRecords() throws -> [WeekRec] {
         var byWeek: [String: WeekRec] = [:]
         for r in try db.rows("SELECT w.* FROM weeks w JOIN champions c ON c.id = w.champion_id WHERE c.is_vitality = 0 ORDER BY w.week_start ASC") {
@@ -335,6 +348,49 @@ extension Arena {
             champions[i]["today_cp"] = .int(cpToday)
         }
 
+        // retired champions: read only (November 30, 2026). Each keeps the rank it had on the day it
+        // retired (the LP of that day's season, the streak of that week), its hours, Mastery, tree and
+        // dates. Newest first. (queries.py, the same.)
+        var retired: [(key: (Int, Int, Int, String, String), value: JSON)] = []
+        for c in try db.rows("SELECT * FROM champions WHERE is_retired = 1 AND is_vitality = 0") {
+            let cid = pyStr(c.v("id"))
+            let (day, at) = try retiredOn(cid, today: t)
+            let rKey = seasonKey(day)
+            let rWeek = day.weekStart
+            let recs = (weeksBy[cid] ?? []).compactMap { w -> WeekRec? in
+                guard let ws = LocalDay(iso: w.v("week_start").stringValue), ws <= rWeek else { return nil }
+                return WeekRec(weekStart: ws, goalMet: w.v("goal_met").truthy, frozen: w.v("frozen").truthy)
+            }
+            let streak = computeWeeklyStreaks(recs, currentWeek: rWeek)
+            let lp = try db.scalar("SELECT COALESCE(SUM(points), 0) AS p FROM lp_ledger WHERE champion_id = ? AND season_key = ?",
+                                   [.string(cid), .string(rKey)]).int ?? 0
+            let minutes = minutesBy[cid] ?? 0
+            let nodes = nodesBy[cid] ?? []
+            var branches = JSONObject()
+            for n in nodes {
+                let b = pyStr(n["branch_name"])
+                var arr = branches[b]?.array ?? []
+                arr.append(n)
+                branches[b] = .array(arr)
+            }
+            let key = (at?.day.days ?? Int.min, at?.seconds ?? 0, at?.micro ?? 0, pyStr(c.v("created_at")), cid)
+            retired.append((key, [
+                "id": c.v("id"), "name": c.v("name"), "role": c.v("role"), "icon": c.v("icon"), "color": c.v("color"),
+                "is_retired": .bool(true), "is_vitality": .bool(false), "created_at": c.v("created_at"),
+                "retired_on": .string(day.iso), "season_key": .string(rKey),
+                "end_date": pyStr(c.v("end_date")).isEmpty ? .null : c.v("end_date"),
+                "horizon": horizonInfo(c.v("created_at"), c.v("end_date"), today: day),
+                "rank_preset": c.v("rank_preset"), "final_lp": .int(lp),
+                "rank": try seasonRank(cid, lp, streak.current, rKey, day),
+                "best_rank": try bestRankEver(cid, lp, streak.current, rKey, day),
+                "weekly_streak": ["current": .int(streak.current), "best": .int(streak.best)],
+                "total_hours": .double(pyRound(Double(minutes) / 60.0, 1)), "mastery_level": .int(calculateMastery(minutes)),
+                "nodes_total": .int(nodes.count), "nodes_done": .int(nodes.filter { $0["state"] == "done" }.count),
+                "branches": .object(branches), "tree_nodes": .array(nodes),
+            ]))
+        }
+        retired.sort { $0.key > $1.key }
+
         // quests
         let main = openTasks.first { $0["is_main_quest"].truthy }
         let others = openTasks.filter { !$0["is_main_quest"].truthy }
@@ -456,6 +512,7 @@ extension Arena {
                       "limit_reached": .bool(focusToday >= limitMinutes)],
             "matches_in_row": .int(inRow), "active_match": active, "active_champions_count": .int(activeCount),
             "max_active_champions": rules.limits["max_active_champions"], "champions": .array(champions),
+            "retired_champions": .array(retired.map(\.value)),
             "main_quest": main ?? .null, "today_quests": .array(visible), "other_quests": .array(othersVisible),
             "open_tasks": .array(openTasks), "recent_matches": .array(recent), "today_actions": .array(try todayActions(t.iso)),
         ]

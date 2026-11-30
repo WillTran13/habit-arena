@@ -12,6 +12,7 @@ struct ChampionsView: View {
         let s = model.state
         let active = model.activeChampions
         let bench = s["champions"].list.filter { !$0["is_vitality"].on && $0["is_benched"].on }
+        let retired = s["retired_champions"].list
         VStack(alignment: .leading, spacing: 0) {
             PageHead(title: model.t("champions.title"), sub: model.t("champions.subtitle", ["active": s["active_champions_count"].i, "max": s["max_active_champions"].i])) {
                 Button { model.sheet = .champion(id: nil) } label: { HStack { Image(systemName: "plus"); Text(model.t("champions.create")) } }.arenaButton(.gold).writes(model)
@@ -74,6 +75,27 @@ struct ChampionsView: View {
                                     }
                                 }
                             }.arenaButton(.plain, .sm).writes(model)
+                        }
+                        .padding(.vertical, 10)
+                        .overlay(alignment: .bottom) { Rectangle().fill(p.lineSoft).frame(height: 1) }
+                    }
+                }
+            }
+            // Retired (November 30, 2026): read only, each with the rank it had on the day it retired.
+            if !retired.isEmpty {
+                SectionHead(model.t("champions.retired_title")).padding(.top, 36)
+                VStack(spacing: 0) {
+                    ForEach(retired, id: \.self["id"].str) { c in
+                        HStack(spacing: 14) {
+                            Crest(tier: c.at("rank.crest_tier").str, size: 30)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Button(c["name"].str) { model.showProfile(c["id"].str) }.buttonStyle(.plain).font(.body(14, .medium)).foregroundStyle(p.ivory.color)
+                                HStack(spacing: 12) {
+                                    Text(c.at("rank.display_name").str); Text(model.t("champions.roles.\(c["role"].str)")); Text(model.t("profile.lifetime", ["h": c["total_hours"]]))
+                                }.font(.body(12.5)).foregroundStyle(p.slate.color)
+                            }
+                            Spacer()
+                            Text(model.t("champions.retired_on", ["date": Fmt.longDate(c["retired_on"].str)])).font(.body(12.5)).foregroundStyle(p.faint.color)
                         }
                         .padding(.vertical, 10)
                         .overlay(alignment: .bottom) { Rectangle().fill(p.lineSoft).frame(height: 1) }
@@ -159,14 +181,15 @@ struct ChampionProfileView: View {
         let live = model.champion(id)
         let c = live ?? prof["champion"]
         let isVit = c["is_vitality"].on
+        let retired = c["is_retired"].on
         VStack(alignment: .leading, spacing: 0) {
             Button { model.show(.champions) } label: { HStack(spacing: 6) { Image(systemName: "chevron.left"); Text(model.t("champions.title")) } }
                 .buttonStyle(.plain).font(.body(13)).foregroundStyle(p.goldHi.color).padding(.bottom, 18)
             if c.on { top(c, prof) }
             if prof.on {
                 if isVit { vitality(c, prof) } else {
-                    tree(c)
-                    quests(c, prof)
+                    tree(c, readOnly: retired)
+                    quests(c, prof, readOnly: retired)
                     if !prof["deadlines"].list.isEmpty { deadlines(prof) }
                     charts(prof)
                     history(prof)
@@ -183,6 +206,7 @@ struct ChampionProfileView: View {
     private func top(_ c: JSON, _ prof: JSON) -> some View {
         let r = c["rank"], ws = c["weekly_streak"]
         let isVit = c["is_vitality"].on
+        let retired = c["is_retired"].on
         let best = c["best_rank"].on ? c["best_rank"] : prof.at("champion.best_rank")
         let s = model.state
         return HStack(alignment: .top, spacing: 30) {
@@ -191,11 +215,11 @@ struct ChampionProfileView: View {
                     Crest(tier: r["crest_tier"].str, size: 150)
                     Text(r["display_name"].str).font(.display(19)).foregroundStyle(p.goldHi.color)
                     if r["marks_total"].i > 0 { Marks(on: r["marks"].i, total: r["marks_total"].i, large: true, partial: r["mark_progress"].n) }
-                    Text(isVit && r["marks_total"].i > 0 ? model.t("champion_card.cp_to_mark", ["cp": r["lp_to_next_mark"].i]) : rankHint(model, r))
+                    Text(retired ? model.t("profile.final_rank") : isVit && r["marks_total"].i > 0 ? model.t("champion_card.cp_to_mark", ["cp": r["lp_to_next_mark"].i]) : rankHint(model, r))
                         .font(.body(13)).foregroundStyle(p.slate.color)
                     Rectangle().fill(p.line).frame(height: 1).padding(.vertical, 4)
                     VStack(spacing: 2) {
-                        Text(isVit ? model.t("profile.season_cp", ["cp": c["season_lp"].i]) : model.t("profile.season_lp", ["lp": c["season_lp"].i]))
+                        Text(retired ? model.t("profile.final_lp", ["lp": c["final_lp"].i]) : isVit ? model.t("profile.season_cp", ["cp": c["season_lp"].i]) : model.t("profile.season_lp", ["lp": c["season_lp"].i]))
                         if c["carry_lp"].i > 0 { Text(model.t("profile.carry", ["lp": c["carry_lp"].i])) }
                         if c["rested_lp"].i > 0 { Text(model.t("champion_card.rested", ["lp": c["rested_lp"].i])).foregroundStyle(p.sageInk) }
                         if best["display_name"].on { Text(model.t("profile.best", ["rank": best["display_name"].str])) }
@@ -211,9 +235,10 @@ struct ChampionProfileView: View {
                     Chip(model.t("champions.roles.\(c["role"].str)"))
                     if c["mode"].str == "normal" { Chip(model.t("champion_form.normal")) }
                     if c["is_benched"].on { Chip(model.t("champion_card.benched")) }
+                    if retired { Chip(model.t("champions.retired_title")) }
                     if c["is_clash"].on { Chip(tone: .gold) { Image(systemName: "bolt.shield"); Text(model.t("champion_card.clash")) } }
                 }
-                HStack(spacing: 10) {
+                if !retired { HStack(spacing: 10) {
                     if !isVit {
                         Button { model.startMatch(champion: c["id"].str) } label: { HStack { Image(systemName: "play.fill"); Text(model.t("profile.start")) } }
                             .arenaButton(.gold).disabled(c["is_benched"].on).writes(model)
@@ -222,11 +247,14 @@ struct ChampionProfileView: View {
                     if !isVit {
                         Button { model.sheet = .quest(id: nil, champion: c["id"].str) } label: { HStack { Image(systemName: "plus"); Text(model.t("home.add_quest")) } }.arenaButton(.ghost).writes(model)
                     }
-                }
+                } }
                 HStack(alignment: .top, spacing: 36) {
                     if isVit {
                         StatBlock(label: model.t("board.balance"), value: "\(Int(s.at("balance.cp_percent").n.rounded()))%",
                                   sub: s.at("balance.is_balanced_week").on ? model.t("board.balanced") : model.t("board.balance_value", ["cp": Int(s.at("balance.cp_percent").n.rounded())]))
+                    } else if retired {
+                        StatBlock(label: model.t("champions.retired_title"), value: Fmt.longDate(c["retired_on"].str),
+                                  sub: c["end_date"].on ? model.t("profile.target_end", ["date": Fmt.longDate(c["end_date"].str)]) : nil)
                     } else {
                         VStack(alignment: .leading, spacing: 6) {
                             StatBlock(label: model.t("profile.weekly"), value: c["mode"].str == "normal" ? "—" : "\(c.at("weekly.wins").i) / \(c.at("weekly.goal").i)")
@@ -280,12 +308,12 @@ struct ChampionProfileView: View {
         }
     }
 
-    private func tree(_ c: JSON) -> some View {
+    private func tree(_ c: JSON, readOnly: Bool = false) -> some View {
         let branches = c["branches"].objectValue
         let maxB = model.rules.at("tree.max_branches").int ?? 5
         return VStack(alignment: .leading, spacing: 0) {
             SectionHead(title: "\(model.t("tree.title"))  \(c["nodes_done"].i) / \(c["nodes_total"].i)") {
-                if branches.count < maxB {
+                if branches.count < maxB && !readOnly {
                     Button { model.sheet = .node(champion: c["id"].str, branch: "") } label: { HStack { Image(systemName: "point.3.connected.trianglepath.dotted"); Text(model.t("tree.add_branch")) } }
                         .arenaButton(.plain, .sm).writes(model)
                 }
@@ -293,7 +321,9 @@ struct ChampionProfileView: View {
             if branches.isEmpty {
                 HStack {
                     Text(model.t("tree.empty")).foregroundStyle(p.slate.color)
-                    Button { model.sheet = .node(champion: c["id"].str, branch: "") } label: { HStack { Image(systemName: "plus"); Text(model.t("tree.add_node")) } }.arenaButton(.plain, .sm).writes(model)
+                    if !readOnly {
+                        Button { model.sheet = .node(champion: c["id"].str, branch: "") } label: { HStack { Image(systemName: "plus"); Text(model.t("tree.add_node")) } }.arenaButton(.plain, .sm).writes(model)
+                    }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 14) {
@@ -305,12 +335,14 @@ struct ChampionProfileView: View {
                                 HStack(spacing: 0) {
                                     ForEach(Array(nodes.enumerated()), id: \.offset) { i, n in
                                         if i > 0 { Rectangle().fill(nodes[i - 1]["state"].str == "done" ? p.gold.color : p.line).frame(width: 18, height: 2) }
-                                        NodeChip(n: n)
+                                        NodeChip(n: n).allowsHitTesting(!readOnly)
                                     }
-                                    Rectangle().fill(p.line).frame(width: 18, height: 2).opacity(0.5)
-                                    Button { model.sheet = .node(champion: c["id"].str, branch: name) } label: {
-                                        Image(systemName: "plus").frame(width: 30, height: 30).overlay(Circle().strokeBorder(p.line, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
-                                    }.buttonStyle(PressStyle(depth: 0.9)).foregroundStyle(p.slate.color).help(model.t("tree.add_node")).writes(model)
+                                    if !readOnly {
+                                        Rectangle().fill(p.line).frame(width: 18, height: 2).opacity(0.5)
+                                        Button { model.sheet = .node(champion: c["id"].str, branch: name) } label: {
+                                            Image(systemName: "plus").frame(width: 30, height: 30).overlay(Circle().strokeBorder(p.line, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+                                        }.buttonStyle(PressStyle(depth: 0.9)).foregroundStyle(p.slate.color).help(model.t("tree.add_node")).writes(model)
+                                    }
                                 }
                                 .padding(.vertical, 4)
                             }
@@ -322,17 +354,28 @@ struct ChampionProfileView: View {
         .padding(.top, 36)
     }
 
-    private func quests(_ c: JSON, _ prof: JSON) -> some View {
+    private func quests(_ c: JSON, _ prof: JSON, readOnly: Bool = false) -> some View {
         let open = model.state["open_tasks"].list.filter { $0["champion_id"].str == c["id"].str }
         return VStack(alignment: .leading, spacing: 0) {
             SectionHead(title: model.t("profile.quests")) {
                 Text("\(model.t("profile.open_quests")): \(open.count) · \(model.t("profile.done_quests")): \(prof["quests_done"].i)").font(.body(13)).foregroundStyle(p.slate.color)
-                Button { model.sheet = .quest(id: nil, champion: c["id"].str) } label: { HStack { Image(systemName: "plus"); Text(model.t("home.add_quest")) } }.arenaButton(.plain, .sm).writes(model)
+                if !readOnly {
+                    Button { model.sheet = .quest(id: nil, champion: c["id"].str) } label: { HStack { Image(systemName: "plus"); Text(model.t("home.add_quest")) } }.arenaButton(.plain, .sm).writes(model)
+                }
             }
             if open.isEmpty { Text(model.t("home.no_quests")).font(.body(14)).foregroundStyle(p.slate.color) }
             else {
                 Rectangle().fill(p.line).frame(height: 1)
-                ForEach(open, id: \.self["id"].str) { q in QuestRow(q: q, showChampion: false) }
+                ForEach(open, id: \.self["id"].str) { q in
+                    if readOnly {
+                        // A retired Champion's open quests: titles only, no actions.
+                        Text(q["title"].str).font(.body(14, .medium)).foregroundStyle(p.slate.color).lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
+                            .overlay(alignment: .bottom) { Rectangle().fill(p.lineSoft).frame(height: 1) }
+                    } else {
+                        QuestRow(q: q, showChampion: false)
+                    }
+                }
             }
         }
         .padding(.top, 36)

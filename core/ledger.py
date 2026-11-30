@@ -55,6 +55,16 @@ class WeekRecord:
     wins: int = 0
     goal_met: bool = False
     met_at: Optional[str] = None
+    retired_in_week: bool = False
+
+    @property
+    def sits_out(self) -> bool:
+        """
+        Skipped by the streak, activity and decay: a frozen week, or the week the Champion retired
+        in when its goal was not met (November 30, 2026). A goal met before retiring keeps its
+        bonus and counts as a met week.
+        """
+        return self.frozen or (self.retired_in_week and not self.goal_met)
 
 
 @dataclass
@@ -230,10 +240,14 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
         elif cid == VITALITY_ID or c["is_vitality"]:
             rec = WeekRecord(cid, week, goal=1, frozen=False)
         else:
+            # Retired at the week's start: the week is frozen. Retired during the week: the week
+            # keeps its goal, so retiring never takes back a bonus it earned (see WeekRecord.sits_out).
+            retired_at_start = _truthy(h.value_at("is_retired", ws, 0))
+            retired_in_week = not retired_at_start and h.any_between("is_retired", ws, we, _truthy)
             frozen = (
                 h.any_between("mode", ws, we, lambda v: str(v).lower() == "normal")
                 or h.any_between("is_benched", ws, we, _truthy)
-                or h.any_between("is_retired", ws, we, _truthy)
+                or retired_at_start
                 or frozen_by_clash(cid, week)
             )
             try:
@@ -243,7 +257,7 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
             free_days = sum(1 for i in range(7) if week + timedelta(days=i) not in busy)
             goal = 0 if frozen else calculate_effective_weekly_goal(
                 base_goal, free_days=free_days, is_clash_recovery=is_recovery_week(week))
-            rec = WeekRecord(cid, week, goal=goal, frozen=frozen or goal <= 0)
+            rec = WeekRecord(cid, week, goal=goal, frozen=frozen or goal <= 0, retired_in_week=retired_in_week)
         res.weeks[key] = rec
         return rec
 
@@ -335,8 +349,11 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
         return next(t["start_lp"] for t in tier_table(preset, rules) if t["name"] == tier)
 
     def paused_day(cid: str, d: date) -> bool:
-        """Not an idle day for decay: a busy day, or a frozen week (Normal, Bench, retired, Clash)."""
-        return d in busy or week_record(cid, week_start_of(d)).frozen
+        """Not an idle day for decay: a busy day, a frozen week (Normal, Bench, retired, Clash), or the retire week."""
+        if d in busy:
+            return True
+        rec = week_record(cid, week_start_of(d))
+        return rec.frozen or rec.retired_in_week
 
     def apply_decay(cid: str, through: date):
         """Idle days after the grace remove LP at Diamond and up, into the rested pool."""
@@ -380,7 +397,7 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                 if wk_ < first_week:
                     break
                 rec = week_record(cid, wk_)
-            if rec.frozen:
+            if rec.sits_out:
                 wk_ -= timedelta(days=7)
                 continue
             if rec.goal_met:
@@ -438,7 +455,7 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                 while counted < 8 and wk_ >= first_week and guard < 60:
                     guard += 1
                     rec = week_record(cid, wk_)
-                    if not rec.frozen:
+                    if not rec.sits_out:
                         counted += 1
                         if rec.goal_met:
                             met += 1
@@ -739,7 +756,7 @@ def recompute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
         conn.executemany(
             "INSERT INTO weeks (champion_id, week_start, goal, wins, goal_met, frozen, in_progress) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [(r.champion_id, r.week_start.isoformat(), r.goal, r.wins, int(r.goal_met), int(r.frozen),
+            [(r.champion_id, r.week_start.isoformat(), r.goal, r.wins, int(r.goal_met), int(r.sits_out),
               int(r.week_start == current_week)) for r in result.weeks.values()
              if not (r.goal == 0 and r.frozen and r.wins == 0 and r.week_start < current_week
                      and r.champion_id in result.created_weeks
