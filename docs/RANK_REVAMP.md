@@ -201,3 +201,25 @@ Everything above is built, in Python (the answer key) and in Swift, with parity 
 
 **Not built yet:** the calm "idle days left" note before decay (11.5). The Codex explains the rule instead.
 
+## 16. Horizons and retiring (November 30, 2026)
+
+Will's request: an optional end date on a Champion, a retired state that keeps the final rank, and a rank scale that fits the time between start and end. His answers: one ladder for the whole horizon (no season reset); the daily limit follows the preset; floors 40 / 60 / 80 h; when the end date passes, ask (retire or extend). SPEC section 4w has the rules in short.
+
+**Encoding.** A Champion with an end date climbs the preset `<preset>@<days>`, for example `standard@30`. Days run from the day it was created to the end date, both counted (at least 1). Every place that already takes a preset (the ladder, the rank, the decay floor, the season reset) works with it unchanged. The end date is a tracked Champion key, so the ledger reads it "as it was" at each moment.
+
+**The lines.** For each tier, `rate = season_start_lp / (hours_per_week x ladder_weeks x 60)` (LP per focused minute in the season ladder). Bronze to Diamond need `hours_per_week / 7 x days` hours; Master, Grandmaster and Challenger need `max(top_hours_per_day x days, floor_hours)`. The line is those hours x 60 x rate, and always at least 1 LP above the tier before.
+
+| Ladder | Bronze | Gold | Diamond | Master | Grandmaster | Challenger |
+| --- | --- | --- | --- | --- | --- | --- |
+| `standard` (season) | 3390 | 9150 | 20120 | 24930 | 30660 | 37090 |
+| `standard@30` | 855 | 2307 | 5072 | 8515 (90 h) | 11099 (120 h) | 13636 (150 h) |
+| `standard@7` | 199 | 538 | 1184 | 3784 (40 h floor) | 5549 (60 h floor) | 7273 (80 h floor) |
+
+So a 30-day course reaches Challenger with about 5 focused hours a day, and a one-week course needs 80 hours, which the 5-hour daily limit (35 h a week) cannot give.
+
+**The ledger.** No season reset for a horizon (`activity` = `horizon`). Its rank LP counts focused minutes up to the preset's Challenger hours a day; Embers keep `limits.daily_focus_hours_limit`. The apex streak needs `min(6, max(1, days // 7 - 1))` weeks. The tree proof starts at the Champion's first day.
+
+**Retired.** The state lists `retired_champions`: the rank from the LP of the season it retired in and the streak of that week, its hours, Mastery, tree and dates. A retired Champion gets no season reset and no decay, so that rank stays. One ledger change: retiring used to freeze the whole week it happened in, which took back that week's goal bonus (60 LP and its Embers). Now only a Champion retired at the start of a week sits that week out. The week it retires in keeps its goal; if the goal was not met, the week still sits out (no streak break, no decay).
+
+**Worth knowing.** On Light, Master needs 2.5 hours a day, a big step up from Diamond's season pace. A Champion given an end date later keeps its past season resets; only the time after the change uses the horizon ladder.
+

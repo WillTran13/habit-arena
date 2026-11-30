@@ -13,6 +13,12 @@ instead; do those in the demo copy (`./build.sh demo`, marked DEMO) or after the
       and the menu bar each mute it and change its volume; Skip stops it.
 - [ ] `habitarena://start?champion=<id>` (paste it in Safari) opens the app and starts a match. *(writer)*
 
+## Champions (November 30, 2026)
+- [ ] Create a Champion with a Target End Date: the form shows the days, start to end, and its rank uses a ladder sized to those days. *(writer)*
+- [ ] Edit it and clear the date: it goes back to the season ladder. *(writer)*
+- [ ] Retire a Champion: it moves under Retired with the same rank; its profile has no Start or Edit. *(writer)*
+- [ ] When an end date has passed, Today shows a card with Retire and New end date. *(writer)*
+
 ## Shortcuts and system
 - [ ] The Shortcuts app lists 5 Habit Arena actions: Start Match, Finish Match, Log Care,
       Quick Capture, Get Status (open the app once first). Get Status says your streak.

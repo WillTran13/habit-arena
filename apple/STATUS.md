@@ -19,6 +19,11 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - `apple/tools/scripts/rank-revamp.json` runs presets, sizes, stretch goals, the knee, a tree gate, decay and the rested pool through both engines. `verify` passes: 95 engine tests, parity on every case, every commands script.
 - The demo dev folder reseeds itself when `contract/cases/demo-three-months/case.json` has a newer `demo_version` (old events and database move to `before-demo-N`).
 
+## Horizons and Retired (November 30, 2026)
+- New Swift pieces: `Ledger/Horizon.swift` (end date parsing and checks, `horizonInfo`), the `<preset>@<days>` ladder in `Ledger/Scoring.swift` (`horizonTable`, `apexRequirement`, `horizonFocusLimitMinutes`), the horizon in `Ledger/Ledger.swift` and `ReadModels/Proof.swift`, `retired_champions` in `ReadModels/State.swift` (and the profile in `ReadModels/Seasons.swift`), schema `swift-4` (the `end_date` column).
+- The week a Champion retires in keeps its goal (`WeekRecord.sitsOut`), the same in both engines.
+- Command scripts `horizon.json` and `retired.json` run both through both engines. Checked: 96 engine tests, every commands script, 47 Python suites, app build, shots (`page-champions-retired`, `page-profile-retired`, `notice-horizon-over`).
+
 ## Decisions taken during the build (deviations from the plan)
 - No GRDB and no KeyboardShortcuts: a small SQLite wrapper and a Carbon hot key. Zero outside packages.
 - One engine target (ArenaCore) with folders, instead of 4 targets: fewer public APIs to keep in sync.

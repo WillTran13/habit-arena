@@ -699,6 +699,17 @@ Will asked for this on November 24, 2026. The design is in `docs/BREAK_THEMES.md
 5. **Settings > Break screen:** Shuffle (the default) or keep one scene; a switch for each scene, with a still preview. At least one stays on.
 6. Motion is slow and soft, with no flashes; Reduce Motion shows one still frame. Nothing here changes LP, CP, streaks or tables.
 
+## 4w. Target End Dates and retiring (added November 30, 2026)
+
+Will asked for this on November 30, 2026. The numbers live in `config/rules.json` (`rank.horizon`); the math and examples are in `docs/RANK_REVAMP.md`, section 16.
+
+1. **Target End Date.** A Champion may have one, set when you create or edit it. Its horizon runs from the day the Champion was created to the end date, both days counted. A Champion without one keeps everything as before: the season ladder, the season resets, and Mastery up to 10,000 hours.
+2. **A ladder scaled to the horizon.** Iron to Challenger runs the whole horizon, with no season reset. Bronze to Diamond keep the preset's season pace (hours a week / 7 x days). Master, Grandmaster and Challenger need hours a day x days, and at least a floor: Light 2.5 / 3.25 / 4, Standard 3 / 4 / 5, Intense 4 / 5 / 6 hours a day, and 40 / 60 / 80 hours at least, so a one-week course cannot reach the top. Hours turn into LP at each tier's own rate in the season ladder, so LP means the same everywhere. Mastery stays lifetime hours.
+3. **Its daily limit.** Its rank LP counts focused time up to the preset's Challenger hours a day (4 / 5 / 6 h). Embers keep the 4-hour limit and 3 wins a day.
+4. **Gates.** Decay and the skill tree gates stay. "A node finished this season" means since the Champion started. The apex streak needs the horizon's whole weeks minus 1, from 1 to 6.
+5. **When the end date passes,** Today shows one calm card per Champion: Retire (its rank becomes the final rank) or New end date. The rank keeps counting until you choose.
+6. **Retired.** Retire still only hides a Champion (section 4k: never delete history). The Champions page lists it under Retired with the rank it had on the day it retired, its hours, Mastery and dates; its profile is read only. Retiring never takes back what a week earned: a weekly goal met before retiring keeps its bonus. A Champion retired at the start of a week sits that week out.
+
 ## 5. Screens
 
 1. **Home:** the pinned Checkup card, the Today list (section 4d), the Balance meter (section 4i), and Champion cards. Each card shows the rank crest, marks, mastery level, and weekly streak flame, with a Play button.
