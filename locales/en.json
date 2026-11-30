@@ -301,7 +301,7 @@
     "activate": "Activate",
     "move_bench": "Move to Bench",
     "retire": "Retire",
-    "retire_confirm": "Retire {name}? It hides from the roster. Its history stays.",
+    "retire_confirm": "Retire {name}? It moves to Retired with its final rank. Its history stays.",
     "retired": "{name} retired.",
     "retired_on": "Retired {date}",
     "benched": "{name} is on the Bench. It keeps its stats.",
@@ -312,6 +312,11 @@
       "Health": "Health",
       "Personal": "Personal"
     }
+  },
+  "horizon": {
+    "over_title": "{name} reached its Target End Date",
+    "over_body": "{date} has passed. Retire it to keep {rank} as its final rank, or pick a new end date to keep going.",
+    "new_end_date": "New end date"
   },
   "champion_form": {
     "create_title": "Create Champion",

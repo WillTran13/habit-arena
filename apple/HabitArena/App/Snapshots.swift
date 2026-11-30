@@ -476,6 +476,16 @@ enum Snapshots {
             await model.reloadPageData()
             shot("page-profile-retired", PageBody(page: .champions, profile: c["id"].str))
         }
+        // 7. A Champion past its Target End Date: the calm card on Today (retire, or a new end date).
+        if let c = model.activeChampions.first {
+            let end = Fmt.day(model.today).map { ($0 + -1).iso } ?? ""
+            _ = await model.post("/api/champions/update", ["id": c["id"], "end_date": .string(end)], quiet: true)
+            let over = model.champion(c["id"].str)?.at("horizon.over").on ?? false
+            note("a past end date shows the card: \(over ? "PASS" : "FAIL")")
+            model.show(.today)
+            await model.reloadPageData()
+            shot("notice-horizon-over", TodayNotices().padding(20), width: 900)
+        }
         note("done: \(saved) images")
     }
 

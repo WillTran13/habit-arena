@@ -152,6 +152,24 @@ struct TodayNotices: View {
                 Button(model.t("campaign.chapter_read")) { model.sheet = .chapter(key: cur["key"].str, n: ch["n"].i) }.arenaButton(.gold, .sm)
             }))
         }
+        // A Champion past its Target End Date (November 30, 2026): retire it with its final rank, or
+        // pick a new end date. Its rank keeps counting until you choose.
+        for c in s["champions"].list where c.at("horizon.over").on {
+            let name = c["name"].str
+            out.append(AnyView(Notice(symbol: "flag.checkered", title: model.t("horizon.over_title", ["name": name]),
+                                      bodyText: model.t("horizon.over_body", ["date": Fmt.longDate(c.at("horizon.end").str), "rank": c.at("rank.display_name").str])) {
+                HStack(spacing: 6) {
+                    Button(model.t("champions.retire")) {
+                        model.confirm(title: model.t("champions.retire"), body: model.t("champions.retire_confirm", ["name": name]), confirm: model.t("champions.retire")) {
+                            if await model.post("/api/champions/update", ["id": c["id"], "is_retired": true]) != nil {
+                                model.toast(model.t("champions.retired", ["name": name]))
+                            }
+                        }
+                    }.arenaButton(.plain, .sm).writes(model)
+                    Button(model.t("horizon.new_end_date")) { model.sheet = .champion(id: c["id"].str) }.arenaButton(.ghost, .sm).writes(model)
+                }
+            }))
+        }
         let sc = s["schedule"]
         let week = sc.at("health.this_week")
         if sc["today_rest"].on {
