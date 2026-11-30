@@ -365,7 +365,7 @@ Each system feature maps to one standard macOS API, so none of them needs a work
 | N | Add quest | Window |
 | ? | Open the Codex | Window |
 | G then T, C, D or S | Go to Today, Champions, Deadlines, Stats | Window |
-| ⌘1 to ⌘9 | Go to page 1 to 9 | View menu (new) |
+| ⌘1 to ⌘9, ⌘0 | Go to page 1 to 10 (⌘0: Settings, since the Insider page, November 30, 2026) | View menu (new) |
 | ⌘K | Capture | File menu |
 | ⌥⌘K | Capture from any app | Global |
 | ⌘Z and ⇧⌘Z | Undo or redo today's last action | Edit menu (text fields keep their own undo) |

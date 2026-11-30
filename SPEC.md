@@ -710,6 +710,17 @@ Will asked for this on November 30, 2026. The numbers live in `config/rules.json
 5. **When the end date passes,** Today shows one calm card per Champion: Retire (its rank becomes the final rank) or New end date. The rank keeps counting until you choose.
 6. **Retired.** Retire still only hides a Champion (section 4k: never delete history). The Champions page lists it under Retired with the rank it had on the day it retired, its hours, Mastery and dates; its profile is read only. Retiring never takes back what a week earned: a weekly goal met before retiring keeps its bonus. A Champion retired at the start of a week sits that week out.
 
+## 4x. The All-Being Insider and the Big Idea Log (added November 30, 2026)
+
+Will asked for this on November 30, 2026: on-device insights with Apple's FoundationModels framework, shown in the game's own style, not as a chat. Mac only (macOS 26 or later, Apple Intelligence on); nothing leaves the Mac. Numbers live in `config/rules.json` (`insider`); words in `locales/en.json` (`insider`). Code: `Planning/Insider.swift` and `Planning/InsiderLog.swift` (ArenaCore), `apple/HabitArena/Insider/`.
+
+1. **The app counts, the Insider explains.** The app counts the last 4 weeks: focus by weekday and hour, the peak window, prime hours, late starts, weekly goals, canceled matches, Stuck results with the latest blocker, overdue quests, deadlines, late nights, idle days off, low energy. "Missed or delayed" uses what the app already has; there are no planned time slots. It keeps at most 12 facts, each with an id (F1, F2, ...) and a label: strength, problem, watch or summary.
+2. **Guided generation.** Consult sends only the fact sheet to Apple's on-device model, which answers in fixed sections: up to 3 threats (each cites problem or watch facts, with a counter-move), up to 2 peak windows (each cites a strength), and 3 orders for the next 7 days (a Champion, a weekday and time, how long, and the fact it answers). An item that cites no matching fact is dropped. Every number on screen comes from the app's count, never from the model.
+3. **The Insider page.** An oracle frame (an astrolabe with an eye, drawn in code) around a dossier: Threats, Orders (Make it a Quest), Peak windows with a weekday × hour heat grid, the whole count, and past readings. Each reading is saved in the event log as written (Swift-only event), so it never changes; Undo takes it back. With Apple Intelligence off, the Insider sleeps and the count still shows. It needs at least 5 wins in the 4 weeks.
+4. **Big Idea Log.** Capture a long-term goal (title, why, optional someday date). Ask the Insider for 3 to 5 first steps (a title, a size, a first action); untick the ones you don't want, pick a Champion, and they become quests. Each idea shows its quests done; Mark done, Archive, Reopen.
+5. **Weekly Checkup.** Reflect shows the last reading's threats, read only.
+6. The Python engine skips these events (`apple/tools/parity.py` lists them as Swift only), like the mood check.
+
 ## 5. Screens
 
 1. **Home:** the pinned Checkup card, the Today list (section 4d), the Balance meter (section 4i), and Champion cards. Each card shows the rank crest, marks, mastery level, and weekly streak flame, with a Play button.

@@ -19,6 +19,14 @@ instead; do those in the demo copy (`./build.sh demo`, marked DEMO) or after the
 - [ ] Retire a Champion: it moves under Retired with the same rank; its profile has no Start or Edit. *(writer)*
 - [ ] When an end date has passed, Today shows a card with Retire and New end date. *(writer)*
 
+## All-Being Insider (November 30, 2026)
+- [ ] Insider page: with Apple Intelligence on, Consult gives a reading in about 10 seconds; each threat, peak window and order shows the facts it cites. *(writer)*
+- [ ] Turn Apple Intelligence off in System Settings: the eye closes, the line says how to turn it on, and the count still shows.
+- [ ] Make it a Quest on an order adds the quest to that Champion; Undo on the toast takes it back. *(writer)*
+- [ ] Big Idea Log: add an idea, Ask the Insider for steps, untick one, pick a Champion, Make quests: they show on Today. *(writer)*
+- [ ] The Weekly Checkup's Reflect step shows the last reading's threats.
+- [ ] Cmd+9 opens the Insider and Cmd+0 opens Settings.
+
 ## Shortcuts and system
 - [ ] The Shortcuts app lists 5 Habit Arena actions: Start Match, Finish Match, Log Care,
       Quick Capture, Get Status (open the app once first). Get Status says your streak.

@@ -24,6 +24,11 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - The week a Champion retires in keeps its goal (`WeekRecord.sitsOut`), the same in both engines.
 - Command scripts `horizon.json` and `retired.json` run both through both engines. Checked: 96 engine tests, every commands script, 47 Python suites, app build, shots (`page-champions-retired`, `page-profile-retired`, `notice-horizon-over`).
 
+## The All-Being Insider (November 30, 2026)
+- ArenaCore: `Planning/Insider.swift` (the facts, pure, with `insiderFacts()`), `Planning/InsiderLog.swift` (saved readings and the Big Idea Log: `/api/insider/save`, `/api/ideas/add|update|plan|accept`), tables `insider_readings` and `big_ideas` (Swift only, no schema bump). Tests: InsiderTests, InsiderLogTests, HorizonCodexTests.
+- App: `apple/HabitArena/Insider/InsiderModel.swift` (FoundationModels: a dynamic schema with counts from rules.json, fact labels, drops items that cite no matching fact; catches errors in general because `GenerationError` is listed for macOS 26 to 27 only) and `InsiderView.swift` (the Insider page; Settings moved to Cmd+0).
+- `./build.sh insidershots` runs the real model on the demo copy: last run, a reading in 6.0 s and 5 Big Idea steps in 3.6 s, nothing dropped.
+
 ## Decisions taken during the build (deviations from the plan)
 - No GRDB and no KeyboardShortcuts: a small SQLite wrapper and a Carbon hot key. Zero outside packages.
 - One engine target (ArenaCore) with folders, instead of 4 targets: fewer public APIs to keep in sync.
