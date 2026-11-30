@@ -284,3 +284,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - [x] Schedule: a change to a day that has passed asks first (November 30, 2026). Save, a health
       suggestion and the rest-day picker each show a calm confirm (schedule.past) when the change
       touches a day before today; Cancel writes nothing and keeps the draft. Self-test 2g.
+- [x] Koi pond (November 30, 2026): the koi steer around the two rocks above the water (the gold one
+      swam under the upper rock 23% of the time); a smooth push bends each path away near a rock
+      (KoiPaint.steer). The small koi is black and white (the red-and-white art, red turned black,
+      mirrored). Shots check: every koi's body stays outside both rocks for an hour of swimming.

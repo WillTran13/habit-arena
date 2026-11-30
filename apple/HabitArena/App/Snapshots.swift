@@ -98,6 +98,32 @@ enum Snapshots {
                 stride(from: 0.0, to: 86_400, by: 0.25).allSatisfy { t in (KoiPaint.place(f, t + 0.25) - KoiPaint.place(f, t)) * f.dir > 0 }
             }
             note("koi swim forward all day: \(forward) -> \(forward ? "PASS" : "FAIL")")
+            // The koi keep clear of the two rocks above the water (November 30, 2026: the gold one
+            // swam under the upper rock). Each rock as the ellipse that fits its shape in pads.png
+            // (centre, half-axes, the long axis's angle); each koi as points along its body, nose to
+            // tail, centre and both sides out to the fins, every half second for an hour.
+            let rockShapes: [(x: Double, y: Double, a: Double, b: Double, angle: Double)] =
+                [(607, 413, 158, 94, 144.9 * .pi / 180), (2154, 1321, 126, 78, 131.7 * .pi / 180)]
+            var closest = Double.infinity
+            for f in KoiPaint.fish {
+                let l = f.length * 1.05, w = l * (f.file == "koi_gold.png" ? 420.0 / 777 : 420.0 / 839)
+                for t in stride(from: 0.0, to: 3600, by: 0.5) {
+                    let ps = KoiPaint.pose(f, t)
+                    for i in 0...10 {
+                        let u = (Double(i) / 10 - 0.5) * l
+                        for v in [-0.45 * w, 0, 0.45 * w] {
+                            let x = ps.x + v * cos(ps.angle) - u * sin(ps.angle), y = ps.y + v * sin(ps.angle) + u * cos(ps.angle)
+                            for r in rockShapes {
+                                // Roughly how far outside the rock, in pixels (below 0: inside it).
+                                let dx = x - r.x, dy = y - r.y
+                                let p = dx * cos(r.angle) + dy * sin(r.angle), q = -dx * sin(r.angle) + dy * cos(r.angle)
+                                closest = min(closest, (((p / r.a) * (p / r.a) + (q / r.b) * (q / r.b)).squareRoot() - 1) * min(r.a, r.b))
+                            }
+                        }
+                    }
+                }
+            }
+            note(String(format: "koi keep clear of the rocks: closest body point %.0f px outside a rock -> %@", closest, closest > 0 ? "PASS" : "FAIL"))
             // The shaders' phases, wrapped to whole turns (Calm.wrap) against Float steps late in the
             // day, read the same as unwrapped for every multiple the shaders take of them.
             var worst = 0.0
@@ -116,6 +142,10 @@ enum Snapshots {
                 shot("portrait-\(theme.rawValue)", BreakScene(theme: theme, still: true, time: 163), width: 900, height: 1440)
                 // Its preview in Settings > Break screen (a picture, thumb.jpg, not the moving scene).
                 shot("preview-\(theme.rawValue)", BreakScene(theme: theme, still: true, time: 120), width: 288, height: 180)
+                if theme == .koi {
+                    // The gold koi turning by the upper rock (before November 30, 2026 it swam under it here).
+                    for t in [51.0, 62.0] { shot("break-koi-rock-\(Int(t))", BreakScene(theme: theme, still: true, time: t), width: 1440, height: 900) }
+                }
                 if theme == .deep, let cluster = DeepBubbles.clusters(from: 100, to: 200).first {
                     // A cluster of bubbles two seconds after it left its vent.
                     shot("break-deep-bubbles", BreakScene(theme: theme, still: true, time: cluster.at + 2), width: 1440, height: 900)

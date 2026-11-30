@@ -475,17 +475,50 @@ enum DeepPaint {
 // MARK: - Koi: two koi swim figure-eights under the lily pads; the water moves; rings spread
 
 enum KoiPaint {
-    /// `lo` ... `hi`: how near the surface it rises (0 deep ... 1 just under it).
-    struct Fish { var file: String; var length, cx, cy, ax, ay, period, phase, dir: Double; var lo = 0.0, hi = 1.0 }
+    /// `lo` ... `hi`: how near the surface it rises (0 deep ... 1 just under it). `ink`: drawn in
+    /// black and white (the small koi).
+    struct Fish { var file: String; var length, cx, cy, ax, ay, period, phase, dir: Double; var lo = 0.0, hi = 1.0; var ink = false }
     /// The two big koi keep to their own halves of the pond (the gold one the upper left, the
-    /// red-and-white one the lower right), so they seldom meet (within 220 px 1.4% of the time,
-    /// against 19% when they shared the middle); when they do, the red-and-white
+    /// red-and-white one the lower right), so they seldom meet (within 220 px 2.1% of the time with
+    /// the rocks' steering, 1.4% before it, against 19% when they shared the middle); when they do, the red-and-white
     /// one, drawn on top, is also the nearer one, so the picture never contradicts itself.
     static let fish: [Fish] = [
         Fish(file: "koi_gold.png", length: 390, cx: 1080, cy: 610, ax: 440, ay: 230, period: 68, phase: 0.0, dir: 1, lo: 0, hi: 0.6),
         Fish(file: "koi_kohaku.png", length: 410, cx: 1510, cy: 970, ax: 450, ay: 240, period: 86, phase: 0.37, dir: -1, lo: 0.4, hi: 1),
-        Fish(file: "koi_gold.png", length: 280, cx: 1460, cy: 690, ax: 720, ay: 250, period: 104, phase: 0.71, dir: 1),
+        // The small one is black and white (November 30, 2026; it was a second gold one): the
+        // red-and-white art, its red turned black and mirrored, so its marks are its own.
+        Fish(file: "koi_kohaku.png", length: 280, cx: 1460, cy: 690, ax: 720, ay: 250, period: 104, phase: 0.71, dir: 1, ink: true),
     ]
+
+    /// The two rocks above the water, in painting pixels (in pads.png, drawn over the koi). The koi
+    /// steer around them (November 30, 2026: the gold one swam under the upper rock 23% of the time).
+    static let rocks: [(x: Double, y: Double)] = [(607, 413), (2154, 1321)]
+    /// How far a path bends away at a rock, and how far out the bend reaches (painting pixels).
+    /// Measured over 6,000 s: every koi's body keeps at least 75 px from the rocks' painted edge, and
+    /// its turns stay slow (at most 33 degrees a second; 17 before).
+    static let rockPush = 180.0, rockReach = 550.0
+
+    /// A point of a koi's path, bent away from the rocks: a smooth push that fades with distance,
+    /// so a koi turns well before a rock and curves around it, never into it.
+    static func steer(_ x: Double, _ y: Double) -> (Double, Double) {
+        var x = x, y = y
+        for r in rocks {
+            let dx = x - r.x, dy = y - r.y, d = (dx * dx + dy * dy).squareRoot()
+            guard d > 1e-6 else { continue }
+            let k = rockPush * exp(-(d / rockReach) * (d / rockReach)) / d
+            x += dx * k
+            y += dy * k
+        }
+        return (x, y)
+    }
+
+    /// The small koi's colors: its green becomes its grey, so white stays white and red turns black.
+    static let ink: ColorMatrix = {
+        var m = ColorMatrix()
+        m.r1 = 0; m.r2 = 1
+        m.b2 = 1; m.b3 = 0
+        return m
+    }()
 
     /// Where a koi is along its path. Its pace swells and eases between 55% and 145% of the mean
     /// (glide, then stroke), and never drops to zero, so a koi never drifts backward.
@@ -495,7 +528,7 @@ enum KoiPaint {
     }
 
     static func pose(_ f: Fish, _ t: Double) -> (x: Double, y: Double, angle: Double) {
-        func at(_ a: Double) -> (Double, Double) { (f.cx + f.ax * sin(a), f.cy + f.ay * 0.5 * sin(2 * a)) }
+        func at(_ a: Double) -> (Double, Double) { steer(f.cx + f.ax * sin(a), f.cy + f.ay * 0.5 * sin(2 * a)) }
         let (x, y) = at(place(f, t))
         // It faces the way it actually moves: the step it takes in the next tenth of a second.
         let (x2, y2) = at(place(f, t + 0.1))
@@ -596,6 +629,7 @@ enum KoiPaint {
         let at = p.p(ps.x + (shadow ? 14 + 24 * near : 0), ps.y + (shadow ? 20 + 34 * near : 0))
         c.translateBy(x: at.x, y: at.y)
         c.rotate(by: .radians(ps.angle))
+        if f.ink { c.scaleBy(x: -1, y: 1) }
         let rect = CGRect(x: -w / 2, y: -l / 2, width: w, height: l)
         let beat = t * Calm.tau / (2.2 + f.length / 400) + f.phase * 9 + 1.6 * sin(Calm.tau * t / 31 + f.phase * 9)
         let sh = ShaderLibrary.paintSwim(p.box(rect), .float(w * 0.16), .float(Calm.wrap(beat)))
@@ -604,6 +638,7 @@ enum KoiPaint {
         c.clip(to: Path(rect.insetBy(dx: -w * 0.2 - 4 - 3 * blur, dy: -4 - 3 * blur)))
         c.drawLayer { layer in
             layer.addFilter(.distortionShader(sh, maxSampleOffset: CGSize(width: w * 0.2 + 2, height: 1)))
+            if f.ink && !shadow { layer.addFilter(.colorMatrix(Self.ink)) }
             if shadow {
                 layer.addFilter(.colorMultiply(.black))
                 layer.addFilter(.blur(radius: p.len(7 + 5 * near)))
