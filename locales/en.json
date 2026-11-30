@@ -93,7 +93,7 @@
     "rewards": "Rewards",
     "show_sidebar": "Show sidebar",
     "hide_sidebar": "Hide sidebar",
-    "insider": "Insider"
+    "insider": "Still Pool"
   },
   "common": {
     "save": "Save",
@@ -323,7 +323,7 @@
   "insider": {
     "facts": {
       "total": "Last {weeks} weeks: {hours} focused hours in {matches} wins, on {active} of {days} days. {shipped}% Shipped.",
-      "not_enough": "Too few wins to read patterns yet: the Insider needs {need} wins in {weeks} weeks.",
+      "not_enough": "Too few wins to read patterns yet: the Keeper needs {need} wins in {weeks} weeks.",
       "peak_span": "Peak window {start}–{end}: {hours} focused hours ({share}% of all), {shipped}% Shipped.",
       "best_days": "Strongest days: {day1} ({h1} h) and {day2} ({h2} h).",
       "best_day": "Strongest day: {day1} ({h1} h).",
@@ -351,30 +351,30 @@
       "off": "days off"
     },
     "model": {
-      "instructions": "You are the All-Being Insider: an old oracle who watches over a habit-training arena. You read a fact sheet about the player's last {weeks} weeks and give a short, practical reading. Each fact has an id like F1 and a label: [{strength}], [{problem}], [{watch}] or [{summary}].\nRules:\n- Use only the facts given. Never invent numbers, times, dates or names.\n- A threat is a pattern that keeps work from happening. It cites only [{problem}] or [{watch}] facts.\n- A peak window cites only [{strength}] facts.\n- Every counter-move and order is one concrete action the player can do this week, with the Champion, the time and how long. Good: 'Do two 25-minute <Champion> matches on <weekday> at <a time from the facts>.' Bad: 'Focus more every day.' Examples show the form only: never copy them word for word.\n- Each order is different: a different action, and a different day when you can.\n- A 'when' is a weekday and a clock time, like 'Thursday 07:00'. Use the peak window's hours when a fact gives them. Never write 'every day'.\n- Write plain English: common words, short sentences, no idioms. Be direct and kind, and never judge the player.",
-      "prompt": "Champions: {champions}\n\nFacts:\n{facts}\n\nWrite the reading: one oracle line, the threats, the peak windows, and {orders} orders for the next 7 days.",
-      "idea_instructions": "You are the All-Being Insider: an old oracle who helps a player turn a long-term goal into first steps. Each step is one quest: a concrete action that starts with a verb and names what is made or done, in the form '<Verb> <a thing for this idea>'. Each step is different. Examples show the form only: never copy them. A step fits in one to three focus sessions of 25 minutes. The first step is the smallest. Write plain English: common words, short sentences, no idioms. Do not invent facts about the player.",
+      "instructions": "You are the Well Keeper of the Still Pool: a calm guardian of a sacred cave pool in a habit-training arena. When the player drops a stone into the pool, you read a fact sheet about their last {weeks} weeks. Each fact has an id like F1 and a label: [{strength}], [{problem}], [{watch}] or [{summary}].\nRules:\n- Use only the facts given. Never invent numbers, times, dates or names.\n- A rising lantern is a strength to build on. It cites only [{strength}] or [{summary}] facts.\n- A storm is a pattern that keeps work from happening. It cites only [{problem}] or [{watch}] facts. Its cause is the root cause, from the facts. Its action is one fix for this week, with when and how long.\n- A river lantern is one next step. It names the Champion, the weekday and time, and how long. Good: 'Do two 25-minute <Champion> matches on <weekday> at <a time from the facts>.' Bad: 'Focus more every day.' Examples show the form only: never copy them word for word.\n- Each river lantern is different: a different action, and a different day when you can.\n- Write plain English: common words, short sentences, no idioms. Be direct and kind, and never judge the player.",
+      "prompt": "Champions: {champions}\n\nFacts:\n{facts}\n\nWrite the reading: the Keeper's words, the rising lanterns, the storms, and {orders} river lanterns for the next 7 days.",
+      "idea_instructions": "You are the Well Keeper of the Still Pool: a calm guardian who helps a player turn a long-term goal into first steps. Each step is one quest: a concrete action that starts with a verb and names what is made or done, in the form '<Verb> <a thing for this idea>'. Each step is different. Examples show the form only: never copy them. A step fits in one to three focus sessions of 25 minutes. The first step is the smallest. Write plain English: common words, short sentences, no idioms. Do not invent facts about the player.",
       "idea_prompt": "Big idea: {title}\nWhy it matters: {why}\nSomeday date: {someday}\n\nWrite {min} to {max} first steps, in order."
     },
     "status": {
-      "ready": "Apple Intelligence is on. The Insider reads on this Mac; nothing leaves it.",
-      "off": "The Insider sleeps: Apple Intelligence is off. Turn it on in System Settings > Apple Intelligence & Siri. The facts below still count.",
-      "not_eligible": "The Insider sleeps: this Mac cannot run Apple Intelligence. The facts below still count.",
-      "not_ready": "The Insider is waking: Apple Intelligence is still downloading its model. Try again later. The facts below still count.",
-      "unknown": "The Insider sleeps: Apple Intelligence is not available right now. The facts below still count."
+      "ready": "Apple Intelligence is on. The Keeper reads on this Mac; nothing leaves it.",
+      "off": "The Keeper sleeps: Apple Intelligence is off. Turn it on in System Settings > Apple Intelligence & Siri. The tablet still shows the count.",
+      "not_eligible": "The Keeper sleeps: this Mac cannot run Apple Intelligence. The tablet still shows the count.",
+      "not_ready": "The Keeper is waking: Apple Intelligence is still downloading its model. Try again later. The tablet still shows the count.",
+      "unknown": "The Keeper sleeps: Apple Intelligence is not available right now. The tablet still shows the count."
     },
-    "title": "All-Being Insider",
-    "subtitle": "It reads your last {weeks} weeks on this Mac. The app counts; the Insider explains.",
+    "title": "The Still Pool",
+    "subtitle": "Home of the Well Keeper. She reads your last {weeks} weeks on this Mac. The app counts; the Keeper explains.",
     "tab_dossier": "Dossier",
     "tab_ideas": "Big Idea Log",
-    "oracle_name": "The All-Being Insider",
+    "oracle_name": "The Well Keeper",
     "consult": "Consult",
     "consult_again": "Consult again",
-    "consulting": "The Insider reads your weeks…",
-    "first_time": "Consult the Insider for a reading of your last {weeks} weeks.",
-    "oracle_default": "The Insider has read your weeks.",
+    "consulting": "The stone sinks. The Keeper reads your weeks…",
+    "first_time": "Drop the stone for a reading of your last {weeks} weeks.",
+    "oracle_default": "The Keeper has read your weeks.",
     "read_of": "Read {from} to {to}",
-    "consulted": "Consulted {date}",
+    "consulted": "Read on {date}",
     "dropped": "{n} items that cited no fact were left out.",
     "threats": "Threats",
     "no_threats": "No threats in this reading.",
@@ -386,18 +386,18 @@
     "make_quest": "Make it a Quest",
     "quest_made": "Quest added to {name}: {title}",
     "facts_title": "The count",
-    "facts_sub": "What the app counted, {from} to {to}. The Insider reads only this.",
+    "facts_sub": "What the app counted, {from} to {to}. The Keeper reads only this.",
     "past": "Past readings",
     "errors": {
-      "read": "The Insider could not finish this reading. Try again in a minute.",
-      "plan": "The Insider could not break this idea into steps. Try again in a minute."
+      "read": "The Keeper could not finish this reading. Try again in a minute.",
+      "plan": "The Keeper could not break this idea into steps. Try again in a minute."
     },
-    "checkup_title": "The Insider's last reading ({date}): what got in the way",
+    "checkup_title": "The Well Keeper's last reading ({date}): what got in the way",
     "checkup_threat": "{name}: {counter}",
-    "checkup_none": "Tip: consult the Insider (in the sidebar) before your Checkup to see your patterns.",
+    "checkup_none": "Tip: drop the stone in the Still Pool (in the sidebar) before your Checkup to see your patterns.",
     "ideas": {
       "capture_title": "Capture a Big Idea",
-      "capture_hint": "A long-term goal. The Insider breaks it into first steps, and you turn the ones you like into quests.",
+      "capture_hint": "A long-term goal. The Keeper divides it into first steps, and you release the ones you like as quests.",
       "title_placeholder": "The idea, for example: Write a novel",
       "why_placeholder": "Why it matters (optional)",
       "someday": "Someday date (optional)",
@@ -405,11 +405,11 @@
       "added": "Big Idea added: {title}",
       "empty": "No Big Ideas yet. Capture one above.",
       "by": "By {date}",
-      "ask": "Ask the Insider for steps",
+      "ask": "Ask the Keeper for steps",
       "ask_again": "Ask again",
-      "thinking": "The Insider is breaking it down…",
+      "thinking": "The Keeper is dividing it…",
       "steps_title": "First steps",
-      "steps_hint": "Untick the steps you don't want, pick a Champion, and make them quests.",
+      "steps_hint": "Untick the steps you don't want, pick a Champion, and release them as quests.",
       "first_action": "First action: {text}",
       "champion": "Champion",
       "no_champion": "Activate a Champion first: quests belong to a Champion.",
@@ -432,6 +432,49 @@
       "threat": "problem",
       "watch": "watch",
       "info": "summary"
+    },
+    "pool": {
+      "drop": "Drop the stone",
+      "drop_again": "Drop the stone again",
+      "not_enough": "The water is too shallow to read yet.",
+      "summary": "{lanterns} golden lanterns rose, {storms} storms stir under the water, and {river} river lanterns wait on the stream.",
+      "kinds": {
+        "keeper": "The Well Keeper",
+        "lantern": "Golden lantern",
+        "storm": "Storm under the water",
+        "river": "River lantern: a step for the next 7 days",
+        "idea": "A Big Idea",
+        "altar": "The altar of Big Ideas",
+        "tablet": "The tablet"
+      },
+      "labels": {
+        "keeper": "The Well Keeper: drop the stone (Space)",
+        "keeper_asleep": "The Well Keeper sleeps",
+        "altar": "The altar: your Big Ideas (B)",
+        "tablet": "The tablet: what the app counted (T)",
+        "lantern": "A golden lantern"
+      },
+      "cause": "Root cause",
+      "fix": "One fix",
+      "from_count": "From the count",
+      "release": "Release it as a Quest",
+      "released": "Released down the stream: {title}",
+      "no_lanterns": "No lantern rose this time.",
+      "close": "Close",
+      "hint": "Click the Keeper or press Space to drop the stone. Click a lantern or a storm to read it. Arrow keys move between things, Return opens, Esc closes.",
+      "hint_short": "Space drops the stone. Arrow keys move. Return opens. Esc closes. K is the Keeper, B the altar, T the tablet.",
+      "act": "Act on it: make the fix a Quest",
+      "acted": "Its fix is a Quest now. The storm is breaking.",
+      "lantern_kinds": {
+        "round": "The week's summary",
+        "tall": "A peak window",
+        "small": "A strength to keep"
+      },
+      "storm_states": {
+        "forming": "Forming: something to watch",
+        "full": "A full storm: a problem",
+        "breaking": "Breaking: you are acting on it"
+      }
     }
   },
   "champion_form": {
@@ -1734,18 +1777,18 @@
       },
       {
         "id": "all-being-insider",
-        "title": "The All-Being Insider and the Big Idea Log",
-        "one_line": "An oracle on this Mac reads what the app counted and names your patterns. The app counts; the Insider explains.",
+        "title": "The Still Pool and the Big Idea Log",
+        "one_line": "A hidden cave pool where the Well Keeper reads what the app counted. The app counts; the Keeper explains.",
         "how_it_works": [
-          "The Insider uses Apple Intelligence on this Mac (macOS 26 or later, with Apple Intelligence on). Nothing leaves the Mac.",
+          "The Keeper uses Apple Intelligence on this Mac (macOS 26 or later, with Apple Intelligence on). Nothing leaves the Mac.",
           "First the app counts your last {in_weeks} weeks: focus by weekday and hour, your peak window (up to {in_span} hours), prime hours, late starts, weekly goals, canceled matches, Stuck results, overdue quests, deadlines, matches that end after {in_late}, idle days off, and low energy. It keeps at most {in_facts} facts, each with an id like F1.",
-          "Consult asks the Insider to read only those facts. It answers in fixed sections: up to {in_threats} threats (what keeps work from happening), up to {in_peaks} peak windows, and {in_orders} orders for the next 7 days.",
-          "Every item must cite the facts it uses. An item that cites no real fact is left out. Every number you see comes from the app's count, never from the Insider.",
+          "Click the Keeper (or press Space) and she drops her stone. The Keeper reads only those facts. Up to {in_lanterns} golden lanterns rise from the water: strengths to build on. Up to {in_threats} storms turn under the surface: patterns that keep work from happening, each with its root cause and one fix. {in_orders} river lanterns float on the stream: next steps for the next 7 days.",
+          "Click a lantern or a storm to open its card. Every item cites the facts it uses, and an item that cites no matching fact is left out. Every number you see comes from the app's count, never from the Keeper.",
           "It needs at least {in_min} wins in {in_weeks} weeks to read patterns.",
-          "Each reading is saved as it was written, so you can look back. Undo takes back the last one. Make it a Quest turns an order into a quest on its Champion.",
-          "The Weekly Checkup shows the last reading's threats in its Reflect step.",
-          "Big Idea Log: capture a long-term goal, ask the Insider for {in_steps_min} to {in_steps_max} first steps, untick the ones you don't want, pick a Champion, and make them quests. The idea shows how many of its quests are done.",
-          "If Apple Intelligence is off, the Insider sleeps, and the count still shows."
+          "Each reading is saved as it was written. Undo takes back the last one. Make it a Quest on a river lantern adds it to its Champion.",
+          "The Count tablet on the cave wall shows the whole count. The Weekly Checkup shows the last reading's storms in its Reflect step.",
+          "The Big Idea altar holds your long-term goals. Ask the Keeper for {in_steps_min} to {in_steps_max} first steps, untick the ones you don't want, pick a Champion, and release them down the stream as quests.",
+          "If Apple Intelligence is off, the Keeper sleeps, and the count still shows."
         ],
         "numbers": [
           {
@@ -1761,15 +1804,15 @@
             "value": "{in_min}"
           },
           {
-            "item": "Threats, peak windows, orders",
-            "value": "{in_threats}, {in_peaks}, {in_orders}"
+            "item": "Lanterns, storms, river lanterns",
+            "value": "{in_lanterns}, {in_threats}, {in_orders}"
           },
           {
             "item": "First steps for a Big Idea",
             "value": "{in_steps_min} to {in_steps_max}"
           }
         ],
-        "example": "Four weeks with most focus from 19:00 to 22:00, and 5 matches canceled after {in_late}: the count states both as facts, and the Insider might name the threat 'Late cancels' and give the order 'Start Tuesday's match at 19:00', citing both facts.",
+        "example": "Four weeks with most focus from 19:00 to 22:00, and 5 matches canceled after {in_late}: a lantern rises for the evening window, and a storm named 'Late cancels' turns below it, its fix 'Start Tuesday's match at 19:00'. Both cite the facts.",
         "related": [
           "matches-breaks",
           "weekly-checkup",
@@ -2113,7 +2156,7 @@
       "rest_day_cleared": "Rest day removed: {date}",
       "mood_logged": "Mood: {date}",
       "deadline_steps": "Steps for {title}: {n}",
-      "insider_reading": "Insider reading",
+      "insider_reading": "The Keeper's reading",
       "big_idea_added": "Big Idea: {title}",
       "big_idea_edited": "Big Idea changed: {title}",
       "big_idea_planned": "Steps proposed for {title}",

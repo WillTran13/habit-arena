@@ -219,7 +219,8 @@ class TestInsiderCodex(unittest.TestCase):
         self.assertFalse([t for t in texts if "{" in t])
         self.assertIn("your last 4 weeks", ch["how_it_works"][1])
         self.assertIn("at most 12 facts", ch["how_it_works"][1])
-        self.assertIn("up to 3 threats", ch["how_it_works"][2])
+        self.assertIn("Up to 3 golden lanterns", ch["how_it_works"][2])
+        self.assertIn("Up to 3 storms", ch["how_it_works"][2])
         self.assertIn("3 to 5 first steps", ch["how_it_works"][7])
         self.assertIn("after 23:00", ch["example"])
 

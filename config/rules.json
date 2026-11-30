@@ -706,7 +706,7 @@
     "low_energy_share": 0.3,
     "max_threats": 3,
     "facts_per_threat": 3,
-    "max_peaks": 2,
+    "max_lanterns": 3,
     "orders": 3,
     "idea_steps_min": 3,
     "idea_steps_max": 5

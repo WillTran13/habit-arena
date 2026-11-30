@@ -619,7 +619,7 @@ extension Arena {
         let ins = r.get("insider", [:])
         if ins.object != nil, !ins.objectValue.isEmpty {
             for (k, key) in [("in_weeks", "weeks"), ("in_span", "span_hours"), ("in_facts", "max_facts"), ("in_min", "min_wins"),
-                             ("in_threats", "max_threats"), ("in_peaks", "max_peaks"), ("in_orders", "orders"),
+                             ("in_threats", "max_threats"), ("in_lanterns", "max_lanterns"), ("in_orders", "orders"),
                              ("in_steps_min", "idea_steps_min"), ("in_steps_max", "idea_steps_max")] {
                 v[k] = ins[key]
             }

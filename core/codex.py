@@ -126,7 +126,7 @@ def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
     if ins:
         v.update(in_weeks=ins["weeks"], in_span=ins["span_hours"], in_late=f"{int(ins['late_hour']):02d}:00",
                  in_facts=ins["max_facts"], in_min=ins["min_wins"], in_threats=ins["max_threats"],
-                 in_peaks=ins["max_peaks"], in_orders=ins["orders"], in_steps_min=ins["idea_steps_min"],
+                 in_lanterns=ins["max_lanterns"], in_orders=ins["orders"], in_steps_min=ins["idea_steps_min"],
                  in_steps_max=ins["idea_steps_max"])
     # The wellbeing check (Swift app, Wellbeing.swift): its lines, for the Wellbeing chapter.
     for k, x in r.get("wellbeing", {}).items():
