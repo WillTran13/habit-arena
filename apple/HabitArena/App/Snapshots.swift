@@ -309,6 +309,7 @@ enum Snapshots {
         shot("sheet-wish", WishForm(id: nil), width: 520)
         shot("sheet-propose", ProposeSheet(chapter: model.t("codex.title")), width: 520)
         shot("sheet-confirm", ConfirmSheet(title: model.t("champions.retire"), message: model.t("champions.retire_confirm", ["name": model.activeChampions.first?["name"].str ?? ""]), confirm: model.t("champions.retire"), token: 0), width: 440)
+        shot("sheet-confirm-past-day", ConfirmSheet(title: model.t("schedule.past.title"), message: model.t("schedule.past.body", ["days": [-6, -5].map { "\(Fmt.weekdayName(Fmt.addDays(model.today, $0)).prefix(3)) \(Fmt.shortDate(Fmt.addDays(model.today, $0)))" }.joined(separator: ", ")]), confirm: model.t("schedule.past.confirm"), token: 0), width: 440)
 
         // 3. The match loop, in the sandbox: start, the arena, then 30 minutes later, the win.
         if let c = first {

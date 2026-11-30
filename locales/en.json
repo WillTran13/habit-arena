@@ -1933,6 +1933,12 @@
     "discard": "Discard changes",
     "unsaved": "{n} unsaved changes",
     "saved": "Schedule saved.",
+    "past": {
+      "title": "Change a day that has passed?",
+      "body_one": "{days} has already passed. This changes the record for that day.",
+      "body": "{days} have already passed. This changes the record for those days.",
+      "confirm": "Change it"
+    },
     "nothing": "No changes to save.",
     "copy_prev": "Copy last week",
     "copied": "Last week copied. Check it, then save.",

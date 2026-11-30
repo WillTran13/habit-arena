@@ -69,6 +69,16 @@ extension AppModel {
     }
 
     func clearScheduleDraft() { pageData["schedule_draft"] = .object(JSONObject()); pageData["schedule_times"] = .null }
+
+    /// A schedule write that touches a day before today asks first (November 30, 2026), so a stray
+    /// click never changes the record of a day that has passed. Today and later days write at once.
+    func confirmPastSchedule(_ dates: [String], then write: @escaping () async -> Void) async {
+        let past = Set(dates.filter { !$0.isEmpty && $0 < today }).sorted()
+        guard !past.isEmpty else { await write(); return }
+        let names = past.map { "\(Fmt.weekdayName($0).prefix(3)) \(Fmt.shortDate($0))" }.joined(separator: ", ")
+        confirm(title: t("schedule.past.title"), body: t(past.count == 1 ? "schedule.past.body_one" : "schedule.past.body", ["days": names]),
+                confirm: t("schedule.past.confirm"), onYes: write)
+    }
 }
 
 // MARK: - Page
@@ -168,6 +178,10 @@ struct ScheduleView: View {
     private func save() async {
         let days = model.draftList(model.scheduleDraft)
         if days.isEmpty { model.toast(model.t("schedule.nothing")); return }
+        await model.confirmPastSchedule(days.map { $0["date"].str }) { await write(days) }
+    }
+
+    private func write(_ days: [JSON]) async {
         guard let r = await model.post("/api/schedule/week", ["week_start": JSON(model.pageData["schedule_week"]?.string), "days": .array(days)]) else { return }
         model.clearScheduleDraft()
         await model.loadSchedule()
@@ -178,9 +192,11 @@ struct ScheduleView: View {
         let picked = h["suggestions"].list.filter { id == nil || $0["id"].str == id }
         guard !picked.isEmpty else { return }
         let items: [JSON] = picked.map { ["kind": $0["kind"], "date": $0["date"]] }
-        guard let r = await model.post("/api/schedule/apply", ["items": .array(items)]) else { return }
-        await model.loadSchedule()
-        model.toast(model.t("schedule.health.applied"), undo: r["action"]["id"].string)
+        await model.confirmPastSchedule(items.map { $0["date"].str }) {
+            guard let r = await model.post("/api/schedule/apply", ["items": .array(items)]) else { return }
+            await model.loadSchedule()
+            model.toast(model.t("schedule.health.applied"), undo: r["action"]["id"].string)
+        }
     }
 }
 
@@ -559,14 +575,16 @@ struct RestDayPicker: View {
     private func pick(_ d: JSON) async {
         let date = d["date"].str
         let day = "\(Fmt.weekdayName(date).prefix(3)) \(Fmt.shortDate(date))"
-        if d["planned"].on {
-            guard let r = await model.post("/api/rest-day/clear", ["date": .string(date)]) else { return }
-            model.toast(model.t("schedule.rest_pick.done_clear"), undo: r["action"]["id"].string)
-        } else {
-            guard let r = await model.post("/api/rest-day/set", ["date": .string(date)]) else { return }
-            let moved = !r["moved_from"].list.isEmpty
-            model.toast(model.t(moved ? "schedule.rest_pick.done_moved" : "schedule.rest_pick.done_set", ["day": day]), undo: r["action"]["id"].string)
+        await model.confirmPastSchedule([date]) {
+            if d["planned"].on {
+                guard let r = await model.post("/api/rest-day/clear", ["date": .string(date)]) else { return }
+                model.toast(model.t("schedule.rest_pick.done_clear"), undo: r["action"]["id"].string)
+            } else {
+                guard let r = await model.post("/api/rest-day/set", ["date": .string(date)]) else { return }
+                let moved = !r["moved_from"].list.isEmpty
+                model.toast(model.t(moved ? "schedule.rest_pick.done_moved" : "schedule.rest_pick.done_set", ["day": day]), undo: r["action"]["id"].string)
+            }
+            await reload()
         }
-        await reload()
     }
 }

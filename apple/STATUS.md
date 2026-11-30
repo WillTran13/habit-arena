@@ -281,3 +281,6 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
       before the engine writes the start (AppModel.pendingMatch: the match as it will be written). It
       used to wait for the write, in line behind the page's own reads, so it came late from every page
       but Today. A refused start closes it again. Self-test 2f checks every page and the keys.
+- [x] Schedule: a change to a day that has passed asks first (November 30, 2026). Save, a health
+      suggestion and the rest-day picker each show a calm confirm (schedule.past) when the change
+      touches a day before today; Cancel writes nothing and keeps the draft. Self-test 2g.

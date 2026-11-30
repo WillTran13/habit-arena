@@ -344,6 +344,41 @@ enum SelfTest {
             await wait(0.8)
         }
 
+        // 2g. A schedule change to a day that has passed asks first (November 30, 2026). A draft
+        //     edit to an earlier day of this week, then Cmd-S: the calm confirm opens and nothing is
+        //     written; Esc keeps the draft. A change to today writes at once (checked on the gate
+        //     itself, so the test writes nothing).
+        model.show(.schedule)
+        await wait(1.5)
+        let weekStart = model.pageData["schedule_week"]?.string ?? ""
+        if !weekStart.isEmpty, weekStart < model.today {
+            let savedBefore = model.pageData["schedule_saved"]?[weekStart] ?? .null
+            let other = savedBefore["type"].str == "off" ? "full" : "off"
+            model.setDraftDay(weekStart, ["type": .string(other)])
+            await model.previewSchedule()
+            await wait(0.5)
+            press(w, "s", 1, .command, queued: true)
+            await wait(1.2)
+            var asked = false
+            if case .confirm? = model.sheet { asked = true }
+            if let sw = w.attachedSheet { press(sw, "\u{1b}", 53, [], queued: true) } else { model.sheet = nil }
+            await wait(1.0)
+            await model.loadSchedule()
+            let savedAfter = model.pageData["schedule_saved"]?[weekStart] ?? .null
+            let unchanged = savedAfter["type"].str == savedBefore["type"].str && savedAfter["is_set"].on == savedBefore["is_set"].on
+            let kept = model.scheduleDraft.has(weekStart)
+            note("schedule edit to \(weekStart) (passed): asked first \(asked), nothing saved \(unchanged), draft kept after Cancel \(kept) -> \(asked && unchanged && kept && model.sheet == nil ? "PASS" : "FAIL")")
+            model.clearScheduleDraft()
+            await model.previewSchedule()
+        } else {
+            note("schedule past-day check skipped: today is the first day of the week")
+        }
+        var wrote = false
+        await model.confirmPastSchedule([model.today, Fmt.addDays(model.today, 3)]) { wrote = true }
+        note("schedule change to today and later: written at once \(wrote), no question \(model.sheet == nil) -> \(wrote && model.sheet == nil ? "PASS" : "FAIL")")
+        model.show(.today)
+        await wait(0.8)
+
         // 2e. The sounds (docs/SOUND.md), silent: the sounds are made, registered as the Mac's sound
         //     effects, and play (at level 0).
         let sp = SoundPlayer.shared
