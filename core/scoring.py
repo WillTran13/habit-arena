@@ -6,6 +6,7 @@ All constants, tier cutoffs, bonuses, and limits are loaded from config/rules.js
 import copy
 import json
 import math
+import re
 from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 from dataclasses import dataclass
@@ -75,13 +76,50 @@ def rank_cfg(rules: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     return (rules or rules_readonly())["rank"]
 
 
+_DAYS = re.compile(r"^[0-9]+$")
+
+
 def preset_name(preset: Optional[str], rules: Optional[Dict[str, Any]] = None) -> str:
-    """A known preset name; anything else is the default (Standard)."""
+    """
+    A known preset name; anything else is the default (Standard). A Champion with a horizon
+    (core/horizon.py) climbs "<preset>@<days>": its preset's ladder scaled to the horizon's days.
+    """
     rk = rank_cfg(rules)
     p = str(preset or "").strip().lower()
+    if "@" in p:
+        base, _, days = p.partition("@")
+        if base in rk["presets"] and _DAYS.match(days) and int(days) >= 1:
+            return f"{base}@{int(days)}"
+        return rk.get("default_preset", "standard")
     if p == VITALITY_PRESET or p in rk["presets"]:
         return p
     return rk.get("default_preset", "standard")
+
+
+def horizon_parts(preset: Optional[str], rules: Optional[Dict[str, Any]] = None) -> Tuple[str, Optional[int]]:
+    """("standard", 30) for "standard@30"; (the preset, None) for a Champion with no horizon."""
+    p = preset_name(preset, rules)
+    if "@" in p:
+        base, _, days = p.partition("@")
+        return base, int(days)
+    return p, None
+
+
+def apex_requirement(preset: Optional[str], rules: Optional[Dict[str, Any]] = None) -> int:
+    """The weekly streak Master and up need: a horizon's whole weeks minus 1, from 1 to the usual 6."""
+    rules = rules or rules_readonly()
+    need = int(rules["apex_weekly_streak_requirement"])
+    _, days = horizon_parts(preset, rules)
+    return need if days is None else min(need, max(1, days // 7 - 1))
+
+
+def horizon_focus_limit_minutes(preset: Optional[str], rules: Optional[Dict[str, Any]] = None) -> Optional[int]:
+    """A horizon's daily focus limit for rank LP: its preset's Challenger hours a day (None: no horizon)."""
+    rules = rules or rules_readonly()
+    base, days = horizon_parts(preset, rules)
+    if days is None:
+        return None
+    return int(rules["rank"]["horizon"]["top_hours_per_day"][base][-1] * 60)
 
 
 def tier_table(preset: Optional[str] = "standard", rules: Optional[Dict[str, Any]] = None):
@@ -94,6 +132,8 @@ def tier_table(preset: Optional[str] = "standard", rules: Optional[Dict[str, Any
     p = preset_name(preset, rules)
     if p == VITALITY_PRESET:
         return rules["tiers"]
+    if "@" in p:
+        return _horizon_table(p, rules)
     rk = rules["rank"]
     cfg = rk["presets"][p]
     hours = cfg["hours_per_week"]
@@ -104,13 +144,59 @@ def tier_table(preset: Optional[str] = "standard", rules: Optional[Dict[str, Any
     if cached is not None:
         return cached
     starts = [int(x) for x in fixed] if fixed else [int(h * k + 0.5) for h in hours]
+    out = _table(starts, rules)
+    _TIER_CACHE[key] = out
+    return out
+
+
+def _horizon_table(p: str, rules: Dict[str, Any]):
+    """
+    The ladder of a Champion with a horizon ("standard@30"). Bronze to Diamond keep the preset's
+    season pace (hours a week / 7 x days); Master, Grandmaster and Challenger need their hours a
+    day x days, and at least the floor. Each tier turns hours into LP at its own rate in the
+    preset's season ladder, so LP stays the same currency.
+    """
+    rk = rules["rank"]
+    hz = rk["horizon"]
+    base, _, d = p.partition("@")
+    days = int(d)
+    cfg = rk["presets"][base]
+    hours = cfg["hours_per_week"]
+    k = rk["ladder_weeks"] * 60 * rk["ladder_scale"]
+    fixed = cfg.get("start_lp")
+    key = ("horizon", p, tuple(hours), k, tuple(fixed or ()), json.dumps(hz, sort_keys=True),
+           tuple((t["name"], t["has_divisions"]) for t in rules["tiers"]))
+    cached = _TIER_CACHE.get(key)
+    if cached is not None:
+        return cached
+    season = [int(x) for x in fixed] if fixed else [int(h * k + 0.5) for h in hours]
+    top, per_day, floors = hz["top_tiers"], hz["top_hours_per_day"][base], hz["floor_hours"]
+    starts = []
+    for i, tier in enumerate(rules["tiers"]):
+        if i == 0 or hours[i] <= 0:
+            starts.append(0 if i == 0 else starts[-1] + 1)
+            continue
+        rate = season[i] / (hours[i] * rk["ladder_weeks"] * 60)
+        if tier["name"] in top:
+            j = top.index(tier["name"])
+            h = max(per_day[j] * days, floors[j])
+        else:
+            h = hours[i] / 7 * days
+        line = int(h * 60 * rate + 0.5)
+        starts.append(max(line, starts[-1] + 1))
+    out = _table(starts, rules)
+    _TIER_CACHE[key] = out
+    return out
+
+
+def _table(starts, rules: Dict[str, Any]):
+    """Tier rows from their start lines: divisions split each tier gap in 4 equal parts."""
     out = []
     for i, base in enumerate(rules["tiers"]):
         gap = starts[i + 1] - starts[i] if i + 1 < len(starts) else 0
         out.append({"name": base["name"], "start_lp": starts[i], "gap": gap,
                     "division_size": gap / 4.0 if base["has_divisions"] else 0,
                     "has_divisions": base["has_divisions"]})
-    _TIER_CACHE[key] = out
     return out
 
 
@@ -166,7 +252,7 @@ def calculate_rank(season_lp: int, current_weekly_streak: int = 6, preset: Optio
     tiers = tier_table(p, rules)
     divisions = rules["divisions"]  # ["IV", "III", "II", "I"]
     marks_per_division = rules["marks_per_division"]
-    apex_streak_req = rules["apex_weekly_streak_requirement"]
+    apex_streak_req = apex_requirement(p, rules)
 
     # 1. Find the highest tier whose start_lp <= season_lp
     index = 0

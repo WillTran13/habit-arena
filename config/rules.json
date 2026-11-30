@@ -124,6 +124,16 @@
       "from_tier": "Diamond",
       "grace_days": 14,
       "lp_per_day": 60
+    },
+    "horizon": {
+      "_note": "A Champion with a Target End Date (core/horizon.py, November 30, 2026). Its rank runs the whole horizon, from the day it was created to its end date (both counted), with no season reset. Its lines: Bronze to Diamond keep the preset's season pace (hours_per_week / 7 x days); Master, Grandmaster and Challenger need top_hours_per_day x days, and at least floor_hours. Hours become LP at each tier's rate in the preset's season ladder (start_lp / (hours_per_week x ladder_weeks x 60)). Its rank LP counts focused minutes up to the preset's last top_hours_per_day a day (Embers keep limits.daily_focus_hours_limit). The apex streak needs the horizon's whole weeks minus 1, between 1 and apex_weekly_streak_requirement.",
+      "top_tiers": ["Master", "Grandmaster", "Challenger"],
+      "top_hours_per_day": {
+        "light": [2.5, 3.25, 4],
+        "standard": [3, 4, 5],
+        "intense": [4, 5, 6]
+      },
+      "floor_hours": [40, 60, 80]
     }
   },
   "care_points": {

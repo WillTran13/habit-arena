@@ -1,6 +1,6 @@
 {
  "name": "horizon",
- "about": "A Champion's horizon (November 30, 2026): the Target End Date on create and update, cleared, bad and early dates refused, Undo.",
+ "about": "A Champion's horizon (November 30, 2026): the Target End Date on create and update, cleared, bad and early dates refused, Undo; a day of 7 one-hour matches on a horizon (5 h count for rank) and on an open Champion (4 h); the yearly season change (the horizon keeps its LP); the day after the end date.",
  "tz": "America/Los_Angeles",
  "start": "2026-11-23T18:00:00Z",
  "steps": [
@@ -88,7 +88,267 @@
    "post": "/api/actions/undo"
   },
   {
-   "advance": 57600
+   "at": "2026-11-24T16:00:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_hz_0",
+    "champion_id": "$ref:cs.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-24T17:10:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_hz_1",
+    "champion_id": "$ref:cs.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "progress"
+   }
+  },
+  {
+   "at": "2026-11-24T18:20:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_hz_2",
+    "champion_id": "$ref:cs.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-24T19:30:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_hz_3",
+    "champion_id": "$ref:cs.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "progress"
+   }
+  },
+  {
+   "at": "2026-11-24T20:40:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_hz_4",
+    "champion_id": "$ref:cs.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-24T21:50:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_hz_5",
+    "champion_id": "$ref:cs.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "progress"
+   }
+  },
+  {
+   "at": "2026-11-24T23:00:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_hz_6",
+    "champion_id": "$ref:cs.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "at": "2026-11-25T16:00:00Z"
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Plain",
+    "role": "Work"
+   },
+   "save": "pl"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_pl_0",
+    "champion_id": "$ref:pl.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-25T17:10:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_pl_1",
+    "champion_id": "$ref:pl.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "progress"
+   }
+  },
+  {
+   "at": "2026-11-25T18:20:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_pl_2",
+    "champion_id": "$ref:pl.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-25T19:30:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_pl_3",
+    "champion_id": "$ref:pl.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "progress"
+   }
+  },
+  {
+   "at": "2026-11-25T20:40:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_pl_4",
+    "champion_id": "$ref:pl.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
+  },
+  {
+   "at": "2026-11-25T21:50:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_pl_5",
+    "champion_id": "$ref:pl.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "progress"
+   }
+  },
+  {
+   "at": "2026-11-25T23:00:00Z"
+  },
+  {
+   "event": "match_started",
+   "data": {
+    "id": "m_pl_6",
+    "champion_id": "$ref:pl.champion.id",
+    "start_time": "$now-65m",
+    "planned_duration_minutes": 60
+   }
+  },
+  {
+   "post": "/api/matches/finish",
+   "body": {
+    "outcome": "shipped"
+   }
   },
   {
    "read": "state"
@@ -98,6 +358,37 @@
    "args": [
     "$ref:cs.champion.id"
    ]
+  },
+  {
+   "at": "2026-12-31T20:00:00Z"
+  },
+  {
+   "read": "state"
+  },
+  {
+   "at": "2027-01-02T18:00:00Z"
+  },
+  {
+   "post": "/api/season/transition",
+   "body": {}
+  },
+  {
+   "read": "state"
+  },
+  {
+   "read": "season_history"
+  },
+  {
+   "read": "profile",
+   "args": [
+    "$ref:cs.champion.id"
+   ]
+  },
+  {
+   "at": "2027-01-12T18:00:00Z"
+  },
+  {
+   "read": "state"
   }
  ]
 }

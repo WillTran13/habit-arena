@@ -34,7 +34,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from core.clock import now_local, parse_local, utc_iso
 from core.guards import is_in_sleep_window, parse_hhmm
 from core.schedule import ScheduleHistory, plan_day, prefs_from
-from core.scoring import load_rules, node_bonus, preset_name, session_lp, tier_table
+from core.horizon import horizon_days, parse_end_date
+from core.scoring import horizon_focus_limit_minutes, load_rules, node_bonus, preset_name, session_lp, tier_table
 from core.seasons_calc import season_bounds, season_key, calculate_season_reset
 from core.streaks import calculate_effective_weekly_goal, week_start_of
 
@@ -154,7 +155,7 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
         h = hist[cid]
         created = parse_local(c["created_at"]) or now
         c["_created"] = created
-        for key in ("weekly_goal", "mode", "is_benched", "is_retired", "rank_preset"):
+        for key in ("weekly_goal", "mode", "is_benched", "is_retired", "rank_preset", "end_date"):
             if key not in h.items:
                 h.add(key, created, c.get(key) if key != "rank_preset" else (c.get(key) or "standard"))
         h.finish()
@@ -323,7 +324,12 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
         c = champs[cid]
         if cid == VITALITY_ID or c["is_vitality"]:
             return "vitality"
-        return preset_name(hist[cid].value_at("rank_preset", at, c.get("rank_preset") or "standard"), rules)
+        base = preset_name(hist[cid].value_at("rank_preset", at, c.get("rank_preset") or "standard"), rules)
+        # A horizon (core/horizon.py): the preset's ladder scaled to the days from start to end.
+        end = parse_end_date(hist[cid].value_at("end_date", at, c.get("end_date") or ""))
+        if end is None:
+            return base
+        return preset_name(f"{base}@{horizon_days(logical_day_of(c['_created'], dsh), end)}", rules)
 
     def line(preset: str, tier: str) -> int:
         return next(t["start_lp"] for t in tier_table(preset, rules) if t["name"] == tier)
@@ -444,7 +450,12 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                 end_streak[(cid, prev_key)] = streak_before(cid, week_start_of(new_day) + timedelta(days=7))
                 benched_now = _truthy(h.value_at("is_benched", at, 0))
                 is_normal = str(h.value_at("mode", at, "ranked")).lower() == "normal"
-                if benched_now and not benched_at_change.get(cid, False):
+                if "@" in preset_at(cid, at):
+                    # A horizon has no season reset: its rank runs to its end date.
+                    new_lp = final_prev
+                    act = "horizon"
+                    placements = 0
+                elif benched_now and not benched_at_change.get(cid, False):
                     # Bench freeze: keep the rank for 1 season change.
                     new_lp = final_prev
                     act = "bench_freeze"
@@ -510,8 +521,13 @@ def compute_ledger(conn: sqlite3.Connection, today: Optional[date] = None,
                     reward = int(reward * scoring["placements_multiplier"])
                     placements_left_reward[cid] -= 1
 
-            # Rank LP: focused minutes up to the daily limit, the knee, result and stretch.
-            left = limit_min - focus_day[day]
+            # Rank LP: focused minutes up to the daily limit, the knee, result and stretch. A horizon
+            # counts up to its preset's Challenger hours a day (Embers keep the limit above).
+            rank_limit = limit_min
+            hz_limit = horizon_focus_limit_minutes(preset_at(cid, at), rules)
+            if hz_limit is not None:
+                rank_limit = max(limit_min, hz_limit)
+            left = rank_limit - focus_day[day]
             if left <= 0:
                 guard_name = "focus_limit"
             elif asleep:

@@ -106,7 +106,7 @@ extension Arena {
             let hh = h(cid)
             let cr = parseLocal(c.v("created_at")) ?? now
             created[cid] = cr
-            for key in ["weekly_goal", "mode", "is_benched", "is_retired", "rank_preset"] where !hh.has(key) {
+            for key in ["weekly_goal", "mode", "is_benched", "is_retired", "rank_preset", "end_date"] where !hh.has(key) {
                 hh.add(key, cr, key == "rank_preset" ? c.v(key).or("standard") : c.v(key))
             }
             hh.finish()
@@ -251,7 +251,11 @@ extension Arena {
         func presetAt(_ cid: String, _ at: WallTime) -> String {
             let c = champs[cid] ?? Row()
             if cid == VITALITY_ID || c.v("is_vitality").truthy { return Arena.vitalityPreset }
-            return presetName(pyStr(h(cid).valueAt("rank_preset", at, c.v("rank_preset").or("standard"))))
+            let base = presetName(pyStr(h(cid).valueAt("rank_preset", at, c.v("rank_preset").or("standard"))))
+            // A horizon (Horizon.swift): the preset's ladder scaled to the days from start to end.
+            guard let end = parseEndDate(h(cid).valueAt("end_date", at, c.v("end_date").or(""))),
+                  let cr = created[cid] else { return base }
+            return presetName("\(base)@\(horizonDays(logicalDayOf(cr), end))")
         }
         func line(_ preset: String, _ tier: String) -> Int {
             tierTable(preset).first { $0["name"].string == tier }?["start_lp"].int ?? 0
@@ -360,7 +364,10 @@ extension Arena {
                     let benchedNow = truthyValue(hh.valueAt("is_benched", at, .int(0)))
                     let isNormal = pyStr(hh.valueAt("mode", at, "ranked")).lowercased() == "normal"
                     let newLP: Int, act: String, placements: Int
-                    if benchedNow && !(benchedAtChange[cid] ?? false) {
+                    if presetAt(cid, at).contains("@") {
+                        // A horizon has no season reset: its rank runs to its end date.
+                        newLP = finalPrev; act = "horizon"; placements = 0
+                    } else if benchedNow && !(benchedAtChange[cid] ?? false) {
                         newLP = finalPrev; act = "bench_freeze"; placements = 0
                     } else {
                         let r = calculateSeasonReset(finalPrev, weeksMet: met, isNormal: isNormal, hadWin: hadWin, yearly: isYearly,
@@ -418,8 +425,11 @@ extension Arena {
                     }
                 }
 
-                // Rank LP: focused minutes up to the daily limit, the knee, result and stretch.
-                let left = limitMin - (focusDay[day] ?? 0)
+                // Rank LP: focused minutes up to the daily limit, the knee, result and stretch. A
+                // horizon counts up to its preset's Challenger hours a day (Embers keep the limit above).
+                var rankLimit = limitMin
+                if let hz = horizonFocusLimitMinutes(presetAt(cid, at)) { rankLimit = max(limitMin, hz) }
+                let left = rankLimit - (focusDay[day] ?? 0)
                 var guardName: String?
                 if left <= 0 { guardName = "focus_limit" }
                 else if asleep { guardName = "sleep_window" }

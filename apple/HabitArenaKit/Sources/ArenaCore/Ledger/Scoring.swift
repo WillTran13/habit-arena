@@ -58,10 +58,43 @@ extension Arena {
     var rankCfg: JSON { rules["rank"] }
 
     /// preset_name(): a known preset; anything else is the default (Standard).
+    /// A Champion with a horizon (Horizon.swift) climbs "<preset>@<days>": its preset's ladder
+    /// scaled to the horizon's days.
     func presetName(_ preset: String?) -> String {
         let p = (preset ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let at = p.firstIndex(of: "@") {
+            let base = String(p[..<at]), days = String(p[p.index(after: at)...])
+            if rankCfg["presets"].has(base), !days.isEmpty, days.unicodeScalars.allSatisfy({ (48...57).contains($0.value) }),
+               let n = Int(days), n >= 1 {
+                return "\(base)@\(n)"
+            }
+            return rankCfg["default_preset"].string ?? "standard"
+        }
         if p == Arena.vitalityPreset || rankCfg["presets"].has(p) { return p }
         return rankCfg["default_preset"].string ?? "standard"
+    }
+
+    /// horizon_parts(): ("standard", 30) for "standard@30"; (the preset, nil) with no horizon.
+    func horizonParts(_ preset: String?) -> (base: String, days: Int?) {
+        let p = presetName(preset)
+        guard let at = p.firstIndex(of: "@") else { return (p, nil) }
+        return (String(p[..<at]), Int(p[p.index(after: at)...]))
+    }
+
+    /// apex_requirement(): the weekly streak Master and up need: a horizon's whole weeks minus 1,
+    /// from 1 to the usual 6.
+    func apexRequirement(_ preset: String?) -> Int {
+        let need = rules["apex_weekly_streak_requirement"].int ?? 6
+        guard let days = horizonParts(preset).days else { return need }
+        return min(need, max(1, days / 7 - 1))
+    }
+
+    /// horizon_focus_limit_minutes(): a horizon's daily focus limit for rank LP (its preset's
+    /// Challenger hours a day); nil with no horizon.
+    func horizonFocusLimitMinutes(_ preset: String?) -> Int? {
+        let (base, days) = horizonParts(preset)
+        guard days != nil else { return nil }
+        return Int((rankCfg["horizon"]["top_hours_per_day"][base].arrayValue.last?.double ?? 4) * 60)
     }
 
     /// tier_table(): the tier lines for a preset. Vitality keeps today's table (CP did not
@@ -69,11 +102,51 @@ extension Arena {
     func tierTable(_ preset: String?) -> [JSON] {
         let p = presetName(preset)
         if p == Arena.vitalityPreset { return rules.tiers }
+        if p.contains("@") { return horizonTable(p) }
         let cfg = rankCfg["presets"][p]
         let k = Double(rankCfg["ladder_weeks"].int ?? 17) * 60 * (rankCfg["ladder_scale"].double ?? 1)
         let fixed = cfg["start_lp"].arrayValue
         let starts: [Int] = !fixed.isEmpty ? fixed.map { $0.int ?? 0 }
             : cfg["hours_per_week"].arrayValue.map { Int(($0.double ?? 0) * k + 0.5) }
+        return tierRows(starts)
+    }
+
+    /// _horizon_table(): Bronze to Diamond keep the preset's season pace (hours a week / 7 x
+    /// days); Master, Grandmaster and Challenger need their hours a day x days, and at least the
+    /// floor. Each tier turns hours into LP at its own rate in the preset's season ladder.
+    func horizonTable(_ p: String) -> [JSON] {
+        let (base, d) = horizonParts(p)
+        let days = Double(d ?? 1)
+        let hz = rankCfg["horizon"], cfg = rankCfg["presets"][base]
+        let weeks = Double(rankCfg["ladder_weeks"].int ?? 17)
+        let k = weeks * 60 * (rankCfg["ladder_scale"].double ?? 1)
+        let hours = cfg["hours_per_week"].arrayValue.map { $0.double ?? 0 }
+        let fixed = cfg["start_lp"].arrayValue
+        let season: [Int] = !fixed.isEmpty ? fixed.map { $0.int ?? 0 } : hours.map { Int($0 * k + 0.5) }
+        let top = hz["top_tiers"].arrayValue.map { $0.stringValue }
+        let perDay = hz["top_hours_per_day"][base].arrayValue.map { $0.double ?? 0 }
+        let floors = hz["floor_hours"].arrayValue.map { $0.double ?? 0 }
+        var starts: [Int] = []
+        for (i, tier) in rules.tiers.enumerated() {
+            let h0 = i < hours.count ? hours[i] : 0
+            if i == 0 || h0 <= 0 {
+                starts.append(i == 0 ? 0 : starts[i - 1] + 1)
+                continue
+            }
+            let rate = Double(season[i]) / (h0 * weeks * 60)
+            let h: Double
+            if let j = top.firstIndex(of: tier["name"].stringValue), j < perDay.count, j < floors.count {
+                h = max(perDay[j] * days, floors[j])
+            } else {
+                h = h0 / 7 * days
+            }
+            starts.append(max(Int(h * 60 * rate + 0.5), starts[i - 1] + 1))
+        }
+        return tierRows(starts)
+    }
+
+    /// _table(): tier rows from their start lines; divisions split each tier gap in 4 equal parts.
+    func tierRows(_ starts: [Int]) -> [JSON] {
         var out: [JSON] = []
         for (i, base) in rules.tiers.enumerated() {
             let start = i < starts.count ? starts[i] : (starts.last ?? 0)
@@ -116,7 +189,7 @@ extension Arena {
         let tiers = tierTable(p)
         let divisions = rules["divisions"].arrayValue.map { $0.stringValue }
         let marksPerDivision = rules["marks_per_division"].int ?? 4
-        let apexReq = rules["apex_weekly_streak_requirement"].int ?? 6
+        let apexReq = apexRequirement(p)
 
         var index = 0
         for (i, t) in tiers.enumerated() {

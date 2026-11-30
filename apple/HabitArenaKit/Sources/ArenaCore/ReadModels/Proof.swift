@@ -36,25 +36,38 @@ extension Arena {
 
     /// The Champion's rank preset as it was on `until` (Vitality: its own table).
     func presetAt(_ cid: String, _ until: LocalDay) throws -> String {
-        guard let c = try db.row("SELECT is_vitality, rank_preset FROM champions WHERE id = ?", [.string(cid)]) else {
+        guard let c = try db.row("SELECT is_vitality, rank_preset, end_date, created_at FROM champions WHERE id = ?",
+                                 [.string(cid)]) else {
             return presetName(nil)
         }
         if c.v("is_vitality").truthy || cid == VITALITY_ID { return Arena.vitalityPreset }
-        var value: JSON? = nil
-        for r in try db.rows("SELECT value, effective_at FROM champion_history WHERE champion_id = ? AND key = 'rank_preset' ORDER BY id",
-                             [.string(cid)]) {
+        var value: JSON? = nil, endValue: JSON? = nil
+        for r in try db.rows("""
+            SELECT key, value, effective_at FROM champion_history WHERE champion_id = ?
+            AND key IN ('rank_preset', 'end_date') ORDER BY id
+            """, [.string(cid)]) {
             let d = loggedDay(r.v("effective_at"))
-            if d == nil || d! <= until { value = r.v("value") }
+            if d == nil || d! <= until {
+                if pyStr(r.v("key")) == "rank_preset" { value = r.v("value") } else { endValue = r.v("value") }
+            }
         }
         let v = value ?? c.v("rank_preset")
-        return presetName(v.isNull ? nil : pyStr(v))
+        let base = presetName(v.isNull ? nil : pyStr(v))
+        // A horizon (Horizon.swift): the preset's ladder scaled to the days from start to end.
+        guard let end = parseEndDate(endValue ?? c.v("end_date")), let start = loggedDay(c.v("created_at")) else { return base }
+        return presetName("\(base)@\(horizonDays(start, end))")
     }
 
     /// rank_progress() with the Champion's preset and its tree proof for that season.
     func seasonRank(_ cid: String, _ lp: Int, _ streak: Int?, _ skey: String, _ today: LocalDay? = nil) throws -> JSON {
         let t = today ?? logicalDayOf(nowLocal())
-        let (start, until) = seasonWindow(skey, t)
+        var (start, until) = seasonWindow(skey, t)
         let preset = try presetAt(cid, until)
+        if preset.contains("@") {
+            // A horizon has no seasons: "a node finished this season" means since it started.
+            if let row = try db.row("SELECT created_at FROM champions WHERE id = ?", [.string(cid)]),
+               let first = loggedDay(row.v("created_at")) { start = first }
+        }
         var proof: TreeProof? = nil
         if preset != Arena.vitalityPreset { proof = try treeProof(cid, start, until) }
         return rankProgress(lp, streak ?? 6, preset: preset, proof: proof)

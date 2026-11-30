@@ -74,6 +74,124 @@ class TestEndDateOverHttp(test_api_flow.TestApiFlow):
         self.assertEqual(res["code"], "end_before_start")
         self.assertIsNone(self.champ_state(cid)["end_date"])
 
+    def test_state_rank_uses_the_horizon_ladder(self):
+        today = to_logical_day(now_utc())
+        cid = self.champ(end_date=(today + timedelta(days=29)).isoformat())
+        c = self.champ_state(cid)
+        self.assertEqual(c["rank"]["preset"], "standard@30")
+        self.assertEqual(c["horizon"]["days"], 30)
+        self.assertEqual(self.champ_state(self.champ())["rank"]["preset"], "standard")
+
+
+
+
+from core.scoring import TreeProof, calculate_rank, load_rules, preset_name, rank_progress, tier_table  # noqa: E402
+from test_rank_revamp import LedgerHarness  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+
+FULL = TreeProof(branches_total=3, branches_done=3, nodes_total=10, nodes_done=10, fresh_nodes=1)
+
+
+def lines(preset):
+    return [t["start_lp"] for t in tier_table(preset)]
+
+
+class TestHorizonLadder(unittest.TestCase):
+    def test_a_30_day_standard_horizon(self):
+        # Bronze..Diamond: the season pace (hours a week / 7 x 30 days); Master..Challenger:
+        # 3, 4 and 5 h a day x 30 days; each at its tier's LP per hour in the season ladder.
+        self.assertEqual(lines("standard@30"), [0, 855, 1497, 2307, 3053, 3983, 5072, 8515, 11099, 13636])
+
+    def test_the_hour_floor_holds_a_short_horizon(self):
+        # One week: 40, 60 and 80 h (not 21, 28 and 35) for Master, Grandmaster and Challenger.
+        self.assertEqual(lines("standard@7"), [0, 199, 349, 538, 712, 929, 1184, 3784, 5549, 7273])
+
+    def test_a_season_long_horizon_keeps_the_season_pace_below_master(self):
+        # 17 weeks: Bronze..Diamond land on the season ladder's own lines.
+        for preset in ("light", "standard", "intense"):
+            self.assertEqual(lines(f"{preset}@119")[:7], lines(preset)[:7], preset)
+            self.assertGreater(lines(f"{preset}@119")[7], lines(preset)[7], preset)
+
+    def test_the_top_needs_four_five_or_six_hours_a_day(self):
+        rules = load_rules()
+        rk = rules["rank"]
+        for preset, per_day in (("light", 4), ("standard", 5), ("intense", 6)):
+            cfg = rk["presets"][preset]
+            rate = cfg["start_lp"][9] / (cfg["hours_per_week"][9] * rk["ladder_weeks"] * 60)
+            self.assertEqual(lines(f"{preset}@100")[9], int(per_day * 100 * 60 * rate + 0.5), preset)
+
+    def test_lines_always_rise(self):
+        for preset in ("light", "standard", "intense"):
+            for days in list(range(1, 60)) + [90, 120, 200, 365, 1000]:
+                ls = lines(f"{preset}@{days}")
+                self.assertEqual(ls, sorted(set(ls)), (preset, days))
+                self.assertEqual(len(ls), 10)
+
+    def test_preset_names(self):
+        self.assertEqual(preset_name("standard@30"), "standard@30")
+        self.assertEqual(preset_name(" Intense@12 "), "intense@12")
+        for odd in ("huge@30", "standard@0", "standard@x", "standard@", "@30", "vitality@30"):
+            self.assertEqual(preset_name(odd), "standard", odd)
+
+    def test_the_streak_gate_follows_the_horizon(self):
+        # Whole weeks minus 1, between 1 and the usual 6.
+        for days, need in ((7, 1), (14, 1), (21, 2), (30, 3), (49, 6), (120, 6)):
+            master = lines(f"standard@{days}")[7]
+            ok = calculate_rank(master, current_weekly_streak=need, preset=f"standard@{days}", proof=FULL)
+            short = calculate_rank(master, current_weekly_streak=need - 1, preset=f"standard@{days}", proof=FULL)
+            self.assertEqual(ok.tier, "Master", days)
+            self.assertEqual((short.tier, short.is_master_ready), ("Diamond", True), days)
+        self.assertEqual(calculate_rank(lines("standard")[7], current_weekly_streak=5, preset="standard", proof=FULL).tier,
+                         "Diamond")
+
+    def test_rank_progress_names_the_horizon(self):
+        self.assertEqual(rank_progress(900, 0, "standard@30")["preset"], "standard@30")
+        self.assertEqual(rank_progress(900, 0, "standard@30")["tier"], "Bronze")
+
+
+class TestHorizonInTheLedger(LedgerHarness):
+    def horizon(self, cid, end, preset=None):
+        self.champion(cid, goal=3, preset=preset)
+        self.conn.execute("UPDATE champions SET end_date = ? WHERE id = ?", (end, cid))
+        self.conn.execute("INSERT INTO champion_history (champion_id, key, value, effective_at) VALUES (?, 'end_date', ?, ?)",
+                          (cid, end, self.created))
+
+    @staticmethod
+    def season_lp(res, cid, skey):
+        return sum(r[3] for r in res.rows if r[1] == cid and r[5] == skey)
+
+    def test_no_season_reset_for_a_horizon(self):
+        self.horizon("h1", "2027-03-31")
+        for i in range(12):
+            d = date(2026, 11, 2) + timedelta(days=i)
+            self.match(d, 9, minutes=60, cid="h1")
+            self.match(d, 15, minutes=60, cid="c1")
+        res = self.ledger(date(2027, 1, 10))
+        before_h, before_c = self.season_lp(res, "h1", "2026-S3"), self.season_lp(res, "c1", "2026-S3")
+        self.assertGreater(before_c, 0)
+        self.assertEqual(self.season_lp(res, "h1", "2027-S1"), before_h)       # all of it carried
+        self.assertLess(self.season_lp(res, "c1", "2027-S1"), before_c * 0.3)  # the yearly reset
+
+    def test_the_daily_limit_for_rank_follows_the_preset(self):
+        self.horizon("h1", "2027-03-31")                      # Standard: 5 h
+        self.horizon("h2", "2027-03-31", preset="intense")    # Intense: 6 h
+        days = {"c1": date(2026, 11, 10), "h1": date(2026, 11, 11), "h2": date(2026, 11, 12)}
+        ids = {cid: [self.match(d, h, minutes=60, cid=cid) for h in range(6, 13)] for cid, d in days.items()}
+        res = self.ledger(date(2026, 11, 15))
+        counted = {cid: sum(1 for m in ms if self.lp(res, m)[0] > 0) for cid, ms in ids.items()}
+        self.assertEqual(counted, {"c1": 4, "h1": 5, "h2": 6})
+        # Embers keep today's rules (3 wins a day, the 4-hour limit).
+        for cid, ms in ids.items():
+            self.assertEqual([self.reward(res, m) for m in ms], [25, 20, 20, 0, 0, 0, 0], cid)
+
+    def test_an_open_champion_is_unchanged_by_another_horizon(self):
+        self.horizon("h1", "2026-12-15")
+        d = date(2026, 11, 10)
+        a = self.match(d, 6, minutes=200)
+        b = self.match(d, 10, minutes=60)
+        res = self.ledger(date(2026, 11, 15))
+        self.assertEqual((self.lp(res, a)[0], self.lp(res, b)[0]), (145, 40))
+
 
 if __name__ == "__main__":
     unittest.main()
