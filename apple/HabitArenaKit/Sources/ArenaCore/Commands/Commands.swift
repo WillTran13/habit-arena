@@ -390,6 +390,8 @@ extension Arena {
         ]
         if b.has("rank_preset") { data["rank_preset"] = .string(rankPreset(b["rank_preset"])) }  // rank revamp
         if b.has("parallel_branches") { data["parallel_branches"] = .bool(b["parallel_branches"].truthy) }  // several books at once
+        // A horizon: the Target End Date (Horizon.swift), on or after today.
+        if b.has("end_date") { data["end_date"] = .string(try validEndDate(b["end_date"], start: toLogicalDay(nowUTC()))) }
         try event("champion_created", data)
         return ["champion": data, "auto_benched": .bool(auto)]
     }
@@ -406,8 +408,14 @@ extension Arena {
             }
         }
         var data = pick(b, ["id", "name", "role", "icon", "color", "mode", "is_benched", "weekly_goal",
-                            "default_duration", "is_retired", "banked_section", "rank_preset", "parallel_branches"])
+                            "default_duration", "is_retired", "banked_section", "rank_preset", "parallel_branches",
+                            "end_date"])
         if data.has("rank_preset") { data["rank_preset"] = .string(rankPreset(data["rank_preset"])) }
+        if data.has("end_date") {
+            let row = try db.row("SELECT created_at FROM champions WHERE id = ?", [cid])
+            let start = row.flatMap { createdDay($0.v("created_at")) } ?? toLogicalDay(nowUTC())
+            data["end_date"] = .string(try validEndDate(data["end_date"], start: start))
+        }
         try event("champion_updated", data)
         return [:]
     }

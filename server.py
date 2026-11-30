@@ -31,6 +31,7 @@ from core.recovery import last_drill  # noqa: E402
 from core.timemachine import detect_last_backup  # noqa: E402
 from core.banked import export_match_to_banked  # noqa: E402
 from core.clock import now_utc, parse_ts  # noqa: E402
+from core.horizon import created_day, parse_end_date  # noqa: E402
 from core.codex import get_codex_chapters, get_changelog, write_codex_markdown  # noqa: E402
 from core.database import init_db  # noqa: E402
 from core.deadlines import (finish_clash, get_deadlines_summary, start_clash, toggle_busy_day)  # noqa: E402
@@ -261,6 +262,24 @@ def _describe_action(ctx, path: str, body: Dict[str, Any], result: Dict[str, Any
             ctx.kind = "schedule_apply_one"
     for key in [k for k, val in v.items() if val is None]:
         del v[key]
+
+
+def to_logical_day_now(rules) -> "date":
+    """Today as a habit day (it starts at day_start_hour)."""
+    from core.horizon import created_day as _day
+    return _day(now_utc().isoformat(), rules.get("day_start_hour", 4))
+
+
+def _clean_end_date(value, start) -> str:
+    """A Target End Date: '' clears it; otherwise a real date on or after the horizon's first day."""
+    if value is None or str(value).strip() == "":
+        return ""
+    end = parse_end_date(value)
+    if end is None:
+        raise ApiError("Pick a date for the Target End Date.", code="bad_end_date")
+    if start is not None and end < start:
+        raise ApiError("The Target End Date must be on or after the day the Champion started.", code="end_before_start")
+    return end.isoformat()
 
 
 class ApiError(Exception):
@@ -589,6 +608,8 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
             data["rank_preset"] = clean_preset(body["rank_preset"])
         if "parallel_branches" in body:  # one node In Progress per branch (several books at once)
             data["parallel_branches"] = bool(body["parallel_branches"])
+        if "end_date" in body:  # a horizon: the Target End Date (core/horizon.py)
+            data["end_date"] = _clean_end_date(body["end_date"], to_logical_day_now(rules))
         _event("champion_created", data)
         return {"champion": data, "auto_benched": auto_benched}
 
@@ -607,9 +628,17 @@ class HabitArenaHandler(http.server.SimpleHTTPRequestHandler):
                 raise ApiError("Limit reached: 5 active Champions. Bench one first.", code="max_active")
         allowed = {k: v for k, v in body.items() if k in ("id", "name", "role", "icon", "color", "mode", "is_benched",
                                                           "weekly_goal", "default_duration", "is_retired",
-                                                          "banked_section", "rank_preset", "parallel_branches")}
+                                                          "banked_section", "rank_preset", "parallel_branches",
+                                                          "end_date")}
         if "rank_preset" in allowed:
             allowed["rank_preset"] = clean_preset(allowed["rank_preset"])
+        if "end_date" in allowed:
+            rules = load_rules()
+            conn = init_db()
+            row = conn.execute("SELECT created_at FROM champions WHERE id = ?", (cid,)).fetchone()
+            conn.close()
+            start = created_day(row["created_at"], rules.get("day_start_hour", 4)) if row else None
+            allowed["end_date"] = _clean_end_date(allowed["end_date"], start or to_logical_day_now(rules))
         _event("champion_updated", allowed)
         return {}
 

@@ -354,7 +354,10 @@
       "intense": "For your main craft, close to full time."
     },
     "parallel": "Several branches at once",
-    "parallel_hint": "One node In Progress in each branch, for example a few books at the same time. These nodes do not count toward the limit of 1 node In Progress across Champions."
+    "parallel_hint": "One node In Progress in each branch, for example a few books at the same time. These nodes do not count toward the limit of 1 node In Progress across Champions.",
+    "end_date": "Target End Date",
+    "end_date_hint": "Optional. For a course or a project with an end. The rank then runs until that day, on a ladder sized to its days.",
+    "end_date_days": "{days} days, {start} to {end}"
   },
   "profile": {
     "rank": "Rank",
@@ -1762,6 +1765,8 @@
     "max_active": "Limit reached: 5 active Champions. Bench one first.",
     "generic": "Something went wrong. Your progress is saved.",
     "name_required": "Give the Champion a name.",
+    "bad_end_date": "Pick a date for the Target End Date.",
+    "end_before_start": "The Target End Date must be on or after the day the Champion started.",
     "title_required": "Give it a title.",
     "fields_required": "Fill in the title and the due date.",
     "match_running": "A match is already running.",

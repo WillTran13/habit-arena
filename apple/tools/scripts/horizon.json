@@ -1,0 +1,103 @@
+{
+ "name": "horizon",
+ "about": "A Champion's horizon (November 30, 2026): the Target End Date on create and update, cleared, bad and early dates refused, Undo.",
+ "tz": "America/Los_Angeles",
+ "start": "2026-11-23T18:00:00Z",
+ "steps": [
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Course",
+    "role": "School",
+    "end_date": "2026-12-22"
+   },
+   "save": "cs"
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Open",
+    "role": "Work"
+   },
+   "save": "op"
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Bad",
+    "end_date": "soon"
+   }
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Early",
+    "end_date": "2026-11-01"
+   }
+  },
+  {
+   "post": "/api/champions",
+   "body": {
+    "name": "Today",
+    "end_date": "2026-11-23"
+   },
+   "save": "td"
+  },
+  {
+   "read": "state"
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:cs.champion.id",
+    "end_date": "2027-01-10"
+   }
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:op.champion.id",
+    "end_date": "2026-11-01"
+   }
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:op.champion.id",
+    "end_date": " 2026-12-01 "
+   }
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:op.champion.id",
+    "end_date": "2026-12-01T00:00:00Z"
+   }
+  },
+  {
+   "post": "/api/champions/update",
+   "body": {
+    "id": "$ref:td.champion.id",
+    "end_date": null
+   }
+  },
+  {
+   "read": "state"
+  },
+  {
+   "post": "/api/actions/undo"
+  },
+  {
+   "advance": 57600
+  },
+  {
+   "read": "state"
+  },
+  {
+   "read": "profile",
+   "args": [
+    "$ref:cs.champion.id"
+   ]
+  }
+ ]
+}

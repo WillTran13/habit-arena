@@ -4,9 +4,10 @@
 
 import Foundation
 
-let TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired", "rank_preset"]
+let TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired", "rank_preset", "end_date"]
 let UPDATABLE_CHAMPION_KEYS = ["name", "role", "icon", "color", "mode", "is_benched", "weekly_goal",
-                               "default_duration", "is_retired", "banked_section", "rank_preset", "parallel_branches"]
+                               "default_duration", "is_retired", "banked_section", "rank_preset", "parallel_branches",
+                               "end_date"]
 let RANK_PRESETS = ["light", "standard", "intense"]
 let NODE_SIZES = ["small", "medium", "large"]
 
@@ -138,19 +139,22 @@ extension Arena {
             try db.run("""
             INSERT OR REPLACE INTO champions (
                 id, name, role, mode, is_benched, banked_section,
-                weekly_goal, default_duration, color, icon, created_at, is_vitality, rank_preset, parallel_branches
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                weekly_goal, default_duration, color, icon, created_at, is_vitality, rank_preset, parallel_branches,
+                end_date
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [cid, g("name", "Untitled Champion"), g("role", "Personal"), g("mode", "ranked"),
                   .int(boolInt(data["is_benched"])), g("banked_section", "life"),
                   .int(looseInt(data["weekly_goal"], 4)),
                   .int(looseInt(data["default_duration"], rules["match"]["default_duration_minutes"].int ?? 25)),
                   g("color", "#C8AA6E"), g("icon", "shield"), ts, .int(boolInt(data["is_vitality"])),
-                  .string(rankPreset(data["rank_preset"])), .int(boolInt(data["parallel_branches"]))])
+                  .string(rankPreset(data["rank_preset"])), .int(boolInt(data["parallel_branches"])),
+                  .string(cleanEndDate(data["end_date"]))])
             let hist: JSONObject = JSONObject([("weekly_goal", .int(looseInt(data["weekly_goal"], 4))),
                                                ("mode", g("mode", "ranked")),
                                                ("is_benched", .int(boolInt(data["is_benched"]))),
                                                ("is_retired", .int(0)),
-                                               ("rank_preset", .string(rankPreset(data["rank_preset"])))])
+                                               ("rank_preset", .string(rankPreset(data["rank_preset"]))),
+                                               ("end_date", .string(cleanEndDate(data["end_date"])))])
             try recordChampionHistory(cid, hist, ts, TRACKED_CHAMPION_KEYS)
 
         case "champion_updated":
@@ -166,6 +170,7 @@ extension Arena {
                     if key == "is_benched" || key == "is_retired" || key == "parallel_branches" { value = .int(boolInt(value)) }
                     else if key == "weekly_goal" || key == "default_duration" { value = .int(looseInt(value, 1)) }
                     else if key == "rank_preset" { value = .string(rankPreset(value)) }
+                    else if key == "end_date" { value = .string(cleanEndDate(value)) }
                     updates.append("\(key) = ?")
                     params.append(value)
                 }
@@ -176,7 +181,8 @@ extension Arena {
                     for k in TRACKED_CHAMPION_KEYS {
                         if let v = data[k] {
                             tracked[k] = (k == "is_benched" || k == "is_retired") ? .int(boolInt(v))
-                                : k == "rank_preset" ? .string(rankPreset(v)) : v
+                                : k == "rank_preset" ? .string(rankPreset(v))
+                                : k == "end_date" ? .string(cleanEndDate(v)) : v
                         }
                     }
                     try recordChampionHistory(cid, tracked, ts, TRACKED_CHAMPION_KEYS)

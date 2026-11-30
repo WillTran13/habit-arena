@@ -11,6 +11,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 
+from core.horizon import horizon_info
 from core.clock import now_local, now_utc, parse_local
 from core.database import init_db, rank_recalibration
 from core.deadlines import get_active_clash_info, get_deadlines_summary, recovery_info
@@ -374,6 +375,8 @@ def _build_state(conn: sqlite3.Connection, rules: Dict[str, Any], db_path: Optio
             "rank": rp,
             "rank_preset": c["rank_preset"],
             "parallel_branches": bool(c["parallel_branches"]),
+            "end_date": c["end_date"] or None,
+            "horizon": None if is_vit else horizon_info(c["created_at"], c["end_date"], today, rules.get("day_start_hour", 4)),
             "rested_lp": rested_pool.get(cid, 0),
             "best_rank": best_rank_ever(conn, cid, lp, streak.current_streak, skey, today),
             "weekly": {

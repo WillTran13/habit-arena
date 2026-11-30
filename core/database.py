@@ -15,7 +15,7 @@ from typing import Optional
 
 from core import paths
 
-SCHEMA_VERSION = "7"   # 7: champions.parallel_branches (several branches In Progress at once)
+SCHEMA_VERSION = "8"   # 7: champions.parallel_branches (several branches In Progress at once); 8: champions.end_date
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS champions (
     is_vitality INTEGER NOT NULL DEFAULT 0,
     is_retired INTEGER NOT NULL DEFAULT 0,
     rank_preset TEXT NOT NULL DEFAULT 'standard',  -- light, standard, intense (rank revamp)
-    parallel_branches INTEGER NOT NULL DEFAULT 0   -- 1: one node In Progress per branch (several books at once)
+    parallel_branches INTEGER NOT NULL DEFAULT 0,  -- 1: one node In Progress per branch (several books at once)
+    end_date TEXT NOT NULL DEFAULT ''             -- Target End Date (a horizon, core/horizon.py); '' = none
 );
 
 -- Every change to goal, mode, bench, or retire, with the time it happened.

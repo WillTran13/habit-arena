@@ -20,11 +20,13 @@ import sqlite3
 from core import paths
 from core.clock import now_utc, parse_ts, parse_local, utc_iso
 from core.database import init_db, get_db_path, reset_derived
+from core.horizon import parse_end_date
 from core.scoring import load_rules
 
-TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired", "rank_preset"]
+TRACKED_CHAMPION_KEYS = ["weekly_goal", "mode", "is_benched", "is_retired", "rank_preset", "end_date"]
 UPDATABLE_CHAMPION_KEYS = ["name", "role", "icon", "color", "mode", "is_benched", "weekly_goal",
-                           "default_duration", "is_retired", "banked_section", "rank_preset", "parallel_branches"]
+                           "default_duration", "is_retired", "banked_section", "rank_preset", "parallel_branches",
+                           "end_date"]
 RANK_PRESETS = ("light", "standard", "intense")
 NODE_SIZES = ("small", "medium", "large")
 
@@ -33,6 +35,12 @@ def _preset(v: Any) -> str:
     """A rank preset name (rank revamp); anything else is Standard."""
     text = str(v).strip().lower() if v is not None else ""
     return text if text in RANK_PRESETS else "standard"
+
+
+def _end_date(v: Any) -> str:
+    """A Target End Date as 'YYYY-MM-DD', or '' for none (a horizon, core/horizon.py)."""
+    d = parse_end_date(v)
+    return d.isoformat() if d else ""
 
 
 def _node_size(v: Any) -> str:
@@ -288,8 +296,9 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
         conn.execute("""
         INSERT OR REPLACE INTO champions (
             id, name, role, mode, is_benched, banked_section,
-            weekly_goal, default_duration, color, icon, created_at, is_vitality, rank_preset, parallel_branches
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            weekly_goal, default_duration, color, icon, created_at, is_vitality, rank_preset, parallel_branches,
+            end_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             cid,
             data.get("name", "Untitled Champion"),
@@ -305,10 +314,11 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
             _bool_int(data.get("is_vitality")),
             _preset(data.get("rank_preset")),
             _bool_int(data.get("parallel_branches")),
+            _end_date(data.get("end_date")),
         ))
         hist = {"weekly_goal": _int(data.get("weekly_goal"), 4), "mode": data.get("mode", "ranked"),
                 "is_benched": _bool_int(data.get("is_benched")), "is_retired": 0,
-                "rank_preset": _preset(data.get("rank_preset"))}
+                "rank_preset": _preset(data.get("rank_preset")), "end_date": _end_date(data.get("end_date"))}
         _record_champion_history(conn, cid, hist, ts, TRACKED_CHAMPION_KEYS)
 
     elif ev_type == "champion_updated":
@@ -327,13 +337,16 @@ def _apply_event(conn: sqlite3.Connection, ev: Dict[str, Any], rules: Dict[str, 
                         value = _int(value, 1)
                     elif key == "rank_preset":
                         value = _preset(value)
+                    elif key == "end_date":
+                        value = _end_date(value)
                     updates.append(f"{key} = ?")
                     params.append(value)
             if updates:
                 params.append(cid)
                 conn.execute(f"UPDATE champions SET {', '.join(updates)} WHERE id = ?", params)
                 tracked = {k: (_bool_int(data[k]) if k in ("is_benched", "is_retired")
-                               else _preset(data[k]) if k == "rank_preset" else data[k])
+                               else _preset(data[k]) if k == "rank_preset"
+                               else _end_date(data[k]) if k == "end_date" else data[k])
                            for k in TRACKED_CHAMPION_KEYS if k in data}
                 _record_champion_history(conn, cid, tracked, ts, TRACKED_CHAMPION_KEYS)
 

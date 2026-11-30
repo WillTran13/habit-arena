@@ -308,6 +308,8 @@ struct ChampionForm: View {
     @State var mode = "ranked"
     @State var preset = "standard"
     @State var parallel = false
+    /// The Target End Date (a horizon, core/horizon.py): none for an open Champion.
+    @State var endDate: Date? = nil
     @State var loaded = false
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
@@ -343,6 +345,13 @@ struct ChampionForm: View {
                             Segmented(options: ["light", "standard", "intense"].map { ($0, model.t("champion_form.presets.\($0)")) }, selection: $preset)
                             Text(presetLine(preset)).font(.body(12.5)).foregroundStyle(p.slate.color)
                                 .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    // A horizon: with an end date the rank runs until then, on a ladder scaled to its days.
+                    FieldBox(label: model.t("champion_form.end_date"), hint: model.t("champion_form.end_date_hint")) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            DateField(date: $endDate, minimum: horizonStart(c))
+                            if let endDate { Text(horizonLine(c, endDate)).font(.body(12.5)).foregroundStyle(p.slate.color) }
                         }
                     }
                     // Several books at once: one node In Progress per branch, outside the limit of 1.
@@ -425,7 +434,22 @@ struct ChampionForm: View {
             mode = c?["mode"].string ?? "ranked"
             preset = c?["rank_preset"].string ?? (model.rules.at("rank.default_preset").string ?? "standard")
             parallel = c?["parallel_branches"].on ?? false
+            endDate = c?["end_date"].string.flatMap { LocalDay(iso: $0) }.map(dateOf)
         }
+    }
+
+    /// The horizon's first day: today for a new Champion, its start for one that has a horizon
+    /// (an older Champion without one: the engine checks the date).
+    private func horizonStart(_ c: JSON?) -> Date? {
+        if c == nil { return Date() }
+        return c?["horizon"]["start"].string.flatMap { LocalDay(iso: $0) }.map(dateOf)
+    }
+
+    /// "30 days, Nov 23 to Dec 22": the horizon the chosen date makes.
+    private func horizonLine(_ c: JSON?, _ end: Date) -> String {
+        let start = c?["horizon"]["start"].string.flatMap { LocalDay(iso: $0) } ?? LocalDay(iso: model.today) ?? LocalDay(days: 0)
+        let last = LocalDay(iso: isoDay(end)) ?? start
+        return model.t("champion_form.end_date_days", ["days": max(1, last.days - start.days + 1), "start": Fmt.shortDate(start.iso), "end": Fmt.shortDate(last.iso)])
     }
 
     /// The preset's hours a week, kept up all season, to end it in Gold, Diamond and Challenger.
@@ -449,6 +473,8 @@ struct ChampionForm: View {
             body["weekly_goal"] = .int(goal); body["default_duration"] = .int(duration)
             body["rank_preset"] = .string(preset)
             body["parallel_branches"] = .bool(parallel)
+            // A new Champion sends a date only when it has one; an edit sends '' to clear it.
+            if let endDate { body["end_date"] = .string(isoDay(endDate)) } else if c != nil { body["end_date"] = "" }
         }
         Task {
             if let c {
