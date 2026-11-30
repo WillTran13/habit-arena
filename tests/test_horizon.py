@@ -193,5 +193,21 @@ class TestHorizonInTheLedger(LedgerHarness):
         self.assertEqual((self.lp(res, a)[0], self.lp(res, b)[0]), (145, 40))
 
 
+class TestHorizonCodex(unittest.TestCase):
+    """The Codex chapter on Target End Dates shows the live numbers from rules.json."""
+
+    def test_every_number_is_filled_in(self):
+        from core.codex import get_codex_chapters
+        ch = next(c for c in get_codex_chapters() if c["id"] == "target-end-dates")
+        texts = [ch["one_line"], ch["example"], *ch["how_it_works"], *(n["value"] for n in ch["numbers"])]
+        self.assertFalse([t for t in texts if "{" in t])
+        self.assertIn("Standard 3 / 4 / 5, Intense 4 / 5 / 6 hours a day", ch["how_it_works"][4])
+        self.assertIn("40 / 60 / 80 hours", ch["how_it_works"][4])
+        self.assertIn("Master, Grandmaster and Challenger", ch["how_it_works"][4])
+        self.assertIn("needs 150 focused hours", ch["example"])
+        self.assertIn("at least 80 hours", ch["example"])
+        self.assertIn("give only 35 in a week", ch["example"])
+
+
 if __name__ == "__main__":
     unittest.main()

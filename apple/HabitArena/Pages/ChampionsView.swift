@@ -96,6 +96,15 @@ struct ChampionsView: View {
                             }
                             Spacer()
                             Text(model.t("champions.retired_on", ["date": Fmt.longDate(c["retired_on"].str)])).font(.body(12.5)).foregroundStyle(p.faint.color)
+                            Button(model.t("champions.activate")) {
+                                let name = c["name"].str
+                                model.confirm(title: model.t("champions.activate"), body: model.t("champions.activate_confirm", ["name": name]),
+                                              confirm: model.t("champions.activate")) {
+                                    if await model.post("/api/champions/update", ["id": c["id"], "is_benched": false, "is_retired": false]) != nil {
+                                        model.toast(model.t("champions.activated", ["name": name]))
+                                    }
+                                }
+                            }.arenaButton(.plain, .sm).writes(model)
                         }
                         .padding(.vertical, 10)
                         .overlay(alignment: .bottom) { Rectangle().fill(p.lineSoft).frame(height: 1) }

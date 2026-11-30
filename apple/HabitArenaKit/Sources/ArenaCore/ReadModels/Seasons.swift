@@ -598,6 +598,23 @@ extension Arena {
         v["tm_every"] = tm.get("reward_every_days", 90)
         v["mastery_list"] = .string(r["mastery_levels"].arrayValue.map { "M\(pyStr($0["level"])) \(pyStr($0["hours"]))h" }.joined(separator: ", "))
         v["milestones"] = .string(r.get("unlocks", [:]).get("milestones", []).arrayValue.map { "\(pyStr($0["hours"]))h" }.joined(separator: ", "))
+        // Target End Dates (SPEC 4w, rules rank.horizon): the horizon chapter (codex.py, the same).
+        let hz = rk.get("horizon", [:])
+        if hz.object != nil, !hz.objectValue.isEmpty {
+            func slash(_ xs: [JSON]) -> String { xs.map { pyG($0) }.joined(separator: " / ") }
+            for (p, xs) in hz["top_hours_per_day"].objectValue.pairs {
+                v["hz_\(p)"] = .string(slash(xs.arrayValue))
+                v["hz_limit_\(p)"] = .string(pyG(xs.arrayValue.last ?? 0))
+            }
+            v["hz_floor"] = .string(slash(hz["floor_hours"].arrayValue))
+            let tops = hz["top_tiers"].arrayValue.map(\.stringValue)
+            v["hz_top"] = .string(tops.dropLast().joined(separator: ", ") + " and " + (tops.last ?? ""))
+            let std = hz["top_hours_per_day"]["standard"].arrayValue.last?.double ?? 0
+            let topFloor = hz["floor_hours"].arrayValue.last?.double ?? 0
+            v["hz_ex30"] = .string(pyG(.double(max(std * 30, topFloor))))
+            v["hz_ex7"] = .string(pyG(.double(max(std * 7, topFloor))))
+            v["hz_ex7_week"] = .string(pyG(.double(std * 7)))
+        }
         // The wellbeing check (Wellbeing.swift): its lines, for the Wellbeing chapter.
         for (k, x) in r.get("wellbeing", [:]).objectValue.pairs where !k.hasPrefix("_") {
             if case .double = x { v["wb_\(k)"] = .string(pyG(x)) } else { v["wb_\(k)"] = x }

@@ -306,6 +306,7 @@
     "retired_on": "Retired {date}",
     "benched": "{name} is on the Bench. It keeps its stats.",
     "activated": "{name} is active.",
+    "activate_confirm": "Activate {name}? It comes back to the roster with its history and Mastery. If it retired before this season began, it starts this season at 0 LP.",
     "roles": {
       "School": "School",
       "Work": "Work",
@@ -1374,6 +1375,48 @@
         "related": [
           "quick-start",
           "deadlines-busy-clash"
+        ]
+      },
+      {
+        "id": "target-end-dates",
+        "title": "Target End Dates and Retiring",
+        "one_line": "Give a Champion an end date and its rank ladder fits that time. When it is done, retire it with its final rank.",
+        "how_it_works": [
+          "A Target End Date is optional. Set it when you create or edit a Champion. Its horizon runs from the day the Champion started to the end date, both days counted.",
+          "Without an end date nothing changes: the season ladder, the season resets, and Mastery.",
+          "With one, the rank runs the whole horizon, with no season reset.",
+          "Bronze to Diamond keep your scale's season pace, spread over the horizon's days.",
+          "{hz_top} need focused hours on each day of the horizon: Light {hz_light}, Standard {hz_standard}, Intense {hz_intense} hours a day. They also need at least {hz_floor} hours in total, so a short course cannot reach the top.",
+          "LP means the same as before: each tier turns hours into LP at its own season rate. Mastery still counts lifetime hours.",
+          "Rank LP counts focused time up to your scale's Challenger hours a day: Light {hz_limit_light}, Standard {hz_limit_standard}, Intense {hz_limit_intense}. Embers keep the {focus_limit}-hour limit and {daily_cap} wins a day.",
+          "Decay and the skill tree gates stay. A node counts as fresh from the day the Champion started. Master and higher need a weekly streak of the horizon's whole weeks minus 1 (from 1 to {apex_streak}).",
+          "When the end date passes, Today shows a card. Retire keeps the rank as the final rank; New end date opens the Champion form. The rank keeps counting until you choose.",
+          "Retire only hides a Champion. It moves to Retired on the Champions page with the rank it had that day, its hours, Mastery and dates, and its profile is read only. A weekly goal met before you retire keeps its bonus.",
+          "Activate on a Retired row brings it back with its history and Mastery. If it retired before this season began, it starts this season at 0 LP."
+        ],
+        "numbers": [
+          {
+            "item": "Top tiers, hours a day",
+            "value": "Light {hz_light}; Standard {hz_standard}; Intense {hz_intense}"
+          },
+          {
+            "item": "Top tiers, hours at least",
+            "value": "{hz_floor}"
+          },
+          {
+            "item": "Rank LP, hours a day",
+            "value": "Light {hz_limit_light}, Standard {hz_limit_standard}, Intense {hz_limit_intense}"
+          },
+          {
+            "item": "Season reset",
+            "value": "None while it has an end date"
+          }
+        ],
+        "example": "A 30-day Standard course: Challenger needs {hz_ex30} focused hours, about {hz_limit_standard} a day. A 7-day course needs at least {hz_ex7} hours, but {hz_limit_standard} hours a day give only {hz_ex7_week} in a week, so it cannot reach Challenger.",
+        "related": [
+          "ranks-marks",
+          "seasons-resets",
+          "champions-trees-quests"
         ]
       },
       {

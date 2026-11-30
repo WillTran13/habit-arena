@@ -109,6 +109,18 @@ def codex_values(rules: Dict[str, Any] = None) -> Dict[str, Any]:
     v.update(tm_reward=tm.get("reward_embers", 0), tm_every=tm.get("reward_every_days", 90))
     v["mastery_list"] = ", ".join(f"M{x['level']} {x['hours']}h" for x in mastery)
     v["milestones"] = ", ".join(f"{x['hours']}h" for x in r.get("unlocks", {}).get("milestones", []))
+    # Target End Dates (SPEC 4w, rules rank.horizon): the horizon chapter.
+    hz = rk.get("horizon") or {}
+    if hz:
+        def slash(xs):
+            return " / ".join(f"{x:g}" for x in xs)
+        for p, xs in hz["top_hours_per_day"].items():
+            v[f"hz_{p}"] = slash(xs)
+            v[f"hz_limit_{p}"] = f"{xs[-1]:g}"
+        v["hz_floor"] = slash(hz["floor_hours"])
+        v["hz_top"] = ", ".join(hz["top_tiers"][:-1]) + " and " + hz["top_tiers"][-1]
+        std, top_floor = hz["top_hours_per_day"]["standard"][-1], hz["floor_hours"][-1]
+        v.update(hz_ex30=f"{max(std * 30, top_floor):g}", hz_ex7=f"{max(std * 7, top_floor):g}", hz_ex7_week=f"{std * 7:g}")
     # The wellbeing check (Swift app, Wellbeing.swift): its lines, for the Wellbeing chapter.
     for k, x in r.get("wellbeing", {}).items():
         if not k.startswith("_"):
