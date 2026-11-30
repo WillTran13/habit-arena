@@ -18,6 +18,8 @@
 #   ./build.sh lookshots   build, then each campaign season's look (two window shots per season,
 #                          demo data, one run per season) in build-output/.season-check/
 #   ./build.sh breakframes build, then 6 seconds of each break scene as frames in build-output/breakframes/
+#   ./build.sh insidershots build, then the All-Being Insider live on the demo data: Apple's on-device
+#                          model reads the demo facts and breaks a demo Big Idea into steps (build-output/insidershots/)
 #   ./build.sh all      test + parity + app + shots
 #   ./build.sh run      build and open the app
 #   ./build.sh demo     build and open a second copy on the demo data (the dev folder)
@@ -248,7 +250,7 @@ EOF
     command -v xcodegen >/dev/null || { echo "XcodeGen is missing: brew install xcodegen"; exit 1; }
     xcodegen generate --spec project.yml --project . 2>&1 | tail -20
     ;;
-  app|shots|breakshots|breakframes|lookshots|run|all|uitest|perf|demo|selftest)
+  app|shots|breakshots|breakframes|insidershots|lookshots|run|all|uitest|perf|demo|selftest)
     if [ "$mode" = all ]; then
       (cd HabitArenaKit && swift test 2>&1 | grep -E "error:|failed|Executed" | tail -40)
     fi
@@ -262,11 +264,12 @@ EOF
     if ! grep -q "BUILD SUCCEEDED" "$OUT/xcodebuild.log"; then echo "== build failed: nothing to run"; exit 1; fi
     APP="$(find "$OUT/DerivedData/Build/Products/Debug" -maxdepth 1 -name 'HabitArena.app' | head -1)"
     [ -n "$APP" ] && cp -R "$APP" "$OUT/HabitArena.app" && echo "== app: $OUT/HabitArena.app"
-    if [ "$mode" = shots ] || [ "$mode" = all ] || [ "$mode" = breakshots ] || [ "$mode" = breakframes ]; then
+    if [ "$mode" = shots ] || [ "$mode" = all ] || [ "$mode" = breakshots ] || [ "$mode" = breakframes ] || [ "$mode" = insidershots ]; then
       dir="$OUT/shots"; only=""
       # breakshots: only the ten break scenes, each at three moments (build-output/breakshots/).
       if [ "$mode" = breakshots ]; then dir="$OUT/breakshots"; only="--only break"; fi
       if [ "$mode" = breakframes ]; then dir="$OUT/breakframes"; only="--only breakframes"; fi
+      if [ "$mode" = insidershots ]; then dir="$OUT/insidershots"; only="--only insider"; fi
       rm -rf "$dir"; mkdir -p "$dir"
       # The app stops itself (a watchdog); this is the second guard, so the helper never waits forever.
       "$OUT/HabitArena.app/Contents/MacOS/HabitArena" -ApplePersistenceIgnoreState YES --snapshots "$dir" --repo "$ROOT" $only > "$OUT/shots-run.txt" 2>&1 &

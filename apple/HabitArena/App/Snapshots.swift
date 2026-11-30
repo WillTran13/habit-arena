@@ -83,6 +83,49 @@ enum Snapshots {
             return
         }
 
+        // The All-Being Insider live (./build.sh insidershots, November 30, 2026): Apple's on-device
+        // model reads the demo facts, then breaks a demo Big Idea into steps. Demo data only.
+        if model.options.only == "insider" {
+            let status = InsiderOracle.status
+            note("insider status: \(status.rawValue)")
+            let sheet = (try? await model.engine?.insiderFacts()) ?? .null
+            note("insider facts: \(sheet["facts"].list.count), enough: \(sheet["enough"].on)")
+            for line in sheet["lines"].str.split(separator: "\n") { note("  \(line)") }
+            guard status == .ready else { note("insider live: SKIP, Apple Intelligence is not ready"); note("done: \(saved) images"); return }
+            var started = Date()
+            do {
+                let out = try await InsiderOracle.read(sheet, t: { k, v in model.t(k, v) }, rules: model.rules)
+                note("insider reading in \(String(format: "%.1f", Date().timeIntervalSince(started))) s, \(out.dropped) dropped")
+                note("  \(out.reading.dumps(ensureASCII: false))")
+                let ok = !out.reading["orders"].list.isEmpty && !out.reading["oracle"].str.isEmpty
+                note("insider live reading: \(ok ? "PASS" : "FAIL")")
+                _ = await model.post("/api/insider/save", ["facts": sheet["facts"], "heat": sheet["heat"], "from": sheet["from"], "to": sheet["to"],
+                                                           "reading": out.reading, "dropped": .int(out.dropped)], quiet: true)
+            } catch {
+                note("insider live reading: FAIL \(error)")
+            }
+            model.pageData["insider_tab"] = "dossier"
+            model.show(.insider)
+            await model.reloadPageData()
+            shot("insider-live-dossier", PageBody(page: .insider))
+            if let idea = await model.post("/api/ideas/add", ["title": "Write a short novel", "why": "A story I keep thinking about on the commute."], quiet: true) {
+                started = Date()
+                do {
+                    let steps = try await InsiderOracle.plan(idea["idea"], t: { k, v in model.t(k, v) }, rules: model.rules)
+                    note("insider steps in \(String(format: "%.1f", Date().timeIntervalSince(started))) s: \(steps.count) -> \(steps.isEmpty ? "FAIL" : "PASS")")
+                    for s in steps { note("  \(s.dumps(ensureASCII: false))") }
+                    _ = await model.post("/api/ideas/plan", ["id": idea.at("idea.id"), "steps": .array(steps)], quiet: true)
+                } catch {
+                    note("insider steps: FAIL \(error)")
+                }
+            }
+            model.pageData["insider_tab"] = "ideas"
+            await model.reloadPageData()
+            shot("insider-live-ideas", PageBody(page: .insider))
+            note("done: \(saved) images")
+            return
+        }
+
         // Only the break scenes (./build.sh breakshots): each theme at three moments, then done.
         if model.options.only == "break" {
             // Every theme's painted art is in the app (else its drawn scene shows: PaintedScenes).

@@ -1,69 +1,52 @@
 // The All-Being Insider's voice (November 30, 2026). Apple's on-device model (FoundationModels,
 // macOS 26 and later, nothing leaves the Mac) reads only the fact sheet the engine counted
-// (ArenaCore Planning/Insider.swift) and answers in a fixed shape (guided generation). Every item
-// must cite fact ids; an item that cites no known fact is dropped, and the numbers on screen
-// always come from the facts, never from the model. The words it is given live in
-// locales/en.json (insider.model); the sizes in rules.json (insider).
+// (ArenaCore Planning/Insider.swift) and answers in a fixed shape (guided generation). Each fact
+// is labelled a strength, a problem, a watch or the summary. A threat must cite a problem or a
+// watch, a peak window a strength, an order any fact; an item that cites no such fact is dropped,
+// and the numbers on screen always come from the facts, never from the model. The counts come
+// from rules.json (insider) at run time, through a dynamic schema; the words from en.json.
 
 import ArenaCore
 import Foundation
 import FoundationModels
 
-@Generable(description: "The All-Being Insider's reading of the player's last weeks.")
-struct InsiderReadingOut {
-    @Guide(description: "One calm sentence in the voice of an old oracle who watches over the arena. Plain English, at most 20 words. No numbers.")
-    var oracle: String
-    @Guide(description: "Procrastination patterns the facts show: what keeps the work from happening.", .maximumCount(5))
-    var threats: [ThreatOut]
-    @Guide(description: "The times the player works best, from the facts.", .maximumCount(4))
-    var peaks: [PeakOut]
-    @Guide(description: "Concrete next steps for the next 7 days.", .maximumCount(5))
-    var orders: [OrderOut]
-}
-
-@Generable(description: "A procrastination pattern.")
+@Generable(description: "A procrastination pattern: what keeps the work from happening.")
 struct ThreatOut {
-    @Guide(description: "A short name for the pattern, 2 to 5 words.")
+    @Guide(description: "A short, plain name for the pattern this player shows.")
     var name: String
-    @Guide(description: "The ids of the facts that show it, like F3.", .maximumCount(3))
+    @Guide(description: "The ids of the problem or watch facts that show it, like F4.")
     var facts: [String]
-    @Guide(description: "One plain sentence: how to counter it this week. No numbers.")
+    @Guide(description: "One concrete action for this week that answers this pattern, with when and how long.")
     var counter: String
 }
 
 @Generable(description: "A window when the player works best.")
 struct PeakOut {
-    @Guide(description: "The id of the fact that shows it, like F2.")
+    @Guide(description: "The id of the strength fact that shows it, like F2.")
     var fact: String
-    @Guide(description: "One plain sentence: how to use this window this week.")
+    @Guide(description: "One concrete way to use this window this week, with a weekday and a time from the facts.")
     var use: String
 }
 
-@Generable(description: "One concrete next step.")
+@Generable(description: "One concrete step for the next 7 days.")
 struct OrderOut {
-    @Guide(description: "The action, starting with a verb, at most 12 words.")
+    @Guide(description: "One concrete action with how long, in the form 'Do <how many> <length> <Champion> matches'. Never vague.")
     var action: String
     @Guide(description: "The Champion it belongs to, exactly as written in the list, or Any.")
     var champion: String
-    @Guide(description: "When to do it, like 'Tuesday 19:00' or 'Tomorrow morning'.")
+    @Guide(description: "A weekday and a clock time, like 'Thursday 07:00'. Never 'every day'.")
     var when: String
     @Guide(description: "The id of the fact it answers, like F4.")
     var fact: String
 }
 
-@Generable(description: "First steps that move a big idea forward.")
-struct IdeaPlanOut {
-    @Guide(description: "Concrete steps, smallest and most certain first.", .maximumCount(6))
-    var steps: [IdeaStepOut]
-}
-
-@Generable(description: "One step, sized as a quest.")
+@Generable(description: "One first step for a big idea, sized as a quest.")
 struct IdeaStepOut {
-    @Guide(description: "A quest title: a concrete action starting with a verb, at most 10 words.")
+    @Guide(description: "A short concrete action that starts with a verb and names what is made or done, in the form '<Verb> <a thing for this idea>'.")
     var title: String
     @Guide(description: "small: one 25-minute match. medium: two or three matches. large: more than that.", .anyOf(["small", "medium", "large"]))
     var size: String
-    @Guide(description: "The very first physical action, at most 8 words, like 'Open the notes app'.")
+    @Guide(description: "The very first physical action, small enough to start in one minute.")
     var firstAction: String
 }
 
@@ -93,40 +76,65 @@ enum InsiderOracle {
 
     static func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    /// A reading of the fact sheet (Arena.insiderFacts). Items that cite no known fact are dropped;
-    /// the counts come from rules.json, the words from en.json.
+    static func array<T: Generable>(_ type: T.Type, _ name: String, _ description: String, min: Int?, max: Int?) -> DynamicGenerationSchema.Property {
+        DynamicGenerationSchema.Property(name: name, description: description,
+                                         schema: DynamicGenerationSchema(arrayOf: DynamicGenerationSchema(type: T.self, guides: []),
+                                                                         minimumElements: min, maximumElements: max))
+    }
+
+    /// A reading of the fact sheet (Arena.insiderFacts): the counts from rules.json, the words from en.json.
     static func read(_ sheet: JSON, t: (String, [String: String]) -> String, rules: JSON) async throws -> (reading: JSON, dropped: Int) {
         let ins = rules["insider"]
         let maxThreats = ins["max_threats"].int ?? 3, maxPeaks = ins["max_peaks"].int ?? 2, orders = ins["orders"].int ?? 3
+        let factsPerItem = ins["facts_per_threat"].int ?? 3
         let champions = sheet["champions"].arrayValue.map(\.stringValue)
-        var vars = ["weeks": "\(sheet["weeks"].int ?? 4)", "threats": "\(maxThreats)", "peaks": "\(maxPeaks)", "orders": "\(orders)"]
+        let facts = sheet["facts"].arrayValue
+        func label(_ tone: String) -> String { t("insider.tone_labels.\(tone)", [:]) }
+        var vars = ["weeks": "\(sheet["weeks"].int ?? 4)", "orders": "\(orders)",
+                    "strength": label("good"), "problem": label("threat"), "watch": label("watch"), "summary": label("info")]
         let instructions = t("insider.model.instructions", vars)
         vars["champions"] = champions.isEmpty ? "-" : champions.joined(separator: ", ")
-        vars["facts"] = sheet["lines"].stringValue
+        vars["facts"] = facts.map { "\($0["id"].stringValue) [\(label($0["tone"].stringValue))]: \($0["text"].stringValue)" }.joined(separator: "\n")
         let prompt = t("insider.model.prompt", vars)
-        let session = LanguageModelSession { instructions }
-        let out = try await session.respond(to: Prompt { prompt }, generating: InsiderReadingOut.self).content
 
-        let ids = Set(sheet["facts"].arrayValue.map { $0["id"].stringValue })
+        let root = DynamicGenerationSchema(name: "InsiderReading", description: "The All-Being Insider's reading of the player's last weeks.", properties: [
+            DynamicGenerationSchema.Property(name: "oracle", description: "One calm sentence in the voice of an old oracle. Plain English. No numbers.",
+                                             schema: DynamicGenerationSchema(type: String.self, guides: [])),
+            array(ThreatOut.self, "threats", "Problem patterns the facts show.", min: nil, max: maxThreats),
+            array(PeakOut.self, "peaks", "The windows when the player works best.", min: nil, max: maxPeaks),
+            array(OrderOut.self, "orders", "Concrete steps for the next 7 days.", min: orders, max: orders),
+        ])
+        let schema = try GenerationSchema(root: root, dependencies: [])
+        let session = LanguageModelSession { instructions }
+        let content = try await session.respond(to: Prompt { prompt }, schema: schema).content
+        let oracle = (try? content.value(String.self, forProperty: "oracle")) ?? ""
+        let outThreats = (try? content.value([ThreatOut].self, forProperty: "threats")) ?? []
+        let outPeaks = (try? content.value([PeakOut].self, forProperty: "peaks")) ?? []
+        let outOrders = (try? content.value([OrderOut].self, forProperty: "orders")) ?? []
+
+        let ids = Set(facts.map { $0["id"].stringValue })
+        let tone = Dictionary(facts.map { ($0["id"].stringValue, $0["tone"].stringValue) }, uniquingKeysWith: { a, _ in a })
         var dropped = 0
         var threats: [JSON] = []
-        for t in out.threats {
+        for th in outThreats {
             var fs: [String] = []
-            for f in t.facts { if let id = factID(f, ids), !fs.contains(id) { fs.append(id) } }
-            if fs.isEmpty || trimmed(t.name).isEmpty { dropped += 1; continue }
+            for f in th.facts {
+                if let id = factID(f, ids), ["threat", "watch"].contains(tone[id] ?? ""), !fs.contains(id), fs.count < factsPerItem { fs.append(id) }
+            }
+            if fs.isEmpty || trimmed(th.name).isEmpty { dropped += 1; continue }
             if threats.count < maxThreats {
-                threats.append(["name": .string(trimmed(t.name)), "facts": .array(fs.map { .string($0) }), "counter": .string(trimmed(t.counter))])
+                threats.append(["name": .string(trimmed(th.name)), "facts": .array(fs.map { .string($0) }), "counter": .string(trimmed(th.counter))])
             }
         }
         var peaks: [JSON] = []
-        for p in out.peaks {
-            guard let id = factID(p.fact, ids) else { dropped += 1; continue }
+        for pk in outPeaks {
+            guard let id = factID(pk.fact, ids), tone[id] == "good" else { dropped += 1; continue }
             if peaks.count < maxPeaks && !peaks.contains(where: { $0["fact"].stringValue == id }) {
-                peaks.append(["fact": .string(id), "use": .string(trimmed(p.use))])
+                peaks.append(["fact": .string(id), "use": .string(trimmed(pk.use))])
             }
         }
         var steps: [JSON] = []
-        for o in out.orders {
+        for o in outOrders {
             guard let id = factID(o.fact, ids), !trimmed(o.action).isEmpty else { dropped += 1; continue }
             let named = champions.first { $0.lowercased() == trimmed(o.champion).lowercased() }
             if steps.count < orders {
@@ -134,7 +142,7 @@ enum InsiderOracle {
                               "when": .string(trimmed(o.when)), "fact": .string(id)])
             }
         }
-        let reading: JSON = ["oracle": .string(trimmed(out.oracle)), "threats": .array(threats), "peaks": .array(peaks), "orders": .array(steps)]
+        let reading: JSON = ["oracle": .string(trimmed(oracle)), "threats": .array(threats), "peaks": .array(peaks), "orders": .array(steps)]
         return (reading, dropped)
     }
 
@@ -147,10 +155,15 @@ enum InsiderOracle {
                     "someday": idea["someday"].stringValue.isEmpty ? "-" : idea["someday"].stringValue]
         let instructions = t("insider.model.idea_instructions", vars)
         let prompt = t("insider.model.idea_prompt", vars)
+        let root = DynamicGenerationSchema(name: "IdeaPlan", description: "First steps that move a big idea forward.", properties: [
+            array(IdeaStepOut.self, "steps", "The first steps, smallest and most certain first.", min: least, max: most),
+        ])
+        let schema = try GenerationSchema(root: root, dependencies: [])
         let session = LanguageModelSession { instructions }
-        let out = try await session.respond(to: Prompt { prompt }, generating: IdeaPlanOut.self).content
+        let content = try await session.respond(to: Prompt { prompt }, schema: schema).content
+        let out = (try? content.value([IdeaStepOut].self, forProperty: "steps")) ?? []
         let sizes: Set<String> = ["small", "medium", "large"]
-        let steps: [JSON] = out.steps.compactMap { s in
+        let steps: [JSON] = out.compactMap { s in
             let title = trimmed(s.title)
             if title.isEmpty { return nil }
             return ["title": .string(title), "size": .string(sizes.contains(s.size) ? s.size : "small"), "first_action": .string(trimmed(s.firstAction))]

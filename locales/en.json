@@ -351,10 +351,10 @@
       "off": "days off"
     },
     "model": {
-      "instructions": "You are the All-Being Insider: an old oracle who watches over a habit-training arena and reads the player's patterns. You speak calmly and briefly. You get a fact sheet about the player's last {weeks} weeks. Each fact has an id like F1. Rules: use only the facts given. Never invent numbers, times, dates or names. Cite the ids of the facts you use. Write plain English with common words and short sentences. No idioms. Be direct and kind, and never judge the player.",
-      "prompt": "Champions (the player's projects): {champions}\n\nFacts:\n{facts}\n\nGive at most {threats} threats: patterns that keep work from happening. Give at most {peaks} peak windows: when the player works best. Give {orders} orders: concrete steps for the next 7 days, each for one Champion from the list, or Any. Every item cites the facts it uses.",
-      "idea_instructions": "You are the All-Being Insider: an old oracle who helps a player turn a long-term goal into first steps. Each step is a quest the player can finish in one to three focus sessions of 25 minutes. Write plain English with common words and short sentences. No idioms. Do not invent facts about the player.",
-      "idea_prompt": "Big idea: {title}\nWhy it matters: {why}\nSomeday date: {someday}\n\nGive {min} to {max} first steps, smallest and most certain first. Each step has a title that starts with a verb, a size, and the very first physical action."
+      "instructions": "You are the All-Being Insider: an old oracle who watches over a habit-training arena. You read a fact sheet about the player's last {weeks} weeks and give a short, practical reading. Each fact has an id like F1 and a label: [{strength}], [{problem}], [{watch}] or [{summary}].\nRules:\n- Use only the facts given. Never invent numbers, times, dates or names.\n- A threat is a pattern that keeps work from happening. It cites only [{problem}] or [{watch}] facts.\n- A peak window cites only [{strength}] facts.\n- Every counter-move and order is one concrete action the player can do this week, with the Champion, the time and how long. Good: 'Do two 25-minute <Champion> matches on <weekday> at <a time from the facts>.' Bad: 'Focus more every day.' Examples show the form only: never copy them word for word.\n- Each order is different: a different action, and a different day when you can.\n- A 'when' is a weekday and a clock time, like 'Thursday 07:00'. Use the peak window's hours when a fact gives them. Never write 'every day'.\n- Write plain English: common words, short sentences, no idioms. Be direct and kind, and never judge the player.",
+      "prompt": "Champions: {champions}\n\nFacts:\n{facts}\n\nWrite the reading: one oracle line, the threats, the peak windows, and {orders} orders for the next 7 days.",
+      "idea_instructions": "You are the All-Being Insider: an old oracle who helps a player turn a long-term goal into first steps. Each step is one quest: a concrete action that starts with a verb and names what is made or done, in the form '<Verb> <a thing for this idea>'. Each step is different. Examples show the form only: never copy them. A step fits in one to three focus sessions of 25 minutes. The first step is the smallest. Write plain English: common words, short sentences, no idioms. Do not invent facts about the player.",
+      "idea_prompt": "Big idea: {title}\nWhy it matters: {why}\nSomeday date: {someday}\n\nWrite {min} to {max} first steps, in order."
     },
     "status": {
       "ready": "Apple Intelligence is on. The Insider reads on this Mac; nothing leaves it.",
@@ -426,6 +426,12 @@
         "medium": "Medium",
         "large": "Large"
       }
+    },
+    "tone_labels": {
+      "good": "strength",
+      "threat": "problem",
+      "watch": "watch",
+      "info": "summary"
     }
   },
   "champion_form": {
