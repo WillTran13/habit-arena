@@ -5,7 +5,13 @@ and it becomes the style reference for everything after it. Then paste Prompts 1
 in the same chat. Save each picture with its file name. Tell me when the folder is full; I cut,
 size and place everything (`docs/STILL_POOL_PIPELINE.md`).
 
-Plan: `docs/STILL_POOL.md`. Layout data: `apple/Art/StillPool/scene.json`. Revision 2, November 30, 2026.
+Plan: `docs/STILL_POOL.md`. Revision 2, November 30, 2026.
+
+**Done once (November 30, 2026):** Will made all 15 pictures with these prompts, and the app is
+built on them. Keep this file for a new painting later. Three things differ from the table
+below: the two backgrounds (0 and 0W) are blended into one `sp_back.jpg`; the third koi and two
+of the three stone views are not used; and the places in the app were measured on the painting,
+not taken from the sketch (`docs/STILL_POOL_PIPELINE.md`).
 
 ---
 
@@ -24,8 +30,9 @@ Do not switch tools in the middle. A second tool paints a different world.
 ### The steps
 
 1. Open **one new chat**. Every prompt below goes into this chat, in order.
-2. For Prompt 0, **attach** `docs/images/still-pool-guide.png` (a gray sketch with no words). It
-   tells the tool where the pool, the light, the steps and the stream go.
+2. For Prompt 0, **attach** `docs/images/still-pool-guide.png` (a gray sketch with no words,
+   drawn by `apple/tools/stillpool/guide.py`). It tells the tool where the pool, the light, the
+   steps and the stream go.
    Do **not** attach `still-pool-layout.png`: it has words on it, and the tool would copy them.
 3. Paste one prompt as one message: the Positive block, then `Avoid:` and the Negative block.
 4. Make 2 to 4 tries of each prompt. Pick the best one with the checks under the prompt.

@@ -18,9 +18,51 @@ place, so the page works before the first PNG.
 | `docs/STILL_POOL.md` (this file) | The plan: the five sections of the brief, then sound, access, speed, tests, risks and later ideas |
 | `docs/STILL_POOL_PROMPTS.md` | The image chat, ready to paste: Prompt 0 and Prompts 1 to 13, each with Positive and Negative blocks |
 | `docs/STILL_POOL_PIPELINE.md` | From the image AI's files to the app: cutting off the gray, splitting rows, sizing, lining up, calibrating, checks |
-| `apple/Art/StillPool/scene.json` | Where everything sits, in pixels of the painting (the defaults now; measured on the real painting later) |
-| `docs/images/still-pool-guide.png` | The gray sketch to attach to Prompt 0 (no words) |
-| `docs/images/still-pool-layout.png` | The same sketch with every place named |
+| `apple/Art/StillPool/scene.json` | Where everything sits, in plate pixels, measured on the real painting |
+| `apple/Art/StillPool/sprites.json` | Each cut piece's box on its canvas (made by `build.py`) |
+| `docs/images/still-pool-guide.png` | The gray sketch that went with Prompt 0 (no words) |
+| `docs/images/still-pool-layout.png` | The same first sketch with every place named (the first guess, not the real places) |
+| `docs/images/still-pool-places.jpg` | The real places, drawn over the painting |
+
+## Built: what is in the app now (November 30, 2026)
+
+![The Still Pool in the app](images/still-pool.jpg)
+
+Will made the 15 pictures with the prompts, and the page is built on them. The rest of this file
+is the plan it was built from. Where the plan and the app differ, this table is right.
+
+| The plan said | The app does |
+|---|---|
+| Two backgrounds (16:9 and 21:9) | **One** background, `sp_back.jpg` (3654 × 1535): the 16:9 painting in the middle, blended at its sides into the wider one. Places are still 16:9 plate pixels (3840 × 2160); the background reaches from x = −653 to x = 4489 |
+| The Keeper 820 px tall at the near-left rim | 430 px tall on the left ledge, in scale with the stairs and the columns (the cave looks bigger) |
+| The tablet on the near floor, the Big Idea lanterns on the stream | The tablet stands on the far rim, left of the moonbeam. The Big Idea lanterns float in the pool by the stream's mouth. River lanterns (lotuses) are on the stream |
+| The front column and stump at the window's edges | They stand at fixed places in the cave (x = 60 and x = 3500), nearest to you: they move the most with the pointer, and slide out of view when a card opens |
+| The model says each lantern's kind | The app works it out from the facts the lantern cites (the total: summary; a peak fact: peak window; else: strength). The schema did not change |
+| Paper boats moored at the altar for planned steps | Paper boats appear only when steps are released: they float from the idea's lantern down the stream |
+| A mist shader (`poolMist`) and six rings | Mist is soft patches drawn in code; the ripple shader has four rings and the calm drift |
+| A stone swatch that tiles | The stone fills the card once (no tiling), under a 42% dark veil |
+| Keys ⌘Return, I, ↑ ↓; a Still Pool menu; right-click; a VoiceOver announcement | Not built. Keys now: Space, ← →, Return, Esc, K, B, T. Every thing is a VoiceOver button |
+| New sounds and a cave ambience (Appendix A) | Not built. The page uses the app's sounds: `storyCard` (the drop), `streak` (the reading), `steps` (a release), `select`, `tap`, `sheetClose`, `error` |
+| `apple/tools/stillpool/` cut, fit, align, tile, plate, check | One tool, `build.py`, and `overlay.py` (the pipeline doc is up to date) |
+
+**Checked on Will's Mac, with demo data only** (the commands are in Appendix E):
+
+| Check | Result |
+|---|---|
+| Engine tests (`test`) | 115 pass, with 7 new for the pool's logic |
+| Python suites | 47 pass |
+| Commands through both engines (`commands`) | Passed |
+| Shots (`shots`) | 113 pictures, no FAIL: the pool empty and read, every card, an ultrawide, a small and a narrow window |
+| The moving scene (`poolframes`) | 66 frames looked at: the drop, the splash, the koi gathering, the old lanterns sinking, the new ones rising, storms and lightning, a release |
+| The real window (`pooltest`) | The art decodes; T, B, K, Esc, the arrows and Return work; clicks open and close cards; a click on the Keeper and Space each gave a live reading from Apple's model in 10 to 11 s; 20% of one CPU core while it moves; the art is let go on leaving |
+
+**Known limits**
+- The on-device model is small. Its advice is sometimes weak or odd (one live reading told the demo
+  player to rest in the peak window). The app checks the facts each item cites, not whether the
+  advice is wise. The next step there is prompt work (Appendix G).
+- The reading takes about 10 s on Will's Mac. The Keeper listens during that time.
+- Not tested by hand: VoiceOver, Reduce Motion in the real window, a real ultrawide screen (the
+  shots cover the shapes).
 
 **Revision 2 (November 30, 2026), from Will's second brief.** What changed:
 
@@ -99,97 +141,85 @@ Readings are saved in the event log exactly as written. Nothing leaves the Mac.
 
 ### 1.1 The painting and its places
 
-![Where everything sits](images/still-pool-layout.png)
+![Where everything sits, on the real painting](images/still-pool-places.jpg)
 
-- **The background is 3840 × 2160 px (16:9).** All places below are in its pixels ("plate
-  pixels"). `scene.json` holds them; after Prompt 0 is painted, I measure them again on the real
-  painting, so the art never has to match these numbers exactly.
-- **Edge margin:** 96 px at every edge holds nothing important. The painting is drawn 3% larger
-  than the window, so parallax never shows an edge.
-- **Reading zone:** x from 2560 to 3840 (the right third) stays dark and plain. The card opens
-  over it, so its words are easy to read.
-- **Safe area:** x 96 to 2520, y 40 to 2064. Everything you can click lives inside it.
+- **Places are plate pixels:** pixels of the 16:9 painting at 3840 × 2160. `scene.json` holds
+  them. They were measured on the real painting (`overlay.py --marks` draws them over it).
+- **The background is wider than the plate:** it reaches from x = −653 to x = 4489, so a wide
+  window and a view that slides both have painting to show.
+- **Reading side:** from x ≈ 2640 the painting is dark and plain. The card opens over it.
 
 | Place | Plate pixels | Notes |
 |---|---|---|
-| Moon crack | a jagged line from (1500, 46) to (2020, 84) | The top center |
-| Moonbeam | from the crack down to (1410–2030, 1300) | Drawn in code over the painting's own light |
-| Moonlight on the water | center (1720, 1290), radius 300 × 70 | It breathes; it flares when a ring reaches it |
-| Pool | ellipse center (1700, 1300), radius 790 × 245; outline in `scene.json` | Ripples, koi and storms stay inside the outline |
-| Steps | from (80, 640) down to (980, 1460) | The Keeper kneels at their foot |
-| Well Keeper | knee on the rim at (880, 1500), 820 px tall, box 480–1290 × 680–1500 | Faces right, toward the pool |
-| Stone in her hands → where it lands | (1250, 1180) → (1270, 1360) | A straight drop of 180 px |
-| Rising lanterns' resting places | summary (1760, 520), then (2240, 660) and (1300, 470) | In and near the beam, clear of the Keeper |
-| Storm places (under the water) | (1560, 1440), (2220, 1220), (2000, 1460), each 380 wide | Away from the moonlight and the stone's landing |
-| Stream | (2290, 1480) → (2350, 1700) → (2410, 1930) → (2450, 2200), 230 to 340 wide | From the pool's near-right edge to the bottom edge |
-| River lanterns' moorings | 10%, 24% and 38% of the way down the stream | Next steps from the reading |
-| Big Idea lanterns' moorings | (2320, 1800), (2350, 1890), (2380, 1980) | Beside the altar, on the stream |
-| Altar | foot at (1990, 1960), 420 tall | The left bank of the stream |
-| Tablet | foot at (520, 2010), 460 tall | The near floor, lower left |
-| Koi area | ellipse (1700, 1300), radius 660 × 190 | Inside the pool |
-| Focus point | (1500, 1200) | What a narrow window keeps in view |
-| Front column / stump | the window's left edge / right edge | Not in the painting: they stand at the window's edges |
+| Moon crack | (1810, 50) | The top centre |
+| Moonbeam | (1700–1930, 90) down to (1168–1668, 1336) | The painting's own beam; code adds breathing light and dust |
+| Moonlight on the water | centre (1418, 1336), radius 250 × 74 | It breathes; it flares when the stone's ring reaches it |
+| Pool | 25 points along the water's edge; centre (1440, 1415); tilt 0.3 | Ripples, koi and storms stay inside the outline |
+| Well Keeper | foot (668, 1490), 430 tall | On the left ledge, facing the water |
+| Where the stone lands | (858, 1500) | It falls from her hands (found in her art by the pipeline) |
+| Tablet | foot (1210, 1165), 300 tall | On the far rim, left of the beam |
+| Altar | foot (1780, 2030), 330 tall | On the near floor, by the stream's left bank |
+| Rising lanterns | (1480, 690), (1960, 830), (930, 940) | The first place is in the beam |
+| Lantern heights | round 250, tall 300, small 170 | |
+| Storms | (1130, 1470), (1940, 1345), (1600, 1440), each 380 wide | Under the water, away from the moonlight |
+| Stream | (1985, 1590) → (2080, 1700) → (2230, 1810) → (2310, 1930) → (2370, 2050) → (2430, 2180) | From the pool's mouth to the bottom edge |
+| River lanterns' moorings | 8%, 26% and 44% of the way down the stream; 130 wide | |
+| Big Idea lanterns | (1830, 1574), (1640, 1598), (1450, 1608); 170 tall | In the pool, by the stream's mouth |
+| Koi | centre (1440, 1420), radius 620 × 150; 3 fish, 190 long | |
+| Front column / stump | x = 60, 2330 tall / x = 3500, 1190 tall | Nearest to you |
+| Focus point | (1500, 1300) | Sits at 46% of the window's width |
+| Card edge / least left / keep left | 2420 / 430 / 480 | How far the view slides for a card; what stays in view on a narrow window |
 
 ### 1.2 Any window shape
 
 The painting always fits the window's **height**, so nothing is ever cut at the top or bottom.
-What changes is how much of the sides you see.
+What changes is how much of the sides you see, and where the view rests.
 
-| Window | Background | What fits where | The card |
-|---|---|---|---|
-| 16:10 to 16:9 (most Mac windows) | `sp_back.jpg` | The full height; the sides cropped a little around the focus point | On the right, in the reading zone: 34% of the width, 430 to 520 pt |
-| Wider than 1.9:1 (21:9 ultrawide) | `sp_back_wide.jpg` if it exists | The full height of the wide painting | On the right |
-| Wider still (32:9), or no wide painting | `sp_back.jpg` in the middle | The sides fade to ink-black; the front column and stump stand at the window's edges and hide the seams | On the right |
-| Narrower than 4:3 (split screen, tall) | `sp_back.jpg` | The full height; the view slides so the focus point sits at the middle | A sheet from the bottom: full width, up to 55% of the height; the scene slides up so the pool stays in view |
-| Smaller than 900 × 600 pt | `sp_back.jpg` | As above; hover labels hidden | Bottom sheet |
-
-The front column and stump always stand at the window's edges, at the window's height. They
-frame every shape, and they move the most with parallax.
+| Window | What you see | The card |
+|---|---|---|
+| Most Mac windows (about 1.3:1 to 1.8:1) | The pool a little left of the middle; the front column at the left edge | On the right, 34% of the width (380 to 440 pt). The view slides left so the pool and the stream stay clear of it |
+| Ultrawide (up to 2.4:1) | More cave on both sides; the stump on the right | On the right |
+| Wider than the background | The painting in the middle, dark at the sides | On the right |
+| Narrower than 820 pt | The Keeper stays in view on the left | A sheet from the bottom, up to 56% of the height; the scene moves up so the pool stays in view |
 
 ### 1.3 The files
 
-Every file goes in `apple/Art/StillPool/`. **Canvas** is the file's size. **Drawn** is its size on
-the 3840 × 2160 painting (small pieces are stored at about twice their drawn size, so they stay
-sharp on Retina screens). **Margin** is the clear space around the piece inside its canvas.
-**Depth** is how much it moves with parallax (0 = not at all, 1 = the most).
+Every file is in `apple/Art/StillPool/`, made by `apple/tools/stillpool/build.py` from the image
+AI's files (`docs/STILL_POOL_PIPELINE.md`). **Canvas** is the file's size. **Drawn** is its size
+on the plate. Pieces are stored at about twice their drawn size, so they stay sharp on a Retina
+screen. **Depth** is how much a piece moves with the pointer (0.1: with the painting; 1: the most).
 
-| File | Prompt | Canvas (px) | Drawn on the painting | Alpha | Margin | Anchor | Depth |
-|---|---|---|---|---|---|---|---|
-| `sp_back.jpg` | 0 | 3840 × 2160 | the whole painting | no | 96 px edge zone | — | 0.10 |
-| `sp_back_wide.jpg` | 0W | 5040 × 2160 | the 16:9 painting sits at x = 600 inside it | no | 96 px edge zone | — | 0.10 |
-| `sp_keeper.png` | 1 | 1000 × 1100 | 820 tall | yes | 24 | the knee on the rim (bottom center) | 0.10 |
-| `sp_keeper_open.png` | 2 | 1000 × 1100, lined up with `sp_keeper` | 820 tall | yes | 24 | the same | 0.10 |
-| `sp_stone.png` | 9 | 200 × 150 | 90 wide | yes | 12 | center | 0.10 |
-| `sp_column_left.png` | 3 | 1200 × 2160 | the window's height | yes | 0 at the bottom, 24 elsewhere | the window's bottom-left corner | 1.00 |
-| `sp_column_right.png` | 4 | 1000 × 2160 (the stump in the lower 55%) | the window's height | yes | 0 at the bottom, 24 elsewhere | the window's bottom-right corner | 1.00 |
-| `sp_lantern_round.png` | 5 | 512 × 560 | 240 tall | yes | 24 | the top of its cord (it sways from there) | 0.30 |
-| `sp_lantern_tall.png` | 5 | 400 × 720 | 300 tall | yes | 24 | the top of its cord | 0.35 |
-| `sp_lantern_small.png` | 5 | 448 × 448 | 170 tall | yes | 24 | the top of its cord | 0.25 |
-| `sp_river_lotus.png` | 6 | 384 × 288 | 150 wide | yes | 16 | its waterline, center | 0.10 |
-| `sp_river_boat.png` | 6 | 384 × 288 | 160 wide | yes | 16 | its waterline, center | 0.10 |
-| `sp_idea_lantern.png` | 6 | 448 × 512 | 220 tall | yes | 16 | its waterline, center | 0.10 |
-| `sp_storm_forming.png` | 7 | 1024 × 1024 | 380 wide, tilted to 42% of its height | yes, soft | 32 | center | 0.10 |
-| `sp_storm_full.png` | 7 | 1024 × 1024 | the same | yes, soft | 32 | center | 0.10 |
-| `sp_storm_breaking.png` | 7 | 1024 × 1024 | the same | yes, soft | 32 | center | 0.10 |
-| `sp_koi_straight.png` | 8 | 512 × 256 | 150 long | yes | 16 | center | 0.10 |
-| `sp_koi_left.png` | 8 | 512 × 256 | 150 long | yes | 16 | center | 0.10 |
-| `sp_koi_right.png` | 8 | 512 × 256 | 150 long | yes | 16 | center | 0.10 |
-| `sp_altar.png` | 10 | 720 × 640 | 420 tall | yes | 24 | its foot (bottom center) | 0.10 |
-| `sp_tablet.png` | 11 | 560 × 760 | 460 tall | yes | 24 | its foot (bottom center) | 0.10 |
-| `sp_card_stone.jpg` | 12 | 1024 × 1024, tiles seamlessly | the card's surface, at half size | no | — | — | the card |
-| `sp_card_corner.png` | 13 | 256 × 256 | 64 pt on screen, turned for each corner | yes | 8 | the corner point | the card |
-| `scene.json` | — | — | where everything sits | — | — | — | — |
-| `thumb.jpg` | made by the pipeline | 960 × 540 | a preview (Codex chapter, Settings) | no | — | — | — |
+| File | From prompt | Canvas (px) | Drawn on the plate | Anchor | Depth |
+|---|---|---|---|---|---|
+| `sp_back.jpg` | 0 and 0W | 3654 × 1535 | x −653 to 4489, the full height | — | 0.1 |
+| `sp_keeper.png` | 1 | 840 × 1100 | 430 tall | her knees (bottom middle) | 0.1 |
+| `sp_keeper_open.png` | 2 | 840 × 1100, lined up with `sp_keeper` | 430 tall | the same | 0.1 |
+| `sp_stone.png` | 9 (the flat view) | 256 × 160 | 73 wide | centre | 0.1 |
+| `sp_column_left.png` | 3 | 880 × 2160 | 2330 tall | its base | 1.0 |
+| `sp_column_right.png` | 4 | 1040 × 1080 | 1190 tall | its base | 1.0 |
+| `sp_lantern_round.png` | 5 | 512 × 640 | 250 tall | the top of its cord | 0.3 |
+| `sp_lantern_tall.png` | 5 | 320 × 720 | 300 tall | the top of its cord | 0.3 |
+| `sp_lantern_small.png` | 5 | 512 × 448 | 170 tall | the top of its cord | 0.3 |
+| `sp_river_lotus.png` | 6 | 448 × 320 | 130 wide | its waterline | 0.1 |
+| `sp_river_boat.png` | 6 | 448 × 320 | 124 wide | its waterline | 0.1 |
+| `sp_idea_lantern.png` | 6 | 448 × 512 | 170 tall | its waterline | 0.1 |
+| `sp_storm_forming.png`, `sp_storm_full.png`, `sp_storm_breaking.png` | 7 | 768 × 768 | 380 wide, tilted to 35% of its height | centre | 0.1 |
+| `sp_koi_straight.png`, `sp_koi_left.png` | 8 | 640 × 384 | 190 long | centre | 0.1 |
+| `sp_altar.png` | 10 | 800 × 608 | 330 tall | its foot | 0.1 |
+| `sp_tablet.png` | 11 | 448 × 800 | 300 tall | its foot | 0.1 |
+| `sp_card_stone.jpg` | 12 | 1400 × 1400 | fills the card | — | the card |
+| `sp_card_corner.png` | 13 | 384 × 384 | 74 pt on screen, mirrored for each corner | the corner point | the card |
+| `scene.json` | — | — | where everything sits | — | — |
+| `sprites.json` | made by `build.py` | — | each piece's box on its canvas, and the stone in her hands | — | — |
 
-**Why most things sit at depth 0.10, like the painting:** the Keeper, the altar, the tablet,
-the storms, the koi and the river lanterns all touch the painted stone or water. If they moved
-apart from the painting, they would slide over it. Depth comes from what floats or stands near
-you: the lanterns (0.25 to 0.35), the dust (0.30), the low mist (0.20 over the water, 0.80 at
-the front) and the front column and stump (1.00).
-
-**Memory while the page is open:** about 90 MB decoded (the 16:9 painting is 33 MB; the 21:9
-one, 44 MB, loads only on a wide window, instead of the 16:9 one). All of it is let go when you
-leave the page. On disk: about 30 MB, kept in Git LFS.
+- **Not used:** the third koi (two bends say the same turn; the app mirrors one), and two of the
+  three views of the stone.
+- **Why most things move with the painting (depth 0.1):** the Keeper, the altar, the tablet, the
+  storms, the koi and what floats all touch painted stone or water. If they moved apart from the
+  painting, they would slide over it. Depth comes from the lanterns (0.3), the dust (0.3), the
+  mist (0.2 and 0.8) and the front column and stump (1.0).
+- **Size:** 10 MB on disk. About 70 MB decoded while the page is open (the background is 22 MB);
+  all of it is let go when you leave the page.
 
 ### 1.4 Xcode setup
 
@@ -204,11 +234,10 @@ folder into the app as `StillPool/`:
 ```
 
 ```gitattributes
-# .gitattributes: the Still Pool's art lives in Git LFS (the raw AI files too).
+# .gitattributes: the Still Pool's art lives in Git LFS (the image AI's files too).
 apple/Art/StillPool/*.png filter=lfs diff=lfs merge=lfs -text
 apple/Art/StillPool/*.jpg filter=lfs diff=lfs merge=lfs -text
-apple/Art/StillPoolSource/**/*.png filter=lfs diff=lfs merge=lfs -text
-apple/Art/StillPoolSource/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+apple/Art/StillPoolSource/raw/** filter=lfs diff=lfs merge=lfs -text
 ```
 
 | Folder | Holds | In the app? |
@@ -229,16 +258,15 @@ and a new painting needs no catalog rebuild.
 ```text
 apple/HabitArena/Assets.xcassets/StillPool/            (Provides Namespace: on)
   sp_back.imageset/            sp_back.jpg            -> NSImage(named: "StillPool/sp_back")
-  sp_back_wide.imageset/       sp_back_wide.jpg
   sp_keeper.imageset/          sp_keeper.png
   sp_keeper_open.imageset/     sp_keeper_open.png
   sp_stone.imageset/  sp_column_left.imageset/  sp_column_right.imageset/
   sp_lantern_round.imageset/  sp_lantern_tall.imageset/  sp_lantern_small.imageset/
   sp_river_lotus.imageset/  sp_river_boat.imageset/  sp_idea_lantern.imageset/
   sp_storm_forming.imageset/  sp_storm_full.imageset/  sp_storm_breaking.imageset/
-  sp_koi_straight.imageset/  sp_koi_left.imageset/  sp_koi_right.imageset/
+  sp_koi_straight.imageset/  sp_koi_left.imageset/
   sp_altar.imageset/  sp_tablet.imageset/  sp_card_stone.imageset/  sp_card_corner.imageset/
-StillPool/scene.json stays a plain resource file.
+StillPool/scene.json and StillPool/sprites.json stay plain resource files.
 ```
 
 Each imageset's `Contents.json` (one 1x image, no recompression):
@@ -251,8 +279,8 @@ Each imageset's `Contents.json` (one 1x image, no recompression):
 }
 ```
 
-The loader (`PoolArt.swift`) looks in the folder first, then in the catalog, so either way works
-with no other code change.
+The app uses the folder. `PoolArt.swift` reads `StillPool/<file>` only; a catalog would need a
+second lookup there (`NSImage(named:)`), which is not built.
 
 ---
 
@@ -472,27 +500,23 @@ With Reduce Motion, everything appears at once with a 0.3 s fade.
 The pointer is a hand over anything clickable and an arrow elsewhere. Labels never leave the
 window and never cover the card. Hover sounds are off by default (see Appendix A).
 
-### 3.7 Keys, menus and native touches
+### 3.7 Keys and native touches
 
 | Key | Action |
 |---|---|
 | Space | Drop the stone |
 | ← → | The previous / next thing: the Keeper, the lanterns, the storms, the river lanterns, the altar, the Big Idea lanterns, the tablet |
-| ↑ ↓ | Jump to the previous / next kind of thing |
-| Return | Open the card of the highlighted thing |
-| ⌘Return | The card's main action: drop again, release, act on it, release the steps |
-| Esc | Close the card; with no card, clear the highlight |
+| Return | Open the card of the pointed thing |
+| Esc | Close the card; with no card, clear the pointer's mark |
 | K | The Keeper's card |
 | B | The altar (Big Ideas) |
-| I | A new Big Idea: the altar, with the cursor in the title field |
 | T | The tablet (the count) |
 | 1–5, N, ?, G then a letter | As on every page (start a Champion, new quest, the Codex, go to a page) |
 
-- **Menu:** a "Still Pool" menu lists these actions with their keys, so they can be found. It is
-  live only while the page is open.
-- **Right-click** on a thing: Open, the card's main action, and "Copy the words".
-- **Trackpad:** a soft haptic tap when the stone hits the water (Force Touch trackpads only).
-- **VoiceOver:** every thing is a button in the accessibility tree (Appendix C).
+- While you type in a field (the altar), every key is text.
+- **VoiceOver:** every thing is a button in the accessibility tree, named by its label.
+- **Planned, not built:** ↑ ↓ (jump by kind), ⌘Return (the card's main action), I (a new Big
+  Idea), a Still Pool menu, right-click, a trackpad tap when the stone hits the water.
 
 ### 3.8 Sound
 
@@ -572,10 +596,7 @@ import FoundationModels
 
 @Generable(description: "Good news that rises from the pool as a golden lantern: the week's summary, a peak focus window, or a strength to keep.")
 struct RisingLanternOut {
-    @Guide(description: "summary: the week in one line (only one lantern is the summary). peak: a time window when focus is best. strength: a habit that works.",
-           .anyOf(["summary", "peak", "strength"]))
-    var kind: String
-    @Guide(description: "A short, plain name, at most 6 words.")
+    @Guide(description: "A short, plain name for the strength.")
     var title: String
     @Guide(description: "One plain sentence: what to keep doing, with a weekday or a time from the facts when they give one.")
     var insight: String
@@ -618,8 +639,9 @@ struct IdeaStepOut {
 }
 ```
 
-These live in `apple/HabitArena/Insider/InsiderModel.swift`. New in revision 2: the lantern's
-`kind`.
+These live in `apple/HabitArena/Insider/InsiderModel.swift`. A lantern's kind (summary, peak
+window, strength) is not asked from the model: the app works it out from the facts the lantern
+cites (4.6), so it can never be wrong about the facts.
 
 ### 4.4 The reading's shape, with counts from `rules.json`
 
@@ -634,10 +656,10 @@ let root = DynamicGenerationSchema(
     properties: [
         .init(name: "keeper", description: "The Well Keeper's words: one calm sentence. Plain English. No numbers.",
               schema: DynamicGenerationSchema(type: String.self, guides: [])),
-        array(RisingLanternOut.self, "lanterns", "Golden lanterns, the summary first.",
-              min: 1, max: r["max_lanterns"].int),
-        array(UnderwaterStormOut.self, "storms", "Storms under the water.",
-              min: 0, max: r["max_threats"].int),
+        array(RisingLanternOut.self, "lanterns", "Strengths and the summary, as lanterns rising from the pool.",
+              min: nil, max: r["max_lanterns"].int),
+        array(UnderwaterStormOut.self, "storms", "Problem patterns, as storms under the water.",
+              min: nil, max: r["max_threats"].int),
         array(RiverLanternOut.self, "river", "River lanterns: next steps for the next 7 days.",
               min: r["orders"].int, max: r["orders"].int),
     ])
@@ -649,7 +671,7 @@ let schema = try GenerationSchema(root: root, dependencies: [])
 | Part | How many | Rule in `rules.json` |
 |---|---|---|
 | The Keeper's words | one sentence | — |
-| Golden lanterns | 1 (the summary) to 3 | `insider.max_lanterns` |
+| Golden lanterns | 0 to 3 | `insider.max_lanterns` |
 | Storms | 0 to 3 | `insider.max_threats` |
 | River lanterns | exactly 3 | `insider.orders` |
 | Facts cited by one item | at most 3 | `insider.facts_per_threat` |
@@ -665,9 +687,7 @@ let availability = SystemLanguageModel.default.availability
 
 // One session per reading: a fresh 4,096-token context every time, so readings never mix.
 let session = LanguageModelSession { instructions }      // en.json insider.model.instructions
-session.prewarm()                                        // when the page opens and the Keeper is ready
-let options = GenerationOptions(temperature: 0.4, maximumResponseTokens: 900)
-let content = try await session.respond(to: Prompt { prompt }, schema: schema, options: options).content
+let content = try await session.respond(to: Prompt { prompt }, schema: schema).content
 let lanterns = try content.value([RisingLanternOut].self, forProperty: "lanterns")
 let storms   = try content.value([UnderwaterStormOut].self, forProperty: "storms")
 let river    = try content.value([RiverLanternOut].self, forProperty: "river")
@@ -682,10 +702,9 @@ let keeper   = try content.value(String.self, forProperty: "keeper")
   copy them word for word.
 - **Prompt** (`insider.model.prompt`): the active Champions, then the facts, one per line, each
   as `F3 [problem] <the app's words>`.
-- **Prewarm:** when the page opens with the Keeper ready, the app makes the session and calls
-  `prewarm()`, so the first drop answers sooner. The session is used once, then dropped.
-- **Temperature 0.4:** calm and grounded, with a little variety between readings. To tune with
-  `./build.sh insidershots`.
+- **Not built yet:** `prewarm()` when the page opens (a faster first answer), and generation
+  options (a lower temperature, a cap on the answer's length). The live check
+  (`./build.sh insidershots`) is where to tune them.
 
 **Token budget** (estimates; the live check shows the real sizes):
 
@@ -702,7 +721,7 @@ let keeper   = try content.value(String.self, forProperty: "keeper")
 | Check | Rule | If it fails |
 |---|---|---|
 | A lantern cites real facts | its ids exist and their tone is strength or summary | The lantern is dropped and counted |
-| A lantern's kind | `summary` must cite the `total` fact; `peak` must cite `peak_span`, `best_days`, `best_day` or `prime_use`; only the first summary stays a summary | The app changes the kind to `strength` |
+| A lantern's kind | The app works it out (`StillPool.things`): the first lantern that cites the `total` fact is the summary (round); one that cites `peak_span`, `best_days`, `best_day` or `prime_use` is a peak window (tall); any other is a strength (small) | A second lantern that cites only the total is left out |
 | A storm cites real facts | its ids exist and their tone is problem or watch | Dropped and counted |
 | A storm's state | `full` if it cites a problem; `forming` if it cites only watch facts; `breaking` if an open quest has its fix's words | — (worked out each time, never stored) |
 | A river lantern cites a real fact | any tone | Dropped and counted |
@@ -717,7 +736,7 @@ The Keeper's card shows how many items were dropped ("2 items that cited no fact
 ```json
 {
   "oracle": "Your mornings carry the work. Guard them.",
-  "lanterns": [{ "kind": "summary", "title": "A steady month", "insight": "…", "facts": ["F1"] }],
+  "lanterns": [{ "title": "A steady month", "insight": "…", "facts": ["F1"] }],
   "storms":   [{ "name": "Stuck without a next step", "cause": "…", "action": "…", "facts": ["F4", "F7"] }],
   "river":    [{ "action": "Do 2 25-minute Deep Learning matches", "champion": "Deep Learning", "when": "Thursday 07:00", "fact": "F2" }]
 }
@@ -732,44 +751,35 @@ The Keeper's card shows how many items were dropped ("2 items that cited no fact
 
 ### 4.8 From the data to the world (pure Swift, tested)
 
-A new pure file in ArenaCore, `Planning/StillPool.swift`, decides **what** is in the cave. The app
-decides **where** (from `scene.json`) and **how it moves**.
+`ArenaCore/Planning/StillPool.swift` decides **what** is in the cave (pure, with tests). The app
+decides **where** (`PoolStage.swift`, from `scene.json`) and **how it moves** (`PoolScene.swift`).
 
 ```swift
-public enum PoolKind: String, Sendable { case keeper, lantern, storm, river, idea, step, altar, tablet }
-public enum LanternShape: String, Sendable { case round, tall, small }    // summary, peak, strength
-public enum StormState: String, Sendable { case forming, full, breaking }
-
 public struct PoolThing: Identifiable, Equatable, Sendable {
-    public let id: String        // "keeper", "r12-lantern-0", "r12-storm-1", "r12-river-2", "idea-7", "idea-7-step-3", "altar", "tablet"
-    public let kind: PoolKind
-    public let variant: String   // a LanternShape, a StormState, "lotus" or "boat", or ""
-    public let order: Int        // its place among its kind: the rise and the arrow keys follow it
-    public let label: String     // the hover label
+    public enum Kind: String, Sendable { case keeper, lantern, storm, river, idea, altar, tablet }
+    public let id: String        // "keeper", "r12-lantern-0", "r12-storm-1", "r12-river-2", "idea-7", "altar", "tablet"
+    public let kind: Kind
+    public let variant: String   // round | tall | small, or forming | full | breaking, or ""
+    public let order: Int        // its place among its kind: the mooring it takes, the order the keys walk
     public let data: JSON        // the reading's item, or the Big Idea, as stored
-    public let facts: [JSON]     // the facts it cites, in the app's own words
     public let glow: Double      // a Big Idea's share of quests done (0...1); 1 for the rest
 }
 
 public enum StillPool {
-    /// Everything in the cave. The same input always gives the same things, ids and order.
-    public static func things(reading: JSON?, facts: JSON, ideas: [JSON],
-                              openQuestTitles: Set<String>, rules: JSON, moorings: Int) -> [PoolThing]
-    /// The order the arrow keys walk.
-    public static func walk(_ things: [PoolThing]) -> [PoolThing]
-    /// A reading's lanterns, storms and river lanterns, with the older keys mapped.
+    public static func key(_ title: String) -> String      // words for comparing: lower case, single spaces
     public static func parts(_ reading: JSON) -> (lanterns: [JSON], storms: [JSON], river: [JSON])
+    public static func things(reading: JSON?, ideas: [JSON], openQuests: Set<String>, places: Places) -> [PoolThing]
+    public static func walk(_ things: [PoolThing]) -> [PoolThing]
 }
 ```
 
-- Lanterns: the summary first, then peaks, then strengths. Storms: full first.
-- A river lantern is hidden when an open quest has the same words (case and spaces ignored). Undo
-  the quest and the lantern comes back by itself.
-- Open Big Ideas fill the altar's moorings (3, from `scene.json`); the altar's card lists them all.
-- An idea's planned steps that are not quests yet sit as paper boats at its mooring.
-- **The app's side** (`PoolStage.swift`): `scene.json` gives the places; `PoolStage.frame(thing, at: t)`
-  gives where a thing is drawn at time `t`. A click counts only where the sprite is solid: each
-  sprite gets a 64 × 64 alpha mask when it loads.
+- Lanterns: the summary first, then peak windows, then strengths. Storms: full first.
+- A storm is **breaking** when an open quest has its fix's words.
+- A river lantern is hidden when an open quest has its words (case and spaces ignored). Undo the
+  quest and the lantern is back by itself.
+- Open Big Ideas take the pool's three moorings; the altar's card lists them all.
+- **Clicks** count only where a piece's art is solid: each piece gets a 64 × 64 alpha map when it
+  is decoded (`PoolArt.Art.solid`).
 
 ### 4.9 Big Ideas become river lanterns
 
@@ -808,59 +818,42 @@ place and logs it (`NSLog`); the words stay the same for every cause.
 
 ```text
 apple/HabitArenaKit/Sources/ArenaCore/Planning/StillPool.swift   what is in the cave (pure): things, shapes, states, ids, order
-apple/HabitArenaKit/Tests/ArenaCoreTests/StillPoolTests.swift     its tests, written first
-apple/HabitArena/Insider/InsiderModel.swift                       the FoundationModels schema, the checks, prewarm
+apple/HabitArenaKit/Tests/ArenaCoreTests/StillPoolTests.swift     its 7 tests
+apple/HabitArena/Insider/InsiderModel.swift                       the FoundationModels schema and the checks
 apple/HabitArena/StillPool/
-  StillPoolView.swift     the page: full window, the Canvas in a TimelineView, pointer, clicks, keys, the card, VoiceOver
-  PoolStage.swift         scene.json -> places; fitting any window; parallax; where each thing is at time t; alpha hit-testing
-  PoolScene.swift         the drawing, layer by layer, each layer with its placeholder shape
-  PoolMotion.swift        what moves: rings, the drop, arrivals, releases, the koi gathering
-  PoolArt.swift           the art: decoded off the main thread, never in a frame; let go on leave; folder or catalog
+  StillPoolView.swift     the page: full window, the Canvas in a TimelineView, pointer, clicks, keys, the card, VoiceOver buttons
+  PoolStage.swift         scene.json -> places (PoolLayout); fitting any window, the view's slide, parallax (PoolStage)
+  PoolScene.swift         the drawing, layer by layer, each with a plain shape when its art is missing; PoolMotion (what moves)
+  PoolArt.swift           the art: decoded off the main thread, never in a frame; let go on leaving; sprites.json; click maps
   PoolCard.swift          the stone-and-gold card: Keeper, lantern, storm, river lantern, idea, altar, tablet
   PoolParts.swift         parts kept from the old page: a fact line, the heat grid, the count, past readings, the Big Idea Log
-  PoolShaders.metal       poolRipples, poolMist
-apple/HabitArena/App/                     AppModel (poolKeys), Shell (the full-window page, keys), Snapshots (pool shots),
-                                          HabitArenaApp (the Still Pool menu)
-apple/HabitArenaKit/Sources/ArenaSound/   the new cues and the cave ambience (Appendix A)
-apple/Art/StillPool/                      scene.json now; the art later
-apple/Art/StillPoolSource/                raw/ (the image AI's files), manifest.json
-apple/tools/stillpool/                    guide.py (done); cut, fit, align, tile, plate, overlay, check, build (pipeline)
+  PoolShaders.metal       poolRipples
+apple/HabitArena/App/     AppModel (poolKeys, for the self-test poolOpen and poolSpot), Shell (the full-window page, keys),
+                          Snapshots (shots, poolframes, the live check), SelfTest (pooltest)
+apple/Art/StillPool/                      the art, scene.json, sprites.json
+apple/Art/StillPoolSource/                raw/ (the image AI's files), manifest.json, built.json
+apple/tools/stillpool/                    build.py, overlay.py; guide.py and guide-layout.json (the first sketch for Prompt 0)
 ```
 
-### 5.2 What exists now
+### 5.2 What was built, step by step
 
-| Piece | State |
-|---|---|
-| The schema: lanterns, storms with a root cause, river lanterns, counts from `rules.json`, tone checks | Written, **not built yet** (step 1 adds the lantern kinds) |
-| `en.json`: the Keeper's instructions, the Codex chapter, the pool's words | Written |
-| `rules.json` `max_lanterns`; the Codex value `in_lanterns` in both engines; `test_horizon` | Written; the Python test passes |
-| `StillPool/` page files (`PoolArt`, `PoolWorld`, `PoolShaders`, `PoolScene`, `PoolCard`, `StillPoolView`, `PoolParts`) | Written for revision 1, **not built**. Steps 2 to 5 change them: places from `scene.json` (16:9), the depth model, art that never blocks a frame, the three shapes and states, the mist shader, the bottom sheet, the Keeper's two frames, the straight drop |
-| The full-window page in `Shell` and `poolKeys` in `AppModel` | Written, not built |
-| `scene.json`, `guide.py`, the guide and layout images | **Done** (this revision) |
+| Step | Work | State |
+|---|---|---|
+| 1 | The reading's shape: lanterns, storms with a root cause, river lanterns; counts from `rules.json`; the checks | Done. A live reading: 3 lanterns, 2 storms, 3 river lanterns, nothing dropped |
+| 2 | `StillPool.swift` in ArenaCore, with tests | Done |
+| 3 | `scene.json`, `PoolStage`, `PoolArt` | Done. The fallback layout in the code is checked by the shots |
+| 4 | The scene and every code effect in 3.3; plain shapes when art is missing | Done |
+| 5 | Interaction: clicks on solid art, hover labels, the card on the right or from the bottom, keys | Done |
+| 6 | The Keeper's flow: the drop, listening, the arrival, a failure, asleep, too little data, read-only | Done |
+| 7 | Big Ideas in the world: the altar, lanterns in the pool, paper boats on release | Done |
+| 8 | New sounds and a cave ambience | **Not built** (Appendix A is the design) |
+| 9 | Words and docs | Done |
+| 10 | The art: the pipeline, the 15 pictures, the places measured on the painting | Done |
+| 11 | Later ideas (Appendix G) | Only when Will asks |
 
-None of the code is committed yet; it is committed step by step, each time it builds and passes.
-
-### 5.3 Steps (one commit each)
-
-| Step | Size | Work | Placeholders | Done when | Checks |
-|---|---|---|---|---|---|
-| 1 | S | The schema: lantern kinds, at least one lantern, options, prewarm | — | The app builds; the live check gives a reading with kinds | app build, `insidershots`, Swift and Python tests |
-| 2 | M | `StillPool.swift` in ArenaCore, **tests first** | — | `StillPoolTests` pass (Appendix E) | `test` |
-| 3 | M | `PoolStage` + `scene.json` + `PoolArt` that never blocks | — | Every place comes from `scene.json`; five window shapes fit as in 1.2 | shots at five sizes |
-| 4 | L | The scene with **placeholders** and every code effect in 3.3 | a dark gradient cave, a navy pool ellipse, gray step and column shapes, a hooded silhouette, gold rounded lanterns, dark blurred storm discs, gold lotus shapes, dark bars at the edges | The page runs full window at 30 fps; a debug switch shows every effect at once | shots, Activity Monitor, a Reduce Motion frame |
-| 5 | L | Interaction: hit-testing, hover labels, the card (right panel and bottom sheet), keys, right-click, VoiceOver | — | Everything the old Insider page did works in the world | `selftest`, shots of every card |
-| 6 | M | The Keeper's flow: the drop, listening, the arrival, failure, asleep, shallow, read-only | — | A live reading on Will's Mac plays the whole sequence | `insidershots`, shots of each state |
-| 7 | M | Big Ideas in the world: write, divide, boats, release, done, archive | — | Ideas become quests from the pool; Undo brings things back | shots, a demo run |
-| 8 | M | Sound: the new cues and the cave ambience; a Sound setting | — | Will likes them in the Sound lab | sound render tests, Will's ears |
-| 9 | S | Words and docs: the nav name, the Codex chapter, the Checkup hint, SPEC 4x, STATUS, CHECKS, the menu | — | `keycheck` passes; the docs match the app | `keycheck`, Python suites |
-| 10 | M | The art: the pipeline tools, then the real files, calibration, review | replaced by the paintings | The painted scene, with no code change beyond `scene.json` | `check.py`, shots before and after, Will's review |
-| 11 | — | Later ideas (Appendix G), only when Will asks | | | |
-
-- **Step 10 does not wait.** Will can make the art at any time; the pipeline tools can come right
-  after step 4, and the art drops in when it is ready.
-- **Every step:** build on the Mac, run the Swift tests and the 47 Python suites (and commands
-  parity when ArenaCore changes), take shots, read the whole diff, commit with the attribution
-  lines. Never push. Never touch Will's real data; every run uses the demo copy.
+**The art rule in code:** `PoolArt.ready("sp_back.jpg")` is nil until the file is decoded, or
+when it is missing (for example a checkout without Git LFS). Each layer then draws a plain shape
+in the same place, so the page still works.
 
 ---
 
@@ -900,6 +893,8 @@ first guesses; Will tunes them in the Sound lab (`docs/SOUND.md`).
 - Lightning makes no sound: it should never startle.
 
 ## Appendix B: The card
+
+![A storm's card](images/still-pool-card.jpg)
 
 - **Look:** the stone swatch (`sp_card_stone.jpg`) tiled at half size, a thin gold double line
   inset 7 pt, the gold corner (`sp_card_corner.png`) turned for each corner, a soft shadow.
@@ -960,7 +955,9 @@ first guesses; Will tunes them in the Sound lab (`docs/SOUND.md`).
 | Shots | The pool empty, asleep, listening and read; every card; the altar with ideas and boats; five window sizes (1440 × 900; 1100 × 800, bottom sheet; 2560 × 1080; 900 × 1000; 3440 × 1440) | `./build.sh shots` |
 | Self-test | Space drops (with a stand-in model), the arrows walk, Return opens, Esc closes, K, B, I and T work, and G then T still goes to Today | `./build.sh selftest` |
 | Live | A real reading on Will's Mac: kinds present, all three parts, nothing dropped, under 10 s | `./build.sh insidershots` |
-| Art | Every file there, the right size, no gray fringe, nothing cut off, the right third dark | `apple/tools/stillpool/check.py` |
+| The moving scene | 66 frames over 16 seconds: the drop, the Keeper listening, a reading arriving, a storm under the pointer, a release; and the Keeper asleep | `./build.sh poolframes` |
+| The real window | The art decodes; keys and clicks; a click on the Keeper and Space each bring a live reading; CPU; the art is let go | `./build.sh pooltest` (results in `build-output/pooltest/selftest.txt`) |
+| Art | Every file decodes in the app ("pool art: 21 of 21 files"); the cut edges on dark and on white | `./build.sh shots`; `build.py --sheet` |
 
 ### The brief, line by line
 

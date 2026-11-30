@@ -19,13 +19,20 @@ instead; do those in the demo copy (`./build.sh demo`, marked DEMO) or after the
 - [ ] Retire a Champion: it moves under Retired with the same rank; its profile has no Start or Edit. *(writer)*
 - [ ] When an end date has passed, Today shows a card with Retire and New end date. *(writer)*
 
-## All-Being Insider (November 30, 2026)
-- [ ] Insider page: with Apple Intelligence on, Consult gives a reading in about 10 seconds; each threat, peak window and order shows the facts it cites. *(writer)*
-- [ ] Turn Apple Intelligence off in System Settings: the eye closes, the line says how to turn it on, and the count still shows.
-- [ ] Make it a Quest on an order adds the quest to that Champion; Undo on the toast takes it back. *(writer)*
-- [ ] Big Idea Log: add an idea, Ask the Insider for steps, untick one, pick a Champion, Make quests: they show on Today. *(writer)*
-- [ ] The Weekly Checkup's Reflect step shows the last reading's threats.
-- [ ] Cmd+9 opens the Insider and Cmd+0 opens Settings.
+## The Still Pool (November 30, 2026)
+- [ ] The Still Pool (sidebar, Cmd+9): the cave fills the window; the water moves a little, koi pass under it, dust rises in the moonbeam.
+- [ ] Click the Well Keeper (or press Space): her stone falls, rings spread, and after about 10 seconds golden lanterns rise, storms gather and lotus lanterns drift onto the stream. *(writer)*
+- [ ] Click a lantern, a storm, a lotus: a card of stone and gold opens on the right with the facts it cites; Esc or a click on empty rock closes it.
+- [ ] A storm's card: "Act on it" makes its fix a quest, and the storm starts to break; Undo on the toast brings it back. *(writer)*
+- [ ] A lotus's card: "Release it as a Quest" adds the quest, and the lotus floats away down the stream. *(writer)*
+- [ ] The altar (B): add a Big Idea, Ask the Keeper for steps, untick one, pick a Champion, Make quests: paper boats float down the stream and the quests show on Today. *(writer)*
+- [ ] The tablet (T): the heat grid, the count and past readings; a click on a past reading shows it in the pool.
+- [ ] The arrow keys walk the things in the cave, Return opens one; G then T still goes to Today.
+- [ ] Turn Apple Intelligence off in System Settings: the cave goes dim, the Keeper's card says how to turn it on, and the tablet still shows the count.
+- [ ] A narrow window: the card comes up from the bottom and the pool stays in view.
+- [ ] Reduce Motion (System Settings > Accessibility): the cave is still, and everything still works.
+- [ ] The Weekly Checkup's Reflect step shows the last reading's storms.
+- [ ] Cmd+9 opens the Still Pool and Cmd+0 opens Settings.
 
 ## Shortcuts and system
 - [ ] The Shortcuts app lists 5 Habit Arena actions: Start Match, Finish Match, Log Care,

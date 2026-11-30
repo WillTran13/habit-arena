@@ -9,6 +9,7 @@
 ---
 
 ## Table of Contents
+- [The Still Pool: the Well Keeper's cave](#the-still-pool-the-well-keepers-cave-november-30-2026)
 - [Rank revamp: LP from focused minutes, rank scales, skill-tree gates](#rank-revamp-lp-from-focused-minutes-rank-scales-skill-tree-gates-november-25-2026)
 - [Break themes: ten scenes, ten sounds, a free break](#break-themes-ten-scenes-ten-sounds-a-free-break-november-24-2026)
 - [Algorithm research and build plan](#algorithm-research-and-build-plan-november-23-2026)
@@ -36,6 +37,15 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## The Still Pool: the Well Keeper's cave (November 30, 2026)
+
+Will asked for on-device insights (Apple's FoundationModels framework) shown as a place in the game, not as a chat or a list. The Mac app's Still Pool page is a painted cave that fills the window. Click the Well Keeper and her stone falls into the pool; Apple's on-device model reads the app's own count of the last 4 weeks, and the reading comes up out of the water. SPEC section 4x has the rules; `docs/STILL_POOL.md` has the plan and what was built.
+
+- **The app counts, the Keeper explains.** `Planning/Insider.swift` (ArenaCore) counts at most 12 facts. The model (`apple/HabitArena/Insider/InsiderModel.swift`, guided generation with counts from `config/rules.json`) only names patterns and advises. Each item must cite facts of the right kind, or it is dropped.
+- **The reading in the world.** Golden lanterns rise for what works (round: the summary; tall: a peak window; small: a strength). Storms turn under the water for what gets in the way (forming, full with lightning, breaking once its fix is a quest). Lotus lanterns on the stream are next steps; releasing one makes a quest. Big Ideas are lanterns in the pool by the altar. `Planning/StillPool.swift` (pure, tested) decides what is in the cave; nothing about it is stored.
+- **The art** comes from an image AI: 15 pictures made with the prompts in `docs/STILL_POOL_PROMPTS.md`, cut and sized by `apple/tools/stillpool/build.py` into `apple/Art/StillPool/` (`docs/STILL_POOL_PIPELINE.md`). The code never paints the scene; it places the pieces (`scene.json`) and moves them: ripples (a Metal shader), koi, lightning, the stone's fall, dust, mist, parallax (`apple/HabitArena/StillPool/`).
+- **Checks:** `./build.sh shots` (the pool in every state and window shape), `./build.sh poolframes` (the moving scene as frames), `./build.sh pooltest` (the real window: keys, clicks, a live reading, CPU), `./build.sh insidershots` (the live model). Demo data only.
 
 ## Rank revamp: LP from focused minutes, rank scales, skill-tree gates (November 25, 2026)
 

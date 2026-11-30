@@ -11,7 +11,7 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - Jobs: `test` (engine tests), `parity` (Swift vs Python on every contract case and the real log),
   `commands` (every command script through both engines), `fuzz` (random command scripts;
   `build-output/fuzz-count` and `fuzz-seed` pick which), `verify` (test + parity + commands),
-  `events` (read-only copy of the real log into build-output/real-events), `gen`, `app`, `shots`.
+  `events` (read-only copy of the real log into build-output/real-events), `gen`, `app`, `shots`, `poolframes`, `pooltest`.
 - Never write Will's real data. The Swift app is read-only (shadow mode) on real data.
 
 ## Rank revamp (November 25, 2026)
@@ -29,10 +29,14 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - App: `apple/HabitArena/Insider/InsiderModel.swift` (FoundationModels: a dynamic schema with counts from rules.json, fact labels, drops items that cite no matching fact; catches errors in general because `GenerationError` is listed for macOS 26 to 27 only) and `InsiderView.swift` (the Insider page; Settings moved to Cmd+0).
 - `./build.sh insidershots` runs the real model on the demo copy: last run, a reading in 6.0 s and 5 Big Idea steps in 3.6 s, nothing dropped.
 
-## The Still Pool (planned November 30, 2026; being built)
-- The Insider page becomes a place: the Well Keeper's cave. Plan: `docs/STILL_POOL.md` (revision 2: Will's second brief). Image prompts (one chat, Prompt 0 then 13 follow-ups, flat #808080 cutouts): `docs/STILL_POOL_PROMPTS.md`. From the AI's files to the app: `docs/STILL_POOL_PIPELINE.md`.
-- Done: the default layout (`apple/Art/StillPool/scene.json`, plate pixels of the 3840 x 2160 background), `apple/tools/stillpool/guide.py`, and the two pictures it draws (`docs/images/still-pool-guide.png` to attach to Prompt 0; `still-pool-layout.png` with every place named).
-- Written but not built or committed yet: the reading's new shape (lanterns, storms with a root cause, river lanterns), the pool's words, and the first page files in `apple/HabitArena/StillPool/` (revision 1 layout; the build steps in the plan, section 5, bring them to revision 2).
+## The Still Pool (built November 30, 2026)
+- The Insider's list page is now a place: the Well Keeper's cave. Plan and what was built: `docs/STILL_POOL.md`. Image prompts: `docs/STILL_POOL_PROMPTS.md`. From the image AI's files to the app: `docs/STILL_POOL_PIPELINE.md`.
+- Art: Will's 15 pictures in `apple/Art/StillPoolSource/raw/`; `apple/tools/stillpool/build.py` cuts and sizes them into `apple/Art/StillPool/` (21 files, `scene.json`, `sprites.json`; Git LFS). `overlay.py` puts the scene together without the app, to measure the places.
+- ArenaCore: `Planning/StillPool.swift` (pure: what is in the cave; lantern shapes and storm states from the facts and the open quests) with `StillPoolTests` (7 tests; 115 in all).
+- App: `apple/HabitArena/StillPool/` (`StillPoolView`, `PoolStage`, `PoolScene`, `PoolArt`, `PoolCard`, `PoolParts`, `PoolShaders.metal`); `InsiderModel.swift` has the reading's new shape. `Shell` shows the page full window and asks its keys first; an arrow key's "numeric pad" and "function" flags no longer block the page keys.
+- New build jobs: `./build.sh poolframes` (16 seconds of the moving scene as frames) and `./build.sh pooltest` (a demo copy checks the page in the real window: keys, clicks, a live reading, CPU). `shots` draws the pool in every state; `insidershots` is the live model check.
+- Last runs: tests 115 pass; 47 Python suites; commands passed; shots 113, no FAIL; pooltest all PASS (a live reading in 10 to 11 s, 20% of one core while it moves).
+- Not built: the new sounds and the cave ambience (the design is in `docs/STILL_POOL.md`, appendix A), the extra keys and the menu.
 
 ## Decisions taken during the build (deviations from the plan)
 - No GRDB and no KeyboardShortcuts: a small SQLite wrapper and a Carbon hot key. Zero outside packages.
