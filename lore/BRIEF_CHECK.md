@@ -1,6 +1,6 @@
 # The brief, checked line by line
 
-> First written in cycle R4. Refreshed in cycle R44 (04:16). Every requirement in the overnight brief, where it is met, and what is still open.
+> First written in cycle R4. Refreshed in cycle R44 (04:16) and in the alignment phase (06:30). Every requirement in the overnight brief, where it is met, and what is still open.
 > ✓ = met. ◐ = partly met (the gap is named). ✗ = not met.
 
 ## Mission
@@ -16,12 +16,12 @@
 | Requirement | Where | Status |
 |---|---|---|
 | Run `date` at the start and after every cycle; log it | STATE.md time log; every commit prints the time | ✓ |
-| Build until 06:30; alignment 06:30-07:00 | STATE.md phase; two scheduled check-ins (04:30, 06:31) as a safety net | ✓ (alignment pending) |
-| Don't stop when it "feels done"; revise the weakest piece | revision cycles R1-R43 so far | ✓ |
+| Build until 06:30; alignment 06:30-07:00 | STATE.md phase; two scheduled check-ins (04:30, 06:31) as a safety net | ✓ |
+| Don't stop when it "feels done"; revise the weakest piece | revision cycles R1-R133; the last hour re-checked every season's built pieces by hand against the app (R93 to R133) | ✓ |
 | Save after every step; survive a reset | every step committed; STATE.md says what comes next. The context did reset, and the work went on from STATE.md. | ✓ |
-| Never wait for Will; log choices | DECISIONS.md (59 entries, D1-D59) | ✓ |
-| Write only inside lore/; no app code or live data | only lore/ committed; content/ only read (seals copied out to compare, never changed) | ✓ (checked again at alignment) |
-| Commit locally after each cycle; never push | 54 local lore commits since 01:49; nothing pushed | ✓ |
+| Never wait for Will; log choices | DECISIONS.md (69 entries, D1-D69) | ✓ |
+| Write only inside lore/; no app code or live data | only lore/ committed; content/ only read (seals copied out to compare, never changed) | ✓ (checked at alignment: `git log --stat` shows no file outside lore/ in 126 commits) |
+| Commit locally after each cycle; never push | 126 local lore commits since 01:49; nothing pushed | ✓ |
 
 ## Existing canon to keep
 
@@ -44,8 +44,8 @@
 |---|---|---|
 | 1. Techniques, never content from the four sources | RESEARCH section 2: a full scan of all 30 seasons. 3 high echoes (Pip Marigold, the Greywater Coast, the 2033-S1 throne crest) and 3 medium (water as wealth, the prophecy line, the 2033-S1 iron chair). Fixes proposed; the prophecy line is kept and turned around. | ✓ (fixes need Will's yes) |
 | 2. PG-13 | every file checked | ✓ |
-| 3. The story serves the app; decide who the player is | CORE section 6 (the Aspirant) and section 7. Every polished season tells its built mechanic, event, week-8 twist, finale and gift inside the story. | ✓ |
-| 3. A story beat takes about 60 seconds | all 30 polished seasons: 180 chapters, 150 to 199 words each | ✓ (drafts; sealing them is Will's call) |
+| 3. The story serves the app; decide who the player is | CORE section 6 (the Aspirant) and section 7. Every polished season tells its built mechanic, event, week-8 twist, finale and gift inside the story, re-checked by hand in R94 to R96. The small scoring bonus stays on the app's season card (D65). | ✓ |
+| 3. A story beat takes about 60 seconds | all 30 polished seasons: 180 chapters, 150 to 200 words each | ✓ (drafts; sealing them is Will's call) |
 | 4. Built features and defined seasons are canon | every proposal keeps ids, keys, mechanics and numbers. All 30 polished seasons are checked against their sealed text with tools/canon_check.py, and every reworded sentence was read. | ✓ |
 | 5. Every mystery has an answer and a reveal season | SECRETS.md: 35 mysteries, all answered, all scheduled (14 answered in canon, 21 written tonight) | ✓ |
 | 6. Story text literary; notes plain English | each file starts with a plain takeaway; the readability pass (R5) removed one idiom and found no Latin abbreviations | ✓ |
@@ -66,11 +66,11 @@
 |---|---|---|
 | L0 Inventory | INVENTORY.md | ✓ |
 | L1-L8 (my plan; the brief was cut off) | RESEARCH, CORE, CULTURES, NAMES, TONGUE, CHARACTERS, SECRETS, ARC, ARTIFACTS, seasons/ | ✓ |
-| Alignment | ALIGNMENT.md, MORNING.md | pending (06:30) |
+| Alignment | ALIGNMENT.md, MORNING.md | ✓ |
 
 ## Open items for the morning
 
 1. **Will's yes** on the name fixes (NAMES section 5) and the source fixes (RESEARCH section 2).
 2. **Will's yes** on sealing the polished seasons into content/, in teaser order (2027-S1 first: its teaser shows December 18). 2027-S2's draft already uses its proposed fixes; if Will says no to them, put the canon words back first.
 3. **A decision:** should the 2036-S3 epilogue print the Keeper's name, or leave it unsaid? (ARTIFACTS section 7)
-4. **App-side items** that lore cannot fix by itself: listed in ALIGNMENT.md.
+4. **13 app-side items** that lore cannot fix by itself: listed in ALIGNMENT.md section 5.

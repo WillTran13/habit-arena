@@ -1,7 +1,5 @@
 # ALIGNMENT: what to change outside lore/, and in what order
 
-> **Draft until the alignment phase (06:30).** The final numbers are filled in then.
-
 > Written in the alignment phase of the overnight session (December 1, 2026). Plain English.
 > Nothing outside lore/ was changed tonight. Everything here waits for Will's yes.
 > **Spoilers** in sections 3 to 5 (names and fixes only, no plot).
@@ -13,6 +11,7 @@
 - **17 name changes are proposed** (section 3). Two are high priority, because the names come from banned sources: Pip Marigold and the Greywater Coast. The first season that uses either is 2028-S2 (teaser April 17, 2028), so there is time.
 - **Region ids, season keys and Legend ids never change.** Only text that players read changes.
 - **13 app-side items** need your call; lore cannot fix them (section 5).
+- **The last hour was a hand check against the app.** Every season's mechanic, event, twist, finale and gift was compared with its sealed rules, side by side; small story fixes went into 24 seasons (CRITIQUE.md, cycles R93 to R133). The final regression is clean: 0 tool problems, 0 changes outside the story fields.
 
 ## 1. Priority order
 

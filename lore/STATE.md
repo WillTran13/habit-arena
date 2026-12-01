@@ -3,9 +3,9 @@
 Read this first after any reset. Then continue from "Next step".
 
 ## Phase
-- Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
-- Current layer: REVISE
-- Next step: At 06:30: regress.py, git audit, finalize.py <time> <decisions> <commits> <last cycle> <seasons fixed>, STATE DONE. No new pieces after 06:30.
+- Phase: DONE. Build ended at 06:30; alignment finished at 06:31. Nothing is left to run tonight.
+- Current layer: DONE
+- Next step: None tonight. Will: start with lore/MORNING.md, then lore/ALIGNMENT.md.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -161,3 +161,4 @@ Read this first after any reset. Then continue from "Next step".
 - 06:19 Cycle R131 done: README points to MORNING and ALIGNMENT.
 - 06:20 Cycle R132 done: morning counts verified; BRIEF_CHECK's Ennoia count corrected to nine.
 - 06:23 Cycle R133 done: last read-only checks clean.
+- 06:31 Alignment done: regression clean; 125 commits before this one, all inside lore/; ALIGNMENT, MORNING and BRIEF_CHECK final; nothing pushed.
