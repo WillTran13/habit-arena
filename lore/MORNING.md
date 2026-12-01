@@ -28,7 +28,7 @@
 3. **Name fixes** (NAMES.md section 5). Two matter most, because the names come from stories we promised not to borrow from: Pip Marigold and the Greywater Coast. You have until April 2028.
 4. **The 2033-S1 crest**, which describes a throne of iron and gold. A replacement is proposed.
 5. **One open story choice** for the very last season: say the Keeper's name aloud in the last lines, or leave it unsaid. Both work.
-6. **Twelve app-side items** that lore cannot fix by itself, such as a "Legacy rank" that one season mentions but the app does not have, or "embers" meaning two things since the Rewards feature arrived (ALIGNMENT.md section 5).
+6. **Thirteen app-side items** that lore cannot fix by itself, such as a "Legacy rank" that one season mentions but the app does not have, or "embers" meaning two things since the Rewards feature arrived (ALIGNMENT.md section 5).
 
 ## Things to know
 

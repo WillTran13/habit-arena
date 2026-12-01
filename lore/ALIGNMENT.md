@@ -12,7 +12,7 @@
 - **Seal 2027-S1 first.** Its teaser shows on December 18, 2026. It needs no decision from you.
 - **17 name changes are proposed** (section 3). Two are high priority, because the names come from banned sources: Pip Marigold and the Greywater Coast. The first season that uses either is 2028-S2 (teaser April 17, 2028), so there is time.
 - **Region ids, season keys and Legend ids never change.** Only text that players read changes.
-- **12 app-side items** need your call; lore cannot fix them (section 5).
+- **13 app-side items** need your call; lore cannot fix them (section 5).
 
 ## 1. Priority order
 
@@ -43,7 +43,7 @@ From the repo root in your Terminal:
 
 | Season | Teaser | Decisions needed first |
 |---|---|---|
-| 2027-S1 | Dec 18, 2026 | none |
+| 2027-S1 | Dec 18, 2026 | none (while it is open, you can also fix its finale lore: section 5, item 13) |
 | 2027-S2 | Apr 17, 2027 | its proposals (tagline, Saltwind, Salt Crest); the draft already uses them |
 | 2027-S3 | Aug 18, 2027 | none |
 | 2028-S1 | Dec 18, 2027 | none (the draft calls Imra by her first name) |
@@ -100,6 +100,7 @@ The counts come from a whole-word search, run read-only tonight. The drafts' cou
 | 10 | content/_open/world.json is still open from yesterday; it is identical to the sealed world file | content/_open/ | remove it (sealing removes open copies by itself) |
 | 11 | 2034-S1's canon salvage rule says a salvaged wreck will "recover a mark", and its twist "restores one lost mark". But SPEC.md says marks and LP never go down (section 4, and the "No punishment" rule). 2031-S1's "a Crucible mark that cannot be lost" hints the same. The salvage engine is not built yet | content 2034-S1 (mechanic, twist); 2031-S1 (twist) | when you build salvage, decide what "recover" means (for example, a bonus mark after a missed week), then make the words match. The 2034-S1 draft follows the canon words |
 | 12 | Since the Rewards feature (SPEC.md section 4s, November 20), "Embers" are points you spend and a "Reward" is a real-life treat. Four older sealed seasons use the same words for other things: 2030-S1 counts "embers" as fuel for its Hearth (30 make a shield), 2028-S3's forge turns CP into bronze for "small rewards you choose (... a treat you define)", 2029-S2's night-market stalls each give "one small, fun reward", and 2034-S2's storm week promises "bigger rewards" | content 2030-S1 (mechanic, finale, gift "The Ember Box"); 2028-S3, 2029-S2 and 2034-S2 (mechanic) | rename the Hearth's unit (for example "coals"); decide whether forge treats become Rewards; say "more LP" for the storm week. If you rename, the 2030-S1 draft needs the same change ("ember" appears 6 times in its story) |
+| 13 | 2027-S1's canon finale lore says the first door opens for "one long, quiet piece of work, done well, while the city sleeps". In a season about sleeping on time, that tells the player to work at night, and the sleep window gives 0 LP to a match that starts within an hour of bedtime | content 2027-S1 (finale lore) | "one long, quiet piece of work, done well". The polished chapter 6 already says it the safe way |
 
 ## 6. What lore/ already holds, so nothing is lost
 
