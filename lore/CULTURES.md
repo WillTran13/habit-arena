@@ -47,9 +47,9 @@
 
 ### The Lacquer Delta (Bloom): the Vietnamese-inspired region
 - **People:** lacquer painters, boat vendors, water-puppet players, grandmothers who know every story (canon).
-- **Daily life:** the great river breaks into nine mouths. Markets float; boats are houses; at dawn, women in wide hats paddle soup, fruit and rice cakes between boats (canon). Lotus covers the ponds.
+- **Daily life:** the great river breaks into a thousand channels (canon) and reaches the sea by nine mouths (added tonight). Markets float; boats are houses; at dawn, women in wide hats paddle soup, fruit and rice cakes between boats (canon). Lotus covers the ponds.
 - **Craft:** black lacquer, laid one thin coat at a time for months, sanded, laid again, until the wood "shines like still water at night" (canon). Inlay of crushed eggshell and gold leaf.
-- **Festival:** the autumn moon. Children carry star-shaped lanterns; families eat round cakes with a yolk inside "like a small moon" (canon); grandmothers tell of the man who lives on the moon under his tree, always waiting (canon). Puppets dance on the ponds while hidden players stand in the water behind a bamboo screen (canon).
+- **Festival:** the autumn moon. Children carry star-shaped lanterns; families eat round cakes with a yolk inside "like a small moon" (canon); grandmothers tell of the man who lives on the moon, always waiting for someone (canon); he sits under a great tree (added tonight). Puppets dance on the ponds while hidden players stand in the water behind a bamboo screen (canon).
 - **How they keep promises:** one layer a day. **A custom added tonight:** when a child is born, the family starts a small lacquer bowl and adds one layer each year on the child's birthday. On the child's eighteenth birthday the bowl finally shines, and it is given to them: proof that patience can be seen.
 - **The nine:** the Delta counts in nines (nine river mouths), which is why Ivi paints nine lanterns, and why "nine" is the Delta's lucky number.
 - **Naming:** one-syllable words; grandmothers add *i-* for "little" (NAMES 3.5).
@@ -90,7 +90,7 @@
 
 ### Calyx, the Drowned Library (Voyage)
 - **People:** divers who read with their breath held; ghost archivists (canon).
-- **How they keep promises:** they are written down. The Drowned Archive records every vow made in Vael, kept or broken, and judges none (canon). **Its first record is the first vow** (SECRETS S3).
+- **How they keep promises:** they are written down. The Drowned Archive records every vow made in Vael, kept or broken, and judges none (canon). **Its first record is the first vow** (SECRETS S26).
 - **Inspired by:** the great lost library of the ancient world.
 
 ### The moth forest (Bloom) (proposed name: Liosan)
@@ -99,7 +99,7 @@
 - **Inspired by:** old island-forest tales of fairy rings and kind lights.
 
 ### The Varan Steppe (Bloom)
-- **People:** kite fighters, herders, sky-readers (canon).
+- **People:** kite-runners, herders, sky-readers (canon; NAMES proposes "kite fighters").
 - **How they keep promises:** by setting them down well. A promise that no longer fits is tied to a kite with a short note and let go, with a ceremony, not shame (canon, 2033-S2).
 - **Inspired by:** the great grasslands; round felt tents; kite fighting.
 

@@ -149,7 +149,7 @@
 > Everything she makes carries the same small mark, struck with a stamp worn smooth by centuries: a ring, broken in four places, a dot in each break. You ask where it comes from. "A woman in a hood showed me," she says, "the night before I cast the Bell. She said everything worth making should know how to be mended." She will not say more.
 
 **2029-S1 (Marble Silence), S7 and S28.** In chapter 4, after the word Ennoia in the dust (already added Dec 1), a second line appears days later:
-> Under it, a second question, in the same hand: "Why do you think her Keeper prays in a tongue that has no word for tomorrow without a promise in it?" And under that, smaller, a third: "Why do you think she answers only once a day?"
+> Days later, two more questions appear under the first. "Why does her Keeper pray in a tongue where you cannot say tomorrow without making a promise?" And, smaller: "Why does she answer only once a day?"
 
 **2032-S1 (The Drowned Library), S26 and S3 hint.** End of chapter 2, after "Memory is a leaky boat." (canon already lists vows "still being decided"; this is the one that is *still kept*):
 > At the very bottom of the library, where the sea floor is, the oldest record is not a book. It is a flat stone, older than writing, and the library was built around it. Someone long ago scratched a ring on it, broken in four places, a dot in each break, and beside it, in the first letters anyone ever made: *I will come back here tomorrow.* There is no name. Calyx's card for it says only two words. *Still kept.* "By whom?" you ask. Calyx does not know. It is the only record she has never been able to file.

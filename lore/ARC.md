@@ -47,7 +47,7 @@ Skill = the habit the season's built mechanic practices. Threads: **E** Ennoia, 
 | **2032-S3** Mothwood | bloom | Nyx | rest | A child of moth-light learns to sleep, and dreams one low, kind note. Tier 6 complete. | E: her full bio opens; S10 |
 | **2033-S1** Hall of Tiers | rite | Regent Aurel | direction | The ruler who refused every climber, and the vote. | **K:** Sevrin kneels beside the Keeper at dusk (whisper) |
 | **2033-S2** Kite Steppe | bloom | Tavi | letting go | Tie a short note to a kite for each thing you set down, and let it fly. | (joy season) |
-| **2033-S3** Starwake | voyage | Teva | planning | Cross open ocean with no map. Tier 7 complete. | - |
+| **2033-S3** Starwake | voyage | Teva | planning | Cross open ocean with no map. Tier 7 complete. | **R:** Teva draws the first sign on the new island and says what it means (S26, second layer) |
 | **2034-S1** Greywater Wrecks | voyage | Morrow | coming back after a fall | The wrecker who saves every sailor and cannot stop. No ship lost. He goes home. | M: the storm-bishop's orders |
 | **2034-S2** Thunder Penance | rite | Storm-Bishop Vorne | recovery | Storms up the Stair from the one who fears the Bell most. The eye of the storm. **The darkest season.** | M: fear at its height |
 | **2034-S3** Ember Masquerade | bloom | Duchess Velia | becoming | A masquerade, a duchess no one has seen, an unmasking; the record handed back; a man says his own name. Tier 8 complete. | S9 reveal; S17; plant S25 (the Iron mask is not theirs) |
@@ -99,6 +99,6 @@ Three years open with a Bloom (2030, 2035, 2036). The hardest stretch, 2034-S1 t
 
 ## 7. Weak spots I see (to fix in revision or with Will)
 
-1. **2033 is the thinnest year.** Aurel, Tavi and Teva have the lightest ties to the main plot. The Keeper thread (Sevrin kneeling) helps 2033-S1. 2033-S3 could carry one line about the Wayfinders' star maps having a mended ring at their center (they learned it from Ossuar's first traders).
+1. **2033 is the thinnest year.** *Fixed in cycle R9: 2033-S3 chapter 6 now carries the meaning of the logo (S26, second layer), and 2033-S1 keeps the Keeper whisper.* Aurel, Tavi and Teva have the lightest ties to the main plot. The Keeper thread (Sevrin kneeling) helps 2033-S1. 2033-S3 could carry one line about the Wayfinders' star maps having a mended ring at their center (they learned it from Ossuar's first traders).
 2. **The Keeper's reveal sits in an epilogue**, which the app opens only after the season ends (2037-01-01). That is right for the last line of the whole story, but the player must come back after the end to read it. It is the story's final test of coming back, and it is fitting.
 3. **Ennoia's 2035 reveal shares a season with the reveal of why the door opened.** Both are about memory, and both are Corvin's. Fixed after reading the season: the door panels go in chapter 2 (week 3), the uncarved face in chapter 3 (week 6). Chapter 5 stays Kassur's: it is the moment he speaks.

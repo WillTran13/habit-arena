@@ -21,7 +21,7 @@
 | 5 | CULTURES.md | the 18 regions: how each keeps promises, what real cultures inspire it | writing a place |
 | 6 | NAMES.md, TONGUE.md | sound systems, every name's root, the Keeper's language (Velun) | naming anything |
 | 7 | ARTIFACTS.md | ready text: Codex entries, rank masks, captions, Sanctum lines, and exact lines for content/ (section 7) | putting text in the app |
-| 8 | seasons/ | five polished seasons: 2027-S1, 2027-S2, 2027-S3, 2035-S3, 2036-S3 | sealing a season |
+| 8 | seasons/ | polished seasons, one file each (2027-S1 and 2027-S2 first; the rest are bonus seasons that carry big reveals) | sealing a season |
 | 9 | RESEARCH.md | sources, risks, and the source-echo fixes | checking a borrowed idea |
 | 10 | INVENTORY.md | what canon already contains (written first, from the seals) | checking a fact |
 
