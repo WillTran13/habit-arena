@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R8: canon sweep of CHARACTERS.md, batch 1 of 4 (8 Legends): check every row against the sealed bio, ties and about
+- Next step: cycle R8 batch 2: canon sweep of CHARACTERS rows for ysmay hollis ilyra reliquarian carmine pip sancha calyx
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -53,3 +53,4 @@ Read this first after any reset. Then continue from "Next step".
 - 02:42 Cycle R6 done: seasons/2036-S3.md polished and checked against the seal (153-170 words per chapter; 4 draft errors fixed; 2 canon gaps logged).
 - 02:42 R6 fix-up: CRITIQUE and DECISIONS lines that the R6 commit missed.
 - 02:46 Cycle R7 done: S33 answered (Ysmay is Imra's mother by choice); 2027-S2 ch4 plant (196 words); fixes in CHARACTERS, NAMES, 2036-S3.
+- 02:47 Cycle R8 batch 1 done: 8 Legends checked against canon; Hephra row fixed; Imra's lantern is Ivi's first.
