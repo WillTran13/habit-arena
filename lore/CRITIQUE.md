@@ -112,3 +112,5 @@ Every piece is checked against this list before it is saved. Findings go below, 
 - 05:15 Cycle R82: every season's checklist row about Ennoia matches its chapters (named in six seasons; "not named" or "no name yet" in the other 24).
 - 05:15 Cycle R83: full read of 2028-S1 (Odalys): clean; every built piece told; its sixteen islands and twelve trials match the rules. A scan of all 30 seasons for a gendered word about the player ("her climb", "the climber... he") finds none left.
 - 05:16 Cycle R84: full read of 2028-S2 (Tiko): clean and in character. One sentence was hard to parse ("Each week you bring three different Champions to practice, a new float joins"); now "Each week that you bring...".
+- 05:17 Cycle R85: full read of 2029-S2 (Juno): clean. Its lantern from Ivi (nine circles, the climber's note, more than a year on the road) matches 2027-S2 and 2027-S3; Hollis's dream sets up 2030-S1.
+- 05:17 Cycle R86: full read of 2030-S1 (Hollis): clean; the boots, Juno's gloves and the empty chair all pay off in 2034-S1. One wording made exact: the Midwinter Songs run two weeks, so "each care you take this week" is now "in these two weeks".
