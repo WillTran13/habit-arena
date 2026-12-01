@@ -132,3 +132,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:41 Cycle R96 done: every gift checked; 2032-S1 and 2032-S2 now hand theirs over.
 - 05:42 Cycle R97 done: overwork scan; two of my 2029-S1 lines no longer praise pain or all-night work.
 - 05:44 Cycle R98 done: full regression clean (rebuilt script /home/claude/align/regress.py); R74's verse count corrected.
+- 05:45 Cycle R99 done: new sentences read in context; two word repeats fixed.
