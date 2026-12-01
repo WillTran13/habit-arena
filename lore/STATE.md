@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (next: R74 re-run every automated check on all 30 together as one final regression pass, and save the results for ALIGNMENT). At 06:30: finish ALIGNMENT.md and MORNING.md from the drafts in /home/claude/align (container), set STATE to DONE.
+- Next step: keep revising until 06:30 (next: R75 prose read in full of one more mid-campaign season, 2033-S1 Hall of Tiers, rite, with the source fixes). At 06:30: finish ALIGNMENT.md and MORNING.md from the drafts in /home/claude/align (container; regression table in regression.txt), set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -115,3 +115,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:03 Cycle R70 done: one stale RESEARCH line fixed.
 - 05:05 Cycles R71-R72 done: 2031-S2 read clean; within-season word habits trimmed in five seasons.
 - 05:06 Cycle R73 done: more word habits trimmed.
+- 05:08 Cycle R74 done: final regression pass clean; whisper count corrected to 11.
