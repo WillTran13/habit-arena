@@ -55,6 +55,10 @@ targets:
       - path: Art/StillPool
         type: folder
         buildPhase: resources
+      # The Weeping Sanctum's recorded music (docs/SANCTUM_SOUND.md, tools/sound/build_sanctum.py).
+      - path: Sound/Sanctum
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: HabitArenaKit
         product: ArenaCore

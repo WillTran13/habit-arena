@@ -1,0 +1,106 @@
+{
+  "parts": {
+    "music": {
+      "crossfade": 6.0,
+      "fade_in": 3.0,
+      "pieces": [
+        {
+          "file": "music-main-1.m4a",
+          "seconds": 172.0,
+          "rate": 44100,
+          "from": 1.0,
+          "to": 173.0,
+          "gain_db": -12.9,
+          "peak_db": -13.0,
+          "key": "A minor",
+          "key_fit": 0.88
+        },
+        {
+          "file": "music-main-2.m4a",
+          "seconds": 175.0,
+          "rate": 44100,
+          "from": 0.0,
+          "to": 175.0,
+          "gain_db": -12.9,
+          "peak_db": -12.9,
+          "key": "A minor",
+          "key_fit": 0.85
+        },
+        {
+          "file": "music-main-3.m4a",
+          "seconds": 169.5,
+          "rate": 44100,
+          "from": 1.5,
+          "to": 171.0,
+          "gain_db": -13.0,
+          "peak_db": -13.0,
+          "key": "A minor",
+          "key_fit": 0.91
+        },
+        {
+          "file": "music-variant-1.m4a",
+          "seconds": 172.0,
+          "rate": 44100,
+          "from": 0.0,
+          "to": 172.0,
+          "gain_db": -12.9,
+          "peak_db": -13.0,
+          "key": "A minor",
+          "key_fit": 0.8
+        },
+        {
+          "file": "music-variant-2.m4a",
+          "seconds": 173.5,
+          "rate": 44100,
+          "from": 0.0,
+          "to": 173.5,
+          "gain_db": -12.9,
+          "peak_db": -12.9,
+          "key": "A minor",
+          "key_fit": 0.92
+        },
+        {
+          "file": "music-variant-3.m4a",
+          "seconds": 172.5,
+          "rate": 44100,
+          "from": 0.0,
+          "to": 172.5,
+          "gain_db": -12.9,
+          "peak_db": -13.0,
+          "key": "E major",
+          "key_fit": 0.71
+        }
+      ],
+      "order": "shuffled"
+    },
+    "prayer": {
+      "crossfade": 3.0,
+      "fade_in": 1.2,
+      "pieces": [
+        {
+          "file": "prayer-1.m4a",
+          "seconds": 55.5,
+          "rate": 44100,
+          "from": 0.0,
+          "to": 55.5,
+          "gain_db": -10.0,
+          "peak_db": -10.1,
+          "key": "A# major",
+          "key_fit": 0.84
+        },
+        {
+          "file": "prayer-2.m4a",
+          "seconds": 51.0,
+          "rate": 44100,
+          "from": 0.0,
+          "to": 51.0,
+          "gain_db": -10.2,
+          "peak_db": -10.4,
+          "key": "A# major",
+          "key_fit": 0.94
+        }
+      ],
+      "order": "in turn"
+    }
+  }
+}

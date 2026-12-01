@@ -1,6 +1,7 @@
 // The Weeping Sanctum's sound (docs/SANCTUM_SOUND.md), in three parts, each with its own switch in
 // the cave itself (SanctumSoundSwitches):
-//   1. Music: the Sanctum's own piece (ArenaSound's SanctumStream, .music). It rests while a
+//   1. Music: the Sanctum's own piece: Will's recorded takes (SanctumRecorded, FilePiece), or the
+//      coded piece if they are missing (ArenaSound's SanctumStream, .music). It rests while a
 //      break's music plays, so two pieces never play at once.
 //   2. Waterfall: the falls from the Saint's hands (SanctumStream, .water).
 //   3. Effects: every sound of a moment (coming in, the answer, a lotus released ...) and the
@@ -143,6 +144,9 @@ enum SanctumSound {
     }
 
     /// For the self-test: the parts playing now.
+    /// For the self-test: the parts that play from Will's recordings.
+    static var recorded: (music: Bool, prayer: Bool) { (SanctumRecorded.parts[.music] != nil, SanctumRecorded.parts[.prayer] != nil) }
+
     static var playing: (music: Bool, water: Bool, prayer: Bool) {
         (player?.isOn(.music) ?? false, player?.isOn(.water) ?? false, player?.isOn(.prayer) ?? false)
     }
@@ -159,14 +163,20 @@ final class SanctumPlayer: @unchecked Sendable {
         var on = false                 // main
         var goal: Float = 0            // main: the level it plays at, or is on its way to
         var ramp: Task<Void, Never>?   // main
-        var stream: SanctumStream?     // queue
+        var stream: SanctumSource?     // queue
+        /// Its recorded takes, if the bundle has them (the music, the prayer); else the coded stream.
+        let recorded: SanctumRecorded.Part?
+        let format: AVAudioFormat?
         var pending = 0                // queue
         var generation = 0             // queue
-        init(_ part: SanctumStream.Part) { self.part = part }
+        init(_ part: SanctumStream.Part) {
+            self.part = part
+            recorded = SanctumRecorded.parts[part]
+            format = AVAudioFormat(standardFormatWithSampleRate: recorded?.rate ?? soundRate, channels: 2)
+        }
     }
 
     private let engine = AVAudioEngine()
-    private let format = AVAudioFormat(standardFormatWithSampleRate: soundRate, channels: 2)
     private let queue = DispatchQueue(label: "HabitArena.SanctumSound", qos: .userInitiated)
     private let lanes: [Lane] = [Lane(.music), Lane(.water), Lane(.prayer)]
     private let seed: UInt64
@@ -177,7 +187,7 @@ final class SanctumPlayer: @unchecked Sendable {
         self.seed = seed
         for lane in lanes {
             engine.attach(lane.node)
-            if let format { engine.connect(lane.node, to: engine.mainMixerNode, format: format) }
+            if let format = lane.format { engine.connect(lane.node, to: engine.mainMixerNode, format: format) }
         }
         engine.mainMixerNode.outputVolume = silent ? 0 : 1
     }
@@ -186,9 +196,12 @@ final class SanctumPlayer: @unchecked Sendable {
 
     @MainActor func isOn(_ part: SanctumStream.Part) -> Bool { lane(part).on }
 
+    /// The part plays from Will's recordings (not from code).
+    func isRecorded(_ part: SanctumStream.Part) -> Bool { lane(part).recorded != nil }
+
     /// Starts the engine. False if no output can start.
     @MainActor func start() -> Bool {
-        guard format != nil, (try? engine.start()) != nil, engine.isRunning else { return false }
+        guard lanes.allSatisfy({ $0.format != nil }), (try? engine.start()) != nil, engine.isRunning else { return false }
         // A new output (AirPods in or out) stops the engine: start again, each playing part afresh.
         observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -244,7 +257,7 @@ final class SanctumPlayer: @unchecked Sendable {
         lane.node.play()
         let seed = self.seed
         queue.async {
-            lane.stream = SanctumStream(lane.part, seed: seed)
+            lane.stream = lane.recorded.flatMap { FilePiece($0, seed: seed) } ?? SanctumStream(lane.part, seed: seed)
             self.fill(lane)
         }
     }
@@ -275,7 +288,7 @@ final class SanctumPlayer: @unchecked Sendable {
 
     /// Renders and queues pieces until three are waiting (on `queue`).
     private func fill(_ lane: Lane) {
-        guard let format, let stream = lane.stream else { return }
+        guard let format = lane.format, let stream = lane.stream else { return }
         while lane.pending < 3 {
             let b = stream.render(seconds: 1)
             guard let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(b.count)), let ch = buf.floatChannelData else { return }

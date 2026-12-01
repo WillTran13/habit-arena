@@ -30,7 +30,22 @@ Breath of the Wild's shrine music mixes electronic tones with old instruments, i
 
 Calm: the bed swells and settles every 10 seconds (6 breaths a minute), as the break music does.
 
-## 2. The music (ArenaSound `SanctumStream(.music)`, `SanctumScore`)
+## 2a. The recorded music and prayer (November 30, 2026: what the app plays now)
+
+Will made the takes with Gemini (Lyria 3 Pro) from the prompts in our chat of November 30, 2026, and picked them.
+
+| Part | Takes | Order | Join |
+|---|---|---|---|
+| Music | `main-1` to `-3`, `variant-1` to `-3` (about 2:52 each after the cut) | shuffled: each once per round, never the same twice in a row (`PieceDeck`) | 6 s equal-power crossfade |
+| Prayer | `prayer-1` (Will's favorite, first), `prayer-2` (about 0:53 each) | in turn: 1, 2, 1, 2 ... | 3 s equal-power crossfade |
+
+- Raw takes: `apple/Sound/Source/raw/sanctum/` (Git LFS). Built: `apple/Sound/Sanctum/*.m4a` and `sounds.json` (Git LFS for the audio).
+- `apple/tools/sound/build_sanctum.py` cuts the silence at the start and the fade-out at the end (the model adds one even when asked not to), sets the level (music -27 dB RMS, prayer -24 dB RMS, peaks under -3 dBFS), estimates the key, and writes AAC at 192 kbps.
+- Keys measured: the music is A minor (the same notes as D Dorian, the mode of the page's bells and bowls); the prayer is B-flat major (the "Keeper prays" notes A, F, D are in it).
+- The app (`SanctumRecorded.swift`, `FilePiece`) reads the files as it plays, joins them, and fades in at the start. If the files are missing, it plays the coded music and prayer below.
+- To add or replace a take: put the MP3 in the raw folder, run `python3 apple/tools/sound/build_sanctum.py apple/Sound/Source/raw/sanctum apple/Sound/Sanctum`, rebuild the app.
+
+## 2. The coded music (the fallback) (ArenaSound `SanctumStream(.music)`, `SanctumScore`)
 
 Second design (November 30, 2026). Will asked for a fairy fountain in the spirit of Breath of the Wild, and for music that complements the page's other sounds and does not cover them. The first design (a held organ and choir on open fifths) filled the same space as the bells and the choir of the effects.
 

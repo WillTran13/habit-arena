@@ -5,3 +5,6 @@ apple/Art/BreakPaintSource/** filter=lfs diff=lfs merge=lfs -text
 apple/Art/StillPool/*.png filter=lfs diff=lfs merge=lfs -text
 apple/Art/StillPool/*.jpg filter=lfs diff=lfs merge=lfs -text
 apple/Art/StillPoolSource/raw/** filter=lfs diff=lfs merge=lfs -text
+# Recorded music (apple/Sound) and the takes it is made from, the same way.
+apple/Sound/**/*.m4a filter=lfs diff=lfs merge=lfs -text
+apple/Sound/Source/raw/** filter=lfs diff=lfs merge=lfs -text

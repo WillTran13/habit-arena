@@ -230,6 +230,7 @@ enum SelfTest {
                 SanctumSound.setMusic(kept.0, model); SanctumSound.setWater(kept.1, model); SanctumSound.setEffects(kept.2, model)
                 let got = [both, rested, back, dry, prays, hushed, after, off]
                 let ok = got == ["MW-", "-W-", "MW-", "M--", "MWP", "MW-", "MW-", "---"] && rang
+                note("sanctum recordings in the app: music \(SanctumSound.recorded.music), prayer \(SanctumSound.recorded.prayer) -> \(SanctumSound.recorded == (true, true) ? "PASS" : "FAIL")")
                 note("sanctum sound (Music, Waterfall, Prayer): open \(both), during a break's music \(rested), after it \(back), waterfall off \(dry), praying \(prays), praying with effects off \(hushed), after the prayer \(after), a lotus's release rings \(rang), app sound off \(off) -> \(ok ? "PASS" : "FAIL")")
             }
             press(w, "s", 1, [], queued: true); await wait(0.7)
