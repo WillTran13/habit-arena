@@ -5,7 +5,7 @@
 
 ## 1. The takeaway
 
-- **32 mysteries.** 12 are already answered in canon. 20 now have answers written tonight.
+- **35 mysteries.** 14 are already answered in canon. 21 now have answers written tonight (2 of them finish a half-answer in canon: S11, S13).
 - The three biggest new answers: **what Ennoia is** (the first stone, revealed 2035-S3), **who the Keeper is** (revealed 2036-S3), and **why the door opened for you** (revealed 2035-S3).
 - One answer explains an old oddity in canon: **Vesper Ward never sleeps because its shrines run on stolen scraps of Sevrin's vow** (S19).
 
@@ -47,6 +47,7 @@
 | S32 | Who scratched out "tomorrow" on the tenth door? (2035-S3) | 2036-S3 | proposed |
 | S33 | Why was Kassur a street child, if Imra's mother is alive? (a canon gap found tonight) | 2029-S3 | proposed |
 | S34 | Who made a vow too big on the silent hill? (2031-S3; a canon hook with no answer) | 2031-S3 | proposed |
+| S35 | When will Sevrin's flower open? (2035-S2: "still closed") | 2036-S3 | proposed |
 
 ## 3. The answers
 
@@ -198,6 +199,7 @@
 ### S31. Whose face did Ysmay see in the tide? (canon)
 - **The hook (2029-S3, chapter 5):** "She saw the tide rise, and it had a face. 'I knew the face. I did not understand until I touched yours.' She will not say more."
 - **Answer:** yours: every version of you who set something down. The Undertow wears the face of whoever must face it.
+- **Hint (2035-S2, chapter 3, canon):** she "once was afraid, a hundred years ago, of the face she saw in the sand". "Not anymore." The polished chapter keeps the question unasked: on the Night of Fountains, nobody may answer a story told to the water.
 - **Reveal:** 2036-S2, chapter 2 (canon): "It has your face."
 
 ### S32. Who scratched out "tomorrow" on the tenth door? (proposed)
@@ -218,6 +220,12 @@
 - **Answer:** Sancha herself. At fifteen, home from Hephra's forge, she cast that bell in one night to prove she was as good as her teacher, who cast the Last Bell in one night. It cracked the first time she rang it. She hung it on her home hill anyway, so she would remember.
 - **Reveal:** 2031-S3, chapter 6 (polished). The cracked bell rings with all the others ("every field bell rings", canon), a low, broken note, and she tells you. It mirrors the end of the whole story: the crack is still there, and it rings anyway (2036-S3).
 
+### S35. When will Sevrin's flower open? (proposed; a canon image found tonight)
+- **The hook:** 2035-S2, chapter 5 (canon): the tree grown from Sevrin's true story "is a young bell-shaped flower, still closed."
+- **Answer:** the morning the Bell rings. A story tree flowers when its story is finished, and Sevrin's story is finished only when the Bell he broke rings true (S1, S13).
+- **Plant:** 2035-S2, chapter 5 (polished): "When will it open?" "When the story is finished."
+- **Reveal:** 2036-S3, chapter 6 (polished), one line: "In Sirr's garden, behind high walls in the desert, Sevrin's bell-shaped flower opens."
+
 ## 4. The reveal calendar
 
 | Year | Reveals |
@@ -231,6 +239,6 @@
 | 2033 | S26, second layer (the sign's meaning, 2033-S3) |
 | 2034 | S9, S17, S18 |
 | 2035 | S3, S8, S25, S27 |
-| 2036 | S2, S6, S13, S16, S22, S23, S24, S29, S31, S32 |
+| 2036 | S2, S6, S13, S16, S22, S23, S24, S29, S31, S32, S35 |
 
 2032 is the truth year (the Abyss tier: "under the stone, the reason"). 2035 is the memory year (the Archive). 2036 is renewal. The tiers already put the reveals where they belong.
