@@ -290,7 +290,7 @@ def social_svg():
             '<rect x="592" y="326" width="132" height="3" fill="#C8AA6E" fill-opacity="0.8"/>'
             '<text font-family="Inter" font-size="34" fill="#D6DAE3">'
             '<tspan x="590" y="384">A habit tracker that plays</tspan><tspan x="590" y="428">like a ranked game.</tspan></text>'
-            '<text x="590" y="492" font-family="Inter" font-size="24" fill="#8C95A8">Native Mac and iPhone apps, built in Swift.</text>'
+            '<text x="590" y="492" font-family="Inter" font-size="24" fill="#8C95A8">A native Mac app, built in Swift.</text>'
             '</svg>')
 
 

@@ -46,7 +46,7 @@ class TimeZoneSwitch:
 
 class TestLocalDayBoundary(unittest.TestCase):
     def test_utc_timestamps_use_local_0400(self):
-        """A 21:30 match in Santa Clara (05:30 UTC next day) belongs to the local day."""
+        """A 21:30 match on Pacific time (05:30 UTC next day) belongs to the local day."""
         with TimeZoneSwitch("America/Los_Angeles"):
             evening = datetime(2026, 11, 20, 5, 30, tzinfo=timezone.utc)   # Nov 19, 21:30 PST
             late = datetime(2026, 11, 20, 11, 30, tzinfo=timezone.utc)      # Nov 20, 03:30 PST

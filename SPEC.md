@@ -210,7 +210,7 @@ The app must work with the tools Will already uses. It must not replace them.
 1. **Build small first.** Build Stages 1 and 2, then use them for 2 weeks. Add more stages only if the app makes work happen. Will keeps his systems simple on purpose, and the app must not become a system to polish instead of doing the work.
 2. **WIP limit of 1:** up to 5 active Champions, but only 1 quest can be In Progress at a time. *(November 25, 2026: a Champion set to "Several branches at once", for example Reading with a few books at the same time, may have 1 skill tree node In Progress in each branch instead; its nodes do not count toward the limit of 1, and a retired Champion's node never counts.)*
 3. **Trello stays the home for deadlines.** The app tracks matches. Optional: import cards from the Trello In Progress list as quests through the Trello API. No second deadline list.
-4. **Prime hours follow the shift.** Will works rotating shifts (morning about 10:00–18:00, evening about 15:00–23:30). The user picks the shift for the week, and the prime-hours window moves with it.
+4. **Prime hours follow the shift.** The user works rotating shifts (for example, morning 10:00–18:00 and evening 15:00–23:30). The user picks the shift for the week, and the prime-hours window moves with it.
 5. **Banked.md export:** each win can add one line to Banked.md in the Obsidian vault, under data, school, social, or life. Each Champion maps to one of those four sections.
 6. **Landing strip:** the end-of-day note asks for the next 1 or 2 physical actions. The note shows when the next match starts.
 7. **NFC start:** a URL scheme (habitarena://start?champion=ID) lets an Apple Shortcut on the deep-work desk NFC tag start a match.

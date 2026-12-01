@@ -9,6 +9,7 @@
 ---
 
 ## Table of Contents
+- [The public page](#the-public-page-december-1-2026)
 - [The Still Pool: the Well Keeper's cave](#the-still-pool-the-well-keepers-cave-november-30-2026)
 - [Rank revamp: LP from focused minutes, rank scales, skill-tree gates](#rank-revamp-lp-from-focused-minutes-rank-scales-skill-tree-gates-november-25-2026)
 - [Break themes: ten scenes, ten sounds, a free break](#break-themes-ten-scenes-ten-sounds-a-free-break-november-24-2026)
@@ -37,6 +38,16 @@
 8. [Automated Test Suite & Verification](#8-automated-test-suite--verification)
 
 ---
+
+## The public page (December 1, 2026)
+
+Will asked for a GitHub front page that shows the app and the work, with a download, and for a check that nothing private or secret is in the repo.
+
+- **`README.md`** is rewritten for the app as it is now: a match from start to finish, Champions and ranks, breaks, the Sanctum, seasons, rewards and wellbeing, planning, the Codex, the Mac extras and the phone scripts. It adds Download (a zipped app on GitHub Releases) and Build from source (with Git LFS, and how to fetch only the files the app needs).
+- **Screenshots:** 24 pictures in `docs/images/`, drawn by `./build.sh shots` from the demo data, then resized and saved without metadata.
+- **Social preview:** `apple/Art/logo.py` now says "A native Mac app, built in Swift." (the Xcode iPhone app is archived), and `docs/images/social-preview.png` is drawn again from its SVG.
+- **`docs/RELEASE.md`:** how to build, package (with the open-source licenses) and publish a release.
+- **Checks:** a scan of every file in all 530 commits found no keys, tokens or passwords. The event logs in `contract/` and `apple/tools/cases/` are made up, and no picture carries location data. The Python tests pass (361), and every link and picture in the README points to a file in the repo.
 
 ## The Still Pool: the Well Keeper's cave (November 30, 2026)
 
@@ -591,7 +602,7 @@ The planned week in the Checkup is the week after the week it reviews: on Sunday
 
 | # | Problem in the first build | What you would see | Fix in Revision 2 |
 | :-- | :-- | :-- | :-- |
-| 1 | The 04:00 day boundary ran on UTC time, not local time. | A match at 9 PM in Santa Clara (05:00 UTC) counted for the next day. Daily streaks and caps split days in the wrong place. | `core/clock.py` turns every stored UTC time into local time first. `HABIT_ARENA_TZ` can force a time zone. |
+| 1 | The 04:00 day boundary ran on UTC time, not local time. | A match at 9 PM Pacific time (05:00 UTC) counted for the next day. Daily streaks and caps split days in the wrong place. | `core/clock.py` turns every stored UTC time into local time first. `HABIT_ARENA_TZ` can force a time zone. |
 | 2 | LP was saved once, when an event was written. Bonuses were saved as fake matches (`node_bonus_…`, `balanced_bonus_…`, `clash_bonus_…`). | Extra "wins" from skill nodes and bonuses. Streaks, stats, and the first-win bonus counted things that were not matches. iPhone events could score differently from Mac events. | One **LP ledger** (`core/ledger.py`) computes every LP and CP point from the facts during each rebuild. Bonuses are ledger rows with a source (`match`, `weekly_goal`, `balanced_week`, `node`, `clash_victory`, `season_carry`, `care`). The same rules run for every device. |
 | 3 | The current week counted as a missed week. | The weekly streak showed 0 every Monday. | The open week can extend a streak, never break it. |
 | 4 | A match had no clear life cycle. | Ending early, closing the window, or a phone start could leave a match half-counted. | Events `match_started`, `match_canceled`, `match_finished`. Under 10 minutes: "End match" removes it, no penalty. Counted length = the shorter of planned time and real time. The timer uses the clock, so Mac sleep does not break it. |
