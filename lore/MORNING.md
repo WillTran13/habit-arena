@@ -33,7 +33,7 @@
 ## Things to know
 
 - Two check-ins were scheduled as a backup (04:30 and 06:31). If you see messages from them, they are from the night.
-- In my sandbox shell, git showed 127 art files as changed under apple/Art/StillPool. That is only because the sandbox has no git-lfs. I did not touch them; your Terminal should show them clean.
+- In my sandbox shell, git shows 120 files as changed: 74 art files under apple/Art/StillPool and StillPoolSource, and 46 sound files under apple/Sound. All 120 are Git LFS files, and the sandbox has no git-lfs, so it reads them wrong. I did not touch them; your Terminal should show them clean. Your own uncommitted Package.swift change is still uncommitted.
 - content/_open/world.json is still open from yesterday. It is identical to the sealed copy, so you can remove it.
 
 ## Where to start reading
