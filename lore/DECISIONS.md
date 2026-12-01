@@ -32,3 +32,6 @@ Spoiler note: some lines name story facts from the sealed campaign.
 - D27 (02:30) The polished seasons keep every mechanic, number, week, reward and gift. Only story text changes. Why: rule 4, and so Will can seal them without touching code.
 - D28 (02:30) Ysmay filled the wells (S30). Why: canon posed the question and never answered it; a mother's joke fits a Voyage season's lighter tone and plants her for 2029-S3.
 - D29 (02:31) After L8, the backlog is verification: scan all 30 seasons for banned-source echoes, failing names and unanswered mysteries; then check each proposed insertion point against the real text. Why: these protect the work most, and the brief says to revise the weakest piece instead of stopping.
+- D30 (02:33) Sevrin scratched out "tomorrow" on the tenth door (S32). Why: canon left it unanswered; it fits his "I'll help" and his lesson, and the careful handwriting is a fair clue.
+- D31 (02:33) Propose changing the 2033-S1 crest from "a stepped throne in iron and gold" to "a stepped seat of black stone with a gold seal". Why: an iron throne is a banned source's signature object.
+- D32 (02:33) Juno's old pages are known by their shelf mark, not their words; the link to Sevrin's vow comes a season later. Why: Calyx never read the stolen book, so she cannot know its words.

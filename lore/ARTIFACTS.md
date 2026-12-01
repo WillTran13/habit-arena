@@ -128,20 +128,23 @@
 
 *These are the exact story lines the proposed reveals need. ALIGNMENT.md says where each goes. Each is written to fit the season's existing voice.*
 
-**2028-S3 (Bronze Oath), plant S12 and S26.** In a chapter about the forge, after Hephra's first lesson:
+**2028-S3 (Bronze Oath), plant S12 and S26.** Chapter 2, after the shelf of small bronze things:
 > Everything she makes carries the same small mark, struck with a stamp worn smooth by centuries: a ring, broken in four places, a dot in each break. You ask where it comes from. "A woman in a hood showed me," she says, "the night before I cast the Bell. She said everything worth making should know how to be mended." She will not say more.
 
 **2029-S1 (Marble Silence), S7 and S28.** In chapter 4, after the word Ennoia in the dust (already added Dec 1), a second line appears days later:
 > Under it, a second question, in the same hand: "Why do you think her Keeper prays in a tongue that has no word for tomorrow without a promise in it?" And under that, smaller, a third: "Why do you think she answers only once a day?"
 
-**2032-S1 (The Drowned Library), S26 and S3 hint.** When the catalog is nearly whole:
+**2032-S1 (The Drowned Library), S26 and S3 hint.** Chapter 2, after "Shelf three is where you live." (canon already lists vows "still being decided"; this is the one that is *still kept*):
 > At the very bottom of the library, where the sea floor is, the oldest record is not a book. It is a flat stone, older than writing, and the library was built around it. Someone long ago scratched a ring on it, broken in four places, a dot in each break, and beside it, in the first letters anyone ever made: *I will come back here tomorrow.* There is no name. Calyx's card for it says only two words. *Still kept.* "By whom?" you ask. Calyx does not know. It is the only record she has never been able to file.
 
-**2032-S1, S19.** When Juno arrives with her old pages:
-> Calyx turns the pages over in her green hands, and goes very still. "These words were in the missing record," she says. "Where did you get them?" Juno shrugs. "A man in a gold mask. Years ago. Good code. Old." Calyx closes the pages. "Then every shrine you wired with them has been whispering his vow." Juno thinks of the Ward, which never sleeps, and for once she has no joke.
+**2032-S1, S19 (step 1).** End of chapter 4, after "'Masks,' she says. 'Of course.'":
+> Then she turns over the old pages Juno traded her last week, and goes stiller still. In the corner of each is the Archive's own shelf mark: the shelf with the gap. "Juno," she calls. "Where did you get these?" From the side room, muffled by the helmet: "A man in a gold mask. Years ago. Good code. Old. Just a loop: never stop, never fail. It runs my brightest signs." Calyx holds the pages as if they might burn her.
 
-**2032-S1, S12 clue.** Add to the existing note under the shelf:
-> The note is stamped at the bottom with a small ring, broken in four places, a dot in each break.
+**2032-S2, S19 (step 2).** Whisper 15 (replaces "The last links are rusting through."):
+> Somewhere in Vesper Ward a bright shrine flickers and goes dark. Its words were his.
+
+**2032-S1, S12 clue.** Chapter 6, after the note's text:
+> At the bottom of the note, pressed into the paper, is a small stamp: a ring, broken in four places, a dot in each break. You have seen it before, on a shelf of small bronze things.
 
 **2032-S2 (Iron Undercroft), S12.** In chapter 3, after Hephra and Sevrin hold hands:
 > "And the note in the library," Hephra says. "That was mine. I promised you silence, and I kept it. I could not let it drown, either."
@@ -152,17 +155,29 @@
 **2033-S1 (Hall of Tiers), K thread.** A whisper:
 > At dusk, the freed man kneels in the Sanctum beside the Keeper. Neither of them speaks.
 
-**2034-S3 (Ember Masquerade), S9.** When the Reliquarian takes back the record:
+**2034-S3 (Ember Masquerade), S9.** Chapter 4, after "Velia hands it over without a word.":
 > He holds the book against his chest. "My name," he says, surprised, as if he has found it in his pocket. "My name was Constan." He says it again, more quietly, to keep it.
 
-**2034-S3, S25 plant.** In Velia's workshop:
+**2034-S3, S25 plant.** Chapter 2, after "See who you are underneath.":
 > Velia's house makes every rank mask the Hall gives out, every season, but one. "Not the first," she says. "Nobody makes the first. The Hall has it already. It has always had it."
 
-**2035-S3 (Carved Reliefs), S8**, chapter 3:
+**2035-S3 (Carved Reliefs), S8.** Chapter 2, after "I carved that twice.":
 > Corvin takes you to the beginning of your relief, low on the wall, near the first door. The first panels are older than the door. A morning you got up anyway. A week you came back after a bad one. A night you rested on time, for no one. "These are why it opened," he says. "Not the climb. These. The stone was counting before you knew there was anything to count."
 
-**2035-S3, S3, S27 and S25**, chapter 5:
+**2035-S3, S3, S27 and S25.** Chapter 3, after Hephra's line "I forgave him. Eventually." (Chapter 5 stays Kassur's.):
 > Corvin goes down to the Sanctum to carve Ennoia for the wall. He comes back at dawn, white with stone dust, and sits on the step for a long time. "There are no chisel marks on her face," he says at last. "Nobody carved it. It grew." On the oldest panel of the Stair, older than the Stair, there is a woman standing on a stone, and under the stone, looking up, the same face. He looks at your first mask. "Did you never look at it? It is her face."
+
+**2035-S3, S32 clue.** Chapter 6, change the last sentence to:
+> But someone has scratched it out, and written underneath, in small, careful letters, like someone afraid to make a mistake: today.
+
+**2036-S3, S32 reveal.** Chapter 2, after "Sevrin.":
+> On a landing, Sevrin falls into step beside you. "The word on the tenth door," he says. "That was mine. The first thing I ever wrote that I could keep."
+
+**2029-S3 (Sea of Dunes), S11.** Chapter 6, after "Finished futures are for statues.":
+> "And it was not you I saw, a hundred years ago," she adds. "It was the shape. You chose to fill it."
+
+**2030-S2 (Homeward Cliffs), S14.** Chapter 6, after "she sleeps all night.":
+> On the table by the lamp, her compass has stopped spinning. It points at the loom.
 
 **2036-S3 (Dawn Above the Clouds), S13.** A whisper (replacing or following W11):
 > The rope is worn smooth by three hundred years of hands. It does not burn you.

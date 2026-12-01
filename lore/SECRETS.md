@@ -5,7 +5,7 @@
 
 ## 1. The takeaway
 
-- **30 mysteries.** 11 are already answered in canon. 19 now have answers written tonight.
+- **32 mysteries.** 12 are already answered in canon. 20 now have answers written tonight.
 - The three biggest new answers: **what Ennoia is** (the first stone, revealed 2035-S3), **who the Keeper is** (revealed 2036-S3), and **why the door opened for you** (revealed 2035-S3).
 - One answer explains an old oddity in canon: **Vesper Ward never sleeps because its shrines run on stolen scraps of Sevrin's vow** (S19).
 
@@ -43,6 +43,8 @@
 | S28 | Why does Ennoia answer only once a day? | 2029-S1 | proposed |
 | S29 | What happens to her tears when the Bell rings? | 2036-S3 | canon since Dec 1 |
 | S30 | Who filled the wells with sand? (2027-S2) | 2027-S2 | proposed (polished season) |
+| S31 | Whose face did Ysmay see in the tide? (2029-S3) | 2036-S2 | canon |
+| S32 | Who scratched out "tomorrow" on the tenth door? (2035-S3) | 2036-S3 | proposed |
 
 ## 3. The answers
 
@@ -135,10 +137,11 @@
 - **Answer:** the Reliquarian, afraid of what it said. He sold it to Velia and asks for it back in 2034-S3.
 
 ### S19. What is Juno's "very old, very dangerous" data? (proposed)
-- **Answer:** years ago Juno bought a bundle of old pages from a man in a gold mask: the Reliquarian, who was quietly selling scraps of the record he stole to pay for his vault. Some of those scraps were **the ringer's vow, word for word**. The words of an impossible vow pull at anyone who reads them. Juno wired them into the Ward's shrine signs, not knowing what they were. **That is why Vesper Ward never sleeps:** its brightest shrines whisper "never stop, never fail".
-- **Fits canon:** the Ward "has more light than any place in Vael and less rest than anywhere"; in 2029-S2, "shrines stay lit now only if you sleep on time" (canon whisper); in 2032-S1 the record "passed to a man in a gold mask" (canon). The fix in the Ward was always rest.
-- **Reveal:** 2032-S1. Calyx reads Juno's old pages: "These words were in the missing record. Where did you get them?" "A man in a gold mask." "Then whoever read them aloud has read his vow." (proposed)
-- **Why it works:** the Archive never had the vow itself (only the stolen record did), so Calyx's hundred-year search still makes sense.
+- **Answer:** years ago Juno bought a bundle of old pages from a man in a gold mask: the Reliquarian, who quietly sold pages torn from the record he stole, to pay for his vault. Some of those pages held **the ringer's vow, word for word**. The words of an impossible vow pull at anyone who reads them. Juno wired them into the Ward's brightest shrine signs as a loop of old code, not knowing what they were. **That is why Vesper Ward never sleeps:** its brightest shrines whisper "never stop, never fail".
+- **Fits canon:** the Ward "has more light than any place in Vael and less rest than anywhere"; in 2029-S2, "shrines stay lit now only if you sleep on time" (canon whisper); in 2032-S1, the record "passed to a man in a gold mask" (canon). Calyx never read the stolen book (it was taken a hundred years ago), so she knows the pages by the Archive's shelf mark, not by their words. Her hundred-year search still makes sense.
+- **Reveal, in two steps:**
+  1. **2032-S1, end of chapter 4** (right after the trail leads to the gold mask): Calyx finds the missing shelf's mark on Juno's old pages. Juno: "A man in a gold mask sold me those. Good code. Old. Just a loop: never stop, never fail. It runs my brightest signs."
+  2. **2032-S2, whisper 15**: once Sevrin has told his vow (chapter 4), the player can see it: "Somewhere in Vesper Ward a bright shrine flickers and goes dark. Its words were his."
 
 ### S20. What does Hephra know? (canon)
 - **Answer:** she forged Sevrin's chains at his request. Revealed 2032-S2 and her bio in 2032-S3.
@@ -183,6 +186,17 @@
 - **Hints:** canon: "Someone did this on purpose", and Imra "suspects the Undertow, and her own past" (act 2). Polished chapter 4: Imra studies the wells and takes the old road without saying why.
 - **Reveal:** 2027-S2, chapter 6 and whisper 16. A small mystery, answered in its own season, as a joke between a mother and a daughter.
 
+### S31. Whose face did Ysmay see in the tide? (canon)
+- **The hook (2029-S3, chapter 5):** "She saw the tide rise, and it had a face. 'I knew the face. I did not understand until I touched yours.' She will not say more."
+- **Answer:** yours: every version of you who set something down. The Undertow wears the face of whoever must face it.
+- **Reveal:** 2036-S2, chapter 2 (canon): "It has your face."
+
+### S32. Who scratched out "tomorrow" on the tenth door? (proposed)
+- **The hook (2035-S3, chapter 6, canon):** the tenth door is carved with the word *tomorrow*, "but someone has scratched it out, and written underneath: today."
+- **Answer:** **Sevrin.** After he was freed (2032-S2) he said "I'll help." Tomorrow is his vow's grown-up whisper, so he climbed ahead of you, scratched the word out, and wrote the answer: today.
+- **Fair-play clue (proposed, 2035-S3 chapter 6):** the new word is written "in small, careful letters, like someone afraid to make a mistake."
+- **Reveal (proposed, 2036-S3 chapter 2):** on the stair, Sevrin admits it: "The word on the door was mine. The first thing I ever wrote that I could keep."
+
 ## 4. The reveal calendar
 
 | Year | Reveals |
@@ -194,6 +208,7 @@
 | 2032 | S1, S4, S5, S10, S12, S18, S19, S20, S26 |
 | 2034 | S9, S17, S18 |
 | 2035 | S3, S8, S25, S27 |
+| 2036 (also) | S31, S32 |
 | 2036 | S2, S6, S13, S16, S22, S23, S24, S29 |
 
 2032 is the truth year (the Abyss tier: "under the stone, the reason"). 2035 is the memory year (the Archive). 2036 is renewal. The tiers already put the reveals where they belong.

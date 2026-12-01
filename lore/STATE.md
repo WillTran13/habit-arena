@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R1: scan all 30 seasons (banned-source echoes, failing names, unanswered mysteries)
+- Next step: cycle R2: polish 2027-S3 (Ennoia's debut season) as a third polished season
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -45,3 +45,4 @@ Read this first after any reset. Then continue from "Next step".
 - 02:21 L6 done: ARC.md (3 acts, 30-season map, thread matrix, mood rhythm, weak spots).
 - 02:22 L7 done: ARTIFACTS.md (19 codex entries, 10 masks, the Mended Ring verse, 10 window captions, Sanctum texts, 6 sayings, 15 drafted lines for content/).
 - 02:26 L8 done: seasons/2027-S1.md and 2027-S2.md polished (60-second chapters, plants, S30). All layers L0-L8 built.
+- 02:29 Cycle R1 done: full scan of 30 seasons; found the iron-throne crest; answered 2 more hooks (S31, S32); fixed 5 insertion points after reading the real chapters.
