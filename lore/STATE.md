@@ -4,8 +4,8 @@ Read this first after any reset. Then continue from "Next step".
 
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
-- Current layer: L6
-- Next step: write lore/ARC.md (the ten-year arc and the 30-season map with every thread)
+- Current layer: L7
+- Next step: write lore/ARTIFACTS.md (in-world texts: codex entries for built features, prayers, inscriptions, item lore)
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -42,3 +42,4 @@ Read this first after any reset. Then continue from "Next step".
 - 02:15 L3 done: NAMES.md (15 sound systems, every name's meaning, 14 proposals), TONGUE.md (Velun, 47 words, the prayer), CULTURES.md.
 - 02:16 L4 done: CHARACTERS.md (31 Legends: want, wound, vow, flaw, skill, turn; 9 new Ennoia ties; voices).
 - 02:19 L5 done: SECRETS.md (29 mysteries: 11 canon, 18 answered tonight; reveal calendar).
+- 02:21 L6 done: ARC.md (3 acts, 30-season map, thread matrix, mood rhythm, weak spots).

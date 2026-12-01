@@ -27,3 +27,5 @@ Spoiler note: some lines name story facts from the sealed campaign.
 - D22 (02:20) The Keeper's true name is Amata ("beloved"); it returns in the 2036-S3 epilogue. Why: Ennoia "holds what you dropped until you come back", and the Keeper's own name is the last thing she gives back.
 - D23 (02:20) Vesper Ward never sleeps because its shrines run on scraps of Sevrin's vow. Why: it answers Juno's "dangerous data" and explains an old canon oddity with one cause.
 - D24 (02:20) Hephra wrote the note under the library shelf. Why: she knew, she had promised silence, and her ring stamp is a fair clue planted years earlier.
+- D25 (02:22) Each new thread goes quiet for years at a time. Why: a thread in every season becomes noise; one that returns feels like a memory coming back.
+- D26 (02:22) Split the 2035-S3 reveals across two chapters (the door panels, then the uncarved face). Why: two big reveals in one 60-second beat is too much.
