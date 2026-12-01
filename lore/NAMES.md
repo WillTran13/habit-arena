@@ -205,7 +205,8 @@ Say-aloud guide in brackets.
 | 04:18 | Imra, Odalys | Imra: the real name of a DC hero (Imra Ardeen) and a minor Star Wars side character. Odalys: no major character or brand found. Low risk; keep. |
 | 06:14 | Aurel, Calyx, Tiko, Velia | Aurel: no character by that name; League has a champion called Aurelion Sol, a different name, so keep. Calyx: a character in Final Fantasy XIV (2025) and in the TV series Beacon 23; neither is a banned source; low risk, keep. Tiko: an old anime title (Tico of the Seven Seas) and a minor game character; keep. Velia: only small hobby pages; keep. |
 | 06:16 | Sancha, Morrow, Tavi, Carmine | Sancha: only minor game characters (and the Sancho of old Spanish stories); keep. Morrow: the hero of a small Final Fantasy spin-off and minor comic characters; keep. Tavi: the hero of Jim Butcher's Codex Alera, a well-known fantasy series; not a banned source, so keep, but Will may want to know. Carmine: nothing from a banned source; keep. |
-| not searched | Ivi, Hollis, Corvin, Sirr, Rin, Haru, Ling, Constan | real given names or common words; low risk by nature. Corvin and Ling noted above. |
+| 06:17 | Corvin, Sirr, Constan, Ivi | Corvin: only hobby characters (a film vampire is called Corvinus); keep. Sirr: nothing by that name (Myst has a Sirrus); keep. Constan: nothing (a minor anime merchant is called Constantan); keep. Ivi: nothing major; keep. |
+| not searched | Hollis, Rin, Haru, Ling | among the most common real given names; low risk by nature. Ling noted above. |
 
 ### 4.3 Things
 

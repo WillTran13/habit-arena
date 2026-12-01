@@ -57,7 +57,7 @@
 | Every name: root, source language, meaning, why it fits | NAMES section 4 | ✓ |
 | A sound system for each culture first | NAMES section 3 (15 systems) | ✓ |
 | Banned patterns found and fixed | NAMES section 5: 17 changes in 8 priority rows | ✓ (fixes need Will's yes) |
-| Test each major name: say aloud, memorable, web search | pronunciation guides; 31 names searched (NAMES 4.5), including the Keeper's secret name. 8 canon names that are common given names or words are listed there as not searched. | ◐ the 8 are low risk, but not searched |
+| Test each major name: say aloud, memorable, web search | pronunciation guides; 35 names searched (NAMES 4.5), including the Keeper's secret name. 4 canon names that are among the most common given names (Hollis, Rin, Haru, Ling) are listed there as not searched. | ◐ the 4 are low risk, but not searched |
 | The Keeper's prayer language: a small grammar and 30-50 roots | TONGUE.md: 12 grammar rules, 40 roots plus 7 joined words | ✓ |
 
 ## Layer plan
