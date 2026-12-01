@@ -158,3 +158,4 @@ Read this first after any reset. Then continue from "Next step".
 - 06:16 Cycle R128 done: four more names searched (35 of 39).
 - 06:18 Cycle R129 done: all 39 names searched; two of my proposals flagged (D69).
 - 06:18 Cycle R130 done: MORNING mentions the two flagged rename proposals.
+- 06:19 Cycle R131 done: README points to MORNING and ALIGNMENT.

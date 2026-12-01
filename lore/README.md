@@ -3,6 +3,7 @@
 > **Start here.** This folder holds the story core for ten years of seasons (2027 to 2036): the world, its people, its secrets, and ready-to-use text.
 > Everything here is a **proposal**. Nothing in lore/ changes the app. The sealed files in content/ stay the source of truth until Will seals a change.
 > **Spoilers:** SECRETS.md, ARC.md and seasons/ give away the whole story.
+> **After the overnight session (December 1, 2026):** read MORNING.md first, then ALIGNMENT.md (what to change outside lore/, and in what order).
 
 ## 1. What wins when two sources disagree
 
