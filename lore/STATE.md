@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R18: polish 2029-S3 (Ysmay: S11 the shape, S33 'not my mother by birth'), its 2 ARTIFACTS inserts tested in scene
+- Next step: cycle R19: polish 2034-S3 (Velia: S9 Constan, S17 the red ribbon, S18 the record returns, S25 plant), its ARTIFACTS inserts tested in scene
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -65,3 +65,4 @@ Read this first after any reset. Then continue from "Next step".
 - 03:02 Cycle R15 done: all 18 CULTURES sheets checked against world.seal; 4 tagging slips fixed.
 - 03:06 Cycle R16 done: seasons/2032-S1.md polished (151-182 words); S26 tablet origin answered; S12 clue sharpened.
 - 03:08 Cycle R17 done: seasons/2032-S2.md polished (150-168 words); a canon week slip fixed; the Chain Feast shown in story.
+- 03:10 Cycle R18 done: seasons/2029-S3.md polished (151-163 words); Ysmay's turn placed; R17 week change reverted.
