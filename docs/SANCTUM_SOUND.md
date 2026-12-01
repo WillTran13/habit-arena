@@ -42,7 +42,7 @@ It never repeats: a seed (the time you came in) draws the places and the notes.
 
 ## 3. The effects
 
-Continuous (ArenaSound `SanctumStream(.water)`): the falls from the Saint's hands (a soft trickle) and single drops in the cave, each with the cave's echo.
+Continuous (ArenaSound `SanctumStream(.water)`): the falls from the Saint's hands, as one steady, soft rush. No bubbles and no drops: Will found them distracting (November 30, 2026).
 
 Short sounds (`Cue.sanctum...`, played by `SanctumSound.play`):
 
@@ -70,7 +70,7 @@ Short sounds (`Cue.sanctum...`, played by `SanctumSound.play`):
 - Both are under the app's sound switch (Settings > Sound). The short sounds also follow their kind's switch there.
 - While a break's music plays, the Sanctum's music rests; the water and the short sounds go on.
 - Levels: `config/rules.json`, `insider.sanctum_music_volume` and `insider.sanctum_water_volume`.
-- The music sits at a break theme's level (measured: -27.9 dB RMS; the Dusk Garden's music -27.5). The water sits about 10 dB under it.
+- The music sits at a break theme's level (measured: -27.9 dB RMS; the Dusk Garden's music -27.5). The water sits about 12 dB under it.
 
 ## 5. How to hear and measure it
 

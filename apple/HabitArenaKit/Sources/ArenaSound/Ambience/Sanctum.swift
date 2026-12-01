@@ -130,32 +130,37 @@ enum Water {
     }
 }
 
-/// The Sanctum's water: the thin falls from the Saint's hands (a soft, steady trickle) and
-/// single drops in the cave, each with the cave's echo.
+/// The Sanctum's water: the thin falls from the Saint's hands, as one steady, soft rush. Nothing
+/// else: no bubbles and no drops (Will, November 30, 2026: they drew the ear). It is noise through
+/// two wide bands (the body of falling water, and its fine spray), a little different left and
+/// right, and its level drifts by a hair so it is never a machine's hiss.
 final class SanctumWater: NatureLayer {
-    private let falls: Brook
-    private let drops = OneShots()
-    private var dice: Dice
-    private var nextDrop: Int
+    private var nl: Noise, nr: Noise
+    private var bodyL = Biquad(.bandpass, 900, q: 0.5), bodyR = Biquad(.bandpass, 1000, q: 0.5)
+    private var sprayL = Biquad(.bandpass, 2600, q: 0.6), sprayR = Biquad(.bandpass, 2900, q: 0.6)
+    private var lpL = Biquad(.lowpass, 5200), lpR = Biquad(.lowpass, 5200)
+    private var flow = 1.0
     private let level: Double
 
     init(seed: UInt64, level: Double = 1) {
-        falls = Brook(seed: seed, level: 1.5 * level)
-        dice = Dice(seed &+ 77)
-        nextDrop = Int(1.2 * soundRate)
+        nl = Noise(seed: seed &+ 5)
+        nr = Noise(seed: seed &+ 6)
         self.level = level
     }
 
     func add(into l: inout [Float], _ r: inout [Float], start: Int, count: Int) {
-        falls.add(into: &l, &r, start: start, count: count)
-        while nextDrop < start + count {
-            let d = Water.drip(dice.logRange(700, 1900), rise: dice.range(0.3, 0.7), t60: dice.range(0.04, 0.09))
-            let wet = echoed(d, delays: [0.13, 0.29, 0.47, 0.71], gains: [0.42, 0.24, 0.13, 0.06])
-            drops.schedule(wet, at: max(start, nextDrop), pan: dice.range(-0.7, 0.7), gain: dice.range(0.08, 0.2) * level)
-            // Now and then two drops close together, as real drips fall.
-            nextDrop += Int((dice.chance(0.25) ? dice.range(0.18, 0.4) : dice.range(1.6, 5.5)) * soundRate)
+        for i in 0..<count {
+            let s = start + i
+            if s % 256 == 0 {
+                let t = Double(s) / soundRate
+                flow = 1 + 0.06 * sin(2 * Double.pi * t / 47) + 0.04 * sin(2 * Double.pi * t / 19 + 2)
+            }
+            let a = nl.pink(), b = nr.pink()
+            let vl = bodyL.run(a) * 0.05 + sprayL.run(a) * 0.023
+            let vr = bodyR.run(b) * 0.05 + sprayR.run(b) * 0.023
+            l[i] += Float(lpL.run(vl) * flow * level)
+            r[i] += Float(lpR.run(vr) * flow * level)
         }
-        drops.mix(into: &l, &r, start: start, count: count)
     }
 }
 

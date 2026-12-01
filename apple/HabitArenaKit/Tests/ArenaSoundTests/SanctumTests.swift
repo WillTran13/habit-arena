@@ -82,6 +82,21 @@ final class SanctumTests: XCTestCase {
         XCTAssertGreaterThan(SoundMeter.measure(water).centroid, SoundMeter.measure(music).centroid * 1.5)
     }
 
+    /// The water is one steady rush: no bubbles and no drops. Its level over each quarter second
+    /// stays within 3 dB of its level over the whole minute (a drop or a bubble would stand out).
+    func testTheWaterIsASteadyRush() {
+        let w = take(SanctumStream(.water, seed: 8), seconds: 60)
+        let from = Int(6 * soundRate), step = Int(0.25 * soundRate)
+        let whole = rms(w.left[from...])
+        XCTAssertGreaterThan(whole, 0.002)
+        var i = from
+        while i + step <= w.count {
+            let part = rms(w.left[i..<(i + step)])
+            XCTAssertEqual(20 * log10(part / whole), 0, accuracy: 3, "at \(Double(i) / soundRate) s")
+            i += step
+        }
+    }
+
     /// Pieces join without a seam: one second at a time gives the samples of four at a time.
     func testPiecesJoinWithoutASeam() {
         for part in [SanctumStream.Part.music, .water] {
