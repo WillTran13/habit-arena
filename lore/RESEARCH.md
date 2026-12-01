@@ -22,6 +22,7 @@ Rule 1: no names, plots, places or signature ideas from Dune, League/Arcane, Lor
 | Bloom seasons; the once-a-century blossom | a festival season that breaks the mood | League (Spirit Blossom) | **Low**: the brief asks for this technique | Keep. No spirit realm, no spirit characters. |
 | "The Wall Complete" (2035-S3) | "the Wall" | Game of Thrones | **Low**: a common word; this wall is a wall of carvings | Keep. |
 | **2033-S1 crest: "a stepped throne in iron and gold"** (found 02:33 in the full scan) | an iron throne | Game of Thrones | **High**: its most famous object | Crest becomes **"a stepped seat of black stone with a gold seal"**; the flavor line drops "throne". |
+| 2033-S1, chapter 1: the Regent "on a plain iron chair" at the top of stepped seats (found 03:26, while polishing) | an iron throne | Game of Thrones | **Medium**: the same object, in the scene | The chair becomes black stone, like the Hall (seasons/2033-S1.md). |
 | "the Reach" used alone (many seasons) | a region of the same name | Game of Thrones | **Low**: "reach" is a common land word; the full name is "the Ashen Reach" | Optional: prefer "the Ashen Reach" in new text. |
 | Vow-bound monks in grey (the Bellkeepers) | sworn orders | Game of Thrones | **Low**: monks are universal | Keep. |
 
