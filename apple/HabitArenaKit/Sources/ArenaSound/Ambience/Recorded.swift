@@ -1,7 +1,7 @@
 // A break theme played from recorded music (docs/SOUND_REVAMP_PLAN.md, section 5): Will's takes,
-// made with Gemini (Lyria 3 Pro), cut and levelled by apple/tools/sound/build_break.py. The music
-// comes from the takes; the nature (birds, chimes, the stream ...) still comes from code, on the
-// scene's clock, so what you hear still moves with what you see.
+// made with Gemini (Lyria 3 Pro), cut and levelled by apple/tools/sound/build_break.py. Only the
+// takes play: the coded nature (birds, chimes, the stream ...) is left out (Will, December 1, 2026),
+// unless a theme's sounds.json asks for it ("nature": true).
 //
 // No loop: the bodies (each about 2:50) play in a shuffled order, each joined to the next with an
 // equal-power crossfade, and the closing begins so that it ends when the break ends, with the
@@ -96,14 +96,16 @@ public final class RecordedBreakStream {
         public var closing: Double?       // seconds of the closing
         public var crossfade: Double
         public var home: Double           // MIDI: the closing's home note (the end bell rings on it, then its fifth)
-        public var chimes: [Double]?      // MIDI: the chimes' notes in the music's key (the petals)
-        public init(bodies: [Double], closing: Double?, crossfade: Double, home: Double, chimes: [Double]?) {
+        public var chimes: [Double]?      // MIDI: the chimes' notes in the music's key (the petals), if its nature plays
+        public var nature: Bool           // the coded nature plays under the takes (off by default)
+        public init(bodies: [Double], closing: Double?, crossfade: Double, home: Double, chimes: [Double]?, nature: Bool = false) {
             self.bodies = bodies; self.closing = closing; self.crossfade = crossfade; self.home = home; self.chimes = chimes
+            self.nature = nature
         }
     }
 
     public let theme: BreakTheme
-    private let nature: AmbienceStream
+    private let nature: AmbienceStream?
     private let mix: RecordedMix
     private let from: Int
     private let fresh: Bool
@@ -123,7 +125,7 @@ public final class RecordedBreakStream {
     public init(theme: BreakTheme, music: Music, seed: UInt64 = 1, from: Double = 0, ending: Double? = nil, sceneClock: Double = 0,
                 read: @escaping (Int, Int, Int) -> ([Float], [Float])) {
         self.theme = theme
-        nature = AmbienceStream(theme: theme, seed: seed, parts: .nature, from: from, ending: ending, sceneClock: sceneClock, chimes: music.chimes)
+        nature = music.nature ? AmbienceStream(theme: theme, seed: seed, parts: .nature, from: from, ending: ending, sceneClock: sceneClock, chimes: music.chimes) : nil
         let until = (ending ?? (max(0, from) + 4 * 3600)) + 1
         spans = RecordedPlan.spans(bodies: music.bodies, closing: music.closing, crossfade: music.crossfade, ending: ending,
                                    seed: seed, until: until)
@@ -183,7 +185,7 @@ public final class RecordedBreakStream {
                 l[i] += bell.left[k]; r[i] += bell.right[k]
             }
         }
-        let nat = nature.render(frames: n)
+        let nat = nature?.render(frames: n)
         for i in 0..<n {
             let s = done + i
             var g: Float = 1
@@ -191,8 +193,8 @@ public final class RecordedBreakStream {
                 let x = Float(s - at) / Float(fadeOutSamples)
                 g = x >= 1 ? 0 : 1 - x * x * (3 - 2 * x)
             }
-            l[i] = softLimit((l[i] + nat.left[i]) * g)
-            r[i] = softLimit((r[i] + nat.right[i]) * g)
+            l[i] = softLimit((l[i] + (nat?.left[i] ?? 0)) * g)
+            r[i] = softLimit((r[i] + (nat?.right[i] ?? 0)) * g)
         }
         done += n
         return StereoBuffer(left: l, right: r)

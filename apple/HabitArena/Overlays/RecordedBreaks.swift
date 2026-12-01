@@ -38,7 +38,7 @@ enum RecordedBreaks {
             func num(_ v: Any?) -> Double? { (v as? Double) ?? (v as? Int).map(Double.init) }
             let music = RecordedBreakStream.Music(bodies: bodies.compactMap { num($0["seconds"]) }, closing: num(closing?["seconds"]),
                                                   crossfade: num(json["crossfade"]) ?? 6, home: num(json["home"]) ?? 62,
-                                                  chimes: (json["chimes"] as? [Any])?.compactMap(num))
+                                                  chimes: (json["chimes"] as? [Any])?.compactMap(num), nature: json["nature"] as? Bool ?? false)
             guard music.bodies.count == bodies.count else { continue }
             out[theme] = Theme(music: music, urls: urls)
         }

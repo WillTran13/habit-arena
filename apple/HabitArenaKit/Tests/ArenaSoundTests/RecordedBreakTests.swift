@@ -92,6 +92,22 @@ final class RecordedBreakTests: XCTestCase {
         XCTAssertTrue(s.isFinished)
     }
 
+    /// Only the takes play (Will, December 1, 2026): with silent takes, the stream is silent but for
+    /// the end bell; the coded nature (the petals' birds and chimes) comes back only when asked for.
+    func testOnlyTheTakesPlay() {
+        let silent: (Int, Int, Int) -> ([Float], [Float]) = { _, _, c in ([Float](repeating: 0, count: c), [Float](repeating: 0, count: c)) }
+        func peak(_ m: RecordedBreakStream.Music) -> Float {
+            let s = RecordedBreakStream(theme: .petals, music: m, seed: 3, from: 0, ending: 600, read: silent)
+            var l: [Float] = []
+            while l.count < Int(60 * soundRate) { l += s.render(seconds: 2).left }
+            return l.map(abs).max() ?? 0
+        }
+        XCTAssertEqual(peak(music), 0)
+        var withNature = music
+        withNature.nature = true
+        XCTAssertGreaterThan(peak(withNature), 1e-4)
+    }
+
     /// The petals' chimes in the recorded music's key: the nature renders clean with them.
     func testThePetalsChimesCanBeRetuned() {
         let n = AmbienceStream(theme: .petals, seed: 4, parts: .nature, chimes: [89, 91, 93, 96, 98])
