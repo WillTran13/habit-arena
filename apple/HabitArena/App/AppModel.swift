@@ -421,6 +421,8 @@ final class AppModel {
     @ObservationIgnored var poolOpen: String? = nil
     /// The last step of a prayer in the Still Pool, in a few words (for the self-test, when one fails).
     @ObservationIgnored var poolStep = "none"
+    /// Asks for a reading as the card's held "Pray again" does: past the once-a-day rule (for the self-test).
+    @ObservationIgnored var poolPrayAgain: (() -> Void)? = nil
     /// When the Still Pool's last reading came (this run of the app): a new prayer waits `insider.pray_cooldown_seconds` after it.
     @ObservationIgnored var poolAnsweredAt: Date? = nil
     /// Where a thing of the Still Pool is in the window, by its id or its kind (for the self-test).

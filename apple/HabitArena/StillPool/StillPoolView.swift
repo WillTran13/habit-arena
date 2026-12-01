@@ -69,7 +69,12 @@ struct StillPoolView: View {
         var readings: [JSON]
         var reading: JSON?
         var status: InsiderOracle.Status
+        /// A prayer may begin with Space or a click on the Keeper: all is ready, and the Saint has not spoken today.
         var canPray: Bool
+        /// A prayer may begin from the card's held "Pray again": all is ready, even if she has spoken today.
+        var canAsk: Bool
+        /// The Saint has spoken today (rules insider.prayers_per_day; the day begins at 04:00).
+        var spoken: Bool
         var resting: Bool
         var things: [PoolThing]
         var labels: [String: String]
@@ -96,11 +101,16 @@ struct StillPoolView: View {
         let quests = Set(model.state["open_tasks"].list.map { StillPool.key($0["title"].str) })
         var things = StillPool.things(reading: reading, openQuests: quests, places: layout.places)
         for l in leaving where !things.contains(where: { $0.id == l.id }) { things.append(l) }
+        // The Saint speaks once a day; the day begins at 04:00, as every day of the game does.
+        let spoken = StillPool.readingsToday(readings.map { $0["created_at"].str }, now: Date(), dayStartHour: model.rules.at("day_start_hour").int ?? 4)
+            >= max(1, model.rules.at("insider.prayers_per_day").int ?? 1)
+        let canAsk = status == .ready && sheet["enough"].on && !consulting && !resting && model.canWrite
         var labels: [String: String] = [:]
         for th in things {
             switch th.kind {
             // Two lines: what it is, then what it says or does (PoolScene.name draws them, centered).
-            case .keeper: labels[th.id] = model.t(status != .ready ? "insider.pool.labels.keeper_asleep" : resting ? "insider.pool.labels.keeper_resting" : "insider.pool.labels.keeper")
+            case .keeper: labels[th.id] = model.t(status != .ready ? "insider.pool.labels.keeper_asleep" : spoken ? "insider.pool.labels.keeper_tomorrow"
+                                                  : resting ? "insider.pool.labels.keeper_resting" : "insider.pool.labels.keeper")
             case .saint: labels[th.id] = model.t("insider.pool.labels.saint")
             case .lantern: labels[th.id] = model.t("insider.pool.labels.lantern_kind") + "\n" + (th.data["title"].on ? th.data["title"].str : model.t("insider.pool.labels.lantern"))
             case .koi: labels[th.id] = model.t("insider.pool.labels.koi_kind") + "\n" + th.data["name"].str
@@ -108,7 +118,7 @@ struct StillPoolView: View {
             }
         }
         return Now(sheet: sheet, readings: readings, reading: reading, status: status,
-                   canPray: status == .ready && sheet["enough"].on && !consulting && !resting && model.canWrite, resting: resting, things: things, labels: labels)
+                   canPray: canAsk && !spoken, canAsk: canAsk, spoken: spoken, resting: resting, things: things, labels: labels)
     }
 
     /// In a snapshot: the card's part and the thing in front, from `open`.
@@ -130,6 +140,7 @@ struct StillPoolView: View {
             let cardWidth = narrow ? geo.size.width - 24 : min(440, max(380, geo.size.width * 0.34))
             let _ = aim(geo.size, open: card.open, narrow: narrow, cardWidth: cardWidth)
             let _ = { model.poolKeys = { press in keys(press, c) } }()
+            let _ = { model.poolPrayAgain = { pray(current(), again: true) } }()
             let origin = geo.frame(in: .global).origin
             let _ = { model.poolSpot = { name in
                 guard let th = c.things.first(where: { $0.id == name }) ?? c.things.first(where: { $0.kind.rawValue == name }) else { return nil }
@@ -209,8 +220,8 @@ struct StillPoolView: View {
                 if card.open {
                     PoolCard(filter: snap ? .constant(card.filter) : $filter, focus: card.focus, linked: $linked,
                              reading: c.reading, sheet: c.sheet, readings: c.readings, things: c.things, status: c.status,
-                             consulting: consulting, problem: problem, canPray: c.canPray, resting: c.resting,
-                             pray: { pray(c) },
+                             consulting: consulting, problem: problem, canPray: c.canPray, resting: c.resting, spoken: c.spoken, canAsk: c.canAsk,
+                             pray: { pray(c) }, prayAgain: { pray(c, again: true) },
                              showReading: { id in shown = id; motion.prayFrom = motion.prayFrom ?? now; motion.arrivedAt = now; SanctumSound.play(.sanctumRecall) },
                              released: { id in if let th = c.things.first(where: { $0.id == id }) { release(th) } },
                              blessed: bless,
@@ -253,6 +264,7 @@ struct StillPoolView: View {
         .onDisappear {
             SanctumSound.leave()
             model.poolKeys = nil
+            model.poolPrayAgain = nil
             model.poolSpot = nil
             model.poolOpen = nil
             PoolArt.purge()
@@ -310,9 +322,10 @@ struct StillPoolView: View {
     }
 
     /// The Keeper prays: the lanterns come down and go dark, and the Saint reads.
-    private func pray(_ c: Now) {
-        guard c.canPray else {
-            model.poolStep = "not now: model \(c.status.rawValue), enough \(c.sheet["enough"].on), praying \(consulting), resting \(c.resting), can write \(model.canWrite)"
+    /// `again`: asked for from the card's held "Pray again", past the once-a-day rule.
+    private func pray(_ c: Now, again: Bool = false) {
+        guard again ? c.canAsk : c.canPray else {
+            model.poolStep = "not now: model \(c.status.rawValue), enough \(c.sheet["enough"].on), praying \(consulting), resting \(c.resting), spoken today \(c.spoken), can write \(model.canWrite)"
             show(.all, nil)
             return
         }

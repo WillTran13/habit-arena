@@ -276,46 +276,39 @@ enum SelfTest {
             func newest() -> String { (model.pageData["insider_readings"] ?? .null).list.first?["id"].str ?? "" }
             var before = newest()
             if InsiderOracle.status == .ready, (model.pageData["insider_facts"] ?? .null)["enough"].on, model.canWrite {
-                // A click on the Keeper: she prays, and a reading comes from the on-device model.
+                // A prayer, asked for as the card's held "Pray again" asks (it works whether or not the
+                // Saint has spoken today, so the test does not depend on the day): a reading comes from
+                // the on-device model, and its card opens.
                 var waited = 0.0
-                if let keeperAt = model.poolSpot?("keeper") {
-                    await click(keeperAt)
-                    while newest() == before, waited < 60 { await wait(0.5); waited += 0.5 }
-                    note(String(format: "a click on the Keeper starts a prayer: a new reading came after %.1f s -> %@", waited, newest() != before ? "PASS" : "FAIL"))
-                    let clicked = newest() != before
-                    let answered = Date()
-                    await wait(6.5)
-                    press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
-                    // The Saint rests after a reading (rules insider.pray_cooldown_seconds): wait it out
-                    // before the next prayer (only if the click's reading came).
-                    if clicked { await wait(max(0, Double(model.rules.at("insider.pray_cooldown_seconds").i) + 1.5 - Date().timeIntervalSince(answered))) }
-                } else {
-                    note("a click on the Keeper: FAIL (no place for the Keeper; the page's places are \(model.poolSpot == nil ? "gone" : "there"), page \(model.page.rawValue))")
-                }
-                before = newest()
-                press(w, " ", 49, [], queued: true)
-                waited = 0.0
+                model.poolPrayAgain?()
                 while newest() == before, waited < 60 { await wait(0.5); waited += 0.5 }
                 let came = newest() != before
                 await cpuNote("while the answer's lanterns rise", limit: 80)
                 var opened = 0.0
                 while model.poolOpen != "all", opened < 9 { await wait(0.5); opened += 0.5 }
-                note(String(format: "Space starts a prayer: a new reading came after %.1f s, the whole reading's card opened %@, no match offered %@ -> %@",
+                note(String(format: "a held Pray again starts a prayer: a new reading came after %.1f s, the whole reading's card opened %@, no match offered %@ -> %@",
                             waited, "\(model.poolOpen == "all")", "\(model.matchFound == nil)",
                             came && model.poolOpen == "all" && model.matchFound == nil ? "PASS" : "FAIL"))
                 if !came { note("  the prayer's last step: \(model.poolStep)") }
-                // The Saint rests after a reading: Space asks for nothing, so a stray key costs no reading.
                 if came {
                     await wait(3)
                     press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
+                    // The Saint rests after a reading (rules insider.pray_cooldown_seconds): even the held
+                    // button asks for nothing.
                     before = newest()
-                    press(w, " ", 49, [], queued: true); await wait(4)
-                    let held = newest() == before && model.poolStep.hasPrefix("not now") && model.poolStep.contains("resting true")
-                    note("Space during the Saint's rest asks for no reading: step \"\(model.poolStep)\" -> \(held ? "PASS" : "FAIL")")
+                    model.poolPrayAgain?(); await wait(3)
+                    let rests = newest() == before && model.poolStep.hasPrefix("not now") && model.poolStep.contains("resting true")
+                    note("Pray again during the Saint's rest asks for no reading: step \"\(model.poolStep)\" -> \(rests ? "PASS" : "FAIL")")
+                    press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
+                    // She speaks once a day (rules insider.prayers_per_day): Space asks for nothing.
+                    model.poolStep = "none"
+                    press(w, " ", 49, [], queued: true); await wait(3)
+                    let once = newest() == before && model.poolStep.hasPrefix("not now") && model.poolStep.contains("spoken today true")
+                    note("Space after today's reading asks for no reading: step \"\(model.poolStep)\" -> \(once ? "PASS" : "FAIL")")
                 }
                 await wait(3)
             } else {
-                note("Space starts a prayer: skipped (status \(InsiderOracle.status.rawValue), enough \((model.pageData["insider_facts"] ?? .null)["enough"].on))")
+                note("a prayer: skipped (status \(InsiderOracle.status.rawValue), enough \((model.pageData["insider_facts"] ?? .null)["enough"].on))")
             }
             if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                 v.cacheDisplay(in: v.bounds, to: rep)

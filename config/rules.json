@@ -697,6 +697,8 @@
     "weeks": 4,
     "pool_title_seconds": 3,
     "pray_cooldown_seconds": 30,
+    "prayers_per_day": 1,
+    "pray_hold_seconds": 1.5,
     "sanctum_music_volume": 0.5,
     "sanctum_water_volume": 0.3,
     "sanctum_prayer_volume": 0.7,

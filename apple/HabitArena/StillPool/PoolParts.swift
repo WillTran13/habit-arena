@@ -107,7 +107,7 @@ struct PastReadings: View {
             }
             ForEach(readings, id: \.self["id"].str) { r in
                 Button { pick(r["id"].str) } label: {
-                    let date = Text(Fmt.longDate(r["created_at"].str)).font(.body(13, .medium))
+                    let date = Text(Fmt.longDate(StillPool.localDay(r["created_at"].str))).font(.body(13, .medium))
                         .foregroundStyle(r["id"].str == current ? p.goldHi.color : p.ivory.color)
                     let line = Text(r.at("reading.oracle").str).font(.body(13)).foregroundStyle(p.slate.color)
                     Group {

@@ -24,7 +24,13 @@ struct PoolCard: View {
     var canPray: Bool
     /// A reading just came: the next prayer waits a short time.
     var resting: Bool = false
+    /// The Saint has spoken today: a new prayer needs the held button.
+    var spoken: Bool = false
+    /// The held button may ask (all is ready).
+    var canAsk: Bool = false
     var pray: () -> Void
+    /// Asks again past the once-a-day rule (the held button).
+    var prayAgain: () -> Void = {}
     var showReading: (String) -> Void
     /// A lotus (by its thing's id) was made a quest: the Saint grants the wish.
     var released: (String) -> Void
@@ -137,22 +143,32 @@ struct PoolCard: View {
             if let reading, !consulting {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(model.t("insider.read_of", ["from": Fmt.shortDate(reading["from"].str), "to": Fmt.shortDate(reading["to"].str)]))
-                    Text(model.t("insider.consulted", ["date": Fmt.longDate(reading["created_at"].str)]))
+                    Text(model.t("insider.consulted", ["date": Fmt.longDate(StillPool.localDay(reading["created_at"].str))]))
                     if reading["dropped"].i > 0 { Text(model.t("insider.dropped", ["n": reading["dropped"].i])) }
                 }
                 .font(.body(12.5)).foregroundStyle(p.faint.color)
             }
             if let problem { Text(problem).font(.body(13)).foregroundStyle(p.amberInk).fixedSize(horizontal: false, vertical: true) }
             HStack(spacing: 12) {
-                Button(action: pray) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "hands.sparkles")
-                        Text(reading == nil ? model.t("insider.pool.pray") : model.t("insider.pool.pray_again"))
+                if spoken {
+                    // The Saint has spoken today. Holding the button asks again (a way out, not a habit).
+                    HoldToPray(label: model.t("insider.pool.pray_hold"), seconds: model.rules.at("insider.pray_hold_seconds").double ?? 1.5,
+                               enabled: canAsk && model.canWrite, action: prayAgain)
+                } else {
+                    Button(action: pray) {
+                        HStack(spacing: 7) {
+                            Image(systemName: "hands.sparkles")
+                            Text(reading == nil ? model.t("insider.pool.pray") : model.t("insider.pool.pray_again"))
+                        }
                     }
+                    .arenaButton(reading == nil ? .gold : .ghost).disabled(!canPray).writes(model)
                 }
-                .arenaButton(reading == nil ? .gold : .ghost).disabled(!canPray).writes(model)
                 if consulting && !snap { ProgressView().controlSize(.small) }
                 if resting && !consulting { Text(model.t("insider.pool.resting")).font(.body(11.5)).foregroundStyle(p.slate.color) }
+            }
+            if spoken && !consulting {
+                Text(model.t("insider.pool.once_a_day", ["time": String(format: "%02d:00", model.rules.at("day_start_hour").int ?? 4)]))
+                    .font(.body(11.5)).foregroundStyle(p.slate.color).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -334,5 +350,51 @@ struct PoolCardFrame: View {
                 }
             }
         }
+    }
+}
+
+/// "Hold to pray again": the Saint speaks once a day, so asking again takes a held press, never a
+/// stray click or key. The button fills with gold while it is held; letting go early empties it.
+struct HoldToPray: View {
+    @Environment(\.palette) private var p
+    var label: String
+    var seconds: Double
+    var enabled: Bool
+    var action: () -> Void
+    @State private var held = false
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "hands.sparkles")
+            Text(label)
+        }
+        .font(.body(12.5, .medium))
+        .foregroundStyle(p.ivory.color(enabled ? 0.85 : 0.4))
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .background {
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 4).fill(p.ivory.color(0.06))
+                    // The fill: it grows while the button is held.
+                    Rectangle().fill(p.gold.color(0.45)).frame(width: held ? g.size.width : 0)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+            }
+        }
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(p.gold.color(enabled ? 0.45 : 0.2), lineWidth: 1))
+        .contentShape(Rectangle())
+        .onLongPressGesture(minimumDuration: seconds, maximumDistance: 40) {
+            guard enabled else { return }
+            held = false
+            action()
+        } onPressingChanged: { down in
+            guard enabled else { return }
+            withAnimation(down ? .linear(duration: seconds) : .easeOut(duration: 0.2)) { held = down }
+        }
+        .help(label)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if enabled { action() } }
     }
 }

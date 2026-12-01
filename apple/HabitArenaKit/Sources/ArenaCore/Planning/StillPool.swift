@@ -108,6 +108,37 @@ public enum StillPool {
         return out
     }
 
+    /// How many of these readings (their `created_at`) were asked for on the habit day of `now`.
+    /// The habit day begins at `dayStartHour` local time (04:00): a reading at 02:00 belongs to the
+    /// day before. The Saint speaks once a day (rules insider.prayers_per_day). A time with no zone
+    /// is read as local time; one that cannot be read is not counted.
+    public static func readingsToday(_ created: [String], now: Date, dayStartHour: Int, zone: TimeZone = .current) -> Int {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        func habitDay(_ d: Date) -> String {
+            let c = cal.dateComponents([.year, .month, .day], from: d.addingTimeInterval(-Double(dayStartHour) * 3600))
+            return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        }
+        let today = habitDay(now)
+        return created.filter { text in
+            switch Timestamps.parse(text) {
+            case .aware(let at): return habitDay(Date(timeIntervalSince1970: Double(at.epoch))) == today
+            case .naive(let wall): return wall.logicalDay(dayStartHour: dayStartHour).iso == today
+            case nil: return false
+            }
+        }.count
+    }
+
+    /// The calendar day a reading was asked on, where you are (yyyy-MM-dd). Readings are stamped in
+    /// UTC: one asked at 21:00 in California is already "tomorrow" there, and showed tomorrow's date.
+    public static func localDay(_ created: String, zone: TimeZone = .current) -> String {
+        guard case .aware(let at)? = Timestamps.parse(created) else { return String(created.prefix(10)) }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        let c = cal.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: Double(at.epoch)))
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
     /// The order the arrow keys walk: the Keeper, the Saint, lanterns, koi, lotus.
     public static func walk(_ things: [PoolThing]) -> [PoolThing] {
         let rank: [PoolThing.Kind: Int] = [.keeper: 0, .saint: 1, .lantern: 2, .koi: 3, .lotus: 4]

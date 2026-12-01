@@ -93,4 +93,52 @@ final class StillPoolTests: XCTestCase {
         XCTAssertEqual(a, b)
         XCTAssertEqual(StillPool.walk(a).map(\.kind), [.keeper, .saint, .lantern, .koi, .lotus])
     }
+
+    // MARK: The Saint speaks once a day
+
+    private let la = TimeZone(identifier: "America/Los_Angeles")!
+    private func at(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
+
+    /// A reading counts for the habit day it was asked on: the day begins at 04:00 local time.
+    func testAReadingCountsUntilFourInTheMorning() {
+        // Asked at 21:00 on November 30 in California (05:00 UTC on December 1).
+        let asked = ["2026-12-01T05:00:00+00:00"]
+        // 23:30 the same evening, and 03:30 the next morning: still the same habit day.
+        XCTAssertEqual(StillPool.readingsToday(asked, now: at("2026-12-01T07:30:00Z"), dayStartHour: 4, zone: la), 1)
+        XCTAssertEqual(StillPool.readingsToday(asked, now: at("2026-12-01T11:30:00Z"), dayStartHour: 4, zone: la), 1)
+        // 04:10: a new day. The Saint may speak again.
+        XCTAssertEqual(StillPool.readingsToday(asked, now: at("2026-12-01T12:10:00Z"), dayStartHour: 4, zone: la), 0)
+    }
+
+    /// A reading asked at 02:00 belongs to the day before, so it does not use up the new day.
+    func testAReadingBeforeFourBelongsToTheDayBefore() {
+        let asked = ["2026-12-01T10:00:00Z"]   // 02:00 on December 1 in California
+        XCTAssertEqual(StillPool.readingsToday(asked, now: at("2026-12-01T11:00:00Z"), dayStartHour: 4, zone: la), 1)   // 03:00
+        XCTAssertEqual(StillPool.readingsToday(asked, now: at("2026-12-01T17:00:00Z"), dayStartHour: 4, zone: la), 0)   // 09:00
+    }
+
+    /// Every reading of the day counts; older ones, and times that cannot be read, do not.
+    func testOnlyTodaysReadingsCount() {
+        let asked = ["2026-12-01T18:00:00Z", "2026-12-01T20:15:00.250000+00:00", "2026-11-30T18:00:00Z", "", "soon"]
+        XCTAssertEqual(StillPool.readingsToday(asked, now: at("2026-12-01T22:00:00Z"), dayStartHour: 4, zone: la), 2)
+        XCTAssertEqual(StillPool.readingsToday([], now: at("2026-12-01T22:00:00Z"), dayStartHour: 4, zone: la), 0)
+    }
+
+    /// A reading shows the date of the place it was asked in, not UTC's date.
+    func testAReadingShowsItsLocalDate() {
+        XCTAssertEqual(StillPool.localDay("2026-12-01T05:57:00+00:00", zone: la), "2026-11-30")
+        XCTAssertEqual(StillPool.localDay("2026-12-01T09:00:00Z", zone: la), "2026-12-01")
+        XCTAssertEqual(StillPool.localDay("2026-12-01T05:57:00", zone: la), "2026-12-01")   // no zone: as written
+        XCTAssertEqual(StillPool.localDay("", zone: la), "")
+    }
+
+    /// The day is the place's day, not UTC's: the same moment is "today" in California and
+    /// "yesterday" in Hanoi, 15 hours ahead.
+    func testTheDayFollowsTheTimeZone() {
+        let asked = ["2026-12-01T05:00:00Z"]           // 21:00 November 30 in California; 12:00 December 1 in Hanoi
+        let now = at("2026-12-01T23:00:00Z")           // 15:00 December 1 in California; 06:00 December 2 in Hanoi
+        XCTAssertEqual(StillPool.readingsToday(asked, now: now, dayStartHour: 4, zone: la), 0)
+        XCTAssertEqual(StillPool.readingsToday(asked, now: now, dayStartHour: 4, zone: TimeZone(identifier: "Asia/Ho_Chi_Minh")!), 0)
+        XCTAssertEqual(StillPool.readingsToday(asked, now: at("2026-12-01T20:00:00Z"), dayStartHour: 4, zone: TimeZone(identifier: "Asia/Ho_Chi_Minh")!), 1)
+    }
 }

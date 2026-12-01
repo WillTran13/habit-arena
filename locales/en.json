@@ -437,6 +437,8 @@
       "card_title": "The Saint's reading",
       "pray": "Pray for a reading",
       "pray_again": "Pray again",
+      "pray_hold": "Hold to pray again",
+      "once_a_day": "The Saint speaks once a day. She will hear you again at dawn ({time}).",
       "not_enough": "There is too little to read yet.",
       "filters": {
         "all": "All",
@@ -462,6 +464,7 @@
         "keeper": "The Keeper\nPray for a reading (Space)",
         "keeper_asleep": "The Keeper\nThe Saint is silent",
         "keeper_resting": "The Keeper\nThe Saint rests a moment",
+        "keeper_tomorrow": "The Keeper\nThe Saint has spoken. Return at dawn.",
         "saint": "The Iron Saint\nThe whole reading (S)",
         "lantern": "A lantern",
         "lantern_kind": "What works",
