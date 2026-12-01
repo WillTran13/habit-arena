@@ -126,6 +126,7 @@
 - **Status:** checked tonight. Canon never settles the compass, so 2030-S2 gets one line (ARTIFACTS section 7). **A conflict found and fixed:** the 2028-S1 gift is "Odalys's Compass", yet she still has hers in 2030-S2. In the polished 2028-S1 she gives you its twin, bought on the same island.
 
 ### S15. Why has Hollis's fire burned 600 years? (proposed, optional)
+- **Reveal (placed tonight):** 2030-S1, chapter 3 (polished): the oldest of the Midwinter Songs tells it.
 - **Answer:** the first people of Skarn lit it the night they stopped wandering. It is the north's first stone: the oldest kept promise in the cold half of the world. The hearthkeepers' line has never broken.
 
 ### S16. What is the Moth Child? (canon)
