@@ -110,9 +110,15 @@ enum SanctumSound {
             guard p.start() else { return }
             player = p
         }
-        // Under a prayer and under a great moment the music steps back, so it is heard through.
-        let soft = praying || Date() < softUntil ? model.rules.at("insider.sanctum_music_under").double ?? 0.45 : 1
-        player?.set(.music, level: music ? (model.rules.at("insider.sanctum_music_volume").double ?? 0.5) * soft : 0)
+        // During a prayer the music fades slowly to silence (it keeps its place and comes back
+        // when the prayer is done); under a great moment it steps back, so that is heard through.
+        let soft = Date() < softUntil ? model.rules.at("insider.sanctum_music_under").double ?? 0.45 : 1
+        let slow = model.rules.at("insider.sanctum_music_fade_seconds").double ?? 3
+        if music && praying {
+            player?.set(.music, level: 0, keep: true, over: slow)
+        } else {
+            player?.set(.music, level: music ? (model.rules.at("insider.sanctum_music_volume").double ?? 0.5) * soft : 0, over: slow)
+        }
         player?.set(.water, level: water ? model.rules.at("insider.sanctum_water_volume").double ?? 0.3 : 0)
         player?.set(.prayer, level: prayer ? model.rules.at("insider.sanctum_prayer_volume").double ?? 0.7 : 0)
     }
@@ -196,9 +202,18 @@ final class SanctumPlayer: @unchecked Sendable {
 
     /// A part's level, 0 ... 1. Above 0 it plays (it comes in softly, and a new level is reached
     /// smoothly); at 0 it fades and rests.
-    @MainActor func set(_ part: SanctumStream.Part, level: Double) {
+    /// `keep`: at 0 it only falls silent and plays on unheard, to come back where it is (the music
+    /// during a prayer). `over`: seconds to come back from silence, or to fall silent with `keep`.
+    @MainActor func set(_ part: SanctumStream.Part, level: Double, keep: Bool = false, over slow: Double = 1.6) {
         let lane = lane(part)
         let target = Float(max(0, min(1, level)))
+        if target == 0, keep {
+            if lane.on, lane.goal != 0 {
+                lane.goal = 0
+                glide(lane, to: 0, over: slow, thenStop: false)
+            }
+            return
+        }
         if target > 0 {
             if !lane.on {
                 lane.ramp?.cancel()
@@ -207,7 +222,7 @@ final class SanctumPlayer: @unchecked Sendable {
                 lane.node.volume = target
                 begin(lane)
             } else if abs(lane.goal - target) > 0.001 {
-                glide(lane, to: target, over: target < lane.goal ? 0.5 : 1.6, thenStop: false)
+                glide(lane, to: target, over: target < lane.goal ? 0.5 : (lane.goal == 0 ? slow : 1.6), thenStop: false)
             }
             lane.goal = target
         } else if lane.on {

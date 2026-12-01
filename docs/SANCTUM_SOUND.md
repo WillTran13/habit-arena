@@ -8,7 +8,7 @@ Added November 30, 2026. Three parts, each with its own switch in the cave:
 
 The waterfall and the effects play on while a break's music plays.
 
-Balance (Will, November 30, 2026): with all three on, the effects are the loudest. The music plays at 50% of their level and the waterfall at 30%. Under a prayer and under a great moment (the answer, a lotus released) the music steps back further, then returns.
+Balance (Will, November 30, 2026): with all three on, the effects are the loudest. The music plays at 50% of their level and the waterfall at 30%. During a prayer the music fades slowly to silence (over `sanctum_music_fade_seconds`, 3) and comes back when the prayer is done. Under a great moment (the answer, a lotus released) it steps back, then returns.
 
 All of it is made in code (ArenaSound), as every other sound of the app is. No samples, no loops.
 
@@ -89,7 +89,7 @@ Short sounds (`Cue.sanctum...`, played by `SanctumSound.play`):
 - Three small marks in the cave's lower left corner: a note (music), a drop (waterfall), a bell (effects). Lit: on. Dim with a stroke: off. Each Mac keeps its own (`sanctum.music`, `sanctum.water`, `sanctum.effects`).
 - All are under the app's sound switch (Settings > Sound). The short sounds also follow their kind's switch there.
 - While a break's music plays, the Sanctum's music rests; the waterfall and the effects go on.
-- Each part's "100%" is the same loudness as composed (its loudest 300 ms is about -21 dB, the level of the great moments; test `testThePartsAreLevelAtFull`). The page plays each at its share of that, from `config/rules.json`: `insider.sanctum_music_volume` 0.5, `sanctum_water_volume` 0.3, `sanctum_prayer_volume` 0.7. Under a prayer or a great moment the music plays at `sanctum_music_under` (0.45) of its own level.
+- Each part's "100%" is the same loudness as composed (its loudest 300 ms is about -21 dB, the level of the great moments; test `testThePartsAreLevelAtFull`). The page plays each at its share of that, from `config/rules.json`: `insider.sanctum_music_volume` 0.5, `sanctum_water_volume` 0.3, `sanctum_prayer_volume` 0.7. During a prayer the music is silent. Under a great moment it plays at `sanctum_music_under` (0.45) of its own level.
 - One limit: the short sounds are the Mac's sound effects, so they follow the Mac's alert volume. The music, the waterfall and the prayer follow the main volume. The balance above holds when the two are set alike.
 
 ## 5. How to hear and measure it

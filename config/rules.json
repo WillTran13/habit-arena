@@ -701,6 +701,7 @@
     "sanctum_water_volume": 0.3,
     "sanctum_prayer_volume": 0.7,
     "sanctum_music_under": 0.45,
+    "sanctum_music_fade_seconds": 3,
     "span_hours": 3,
     "late_hour": 23,
     "max_facts": 12,
