@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R14: write lore/README.md, the start-here page: what each file is for, the reading order, the rules that must never break, and how to add a season
+- Next step: cycle R15: canon sweep of CULTURES.md, region by region, against the regions in world.seal (every claim marked canon must be in the seal)
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -61,3 +61,4 @@ Read this first after any reset. Then continue from "Next step".
 - 02:57 Cycle R11 done: TONGUE check clean (8 Velun lines, 13 places).
 - 02:59 Cycle R12 done: CORE section 7 checked against SPEC and rules.json; 5 unmapped features added; 2 precision fixes.
 - 03:00 Cycle R13 done: 6 Codex entries for newly mapped features; 2 of my own R12 errors fixed against SPEC; 2 app-side naming gaps logged for ALIGNMENT.
+- 03:01 Cycle R14 done: README.md start-here page; sealing steps checked against tools/content.py.
