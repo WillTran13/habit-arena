@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R63: cross-season consistency of ages and years (Kassur 40/45/50, Hephra over 300, Ysmay about 130, Carmine thirty years, Odalys twelve years) against canon
+- Next step: cycle R64: draft alignment data in /home/claude/align/alignment_draft.md (scratch): renames with counts, source fixes, app-side items, sealing order; keep revising until 06:30
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -105,3 +105,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:44 Cycle R60 done: every week-9 chapter tells its twist; 2029-S3's twist made exact.
 - 04:46 Cycle R61 done: drafts pass the app's BANNED list; teaser dates found.
 - 04:49 Cycle R62 done: apply_polish.py written and tested on all 30; D64.
+- 04:50 Cycle R63 done: ages and years agree; one 2034-S1 number fixed; tool message improved.

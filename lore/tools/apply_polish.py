@@ -55,7 +55,11 @@ def main(argv):
         print(__doc__)
         return 2
     md = open(args[0], encoding="utf-8").read()
-    data = json.load(open(args[1], encoding="utf-8"))
+    try:
+        data = json.load(open(args[1], encoding="utf-8"))
+    except (OSError, ValueError):
+        print(f"Cannot read {args[1]}. Open the season first: python3 tools/content.py open <key>")
+        return 2
     chapters, whispers, invocation, epilogue = parse(md)
     problems, changes = [], []
     if len(chapters) != len(data["chapters"]):
