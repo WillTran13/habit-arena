@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R60: week-8 twist check across all 30 (each week-9 chapter tells its season's twist in words)
+- Next step: cycle R61: prose quality pass on the newest beats added tonight (cameos, gifts, events, twists): read each for voice, clichés and plain clarity
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -102,3 +102,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:38 Cycle R57 done: five gifts handed over; the ribbon thread made consistent; D63.
 - 04:40 Cycle R58 done: five event chapters now name their event and rule.
 - 04:42 Cycle R59 done: mechanics and finales told in 2030-S2, 2029-S3, 2036-S1.
+- 04:44 Cycle R60 done: every week-9 chapter tells its twist; 2029-S3's twist made exact.
