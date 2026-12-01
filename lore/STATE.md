@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (light checks only). At 06:30: regress.py, git audit, finalize.py <time> <decisions> <commits> <last cycle>, STATE DONE.
+- Next step: keep revising until 06:30 (light checks only). At 06:30: regress.py, git audit, finalize.py <time> <decisions> <commits> <last cycle> <seasons fixed>, STATE DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -143,3 +143,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:59 Cycles R108-R109 done: 2030-S2 clean; 2031-S1 one empty detail fixed.
 - 06:00 Cycles R110-R111 done: 2035-S1 clean; 2035-S3 finale number told.
 - 06:02 Cycle R112 done: stricter finale check; 2028-S1, 2029-S2, 2033-S2 fixed.
+- 06:04 Cycles R113-R115 done: 2036-S1 and 2034-S3 clean; full regression clean.
