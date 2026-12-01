@@ -82,9 +82,9 @@
 - **Answer:** her name was **Amata**. A hundred years ago, the night the tide rose, her parents forgot they had a daughter. She was eight. She went down to the pool, crying, and the old Keeper took her in. She took the hood and gave up her name, as every Keeper does, as the first woman did. She has prayed every night since for everyone the tide makes forget, including Sevrin, the man whose vow raised it. Her unfinished vow has kept her alive (CORE law 5). She is the last of a line that began with the first woman's daughter.
 - **Hints:**
   - 2027 (history): "Her Keeper will not say."
-  - 2029-S1: the Archon: "She prays in a tongue older than my questions." (S7)
-  - 2032-S2: Sevrin: "Someone has been praying for me. I could hear it in the water." (proposed line)
-  - 2033 whisper (proposed): "At dusk, the freed man kneels in the Sanctum beside the Keeper. Neither speaks."
+  - 2029-S1, chapter 4: the Archon asks, "Why does her Keeper pray in a tongue where you cannot say tomorrow without making a promise?" (S7)
+  - 2032-S2, chapter 6: Sevrin: "And all that time, under the sound of the water, someone was praying. I used to pray back." (in the polished season)
+  - 2033-S1, whisper 14 (in the polished season): "At dusk, the freed man kneels in the Sanctum beside the Keeper. Neither of them speaks."
   - 2036-S2 (canon since Dec 1): the Keeper lights the lanterns around Ennoia.
 - **Reveal: 2036-S3, epilogue (proposed lines).** When the Bell rings, every vow is new, and hers is finished. In the Sanctum, the Keeper lowers her hood for the first time in a hundred years. A tear falls from Ennoia's eye and does not reach the water. The Keeper says one word in the common tongue: "Amata." It is her name. Ennoia kept it.
 
