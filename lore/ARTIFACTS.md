@@ -175,6 +175,9 @@
 **2035-S3, S32 clue.** Chapter 6, change the last sentence to:
 > But someone has scratched it out, and written underneath, in small, careful letters, like someone afraid to make a mistake: today.
 
+**2033-S3 (Starwake), S26, second layer.** Chapter 6, after "You name it.":
+> Teva kneels and draws the first sign in the wet sand: a ring broken in four places, a shell in each break, a four-pointed star in the middle. "Our children learn it before they can swim," she says. "Whichever way the wind breaks you, come back and mend it."
+
 **2036-S2 (The Final Vigil), S23.** Chapter 6, after "They burn together, one flame.":
 > "I followed her once," he says. "Nine days."
 

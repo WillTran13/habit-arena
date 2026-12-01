@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R10: polish 2035-S3 (Corvin, memory), the season of Ennoia's biggest reveal (S3, the first stone), the door panels (S8) and the tenth door, checked against the sealed text
+- Next step: cycle R11: TONGUE check: extract every Velun line in lore/ and test it against the 40 roots and the grammar rules
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -57,3 +57,4 @@ Read this first after any reset. Then continue from "Next step".
 - 02:48 Cycle R8 batch 2 done: 7 rows match canon; my R6 Carmine/Velia change reversed (mother and daughter).
 - 02:50 Cycle R8 done: all 31 Legend rows checked against canon (2 fixes, 1 reversal, 2 continuity answers: S33, S23).
 - 02:52 Cycle R9 done: reveal calendar balanced (2033 now carries S26's meaning); 2036 rows merged; Tiko row fixed.
+- 02:56 Cycle R10 done: seasons/2035-S3.md polished (152-179 words); canon_check.py run on all 5 polished seasons.

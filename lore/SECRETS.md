@@ -38,7 +38,7 @@
 | S23 | What is Kassur's half candle? | 2036-S1, 2036-S2 | canon |
 | S24 | What will you promise at the top? | 2036-S3 | canon |
 | S25 | Why is the first rank's mask cracked? | 2035-S3 | proposed |
-| S26 | What is the sign on everything (the logo)? | 2032-S1 | proposed |
+| S26 | What is the sign on everything (the logo)? | 2032-S1; its meaning, 2033-S3 | proposed |
 | S27 | What happened to the woman with no name? | 2035-S3 | proposed |
 | S28 | Why does Ennoia answer only once a day? | 2029-S1 | proposed |
 | S29 | What happens to her tears when the Bell rings? | 2036-S3 | canon since Dec 1 |
@@ -171,6 +171,7 @@
 - **Hints:** the logo (from day one); Hephra's stamp (2028-S3); the note (2032-S1).
 - **Reveal:** 2032-S1. The first record in the Drowned Archive is not a book. It is a flat stone, older than the library and older than writing, that the library was built around (the way Ossuar was built around its stone). On it: a ring scratched in the stone, broken in four places, a dot in each break, and beside it, in the first letters anyone ever made, *"I will come back here tomorrow."* No name. Calyx's catalog card for it says only: **still kept.**
 - **Why it matters for the app:** the four beads are the four Marks of a division. Each Mark sets a bead. Four mend the ring.
+- **Second layer (added tonight, for the thin year 2033):** 2032-S1 shows where the sign came from. 2033-S3 shows that people still use it, far from Ossuar, and says what it means: Teva draws it on the new island in chapter 6 (ARTIFACTS section 7). "Whichever way the wind breaks you, come back and mend it." 
 
 ### S27. What happened to the woman with no name? (proposed)
 - **Answer:** she came back every day of her life. When she could not walk, her daughter carried her. When she died, the stone remembered her so well that, over thousands of years, it grew her face. Her daughter became the first Keeper.
@@ -212,13 +213,14 @@
 | Year | Reveals |
 |---|---|
 | 2027 | S30 (the wells); everything else is hints |
+| 2028 | no story-wide reveal; a payoff inside its season (canon: Tiko opens one cask "for the ones who came", 2028-S2) and plants (S12, S14, S26) |
 | 2029 | S7, S11, S28, S33 |
 | 2030 | S14, S15 |
 | 2031 | S21 |
 | 2032 | S1, S4, S5, S10, S12, S18, S19, S20, S26 |
+| 2033 | S26, second layer (the sign's meaning, 2033-S3) |
 | 2034 | S9, S17, S18 |
 | 2035 | S3, S8, S25, S27 |
-| 2036 (also) | S31, S32 |
-| 2036 | S2, S6, S13, S16, S22, S23, S24, S29 |
+| 2036 | S2, S6, S13, S16, S22, S23, S24, S29, S31, S32 |
 
 2032 is the truth year (the Abyss tier: "under the stone, the reason"). 2035 is the memory year (the Archive). 2036 is renewal. The tiers already put the reveals where they belong.
