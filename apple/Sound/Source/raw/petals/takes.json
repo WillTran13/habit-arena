@@ -1,0 +1,21 @@
+{
+  "home": 65,
+  "chimes": [
+    89,
+    91,
+    93,
+    96,
+    98
+  ],
+  "target_rms": -25.7,
+  "crossfade": 6.0,
+  "takes": {
+    "petals-body-1.mp3": {
+      "shift": -4
+    },
+    "petals-close-1.mp3": {
+      "shift": 1,
+      "from": 78
+    }
+  }
+}

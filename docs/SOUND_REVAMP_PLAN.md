@@ -1,6 +1,6 @@
 # Sound revamp with ACE-Step 1.5: plan
 
-Written November 30, 2026, before any install. Nothing here is built yet.
+Written November 30, 2026. Progress: the Sanctum's music and prayer play from recordings (Gemini, Lyria 3 Pro), and the first break theme, the petals, does too (December 1, 2026). See section 11.
 
 ## 0. The short version
 
@@ -176,3 +176,27 @@ The code versions stay until you approve each file version. Nothing gets worse w
 - Stable Audio 3 in ComfyUI: https://blog.comfy.org/p/stable-audio-3-day-0-support
 - Stable Audio 3 files and license: https://huggingface.co/Comfy-Org/stable-audio-3
 - MOSS-SoundEffect, MLX port: https://huggingface.co/mlx-community/MOSS-SoundEffect-MLX-4bit
+
+## 11. Progress
+
+| Piece | State | Notes |
+|---|---|---|
+| Sanctum music, prayer | recorded, playing | `apple/Sound/Sanctum`, `build_sanctum.py`, `FilePiece` (docs/SANCTUM_SOUND.md) |
+| Break: petals at dusk | recorded, playing | 4 bodies + closing; `apple/Sound/Breaks/petals`, `build_break.py`, `RecordedBreakStream` |
+| Break: koi pond | prompts written | next |
+| Other 8 break themes | coded | prompts to come |
+
+The tool that makes the takes changed: Will used **Gemini (Lyria 3 Pro)** instead of ACE-Step. Its limits on Google AI Pro: up to 3 minutes a track, 20 tracks a day, MP3 download. ACE-Step stays installed in ComfyUI as a second option.
+
+How a recorded break theme is built:
+
+1. Will makes 4 body takes (about 3 minutes each) and 1 closing take with the theme's prompts, and uploads them.
+2. `apple/Sound/Source/raw/<theme>/takes.json` gives the home note, the chimes (petals only), the target level (the coded theme's music level, from `./build.sh ambience`) and, per take, a pitch shift (`shift`) and where a closing begins (`from`).
+3. `python3 apple/tools/sound/build_break.py <theme> apple/Sound/Source/raw/<theme> apple/Sound/Breaks/<theme>` cuts, shifts, levels and checks the key; it warns if the takes' notes differ.
+4. The app finds `apple/Sound/Breaks/<theme>/sounds.json` and plays the theme from the takes (`RecordedBreaks.source`); a theme without it plays its coded music.
+
+Lessons from the first theme:
+
+- **Lyria does not keep the key asked for.** The petals asked for D-flat major; the takes came back in F major (3), A major (1) and E major (the closing). The build shifts the odd ones to the common key (here -4 and +1 semitones) and the code's wind chimes move to that key (F major pentatonic). Expect to check every theme.
+- **Lyria ignores lengths and "no fade".** The closing asked for 45 seconds came back at 2 minutes, with a louder middle; the build uses only its last 40 seconds (`from`). Bodies all fade out; the build cuts the fade.
+- The coded nature layers (birds, chimes, stream ...) stay, on the scene's clock, under the recorded music.

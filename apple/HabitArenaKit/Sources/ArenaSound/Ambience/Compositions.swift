@@ -1761,15 +1761,18 @@ enum Compositions {
     /// opening with its violin, the second part's start, the opening's return: one minute alone
     /// now depends on which phrases fall in it); the nature sits under the music, soft but
     /// audible (docs/BREAK_THEMES.md, "Levels").
-    static func make(_ theme: BreakTheme, seed: UInt64) -> (score: Score, nature: [NatureLayer]) {
+    /// `chimes`: the petals' chime notes in another key (its recorded music: RecordedBreakStream), with
+    /// no check against the coded score's chords.
+    static func make(_ theme: BreakTheme, seed: UInt64, chimes: [Double]? = nil) -> (score: Score, nature: [NatureLayer]) {
+        let chimesOverride = chimes
         let k = UInt64((BreakTheme.allCases.firstIndex(of: theme) ?? 0) + 1)
         let s = seed &* 0x9E37_79B9_7F4A_7C15 &+ k &* 0xD1B5_4A32_D192_ED03
         let made: (score: Composer, nature: [NatureLayer], gain: Double)
         switch theme {
         case .petals:
             let garden = DuskGarden(seed: s)
-            let chimes = Chimes(seed: s &+ 102, notes: DuskGarden.chimes, level: 2.5)
-            chimes.fits = { [weak garden] clock, midi in garden?.fits(midi, clock: clock) ?? true }
+            let chimes = Chimes(seed: s &+ 102, notes: chimesOverride ?? DuskGarden.chimes, level: 2.5)
+            if chimesOverride == nil { chimes.fits = { [weak garden] clock, midi in garden?.fits(midi, clock: clock) ?? true } }
             made = (garden, [Birds(seed: s &+ 101, level: 2.5), chimes], 0.69)
         case .shore: made = (Tide(seed: s), [Waves(seed: s &+ 101, level: 0.155)], 0.83)
         case .rain: made = (NightRain(seed: s), [Rain(seed: s &+ 101, level: 1.33)], 1.12)   // rain 8 dB under the music (A-weighted), was 4

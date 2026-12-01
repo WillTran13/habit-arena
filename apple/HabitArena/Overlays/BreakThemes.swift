@@ -195,7 +195,8 @@ final class BreakMusic: @unchecked Sendable {
     /// When the piece began on the wall clock (the break's start).
     let zero: Date
     // Touched on `queue` only.
-    private var stream: AmbienceStream
+    /// The theme's sound: its recorded music if the bundle has it (RecordedBreaks), else its coded music.
+    private var stream: BreakSoundSource
     private var streamFrom: Double
     private var running = false
     private var pending = 0
@@ -212,7 +213,7 @@ final class BreakMusic: @unchecked Sendable {
         self.sceneClock = sceneClock
         zero = Date().addingTimeInterval(-max(0, from))
         streamFrom = max(0, from)
-        stream = AmbienceStream(theme: theme, seed: seed, from: from, ending: ending, sceneClock: sceneClock)
+        stream = RecordedBreaks.source(theme: theme, seed: seed, from: from, ending: ending, sceneClock: sceneClock)
         engine.attach(player)
         if let format { engine.connect(player, to: engine.mainMixerNode, format: format) }
     }
@@ -226,7 +227,7 @@ final class BreakMusic: @unchecked Sendable {
     /// waves, the pops, the light) and the break's end.
     func realign(now: Date) {
         streamFrom = max(0, now.timeIntervalSince(zero))
-        stream = AmbienceStream(theme: theme, seed: seed, from: streamFrom, ending: ending, sceneClock: sceneClock)
+        stream = RecordedBreaks.source(theme: theme, seed: seed, from: streamFrom, ending: ending, sceneClock: sceneClock)
     }
 
     /// The music's own level, on the mixer: the fades work on the player, so the two never fight.

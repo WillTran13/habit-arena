@@ -224,9 +224,9 @@ public final class AmbienceStream {
     /// (`breath`) and the nature that moves on the screen sounds with it (the shore's waves, the
     /// campfire's pops: NatureLayer.align).
     public init(theme: BreakTheme, seed: UInt64 = 1, fadeIn: Double = 4, parts: Parts = .all, from: Double = 0, ending: Double? = nil,
-                sceneClock: Double = 0) {
+                sceneClock: Double = 0, chimes: [Double]? = nil) {
         self.theme = theme
-        let made = Compositions.make(theme, seed: seed)
+        let made = Compositions.make(theme, seed: seed, chimes: chimes)
         score = made.score
         nature = made.nature
         room = made.score.room

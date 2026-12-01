@@ -59,6 +59,10 @@ targets:
       - path: Sound/Sanctum
         type: folder
         buildPhase: resources
+      # Break themes with recorded music (docs/SOUND_REVAMP_PLAN.md, tools/sound/build_break.py).
+      - path: Sound/Breaks
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: HabitArenaKit
         product: ArenaCore
