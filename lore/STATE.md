@@ -154,3 +154,4 @@ Read this first after any reset. Then continue from "Next step".
 - 06:12 Cycle R124 done: two long 2027-S3 paragraphs split.
 - 06:12 Cycle R125 done: whisper lengths fine.
 - 06:14 Cycle R126 done: four more names searched (27 of 39); all keep.
+- 06:15 Cycle R127 done: four more names searched (31 of 39); Tavi noted.
