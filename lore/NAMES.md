@@ -192,6 +192,16 @@ Say-aloud guide in brackets.
 | her true name: **Amata** [a-MAH-ta] **secret** | Ossuarine | Latin *amata* "beloved" | "the beloved one" | her parents forgot her the night the tide rose. Ennoia kept her name. (SECRETS S6) | new |
 | the woman with no name | - | - | - | she gave her name to the stone | keep (by design) |
 
+### 4.5 Web checks (log)
+
+| When | Names | Result |
+|---|---|---|
+| 02:05 | Vael, Ossuar, Ennoia, Kassur | no major character, brand or game |
+| 02:06-02:08 | Glawmor, Waiara, Ritesa, Velun, Liosan, Yunti, Hoku | no major match |
+| 02:10 | Olivo, Suan, Yibei | no major match |
+| 02:38 | Hephra, Sevrin, Ilyra, Ysmay, Vorne | only hobby worldbuilding pages and fan chat bots; no major character |
+| not searched | Imra, Ivi, Odalys, Tiko, Hollis, Sancha, Aurel, Velia, Corvin, Carmine, Sirr, Rin, Tavi, Morrow, Calyx, Haru, Ling, Amata, Constan | real given names or common words; low risk by nature. Corvin and Ling noted above. |
+
 ### 4.3 Things
 
 | Name | Culture | Root | Meaning | Status |
