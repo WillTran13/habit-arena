@@ -203,7 +203,8 @@ Say-aloud guide in brackets.
 | 04:10 | Arinn | no major match (only minor game characters named Arin) |
 | 04:18 | Amata | a side character in Fallout 3 (a major game, not a banned source). Amata is also a real Latin and Italian name, "beloved". Low risk: it prints at most once (the 2036-S3 epilogue, an open decision). |
 | 04:18 | Imra, Odalys | Imra: the real name of a DC hero (Imra Ardeen) and a minor Star Wars side character. Odalys: no major character or brand found. Low risk; keep. |
-| not searched | Ivi, Tiko, Hollis, Sancha, Aurel, Velia, Corvin, Carmine, Sirr, Rin, Tavi, Morrow, Calyx, Haru, Ling, Constan | real given names or common words; low risk by nature. Corvin and Ling noted above. |
+| 06:14 | Aurel, Calyx, Tiko, Velia | Aurel: no character by that name; League has a champion called Aurelion Sol, a different name, so keep. Calyx: a character in Final Fantasy XIV (2025) and in the TV series Beacon 23; neither is a banned source; low risk, keep. Tiko: an old anime title (Tico of the Seven Seas) and a minor game character; keep. Velia: only small hobby pages; keep. |
+| not searched | Ivi, Hollis, Sancha, Corvin, Carmine, Sirr, Rin, Tavi, Morrow, Haru, Ling, Constan | real given names or common words; low risk by nature. Corvin and Ling noted above. |
 
 ### 4.3 Things
 
