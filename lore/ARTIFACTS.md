@@ -161,7 +161,7 @@
 > Somewhere in Vesper Ward a bright shrine flickers and goes dark. Its words were his.
 
 **2032-S1, S12 clue.** Chapter 6, after the note's text:
-> At the bottom of the note, pressed into the paper, is a small stamp: a ring, broken in four places, a dot in each break. You have seen it before, on a shelf of small bronze things.
+> At the bottom of the note, pressed into the paper, is a small mark: a ring, broken in four places, a dot in each break. Not drawn. Struck, the way a smith marks her work. You have seen that exact mark before, on the bottom of small bronze things, on a shelf in a forge.
 
 **2032-S2 (Iron Undercroft), S12.** In chapter 3, after Hephra and Sevrin hold hands:
 > "And the note in the library," Hephra says. "That was mine. I promised you silence, and I kept it. I could not let it drown, either."
