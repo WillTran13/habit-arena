@@ -170,7 +170,7 @@
 > Corvin takes you to the beginning of your relief, low on the wall, near the first door. The first panels are older than the door. A morning you got up anyway. A week you came back after a bad one. A night you rested on time, for no one. "These are why it opened," he says. "Not the climb. These. The stone was counting before you knew there was anything to count."
 
 **2035-S3, S3, S27 and S25.** Chapter 3, after Hephra's line "I forgave him. Eventually." (Chapter 5 stays Kassur's.):
-> Corvin goes down to the Sanctum to carve Ennoia for the wall. He comes back at dawn, white with stone dust, and sits on the step for a long time. "There are no chisel marks on her face," he says at last. "Nobody carved it. It grew." On the oldest panel of the Stair, older than the Stair, there is a woman standing on a stone, and under the stone, looking up, the same face. He looks at your first mask. "Did you never look at it? It is her face."
+> Corvin goes down to the Sanctum to carve Ennoia for the wall. He comes back at dawn, white with stone dust, and sits on the step for a long time. "There are no chisel marks on her face," he says at last. "Nobody carved it. It grew." He shows you the oldest panels of the Stair, older than the Stair itself. A woman stands on a stone. The same woman, old, is carried to it by a girl. The girl, grown, kneels there in a hood. And under the stone, looking up, her face. He looks at your first mask. "Did you never look at it? It is her face."
 
 **2035-S3, S32 clue.** Chapter 6, change the last sentence to:
 > But someone has scratched it out, and written underneath, in small, careful letters, like someone afraid to make a mistake: today.

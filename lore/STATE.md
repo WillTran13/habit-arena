@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R13: write ARTIFACTS codex entries for the 5 newly mapped features (decay, skill tree and gates, Energy, Care points, Bench and Normal mode)
+- Next step: cycle R14: write lore/README.md, the start-here page: what each file is for, the reading order, the rules that must never break, and how to add a season
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -60,3 +60,4 @@ Read this first after any reset. Then continue from "Next step".
 - 02:56 Cycle R10 done: seasons/2035-S3.md polished (152-179 words); canon_check.py run on all 5 polished seasons.
 - 02:57 Cycle R11 done: TONGUE check clean (8 Velun lines, 13 places).
 - 02:59 Cycle R12 done: CORE section 7 checked against SPEC and rules.json; 5 unmapped features added; 2 precision fixes.
+- 03:00 Cycle R13 done: 6 Codex entries for newly mapped features; 2 of my own R12 errors fixed against SPEC; 2 app-side naming gaps logged for ALIGNMENT.
