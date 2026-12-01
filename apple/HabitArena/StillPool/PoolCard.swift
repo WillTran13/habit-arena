@@ -1,63 +1,89 @@
-// The Still Pool's card (docs/STILL_POOL.md, appendix B): dark stone with gold corners, on the
-// right, over the dark side of the painting. It shows what was clicked: the Keeper and her
-// reading, a golden lantern, a storm (its root cause and one fix), a river lantern (and releasing
-// it as a quest), a Big Idea, the altar's Big Idea Log, or the tablet's count. Every claim shows
-// the facts it cites.
+// The Still Pool's card (docs/STILL_POOL.md): dark stone with gold corners, on the right, over
+// the dark side of the painting. It shows the Saint's whole reading: her words, what works (the
+// lanterns), the setbacks (the koi) and the next steps (the lotus), each with the facts it cites.
+// The row at its top shows one part alone; a click on a thing in the cave opens its part with that
+// thing's item in front. A pointer on an item lights its thing in the cave. Big Ideas, the count
+// and past readings are parts of the card too.
 
 import ArenaCore
 import SwiftUI
 
 struct PoolCard: View {
-    var thing: PoolThing
+    @Binding var filter: PoolFilter
+    /// The thing whose item is in front.
+    var focus: String?
+    /// The thing whose item is under the pointer (the cave lights it).
+    @Binding var linked: String?
     var reading: JSON?
     var sheet: JSON
     var readings: [JSON]
+    var things: [PoolThing]
     var status: InsiderOracle.Status
     var consulting: Bool
     var problem: String?
-    var canDrop: Bool
-    var drop: () -> Void
+    var canPray: Bool
+    var pray: () -> Void
     var showReading: (String) -> Void
-    /// A river lantern was made a quest: it floats away.
-    var released: (PoolThing) -> Void
-    /// A storm's fix was made a quest: the storm breaks.
-    var acted: () -> Void
-    /// Steps of a Big Idea were made quests: that many paper boats float away.
-    var ideaReleased: (Int) -> Void
+    /// A lotus (by its thing's id) was made a quest: the Saint grants the wish.
+    var released: (String) -> Void
+    /// A setback's fix or a Big Idea's steps were made quests: the Saint's bead flares.
+    var blessed: () -> Void
     var close: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var p
     @Environment(\.snapshotting) private var snap
 
-    /// Long cards fill the height and scroll; short ones are as tall as their words.
-    private var tall: Bool { thing.kind == .altar || thing.kind == .tablet || thing.kind == .idea }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(model.t("insider.pool.kinds.\(thing.kind.rawValue)")).font(.body(12.5, .semibold)).foregroundStyle(p.gold.color)
+                Text(model.t("insider.pool.card_title")).font(.body(12.5, .semibold)).foregroundStyle(p.gold.color)
                 Spacer()
                 Button(action: close) { Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle()) }
                     .buttonStyle(.plain).foregroundStyle(p.slate.color).help(model.t("insider.pool.close"))
                     .accessibilityLabel(model.t("insider.pool.close"))
             }
-            .padding(.bottom, 10)
-            if tall {
-                // The long cards take the height they are given (never more) and scroll inside it.
-                Color.clear.overlay(alignment: .topLeading) {
-                    MaybeScroll { content.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6) }
+            .padding(.bottom, 8)
+            FlowRow(spacing: 6) {
+                ForEach(PoolFilter.allCases, id: \.self) { f in
+                    Button { filter = f } label: {
+                        Text(tab(f)).font(.body(12, .medium))
+                            .foregroundStyle(filter == f ? p.goldHi.color : p.slate.color)
+                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .background(filter == f ? p.gold.color(0.16) : p.ivory.color(0.05), in: RoundedRectangle(cornerRadius: 3))
+                            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(filter == f ? p.gold.color(0.6) : .clear, lineWidth: 1))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .clipped()
-            } else {
-                content.frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.bottom, 14)
+            // The card takes the height it is given (never more) and scrolls inside it.
+            Color.clear.overlay(alignment: .topLeading) {
+                MaybeScroll { content.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6) }
+                    .id(filter.rawValue + (focus ?? ""))
+            }
+            .clipped()
         }
         .padding(EdgeInsets(top: 30, leading: 36, bottom: 32, trailing: 32))
-        .frame(maxWidth: .infinity, maxHeight: tall ? .infinity : nil, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background { PoolCardFrame() }
         .clipShape(RoundedRectangle(cornerRadius: 3))
         .shadow(color: .black.opacity(0.6), radius: 28, x: 0, y: 12)
         .contentShape(Rectangle())          // a click on the card is not a click on the cave behind it
+    }
+
+    private var parts: (lanterns: [JSON], storms: [JSON], river: [JSON]) { StillPool.parts((reading ?? .null)["reading"]) }
+
+    /// A part's name in the row, with its count where it has one.
+    private func tab(_ f: PoolFilter) -> String {
+        let name = model.t("insider.pool.filters.\(f.rawValue)")
+        guard reading != nil else { return name }
+        switch f {
+        case .works: return "\(name) \(parts.lanterns.count)"
+        case .setbacks: return "\(name) \(parts.storms.count)"
+        case .steps: return "\(name) \(parts.river.count)"
+        default: return name
+        }
     }
 
     private var facts: [String: JSON] {
@@ -65,20 +91,34 @@ struct PoolCard: View {
     }
 
     @ViewBuilder private var content: some View {
-        switch thing.kind {
-        case .keeper: keeper
-        case .lantern: lantern
-        case .storm: storm
-        case .river: river
-        case .idea: IdeaCard(idea: thing.data, onRelease: ideaReleased)
-        case .altar: BigIdeaLog(onRelease: ideaReleased)
-        case .tablet: tablet
+        switch filter {
+        case .all:
+            VStack(alignment: .leading, spacing: 22) {
+                words
+                if reading != nil, !consulting { works; setbacks; steps }
+            }
+        case .works: if reading != nil { works } else { words }
+        case .setbacks: if reading != nil { setbacks } else { words }
+        case .steps: if reading != nil { steps } else { words }
+        case .ideas: BigIdeaLog(onRelease: { n in if n > 0 { blessed() } })
+        case .count:
+            let src = reading ?? sheet
+            VStack(alignment: .leading, spacing: 24) {
+                HeatGrid(heat: src["heat"], cell: 11)
+                FactSheet(facts: src["facts"], heat: src["heat"], from: src["from"].str, to: src["to"].str, compact: true)
+            }
+        case .past:
+            if readings.isEmpty {
+                Text(model.t("insider.pool.no_past")).font(.body(14)).foregroundStyle(p.slate.color)
+            } else {
+                PastReadings(readings: readings, current: reading?["id"].str ?? "", compact: true) { showReading($0) }
+            }
         }
     }
 
-    // MARK: The Keeper
+    // MARK: The Saint's words, and the prayer
 
-    private var keeper: some View {
+    private var words: some View {
         let weeks = model.rules.at("insider.weeks").i
         let line: String = {
             if consulting { return model.t("insider.consulting") }
@@ -89,13 +129,10 @@ struct PoolCard: View {
             if let reading { return reading.at("reading.oracle").str.isEmpty ? model.t("insider.oracle_default") : reading.at("reading.oracle").str }
             return model.t("insider.first_time", ["weeks": weeks])
         }()
-        return VStack(alignment: .leading, spacing: 14) {
-            Text(line).font(.body(19, .medium)).foregroundStyle(status == .ready ? p.ivory.color : p.slate.color)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(line).font(.body(18, .medium)).foregroundStyle(status == .ready ? p.ivory.color : p.slate.color)
                 .fixedSize(horizontal: false, vertical: true)
             if let reading, !consulting {
-                let parts = StillPool.parts(reading["reading"])
-                Text(model.t("insider.pool.summary", ["lanterns": parts.lanterns.count, "storms": parts.storms.count, "river": parts.river.count]))
-                    .font(.body(14)).foregroundStyle(p.slate.color).fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(model.t("insider.read_of", ["from": Fmt.shortDate(reading["from"].str), "to": Fmt.shortDate(reading["to"].str)]))
                     Text(model.t("insider.consulted", ["date": Fmt.longDate(reading["created_at"].str)]))
@@ -103,66 +140,111 @@ struct PoolCard: View {
                 }
                 .font(.body(12.5)).foregroundStyle(p.faint.color)
             }
+            if let problem { Text(problem).font(.body(13)).foregroundStyle(p.amberInk).fixedSize(horizontal: false, vertical: true) }
             HStack(spacing: 12) {
-                Button(action: drop) {
+                Button(action: pray) {
                     HStack(spacing: 7) {
-                        Image(systemName: "drop")
-                        Text(reading == nil ? model.t("insider.pool.drop") : model.t("insider.pool.drop_again"))
+                        Image(systemName: "hands.sparkles")
+                        Text(reading == nil ? model.t("insider.pool.pray") : model.t("insider.pool.pray_again"))
                     }
                 }
-                .arenaButton(.gold).disabled(!canDrop).writes(model)
+                .arenaButton(reading == nil ? .gold : .ghost).disabled(!canPray).writes(model)
                 if consulting && !snap { ProgressView().controlSize(.small) }
             }
-            if let problem { Text(problem).font(.body(13)).foregroundStyle(p.amberInk).fixedSize(horizontal: false, vertical: true) }
-            Text(model.t("insider.pool.hint_short")).font(.body(12)).foregroundStyle(p.faint.color).fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 6)
         }
     }
 
-    // MARK: A golden lantern
+    // MARK: The three parts
 
-    private var lantern: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Chip(model.t("insider.pool.lantern_kinds.\(["round", "tall", "small"].contains(thing.variant) ? thing.variant : "small")"), tone: .gold)
-            if thing.data["title"].on {
-                Text(thing.data["title"].str).font(.display(22)).foregroundStyle(p.goldHi.color).fixedSize(horizontal: false, vertical: true)
-            }
-            Text(thing.data["insight"].str).font(.body(16)).foregroundStyle(p.ivory.color).fixedSize(horizontal: false, vertical: true)
-            citations(thing.data["facts"].list.map(\.str), strong: true)
-        }
+    /// The items of a part, the one in front first.
+    private func ordered(_ items: [JSON], _ kind: PoolThing.Kind) -> [(id: String, data: JSON)] {
+        guard let reading else { return [] }
+        let all = items.enumerated().map { (id: StillPool.id(reading, kind, $0.offset), data: $0.element) }
+        return all.filter { $0.id == focus } + all.filter { $0.id != focus }
     }
 
-    // MARK: A storm
-
-    private var storm: some View {
-        let state = ["forming", "full", "breaking"].contains(thing.variant) ? thing.variant : "full"
-        return VStack(alignment: .leading, spacing: 14) {
-            Chip(model.t("insider.pool.storm_states.\(state)"))
-            Text(thing.data["name"].str).font(.display(22)).foregroundStyle(p.ivory.color).fixedSize(horizontal: false, vertical: true)
-            if thing.data["cause"].on { labelled(model.t("insider.pool.cause"), thing.data["cause"].str, tone: p.slate.color) }
-            if thing.data["action"].on { labelled(model.t("insider.pool.fix"), thing.data["action"].str, tone: p.ivory.color) }
-            citations(thing.data["facts"].list.map(\.str), strong: false)
-            if state == "breaking" {
-                Text(model.t("insider.pool.acted")).font(.body(13)).foregroundStyle(p.sageInk).fixedSize(horizontal: false, vertical: true)
-            } else if thing.data["action"].on {
-                questButton(model.t("insider.pool.act"), title: thing.data["action"].str, named: nil) { acted() }
+    private var works: some View {
+        section("works", empty: parts.lanterns.isEmpty) {
+            ForEach(ordered(parts.lanterns, .lantern), id: \.id) { it in
+                let shape = things.first { $0.id == it.id }?.variant ?? "small"
+                item(it.id) {
+                    Chip(model.t("insider.pool.lantern_kinds.\(["round", "tall", "small"].contains(shape) ? shape : "small")"), tone: .gold)
+                    if it.data["title"].on {
+                        Text(it.data["title"].str).font(.display(19)).foregroundStyle(p.goldHi.color).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(it.data["insight"].str).font(.body(15)).foregroundStyle(p.ivory.color).fixedSize(horizontal: false, vertical: true)
+                    citations(it.data["facts"].list.map(\.str), strong: false)
+                }
             }
         }
     }
 
-    // MARK: A river lantern
-
-    private var river: some View {
-        let named = model.activeChampions.first { $0["name"].str == thing.data["champion"].str }
-        return VStack(alignment: .leading, spacing: 14) {
-            Text(thing.data["action"].str).font(.body(18, .semibold)).foregroundStyle(p.ivory.color).fixedSize(horizontal: false, vertical: true)
-            FlowRow(spacing: 8) {
-                if thing.data["when"].on { Chip(thing.data["when"].str, tone: .gold) }
-                Chip(named?["name"].str ?? model.t("insider.any_champion"))
+    private var setbacks: some View {
+        section("setbacks", empty: parts.storms.isEmpty) {
+            ForEach(ordered(parts.storms, .koi), id: \.id) { it in
+                let look = things.first { $0.id == it.id }?.variant ?? "big"
+                item(it.id) {
+                    Chip(model.t("insider.pool.koi_states.\(["big", "small", "calm"].contains(look) ? look : "big")"))
+                    Text(it.data["name"].str).font(.display(19)).foregroundStyle(p.ivory.color).fixedSize(horizontal: false, vertical: true)
+                    if it.data["cause"].on { labelled(model.t("insider.pool.cause"), it.data["cause"].str, tone: p.slate.color) }
+                    if it.data["action"].on { labelled(model.t("insider.pool.fix"), it.data["action"].str, tone: p.ivory.color) }
+                    citations(it.data["facts"].list.map(\.str), strong: false)
+                    if look == "calm" {
+                        Text(model.t("insider.pool.acted")).font(.body(13)).foregroundStyle(p.sageInk).fixedSize(horizontal: false, vertical: true)
+                    } else if it.data["action"].on {
+                        questButton(model.t("insider.pool.act"), title: it.data["action"].str, named: nil) { blessed() }
+                    }
+                }
             }
-            citations([thing.data["fact"].str], strong: false)
-            questButton(model.t("insider.pool.release"), title: thing.data["action"].str, named: named) { released(thing) }
         }
+    }
+
+    private var steps: some View {
+        section("steps", empty: parts.river.isEmpty) {
+            ForEach(ordered(parts.river, .lotus), id: \.id) { it in
+                let named = model.activeChampions.first { $0["name"].str == it.data["champion"].str }
+                let here = things.contains { $0.id == it.id }
+                item(it.id) {
+                    Text(it.data["action"].str).font(.body(16, .semibold)).foregroundStyle(p.ivory.color).fixedSize(horizontal: false, vertical: true)
+                    FlowRow(spacing: 8) {
+                        if it.data["when"].on { Chip(it.data["when"].str, tone: .gold) }
+                        Chip(named?["name"].str ?? model.t("insider.any_champion"))
+                    }
+                    citations([it.data["fact"].str], strong: false)
+                    if here {
+                        questButton(model.t("insider.pool.release"), title: it.data["action"].str, named: named) { released(it.id) }
+                    } else {
+                        Text(model.t("insider.pool.released_note")).font(.body(13)).foregroundStyle(p.sageInk).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    /// A part: its name, and its items (or a line when it has none).
+    private func section<V: View>(_ key: String, empty: Bool, @ViewBuilder _ items: () -> V) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(model.t("insider.pool.sections.\(key)")).font(.body(12.5, .semibold)).foregroundStyle(p.gold.color)
+            if empty {
+                Text(model.t("insider.pool.none.\(key)")).font(.body(14)).foregroundStyle(p.slate.color).fixedSize(horizontal: false, vertical: true)
+            } else {
+                items()
+            }
+        }
+    }
+
+    /// One item: the thing it belongs to lights in the cave while the pointer is on it; the item
+    /// in front has a gold edge.
+    private func item<V: View>(_ id: String, @ViewBuilder _ body: () -> V) -> some View {
+        let front = id == focus
+        return VStack(alignment: .leading, spacing: 10) { body() }
+            .padding(EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 12))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background((front ? p.gold.color(0.1) : linked == id ? p.ivory.color(0.07) : p.ivory.color(0.035)), in: RoundedRectangle(cornerRadius: 3))
+            .overlay(alignment: .leading) { Rectangle().fill(p.gold.color(front ? 0.9 : 0)).frame(width: 2) }
+            .onHover { on in
+                if on { linked = id } else if linked == id { linked = nil }
+            }
     }
 
     /// Makes a quest with these words on a Champion: the named one, or one picked from a menu.
@@ -188,19 +270,6 @@ struct PoolCard: View {
         if let r = await model.post("/api/tasks", ["title": .string(title), "champion_id": c["id"]]) {
             model.toast(model.t("insider.quest_made", ["title": title, "name": c["name"].str]), undo: r["action"]["id"].string)
             then()
-        }
-    }
-
-    // MARK: The tablet
-
-    private var tablet: some View {
-        let src = reading ?? sheet
-        return VStack(alignment: .leading, spacing: 24) {
-            HeatGrid(heat: src["heat"], cell: 11)
-            FactSheet(facts: src["facts"], heat: src["heat"], from: src["from"].str, to: src["to"].str, compact: true)
-            if readings.count > 1 {
-                PastReadings(readings: readings, current: reading?["id"].str ?? "", compact: true) { showReading($0) }
-            }
         }
     }
 

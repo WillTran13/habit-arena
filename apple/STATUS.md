@@ -38,6 +38,14 @@ Working notes for the Swift build sessions (docs/SWIFT_TRANSITION.md is the plan
 - Last runs: tests 115 pass; 47 Python suites; commands passed; shots 113, no FAIL; pooltest all PASS (a live reading in 10 to 11 s, 20% of one core while it moves).
 - Not built: the new sounds and the cave ambience (the design is in `docs/STILL_POOL.md`, appendix A), the extra keys and the menu.
 
+## The Still Pool, redesigned: the Iron Saint (November 30, 2026)
+- Will's redesign the same day: the Iron Saint statue stands in the pool, the Keeper prays before her, lanterns are what works, koi are setbacks, lotus are next steps; the stone, the storms, the tablet, the altar and the boats are gone. SPEC 4x has the rules.
+- Art: the Saint and the Keeper's two poses from Gemini (`p14`, `p16`, `p17`), pale and gold koi from Hugging Face (Z-Image, `p18`). `build.py` also makes the masks the app lights on their own: the gold of the painting and the figures, and the water on the Saint.
+- Code: `StillPool.swift` (kinds keeper, saint, lantern, koi, lotus), `PoolScene.swift` (the prayer's clock, the Saint with her reflection and the water on her, koi that steer around her, lanterns that come down dark and rise lit, lotus that turn to dust, the moonlight through her halo onto the Keeper), `PoolCard.swift` (one card with the whole reading and a row of parts), `StillPoolView.swift`.
+- Waiting on art: `p15_saint_lit` (her eyes, cracks and bead with their light on). The code already uses it when it is there.
+- Not done yet: the old pieces' files are still in `apple/Art/StillPool/` (keeper with the stone, storms, altar, tablet, boats); the Keeper's motion between poses is a crossfade (a video model on Hugging Face needs the two pictures at a public address); the docs `STILL_POOL.md`, `STILL_POOL_PROMPTS.md` and `STILL_POOL_PIPELINE.md` still describe the first design in their bodies; sound.
+- Last runs: tests 114 pass; 47 Python suites; commands passed; shots 115, no FAIL; pooltest all PASS (a prayer answered in 10.5 to 11 s).
+
 ## Decisions taken during the build (deviations from the plan)
 - No GRDB and no KeyboardShortcuts: a small SQLite wrapper and a Carbon hot key. Zero outside packages.
 - One engine target (ArenaCore) with folders, instead of 4 targets: fewer public APIs to keep in sync.

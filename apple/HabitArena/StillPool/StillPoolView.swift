@@ -1,10 +1,10 @@
-// The Still Pool (docs/STILL_POOL.md, November 30, 2026): the home of the Well Keeper, which
-// replaces the Insider's list page. A painted cave drawn full window; the reading lives in it.
-// Click the Keeper (or press Space) and she lets her stone fall: the water rings, and Apple's
-// on-device model reads the app's own count (InsiderModel.swift). Golden lanterns rise for what
-// works, storms turn under the water for what gets in the way, and river lanterns wait on the
-// stream as steps for the next 7 days. Big Ideas float as lanterns by the altar. A click opens a
-// card of stone and gold on the right.
+// The Still Pool (docs/STILL_POOL.md): the cave of the Iron Saint. A painted cave drawn full
+// window; the reading lives in it. The Saint stands in the pool, and the Keeper kneels before
+// her. Click the Keeper (or press Space) and she prays: the lanterns come down and go dark, the
+// Saint thinks (Apple's on-device model reads the app's own count, InsiderModel.swift), and the
+// answer lights the cave again. Lanterns in the air are what works, koi in the water are
+// setbacks, lotus on the water are next steps. One card of stone and gold on the right shows
+// the whole reading; a click on a thing in the cave shows its part.
 
 import ArenaCore
 import SwiftUI
@@ -18,9 +18,18 @@ struct PoolCheck {
     var hovered: String? = nil
 }
 
+/// The part of the reading the card shows.
+enum PoolFilter: String, CaseIterable {
+    case all, works, setbacks, steps, ideas, count, past
+    /// The part a kind of thing in the cave belongs to.
+    static func of(_ kind: PoolThing.Kind) -> PoolFilter {
+        switch kind { case .lantern: .works; case .koi: .setbacks; case .lotus: .steps; default: .all }
+    }
+}
+
 struct StillPoolView: View {
-    /// For snapshots: the kind of thing whose card is open ("keeper", "lantern", "storm", "river",
-    /// "idea", "altar", "tablet").
+    /// For snapshots: what is open: "saint" (the whole reading), "lantern", "koi", "lotus" (that
+    /// part, its first thing in front), "ideas", "count", "past", or "pray" (the prayer, no card).
     var open: String? = nil
     /// For the motion check: draw the moving scene at this moment, with this staged motion.
     var check: PoolCheck? = nil
@@ -32,11 +41,15 @@ struct StillPoolView: View {
     @State private var motion = PoolMotion()
     @State private var start = Date()
     @State private var hovered: String? = nil
-    @State private var selected: String? = nil
+    @State private var cardOpen = false
+    @State private var filter = PoolFilter.all
+    /// The thing whose item is in front in the card, and the thing whose item is under the pointer there.
+    @State private var focus: String? = nil
+    @State private var linked: String? = nil
     @State private var consulting = false
     @State private var problem: String? = nil
     @State private var shown: String? = nil
-    /// River lanterns that are floating away (their quests exist already).
+    /// Lotus that are turning to dust (their quests exist already).
     @State private var leaving: [PoolThing] = []
     /// Set when the art is decoded, so a still page draws it then.
     @State private var artReady = false
@@ -53,7 +66,7 @@ struct StillPoolView: View {
         var readings: [JSON]
         var reading: JSON?
         var status: InsiderOracle.Status
-        var canDrop: Bool
+        var canPray: Bool
         var things: [PoolThing]
         var labels: [String: String]
     }
@@ -64,38 +77,45 @@ struct StillPoolView: View {
         let reading = readings.first { $0["id"].str == shown } ?? readings.first
         let status = InsiderOracle.status
         let quests = Set(model.state["open_tasks"].list.map { StillPool.key($0["title"].str) })
-        var things = StillPool.things(reading: reading, ideas: (model.pageData["big_ideas"] ?? .null).list, openQuests: quests, places: layout.places)
+        var things = StillPool.things(reading: reading, openQuests: quests, places: layout.places)
         for l in leaving where !things.contains(where: { $0.id == l.id }) { things.append(l) }
         var labels: [String: String] = [:]
         for th in things {
             switch th.kind {
             case .keeper: labels[th.id] = model.t(status == .ready ? "insider.pool.labels.keeper" : "insider.pool.labels.keeper_asleep")
-            case .altar: labels[th.id] = model.t("insider.pool.labels.altar")
-            case .tablet: labels[th.id] = model.t("insider.pool.labels.tablet")
+            case .saint: labels[th.id] = model.t("insider.pool.labels.saint")
             case .lantern: labels[th.id] = th.data["title"].on ? th.data["title"].str : model.t("insider.pool.labels.lantern")
-            case .storm: labels[th.id] = th.data["name"].str
-            case .river: labels[th.id] = th.data["action"].str
-            case .idea: labels[th.id] = th.data["title"].str
+            case .koi: labels[th.id] = th.data["name"].str
+            case .lotus: labels[th.id] = th.data["action"].str
             }
         }
         return Now(sheet: sheet, readings: readings, reading: reading, status: status,
-                   canDrop: status == .ready && sheet["enough"].on && !consulting && model.canWrite, things: things, labels: labels)
+                   canPray: status == .ready && sheet["enough"].on && !consulting && model.canWrite, things: things, labels: labels)
+    }
+
+    /// In a snapshot: the card's part and the thing in front, from `open`.
+    private func staged(_ c: Now) -> (open: Bool, filter: PoolFilter, focus: String?) {
+        guard snap, let open, open != "pray" else { return (cardOpen, filter, focus) }
+        if let kind = PoolThing.Kind(rawValue: open), kind != .saint, kind != .keeper {
+            return (true, PoolFilter.of(kind), c.things.first { $0.kind == kind }?.id)
+        }
+        return (true, PoolFilter(rawValue: open) ?? .all, nil)
     }
 
     var body: some View {
         let c = current()
-        // In a snapshot, the card of the first thing of the asked kind is open.
-        let sel = selected ?? (snap ? c.things.first { $0.kind.rawValue == open }?.id : nil)
+        let card = staged(c)
+        let praying = consulting || (snap && open == "pray")
         GeometryReader { geo in
             // A narrow window (split screen): the card comes up from the bottom instead.
             let narrow = geo.size.width < 820
             let cardWidth = narrow ? geo.size.width - 24 : min(440, max(380, geo.size.width * 0.34))
-            let _ = aim(geo.size, open: sel != nil, narrow: narrow, cardWidth: cardWidth)
+            let _ = aim(geo.size, open: card.open, narrow: narrow, cardWidth: cardWidth)
             let _ = { model.poolKeys = { press in keys(press, c) } }()
             let origin = geo.frame(in: .global).origin
             let _ = { model.poolSpot = { name in
                 guard let th = c.things.first(where: { $0.id == name }) ?? c.things.first(where: { $0.kind.rawValue == name }) else { return nil }
-                let b = scene(c, geo.size, at: still ? 0 : now, selected: sel).bounds(th)
+                let b = scene(c, geo.size, at: still ? 0 : now, focus: card.focus, praying: praying).bounds(th)
                 return CGPoint(x: origin.x + b.midX, y: origin.y + b.midY)
             } }()
             ZStack(alignment: .topLeading) {
@@ -103,7 +123,7 @@ struct StillPoolView: View {
                 TimelineView(.animation(minimumInterval: ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 15 : 1.0 / 30,
                                         paused: still || !active || check != nil)) { ctx in
                     Canvas { g, size in
-                        scene(c, size, at: check?.t ?? (still ? 0 : ctx.date.timeIntervalSince(start)), selected: sel).draw(&g)
+                        scene(c, size, at: check?.t ?? (still ? 0 : ctx.date.timeIntervalSince(start)), focus: card.focus, praying: praying).draw(&g)
                     }
                 }
                 // The cave fades in when its art is decoded (a moment after the page opens).
@@ -115,8 +135,8 @@ struct StillPoolView: View {
                     case let .active(at):
                         motion.target = CGPoint(x: -(at.x / max(1, geo.size.width) * 2 - 1), y: -(at.y / max(1, geo.size.height) * 2 - 1))
                         // The card is over the cave: nothing under it is pointed at.
-                        let covered = sel != nil && (narrow ? at.y > geo.size.height * 0.45 : at.x > geo.size.width - cardWidth - 28)
-                        let hit = covered ? nil : scene(c, geo.size, at: still ? 0 : now, selected: sel).hit(at)?.id
+                        let covered = card.open && (narrow ? at.y > geo.size.height * 0.45 : at.x > geo.size.width - cardWidth - 28)
+                        let hit = covered ? nil : scene(c, geo.size, at: still ? 0 : now, focus: card.focus, praying: praying).hit(at)?.id
                         if hit != hovered { hovered = hit }
                     case .ended:
                         motion.target = .zero
@@ -124,7 +144,7 @@ struct StillPoolView: View {
                     }
                 }
                 .onTapGesture(coordinateSpace: .local) { at in
-                    if let th = scene(c, geo.size, at: still ? 0 : now, selected: sel).hit(at) { activate(th, c) } else { close() }
+                    if let th = scene(c, geo.size, at: still ? 0 : now, focus: card.focus, praying: praying).hit(at) { activate(th, c) } else { close() }
                 }
                 .pointerStyle(hovered == nil ? .default : .link)
                 .accessibilityElement(children: .ignore)
@@ -148,27 +168,25 @@ struct StillPoolView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
 
-                // How to use the place, until the first reading.
-                if c.reading == nil && sel == nil {
-                    Text(model.t("insider.pool.hint")).font(.body(13)).foregroundStyle(p.ivory.color(0.8))
+                // How to use the place, until the first reading; and what is happening during a prayer.
+                if !card.open, praying || c.reading == nil {
+                    Text(model.t(praying ? "insider.consulting" : "insider.pool.hint")).font(.body(13)).foregroundStyle(p.ivory.color(0.8))
                         .frame(maxWidth: 520, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(Color(hex: "#05080F").opacity(0.72), in: RoundedRectangle(cornerRadius: 4))
+                        .shadow(color: .black.opacity(0.9), radius: 6)
                         .padding(.leading, 28).padding(.bottom, 26)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         .allowsHitTesting(false)
                 }
 
-                if let id = sel, let th = c.things.first(where: { $0.id == id }) {
-                    PoolCard(thing: th, reading: c.reading, sheet: c.sheet, readings: c.readings, status: c.status, consulting: consulting,
-                             problem: problem, canDrop: c.canDrop,
-                             drop: { drop(c) },
-                             showReading: { id in shown = id; motion.arrivedAt = now },
-                             released: { r in release(r) },
-                             acted: { Sound.play(.steps) },
-                             ideaReleased: { n in sail(n, from: th) },
+                if card.open {
+                    PoolCard(filter: snap ? .constant(card.filter) : $filter, focus: card.focus, linked: $linked,
+                             reading: c.reading, sheet: c.sheet, readings: c.readings, things: c.things, status: c.status,
+                             consulting: consulting, problem: problem, canPray: c.canPray,
+                             pray: { pray(c) },
+                             showReading: { id in shown = id; motion.prayFrom = motion.prayFrom ?? now; motion.arrivedAt = now },
+                             released: { id in if let th = c.things.first(where: { $0.id == id }) { release(th) } },
+                             blessed: bless,
                              close: close)
-                        .id(th.id)
                         .frame(width: cardWidth)
                         .frame(maxHeight: narrow ? geo.size.height * 0.56 : geo.size.height - 48, alignment: narrow ? .bottom : .top)
                         .padding(narrow ? EdgeInsets(top: 0, leading: 12, bottom: 12, trailing: 12) : EdgeInsets(top: 24, leading: 0, bottom: 24, trailing: 24))
@@ -176,14 +194,20 @@ struct StillPoolView: View {
                         .transition(.opacity.combined(with: narrow ? .offset(y: 24) : .offset(x: 24)))
                 }
             }
-            .animation(still ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.3), value: sel)
+            .animation(still ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.3), value: card.open)
             .clipped()
         }
         .background(Color(hex: "#05070B"))
         .onAppear {
             PoolArt.preload { artReady = true }
         }
-        .onChange(of: selected) { _, id in model.poolOpen = id }
+        .onChange(of: cardOpen) { _, on in model.poolOpen = on ? (focus ?? filter.rawValue) : nil }
+        .onChange(of: focus) { _, id in model.poolOpen = cardOpen ? (id ?? filter.rawValue) : nil }
+        .onChange(of: filter) { _, f in
+            model.poolOpen = cardOpen ? (focus ?? f.rawValue) : nil
+            // Another part of the reading: the thing that was in front no longer is.
+            if let id = focus, let th = current().things.first(where: { $0.id == id }), PoolFilter.of(th.kind) != f { focus = nil }
+        }
         .onDisappear {
             model.poolKeys = nil
             model.poolSpot = nil
@@ -200,38 +224,51 @@ struct StillPoolView: View {
         live.shadeTarget = open && !narrow ? 1 : 0
     }
 
-    private func scene(_ c: Now, _ size: CGSize, at t: Double, selected: String?) -> PoolScene {
+    private func scene(_ c: Now, _ size: CGSize, at t: Double, focus: String?, praying: Bool) -> PoolScene {
         let m = live
         let stage = PoolStage(layout: layout, size: size, left: still ? m.leftTarget : m.left ?? m.leftTarget,
                               lift: still ? m.liftTarget : m.lift, parallax: still ? .zero : m.parallax)
-        return PoolScene(stage: stage, t: t, motion: m, things: c.things, hovered: check?.hovered ?? hovered, selected: selected, labels: c.labels,
-                         consulting: check?.consulting ?? consulting, asleep: check?.asleep ?? (c.status != .ready), still: still, wait: snap, p: p)
+        return PoolScene(stage: stage, t: t, motion: m, things: c.things, hovered: check?.hovered ?? hovered, selected: focus, linked: linked, labels: c.labels,
+                         consulting: check?.consulting ?? praying, asleep: check?.asleep ?? (c.status != .ready), still: still, wait: snap, p: p)
     }
 
     // MARK: What a click does
 
     private func activate(_ th: PoolThing, _ c: Now) {
-        if th.kind == .keeper && c.canDrop && selected != "keeper" { drop(c); return }
+        switch th.kind {
+        case .keeper:
+            if c.canPray { pray(c); return }
+            show(.all, nil)
+        case .saint:
+            show(.all, nil)
+        default:
+            show(PoolFilter.of(th.kind), th.id)
+        }
+    }
+
+    /// Opens the card on a part of the reading, with a thing's item in front.
+    private func show(_ part: PoolFilter, _ id: String?) {
         Sound.play(.select)
-        selected = th.id
+        filter = part
+        focus = id
+        cardOpen = true
     }
 
     private func close() {
-        guard selected != nil else { return }
+        guard cardOpen else { return }
         Sound.play(.sheetClose)
-        selected = nil
+        cardOpen = false
+        focus = nil
+        linked = nil
     }
 
-    /// The stone leaves her hands, rings spread from where it falls, and the Keeper reads.
-    private func drop(_ c: Now) {
-        selected = "keeper"
-        guard c.canDrop else { return }
-        let t = now
-        motion.dropAt = t
-        motion.stoneBackAt = nil
-        motion.arrivedAt = nil
-        motion.listenFrom = t + PoolScene.fall
-        motion.ripples.append((layout.dropPoint, t + PoolScene.fall, 10))
+    /// The Keeper prays: the lanterns come down and go dark, and the Saint reads.
+    private func pray(_ c: Now) {
+        guard c.canPray else { show(.all, nil); return }
+        cardOpen = false
+        focus = nil
+        linked = nil
+        motion.prayFrom = now
         Sound.play(.storyCard)
         consulting = true
         Task { await consult(c.sheet) }
@@ -240,6 +277,7 @@ struct StillPoolView: View {
     private func consult(_ sheet: JSON) async {
         problem = nil
         defer { consulting = false }
+        var saved = false
         do {
             let out = try await InsiderOracle.read(sheet, t: { k, v in model.t(k, v) }, rules: model.rules)
             let body: JSON = ["facts": sheet["facts"], "heat": sheet["heat"], "from": sheet["from"], "to": sheet["to"],
@@ -247,69 +285,69 @@ struct StillPoolView: View {
             if await model.post("/api/insider/save", body) != nil {
                 shown = nil
                 await model.reloadPageData()
-                arrive()
+                saved = true
                 Sound.play(.streak)
-            } else {
-                motion.stoneBackAt = now + 0.5
-                motion.listenFrom = nil
             }
         } catch {
             NSLog("Still Pool reading failed: \(error)")
             problem = model.t("insider.errors.read")
-            motion.stoneBackAt = now + 0.5
-            motion.listenFrom = nil
             Sound.play(.error)
         }
-    }
-
-    /// A reading came: its lanterns leave the water (each with a ring), and the stone returns to her hands.
-    private func arrive() {
+        // The answer (or none): the lanterns light again. The card opens when they have risen.
         let t = now
         motion.arrivedAt = t
-        motion.stoneBackAt = t + 5
-        for th in current().things where th.kind == .lantern {
-            let home = layout.home(th)
-            motion.ripples.append((CGPoint(x: home.x, y: layout.poolCenter.y + 40), t + 0.3 + Double(th.order) * 0.5, 5))
+        if saved { motion.ripples.append((layout.waterLine, t + 0.2, 9)) }
+        let wait = still || !saved ? 0.2 : 4.6
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            guard !consulting, !cardOpen else { return }
+            filter = .all
+            focus = nil
+            cardOpen = true
         }
     }
 
-    /// A river lantern made a quest: it leaves its mooring and floats down the stream.
+    /// A lotus made a quest: the Saint grants the wish. The lotus turns to dust that drifts to
+    /// her palms; her bead flares; light falls on the Keeper's face.
     private func release(_ th: PoolThing) {
         if !leaving.contains(where: { $0.id == th.id }) { leaving.append(th) }
-        motion.gone[th.id] = now
+        let t = now
+        motion.gone[th.id] = t
+        motion.wishAt = t
+        motion.ripples.append((layout.home(th), t, 5))
         Sound.play(.steps)
-        selected = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5.8) {
+        if focus == th.id { focus = nil }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) {
             leaving.removeAll { $0.id == th.id }
             motion.gone[th.id] = nil
         }
     }
 
-    /// Steps of a Big Idea made quests: that many paper boats leave the altar and float down the stream.
-    private func sail(_ n: Int, from th: PoolThing) {
-        guard n > 0 else { return }
-        let from = th.kind == .idea ? layout.home(th) : PoolLayout.point(layout.ideas[0])
-        motion.floats.append((from, now, n))
+    /// Something was sent on its way (a setback's fix, a Big Idea's steps): the Saint's bead flares once.
+    private func bless() {
+        motion.blessAt = now
         Sound.play(.steps)
     }
 
     // MARK: Keys
 
-    /// Space drops the stone; the arrows walk the things in the cave; Return opens; Esc closes;
-    /// K is the Keeper, B the altar, T the tablet. Returns false for a key the pool does not use.
+    /// Space: the Keeper prays. The arrows walk the things in the cave; Return opens; Esc closes;
+    /// S opens the Saint's whole reading. Returns false for a key the pool does not use.
     private func keys(_ press: KeyPress, _ c: Now) -> Bool {
         let live = StillPool.walk(c.things).filter { motion.gone[$0.id] == nil }
         switch press.key {
         case .escape:
-            if selected != nil { close(); return true }
+            if cardOpen { close(); return true }
             if hovered != nil { hovered = nil; return true }
             return false
         case .leftArrow, .rightArrow:
             guard !live.isEmpty else { return false }
-            let cur = live.firstIndex { $0.id == (hovered ?? selected) } ?? -1
+            let cur = live.firstIndex { $0.id == (hovered ?? focus) } ?? -1
             let next = press.key == .rightArrow ? (cur + 1) % live.count : (cur <= 0 ? live.count - 1 : cur - 1)
             hovered = live[next].id
-            if selected != nil { selected = live[next].id }
+            if cardOpen, live[next].kind != .keeper {
+                filter = PoolFilter.of(live[next].kind)
+                focus = live[next].kind == .saint ? nil : live[next].id
+            }
             Sound.play(.tap)
             return true
         case .return:
@@ -320,10 +358,8 @@ struct StillPoolView: View {
             break
         }
         switch press.characters {
-        case " ": drop(c); return true
-        case "k", "K": Sound.play(.select); selected = "keeper"; return true
-        case "b", "B": Sound.play(.select); selected = "altar"; return true
-        case "t", "T": Sound.play(.select); selected = "tablet"; return true
+        case " ": pray(c); return true
+        case "s", "S": show(.all, nil); return true
         default: return false
         }
     }

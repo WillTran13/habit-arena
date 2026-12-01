@@ -83,8 +83,9 @@ enum Snapshots {
             return
         }
 
-        // The Still Pool moving (./build.sh poolframes): 16 seconds at 4 frames a second, to check the
-        // stone's drop, the Keeper listening, a reading arriving and a release (build-output/poolframes/).
+        // The Still Pool moving (./build.sh poolframes): 18 seconds at 4 frames a second, to check the
+        // prayer (the lanterns come down and go dark), the answer, a koi pointed at and a lotus released
+        // (build-output/poolframes/).
         if model.options.only == "poolframes" {
             let sheet = (try? await model.engine?.insiderFacts()) ?? .null
             let facts = sheet["facts"].list
@@ -104,32 +105,27 @@ enum Snapshots {
             model.show(.insider)
             await model.reloadPageData()
             let layout = PoolLayout.shared
-            let things = StillPool.things(reading: (model.pageData["insider_readings"] ?? .null).list.first, ideas: (model.pageData["big_ideas"] ?? .null).list,
-                                          openQuests: [], places: layout.places)
+            let things = StillPool.things(reading: (model.pageData["insider_readings"] ?? .null).list.first, openQuests: [], places: layout.places)
             let motion = PoolMotion()
-            let drop = 1.0, arrive = 5.0, release = 12.0
-            motion.dropAt = drop
-            motion.listenFrom = drop + PoolScene.fall
-            motion.ripples.append((layout.dropPoint, drop + PoolScene.fall, 10))
-            for k in 0..<66 {
+            let pray = 1.0, arrive = 6.0, release = 13.0
+            for k in 0..<72 {
                 let t = 0.25 + Double(k) * 0.25
+                if t >= pray, motion.prayFrom == nil { motion.prayFrom = pray }
                 if t >= arrive, motion.arrivedAt == nil {
                     motion.arrivedAt = arrive
-                    motion.stoneBackAt = arrive + 5
-                    for th in things where th.kind == .lantern {
-                        motion.ripples.append((CGPoint(x: layout.home(th).x, y: layout.poolCenter.y + 40), arrive + 0.3 + Double(th.order) * 0.5, 5))
-                    }
+                    motion.ripples.append((layout.waterLine, arrive + 0.2, 9))
                 }
-                if t >= release, motion.floats.isEmpty {
-                    if let first = things.first(where: { $0.kind == .river }) { motion.gone[first.id] = release }
-                    motion.floats.append((PoolLayout.point(layout.ideas[0]), release, 3))
+                if t >= release, motion.wishAt == nil, let first = things.first(where: { $0.kind == .lotus }) {
+                    motion.gone[first.id] = release
+                    motion.wishAt = release
+                    motion.ripples.append((layout.home(first), release, 5))
                 }
-                let hovered = t >= 10 && t < 12 ? things.first { $0.kind == .storm }?.id : nil
-                shot("pool-\(String(format: "%03d", k))", StillPoolView(check: PoolCheck(t: t, motion: motion, consulting: t >= drop && t < arrive, asleep: false, hovered: hovered)),
+                let hovered = t >= 11.5 && t < 13 ? things.first { $0.kind == .koi }?.id : nil
+                shot("pool-\(String(format: "%03d", k))", StillPoolView(check: PoolCheck(t: t, motion: motion, consulting: t >= pray && t < arrive, asleep: false, hovered: hovered)),
                      width: 903, height: 636)
             }
-            // The Keeper asleep (Apple Intelligence off), and a hover label.
-            shot("pool-asleep", StillPoolView(check: PoolCheck(t: 40, motion: PoolMotion(), asleep: true, hovered: "keeper")), width: 903, height: 636)
+            // Apple Intelligence off, and a name beside a pointed thing.
+            shot("pool-asleep", StillPoolView(check: PoolCheck(t: 40, motion: PoolMotion(), asleep: true, hovered: "saint")), width: 903, height: 636)
             note("done: \(saved) frames")
             return
         }
@@ -161,7 +157,7 @@ enum Snapshots {
             let missing = PoolArt.files.filter { PoolArt.load($0) == nil }
             note("pool art: \(missing.isEmpty ? "PASS" : "FAIL " + missing.joined(separator: ", "))")
             shot("pool-live", StillPoolView(), width: 1204, height: 848)
-            for kind in ["keeper", "lantern", "storm", "river"] {
+            for kind in ["saint", "lantern", "koi", "lotus"] {
                 shot("pool-live-\(kind)", StillPoolView(open: kind), width: 1204, height: 848)
             }
             if let idea = await model.post("/api/ideas/add", ["title": "Write a short novel", "why": "A story I keep thinking about on the commute."], quiet: true) {
@@ -176,7 +172,7 @@ enum Snapshots {
                 }
             }
             await model.reloadPageData()
-            shot("pool-live-idea", StillPoolView(open: "idea"), width: 1204, height: 848)
+            shot("pool-live-ideas", StillPoolView(open: "ideas"), width: 1204, height: 848)
             note("done: \(saved) images")
             return
         }
@@ -616,7 +612,7 @@ enum Snapshots {
         model.show(.insider)
         await model.reloadPageData()
         let missing = PoolArt.files.filter { PoolArt.load($0) == nil }
-        note("pool art: \(PoolArt.files.count - missing.count) of \(PoolArt.files.count) files -> \(missing.isEmpty ? "PASS" : "FAIL " + missing.joined(separator: ", "))")
+        note("pool art: \(PoolArt.files.count - missing.count) of \(PoolArt.files.count) files, the Saint's light \(PoolArt.load("sp_saint_lit.png") == nil ? "not there yet" : "there") -> \(missing.isEmpty ? "PASS" : "FAIL " + missing.joined(separator: ", "))")
         let fallbackOK = (try? JSONDecoder.snake.decode(PoolLayout.self, from: Data(PoolLayout.fallback.utf8)))?.usable == true
         note("pool layout: \(PoolLayout.shared.usable ? "PASS" : "FAIL"), fallback decodes: \(fallbackOK ? "PASS" : "FAIL")")
         shot("page-pool-first", StillPoolView(), width: 1204, height: 848)
@@ -636,20 +632,19 @@ enum Snapshots {
         await model.reloadPageData()
         note("big ideas: \(model.pageData["big_ideas"]?.list.count ?? 0) -> \(model.pageData["big_ideas"]?.list.count == 2 ? "PASS" : "FAIL")")
         let quests = Set(model.state["open_tasks"].list.map { StillPool.key($0["title"].str) })
-        let things = StillPool.things(reading: (model.pageData["insider_readings"] ?? .null).list.first, ideas: (model.pageData["big_ideas"] ?? .null).list,
-                                      openQuests: quests, places: PoolLayout.shared.places)
+        let things = StillPool.things(reading: (model.pageData["insider_readings"] ?? .null).list.first, openQuests: quests, places: PoolLayout.shared.places)
         let kinds = Dictionary(grouping: things, by: \.kind).mapValues(\.count)
         let seen = things.map { $0.variant.isEmpty ? $0.kind.rawValue : $0.kind.rawValue + ":" + $0.variant }.joined(separator: " ")
-        let thingsOK = kinds[.lantern] == lanterns.count && kinds[.storm] == storms.count && kinds[.river] == 3 && kinds[.idea] == 2
+        let thingsOK = kinds[.lantern] == lanterns.count && kinds[.koi] == storms.count && kinds[.lotus] == 3 && kinds[.saint] == 1
         note("pool things: \(seen) -> \(thingsOK ? "PASS" : "FAIL")")
         shot("page-pool", StillPoolView(), width: 1204, height: 848)
-        for kind in ["keeper", "lantern", "storm", "river", "idea", "altar", "tablet"] {
+        for kind in ["saint", "lantern", "koi", "lotus", "ideas", "count", "past", "pray"] {
             shot("page-pool-\(kind)", StillPoolView(open: kind), width: 1204, height: 848)
         }
         // Other window shapes: an ultrawide one, a small one, and a narrow one (the card comes from the bottom).
         shot("page-pool-wide", StillPoolView(open: "lantern"), width: 1720, height: 720)
         shot("page-pool-small", StillPoolView(), width: 900, height: 600)
-        shot("page-pool-narrow", StillPoolView(open: "storm"), width: 700, height: 900)
+        shot("page-pool-narrow", StillPoolView(open: "koi"), width: 700, height: 900)
         shot("window-pool", SnapshotWindow(page: .insider), width: 1440, height: 900)
         note("done: \(saved) images")
     }

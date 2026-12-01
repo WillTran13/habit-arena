@@ -1,7 +1,9 @@
-// The Still Pool drawn (docs/STILL_POOL.md, section 3): the painted background, the cut pieces at
-// their places (PoolStage, scene.json), and every motion made in code: ripples
-// (PoolShaders.metal), koi under the water, storms with lightning, rising lanterns, the stream and
-// what floats on it, the stone's fall and splash, the moonbeam and its dust, mist, parallax.
+// The Still Pool drawn (docs/STILL_POOL.md): the painted cave, the Iron Saint standing in the
+// pool, the Keeper kneeling before her, and every motion made in code: the water on the Saint and
+// her reflection, ripples (PoolShaders.metal), koi that steer around her, lanterns that go dark
+// and come down for a prayer and rise lit with the answer, lotus that turn to dust, the stream,
+// the moonbeam and its dust, mist, parallax. Nothing is drawn over the world to mark a thing:
+// what is pointed at or open only grows brighter.
 // A piece whose art is missing draws a plain shape in the same place.
 
 import ArenaCore
@@ -20,20 +22,22 @@ final class PoolMotion {
     var shade: CGFloat = 0
     var shadeTarget: CGFloat = 0
     var lastT: Double? = nil
-    /// When the stone left the Keeper's hands, and when it is back in them (scene seconds).
-    var dropAt: Double? = nil
-    var stoneBackAt: Double? = nil
     /// Rings on the water: where (plate pixels), when, how strong (plate pixels).
     var ripples: [(p: CGPoint, at: Double, strength: Double)] = []
-    /// When the Keeper began to read, and when a reading came (its lanterns rise, its storms gather).
-    var listenFrom: Double? = nil
+    /// When the Keeper began to pray, and when the answer came (or the prayer ended without one).
+    var prayFrom: Double? = nil
     var arrivedAt: Double? = nil
-    /// River lanterns released as quests: id -> when they left their mooring.
+    /// Lotus released as quests: id -> when the Saint took the wish.
     var gone: [String: Double] = [:]
-    /// Paper boats released from the altar: from where, when, how many.
-    var floats: [(from: CGPoint, at: Double, count: Int)] = []
+    /// When the Saint last granted a wish (a lotus released), and when she last acknowledged a
+    /// Big Idea sent to quests.
+    var wishAt: Double? = nil
+    var blessAt: Double? = nil
+    /// How bright each thing is from being pointed at or open (0 ... 1), eased.
+    var lit: [String: Double] = [:]
+    var lastDrip = 0.0
 
-    func ease(_ t: Double, still: Bool) {
+    func ease(_ t: Double, still: Bool, hot: Set<String>) {
         let dt = min(0.1, max(0, t - (lastT ?? t)))
         lastT = t
         if still || left == nil {
@@ -46,8 +50,17 @@ final class PoolMotion {
             lift += (liftTarget - lift) * fast
             shade += (shadeTarget - shade) * fast
         }
+        if still {
+            lit = Dictionary(uniqueKeysWithValues: hot.map { ($0, 1.0) })
+        } else {
+            let k = 1 - exp(-dt / 0.22)
+            for id in hot { lit[id] = (lit[id] ?? 0) + (1 - (lit[id] ?? 0)) * k }
+            for (id, v) in lit where !hot.contains(id) {
+                let n = v * (1 - k)
+                lit[id] = n < 0.01 ? nil : n
+            }
+        }
         ripples.removeAll { t - $0.at > 6 }
-        floats.removeAll { t - $0.at > 16 }
     }
 }
 
@@ -56,9 +69,13 @@ struct PoolScene {
     var t: Double
     let motion: PoolMotion
     let things: [PoolThing]
+    /// The thing under the pointer (or walked to with the arrow keys), the thing whose part of the
+    /// card is open, and the thing whose line in the card is under the pointer.
     var hovered: String? = nil
     var selected: String? = nil
+    var linked: String? = nil
     var labels: [String: String] = [:]
+    /// The Keeper prays and the Saint thinks (a reading is being made).
     var consulting = false
     var asleep = false
     /// One still frame: Reduce Motion, or a snapshot.
@@ -73,54 +90,71 @@ struct PoolScene {
     func len(_ v: CGFloat) -> CGFloat { stage.len(v) }
     func art(_ f: String) -> PoolArt.Art? { wait ? PoolArt.load(f) : PoolArt.ready(f) }
 
-    /// How much each kind moves with the pointer. Things that touch the painted stone or water
+    /// How much each layer moves with the pointer. Things that touch the painted stone or water
     /// move with the painting; what floats in the air or stands near you moves more.
     static let ground: CGFloat = 0.1
-    static func depth(_ kind: PoolThing.Kind) -> CGFloat { kind == .lantern ? 0.3 : ground }
+    static let air: CGFloat = 0.3
     static let ringSpeed = 230.0     // plate pixels a second
-    static let fall = 0.55           // seconds from her hands to the water
+    /// The water's tilt for what lies flat in it (a koi): a little less flat than the pool's
+    /// outline, so a fish that swims away from you still reads as a fish.
+    var tilt: CGFloat { min(0.6, layout.pool.squash * 1.75) }
+    static let lanternShapes = ["round", "tall", "small"]
+
+    // MARK: The prayer's clock
+
+    /// Seconds since the prayer began, while it is not answered yet.
+    var sincePray: Double? {
+        if still { return consulting ? 100 : nil }
+        guard let from = motion.prayFrom, (motion.arrivedAt ?? -.infinity) < from else { return nil }
+        return max(0, t - from)
+    }
+    /// Seconds since the answer came (a long time when there was no prayer on this visit).
+    var sinceAnswer: Double? {
+        if still { return consulting ? nil : 100 }
+        guard sincePray == nil else { return nil }
+        return motion.arrivedAt.map { max(0, t - $0) } ?? 100
+    }
+    /// 0 ... 1: how much the Saint thinks. It grows through the prayer and settles after the answer.
+    var thinking: Double {
+        if asleep { return 0 }
+        if let u = sincePray { return Ink.smooth(0.5, 3.5, u) }
+        guard motion.prayFrom != nil || still, let v = sinceAnswer else { return 0 }
+        return 1 - Ink.smooth(1.2, 6.5, v)
+    }
+    /// A short swell and a long fade after a moment (a wish granted, an idea acknowledged).
+    func pulse(_ at: Double?, rise: Double = 0.35, fade: Double = 2.6) -> Double {
+        guard !still, let at else { return 0 }
+        let u = t - at
+        guard u > 0, u < rise + fade else { return 0 }
+        return u < rise ? Ink.smooth(0, rise, u) : 1 - Ink.smooth(0, fade, u - rise)
+    }
+    /// How bright a thing is from being pointed at or open.
+    func glow(_ id: String) -> Double { motion.lit[id] ?? 0 }
+    /// A flame is never quite still.
+    func flicker(_ ph: Double) -> Double {
+        0.5 + 0.5 * (0.5 * sin(lt * 11 + ph * 40) + 0.3 * sin(lt * 17.3 + ph * 90) + 0.2 * sin(lt * 5.1 + ph * 13))
+    }
 
     // MARK: Where things are now (for drawing and for the pointer)
 
-    /// 0 ... 1: how far a new reading's thing has come in (lanterns rise, storms gather, river lanterns drift out).
-    func arrival(_ th: PoolThing) -> Double {
-        guard !still, th.kind == .lantern || th.kind == .storm || th.kind == .river else { return 1 }
-        // A new reading is on its way: the last one's lanterns sink back and its storms fade.
-        if let from = motion.listenFrom, (motion.arrivedAt ?? -1) < from { return 1 - Ink.smooth(0, 1.4, t - from) }
-        guard let at = motion.arrivedAt else { return 1 }
-        let delay: Double
-        switch th.kind {
-        case .lantern: delay = 0.3 + Double(th.order) * 0.5
-        case .storm: delay = 1.6 + Double(th.order) * 0.6
-        case .river: delay = 3.2 + Double(th.order) * 0.6
-        default: return 1
-        }
-        let u = max(0, min(1, (t - at - delay) / 2.6))
-        return 1 - pow(1 - u, 3)
-    }
-
     static func file(_ th: PoolThing) -> String {
         switch th.kind {
-        case .keeper: "sp_keeper.png"
-        case .lantern: "sp_lantern_\(["round", "tall", "small"].contains(th.variant) ? th.variant : "small").png"
-        case .storm: "sp_storm_\(["forming", "full", "breaking"].contains(th.variant) ? th.variant : "full").png"
-        case .river: "sp_river_lotus.png"
-        case .idea: "sp_idea_lantern.png"
-        case .altar: "sp_altar.png"
-        case .tablet: "sp_tablet.png"
+        case .keeper: "sp_keeper_rest.png"
+        case .saint: "sp_saint.png"
+        case .lantern: "sp_lantern_\(lanternShapes.contains(th.variant) ? th.variant : "small").png"
+        case .lotus: "sp_river_lotus.png"
+        case .koi: "sp_koi_pale.png"
         }
     }
 
     /// The box a missing piece's plain shape takes: width over height.
     static func shape(_ th: PoolThing) -> CGFloat {
         switch th.kind {
-        case .keeper: 0.73
+        case .keeper: 0.64
+        case .saint: 0.43
         case .lantern: th.variant == "tall" ? 0.35 : th.variant == "round" ? 0.8 : 1.2
-        case .storm: 1
-        case .river: 1.5
-        case .idea: 0.82
-        case .altar: 1.36
-        case .tablet: 0.52
+        case .lotus: 1.5
+        case .koi: 0.46
         }
     }
 
@@ -136,42 +170,118 @@ struct PoolScene {
         return CGRect(x: at.x - ax * k, y: at.y - ay * k, width: a.size.width * k, height: a.size.height * k)
     }
 
+    /// A lantern of a slot: how far up it is (0: on the pool's rim ... 1: hanging) and how lit.
+    /// For a prayer the lanterns come down and go dark, one after another; with the answer they
+    /// light, then rise. A slot with no insight stays dark on the rim.
+    func lanternState(_ slot: Int, used: Bool) -> (up: Double, lit: Double) {
+        guard used else { return (0, 0) }
+        if let u = sincePray {
+            let v = u - 0.35 * Double(slot)
+            return (1 - Ink.smooth(0.2, 3.4, v), 1 - Ink.smooth(1.2, 2.8, v))
+        }
+        let v = (sinceAnswer ?? 100) - 0.4 - 0.6 * Double(slot)
+        return (Ink.smooth(0.8, 4.6, v), Ink.smooth(0, 1.1, v))
+    }
+
+    /// A lantern's canvas (plate pixels) for a slot, a shape and how far up it is.
+    func lanternFrame(_ slot: Int, shape: String, up: Double, id: String) -> CGRect {
+        let a = art("sp_lantern_\(shape).png")
+        let h = layout.lanternHeights[shape] ?? 150
+        let n = min(max(0, slot), layout.lanterns.count - 1)
+        let hang = PoolLayout.point(layout.lanterns[n]), rest = PoolLayout.point(layout.lanternRest[n])
+        let k = CGFloat(up)
+        // From its foot on the rim to its place in the air; it bobs only once it floats.
+        let mid = CGPoint(x: rest.x + (hang.x - rest.x) * k,
+                          y: (rest.y - h / 2) + (hang.y - (rest.y - h / 2)) * k + CGFloat(Calm.wave(lt, 6.5, Self.phase(id))) * 9 * k)
+        let aspect: CGFloat = shape == "tall" ? 0.35 : shape == "round" ? 0.8 : 1.2
+        return canvas(a, aspect: aspect, at: CGPoint(x: mid.x, y: mid.y - h / 2), anchor: .top, height: h)
+    }
+
+    /// How far a lotus has come (0 ... 1) and how lit it is. Lotus rise and light after the answer.
+    func lotusState(_ th: PoolThing) -> (here: Double, lit: Double) {
+        if sincePray != nil { return still ? (0, 0) : (1, 1) }      // an unused one turns to dust (drawn by `dust`)
+        let v = (sinceAnswer ?? 100) - 0.5 * Double(th.order)
+        return (Ink.smooth(2.6, 4.4, v), Ink.smooth(3.8, 5.2, v))
+    }
+    /// When a lotus began to turn to dust: released as a quest, or left unused when a prayer begins.
+    func lotusEnd(_ th: PoolThing) -> (at: Double, wish: Bool)? {
+        if still { return nil }
+        if let at = motion.gone[th.id] { return (at, true) }
+        if sincePray != nil, let from = motion.prayFrom { return (from + 0.3 + 0.25 * Double(th.order), false) }
+        return nil
+    }
+
+    /// Where a koi is now: its place on screen, the way it heads (in the water's plane, drawn
+    /// tilted), its length on screen, how near the front of the pool it is (0 back ... 1 front).
+    func koiPose(_ th: PoolThing) -> (q: CGPoint, angle: Double, length: CGFloat, near: Double) {
+        let k = layout.koi, n = max(0, th.order)
+        let c0 = PoolLayout.point(k.center)
+        let ring = [0.94, 0.72, 0.84, 0.62][n % 4], dir = n % 2 == 0 ? 1.0 : -1.0
+        let period = [61.0, 83, 71, 97][n % 4] * (th.variant == "calm" ? 1.5 : 1)
+        let ph = [0.08, 0.47, 0.76, 0.3][n % 4] + Self.phase(th.id) * 0.2
+        let out = PoolLayout.point(k.keepOut.center), orx = k.keepOut.radius[0], ory = k.keepOut.radius[1]
+        func at(_ u: Double) -> CGPoint {
+            // Its pace swells and eases (glide, then stroke), and never stops.
+            let a = dir * Calm.tau * (u / period + ph + 0.012 * sin(Calm.tau * u / 17 + ph * 9))
+            let wob = 1 + 0.07 * sin(3 * a + ph * 20)
+            var x = c0.x + k.radius[0] * CGFloat(ring * wob * cos(a)), y = c0.y + k.radius[1] * CGFloat(ring * wob * sin(a))
+            // The Saint stands in the water: a path that comes near her bends around her.
+            let dx = (x - out.x) / orx, dy = (y - out.y) / ory, d = (dx * dx + dy * dy).squareRoot()
+            if d < 1.4, d > 0.001 {
+                let nd = 1.4 - (1.4 - d) * 0.3
+                x = out.x + dx * orx * nd / d
+                y = out.y + dy * ory * nd / d
+            }
+            return CGPoint(x: x, y: y)
+        }
+        let a = at(lt), b = at(lt + 0.2)
+        let angle = atan2(Double((b.y - a.y) / tilt), Double(b.x - a.x)) + Double.pi / 2
+        let near = Double(min(1, max(0, (a.y - (c0.y - k.radius[1])) / (2 * k.radius[1]))))
+        let size = th.variant == "big" ? 1.15 : th.variant == "small" ? 0.78 : 0.95
+        let L = len(k.length * CGFloat(size * (0.74 + 0.38 * near)))
+        return (stage.pt(a, Self.ground), angle, L, near)
+    }
+    /// 0 ... 1: how much of a koi is there. They dive when a prayer begins and rise with the answer.
+    func koiHere(_ th: PoolThing) -> Double {
+        if let u = sincePray { return 1 - Ink.smooth(0.2, 2.4, u) }
+        return Ink.smooth(1.6, 4.8, (sinceAnswer ?? 100) - 0.5 * Double(th.order))
+    }
+
     /// Where a thing is now: its canvas in plate pixels (its art's whole picture, margins included).
     func frame(_ th: PoolThing) -> CGRect {
         let a = art(Self.file(th)), home = layout.home(th), aspect = Self.shape(th)
-        let arr = CGFloat(arrival(th))
         switch th.kind {
         case .keeper:
             return canvas(a, aspect: aspect, at: home, anchor: .bottom, height: layout.keeper.height)
-        case .altar:
-            return canvas(a, aspect: aspect, at: home, anchor: .bottom, height: layout.altar.height)
-        case .tablet:
-            return canvas(a, aspect: aspect, at: home, anchor: .bottom, height: layout.tablet.height)
+        case .saint:
+            return canvas(a, aspect: aspect, at: home, anchor: .bottom, height: layout.saint.height)
         case .lantern:
-            let h = layout.lanternHeights[th.variant] ?? 200
-            // It leaves the water under its place and rises to it, then bobs.
-            let from = min(layout.poolCenter.y + 40, home.y + 760)
-            let bob = CGFloat(Calm.wave(lt, 6.5, phase(th))) * 10
-            let y = from + (home.y - from) * arr + bob
-            return canvas(a, aspect: aspect, at: CGPoint(x: home.x, y: y - h / 2), anchor: .top, height: h)
-        case .storm:
-            let w = layout.stormWidth * (0.25 + 0.75 * arr)
-            return CGRect(x: home.x - w / 2, y: home.y - w / 2, width: w, height: w)
-        case .river:
-            var at = home
-            if let leftAt = motion.gone[th.id], !still {
-                let start = layout.river[min(max(0, th.order), layout.river.count - 1)]
-                at = layout.onStream(start + (1 - start) * min(1, (t - leftAt) / 5.5))
-            } else {
-                // It drifts out of the pool's mouth to its mooring, then bobs.
-                let from = layout.onStream(0)
-                at = CGPoint(x: from.x + (home.x - from.x) * arr, y: from.y + (home.y - from.y) * arr + CGFloat(Calm.wave(lt, 3.8, phase(th))) * 4)
-            }
-            return canvas(a, aspect: aspect, at: at, anchor: .bottom, width: layout.riverWidth)
-        case .idea:
-            let at = CGPoint(x: home.x, y: home.y + CGFloat(Calm.wave(lt, 4.4, phase(th))) * 3)
-            return canvas(a, aspect: aspect, at: at, anchor: .bottom, height: layout.ideaHeight)
+            let shape = Self.lanternShapes.contains(th.variant) ? th.variant : "small"
+            return lanternFrame(th.order, shape: shape, up: lanternState(th.order, used: true).up, id: th.id)
+        case .lotus:
+            // It drifts in a small circle and bobs.
+            let ph = phase(th)
+            let at = CGPoint(x: home.x + 16 * CGFloat(cos(Calm.tau * (lt / 23 + ph))),
+                             y: home.y + 16 * layout.pool.squash * CGFloat(sin(Calm.tau * (lt / 23 + ph))) + CGFloat(Calm.wave(lt, 3.8, ph)) * 3)
+            return canvas(a, aspect: aspect, at: at, anchor: .bottom, width: layout.lotusWidth)
+        case .koi:
+            let pose = koiPose(th)
+            let L = pose.length / max(stage.s, 0.001)
+            let c = CGPoint(x: (pose.q.x - stage.pt(.zero, Self.ground).x) / stage.s, y: (pose.q.y - stage.pt(.zero, Self.ground).y) / stage.s)
+            return CGRect(x: c.x - L / 2, y: c.y - L * tilt / 2, width: L, height: L * tilt)
         }
+    }
+
+    /// The box of a piece on the plate, without its canvas's margins.
+    func box(_ a: PoolArt.Art?, _ f: CGRect) -> CGRect {
+        guard let a, a.size.width > 0 else { return f }
+        let k = f.width / a.size.width
+        return CGRect(x: f.minX + a.box.minX * k, y: f.minY + a.box.minY * k, width: a.box.width * k, height: a.box.height * k)
+    }
+    /// A point on the Saint (each axis 0 ... 1 of her box), in plate pixels.
+    func onSaint(_ u: [CGFloat]) -> CGPoint {
+        let b = box(art("sp_saint.png"), canvas(art("sp_saint.png"), aspect: 0.43, at: PoolLayout.point(layout.saint.foot), anchor: .bottom, height: layout.saint.height))
+        return CGPoint(x: b.minX + b.width * u[0], y: b.minY + b.height * u[1])
     }
 
     /// Soft light (or shade) in an ellipse: brightest in the middle, gone at its edge.
@@ -184,12 +294,6 @@ struct PoolScene {
                with: .radialGradient(Gradient(colors: colors), center: .zero, startRadius: 0, endRadius: rx))
     }
 
-    /// The water under a rising lantern: where its light falls (plate pixels).
-    func waterUnder(_ th: PoolThing) -> CGPoint {
-        let home = layout.home(th)
-        return CGPoint(x: home.x, y: min(max(layout.poolCenter.y + 30, home.y + 560), layout.poolCenter.y + 150))
-    }
-
     /// A stable 0 ... 1 from a thing's id, so it keeps its own rhythm.
     func phase(_ th: PoolThing) -> Double { Self.phase(th.id) }
     static func phase(_ s: String) -> Double {
@@ -198,29 +302,43 @@ struct PoolScene {
         return Double(h % 10_000) / 10_000
     }
 
-    /// The thing's own box on screen (without its canvas's margins): labels and marks go by it.
+    static func depth(_ th: PoolThing, up: Double = 1) -> CGFloat {
+        th.kind == .lantern ? ground + (air - ground) * CGFloat(up) : ground
+    }
+
+    /// The thing's own box on screen (without its canvas's margins): its name goes by it.
     func bounds(_ th: PoolThing) -> CGRect {
-        let f = frame(th), d = Self.depth(th.kind)
-        if th.kind == .storm {
-            let c = CGPoint(x: f.midX, y: f.midY), h = f.width * layout.pool.squash * 1.15
-            return stage.rect(CGRect(x: c.x - f.width / 2, y: c.y - h / 2, width: f.width, height: h), d)
+        let f = frame(th)
+        if th.kind == .koi { return stage.rect(f, Self.ground) }
+        let d = Self.depth(th, up: th.kind == .lantern ? lanternState(th.order, used: true).up : 1)
+        var b = stage.rect(box(art(Self.file(th)), f), d)
+        if th.kind == .saint {
+            // Only what stands above the water.
+            let line = stage.pt(layout.waterLine, Self.ground).y
+            b = CGRect(x: b.minX, y: b.minY, width: b.width, height: max(1, line - b.minY))
         }
-        guard let a = art(Self.file(th)), a.size.width > 0 else { return stage.rect(f, d) }
-        let k = f.width / a.size.width
-        return stage.rect(CGRect(x: f.minX + a.box.minX * k, y: f.minY + a.box.minY * k, width: a.box.width * k, height: a.box.height * k), d)
+        return b
     }
 
     /// True when a point on screen is on the thing (where its art is solid).
     func touches(_ th: PoolThing, _ q: CGPoint) -> Bool {
-        if motion.gone[th.id] != nil || arrival(th) < 0.5 { return false }
+        switch th.kind {
+        case .koi:
+            guard koiHere(th) > 0.6 else { return false }
+            let pose = koiPose(th)
+            let x = (q.x - pose.q.x) / (pose.length * 0.5 + 6), y = (q.y - pose.q.y) / (pose.length * 0.5 * max(tilt, 0.45) + 6)
+            return x * x + y * y <= 1
+        case .lotus:
+            if lotusEnd(th) != nil || lotusState(th).here < 0.6 { return false }
+        case .lantern:
+            if sincePray != nil { return false }
+        default: break
+        }
         let b = bounds(th).insetBy(dx: -5, dy: -5)
         guard b.contains(q) else { return false }
-        if th.kind == .storm {
-            let x = (q.x - b.midX) / (b.width / 2), y = (q.y - b.midY) / (b.height / 2)
-            return x * x + y * y <= 1
-        }
         guard let a = art(Self.file(th)), a.maskSize > 0 else { return true }
-        let r = stage.rect(frame(th), Self.depth(th.kind))
+        let d = Self.depth(th, up: th.kind == .lantern ? lanternState(th.order, used: true).up : 1)
+        let r = stage.rect(frame(th), d)
         // A small thing is easy to miss: near its middle counts too.
         if b.width < 70, abs(q.x - b.midX) < b.width * 0.4, abs(q.y - b.midY) < b.height * 0.4 { return true }
         return a.solid(CGPoint(x: (q.x - r.minX) / r.width, y: (q.y - r.minY) / r.height))
@@ -228,34 +346,37 @@ struct PoolScene {
 
     /// The thing at a point on screen, the nearest first.
     func hit(_ q: CGPoint) -> PoolThing? {
-        let front: [PoolThing.Kind: Int] = [.lantern: 0, .keeper: 1, .altar: 2, .river: 3, .idea: 4, .tablet: 5, .storm: 6]
+        let front: [PoolThing.Kind: Int] = [.lantern: 0, .keeper: 1, .lotus: 2, .saint: 3, .koi: 4]
         return things.sorted { (front[$0.kind] ?? 9, $0.order) < (front[$1.kind] ?? 9, $1.order) }.first { touches($0, q) }
     }
 
     // MARK: Drawing
 
     func draw(_ g: inout GraphicsContext) {
-        motion.ease(t, still: still)
-        if !still, consulting, let last = motion.ripples.last?.at, t - last > 2.4 {
-            motion.ripples.append((layout.dropPoint, t, 4))
+        motion.ease(t, still: still, hot: Set([hovered, selected, linked].compactMap { $0 }))
+        if !still, !asleep, t - motion.lastDrip > 2.6 {
+            // The water that runs down the Saint reaches the pool: small rings at her feet.
+            motion.lastDrip = t
+            let side = CGFloat(sin(t * 7.3)) * layout.koi.keepOut.radius[0] * 0.55
+            motion.ripples.append((CGPoint(x: layout.waterLine.x + side, y: layout.waterLine.y + 14), t, 2.5 + 3 * thinking))
         }
         let painted = back(&g)
         water(&g, painted: painted)
         rings(&g)
         stream(&g, painted: painted)
         mist(&g, layout.mist.first)
-        for th in things where th.kind == .tablet { standing(&g, th) }
-        for th in things where th.kind == .idea { floating(&g, th) }
-        for th in things where th.kind == .river { floating(&g, th) }
-        boats(&g)
-        for th in things where th.kind == .altar { standing(&g, th) }
+        let line = layout.waterLine.y
+        for th in things where th.kind == .lotus && layout.home(th).y < line { lotus(&g, th) }
+        saint(&g)
+        for th in things where th.kind == .lotus && layout.home(th).y >= line { lotus(&g, th) }
         keeper(&g)
-        for th in things where th.kind == .lantern { lantern(&g, th) }
+        lanterns(&g)
         beam(&g)
+        shaft(&g)
         edges(&g)
         mist(&g, layout.mist.count > 1 ? layout.mist[1] : nil)
         shade(&g)
-        marks(&g)
+        name(&g)
     }
 
     /// The background painting. False when it is not there: every layer then draws plain shapes.
@@ -290,8 +411,8 @@ struct PoolScene {
         return path
     }
 
-    /// The pool: the painting's own water again, bent by the ripples, with the koi and the storms
-    /// under it, the lanterns' light on it and the moon's glints.
+    /// The pool: the painting's own water again, bent by the ripples, with the Saint's base and
+    /// her reflection in it, the koi under it, the lanterns' light on it and the moon's glints.
     private func water(_ g: inout GraphicsContext, painted: Bool) {
         let pool = poolPath(Self.ground)
         let box = pool.boundingRect.insetBy(dx: -len(20), dy: -len(20))
@@ -305,9 +426,10 @@ struct PoolScene {
                     c.clip(to: Path(box))
                     c.draw(a.image, in: stage.rect(layout.backRect, Self.ground))
                 }
-                koi(&l)
-                for th in things where th.kind == .storm { storm(&l, th) }
-                for th in things where th.kind == .lantern { reflection(&l, th) }
+                mirror(&l)
+                for th in things where th.kind == .koi { koi(&l, th) }
+                lanternLight(&l)
+                for th in things where th.kind == .lotus { lotusLight(&l, th) }
                 moon(&l)
             }
         }
@@ -329,12 +451,13 @@ struct PoolScene {
                                          .float(Calm.wrap(t * 0.9, turns: 10)))
     }
 
-    /// Thin bright rings on the surface where the stone fell or a lantern left the water.
+    /// Thin bright rings on the surface where something touched the water.
     private func rings(_ g: inout GraphicsContext) {
         guard !still else { return }
         var c = g
         c.clip(to: poolPath(Self.ground))
         c.blendMode = .plusLighter
+        c.addFilter(.blur(radius: max(0.6, len(2.4))))
         let squash = layout.pool.squash
         for r in motion.ripples {
             let age = t - r.at
@@ -348,22 +471,15 @@ struct PoolScene {
         }
     }
 
-    /// The moon on the water: it breathes, glints twinkle, and it flares when the stone's ring reaches it.
+    /// The moon on the water: it breathes, glints twinkle, and it swells while the Saint thinks.
     private func moon(_ g: inout GraphicsContext) {
         guard !asleep else { return }
         let m = stage.pt(layout.moonCenter, Self.ground)
         let rx = len(layout.moon.radius[0]), ry = len(layout.moon.radius[1])
-        var flare = 0.0
-        if !still, let d = motion.dropAt {
-            // The ring's ellipse reaches the moonlight's middle after this long.
-            let dx = Double(layout.moonCenter.x - layout.dropPoint.x), dy = Double(layout.moonCenter.y - layout.dropPoint.y) / Double(layout.pool.squash)
-            let u = t - (d + Self.fall + (dx * dx + dy * dy).squareRoot() / Self.ringSpeed)
-            if u > 0, u < 1.2 { flare = sin(Double.pi * u / 1.2) }
-        }
         var c = g
         c.blendMode = .screen
         let breath = 0.4 + 0.6 * Calm.breath(lt, 9)
-        soft(&c, m, rx * 1.2, ry * 1.2, [Color(hex: "#DCE8FF").opacity(0.10 * breath + 0.45 * flare), .clear])
+        soft(&c, m, rx * 1.2, ry * 1.2, [Color(hex: "#DCE8FF").opacity(0.10 * breath + 0.16 * thinking), .clear])
         for i in 0..<14 {
             let a = Double(i) * 2.399
             let q = CGPoint(x: m.x + CGFloat(cos(a)) * rx * CGFloat(0.15 + Double((i * 37) % 80) / 100),
@@ -374,389 +490,482 @@ struct PoolScene {
         }
     }
 
-    /// Koi under the water: each on its own slow loop. While the Keeper reads they gather under
-    /// the moonlight; when the reading comes they scatter.
-    private func koi(_ g: inout GraphicsContext) {
-        let k = layout.koi
-        let c0 = PoolLayout.point(k.center), moon = layout.moonCenter
-        var gather = 0.0
-        if !still, let from = motion.listenFrom {
-            gather = Ink.smooth(0, 1.6, t - from)
-            if let came = motion.arrivedAt, came >= from { gather *= 1 - Ink.smooth(0, 1.4, t - came) }
-            else if !consulting { gather = 0 }
-        }
-        let straight = art("sp_koi_straight.png"), bent = art("sp_koi_left.png")
-        for i in 0..<max(0, min(k.count, 6)) {
-            let period = [52.0, 67, 83, 59, 74, 91][i], ph = [0.1, 0.55, 0.8, 0.3, 0.65, 0.95][i]
-            let ax = k.radius[0] * CGFloat([0.85, 0.7, 1.0, 0.6, 0.9, 0.75][i]), ay = k.radius[1] * CGFloat([0.9, 0.7, 0.55, 1.0, 0.8, 0.6][i])
-            func at(_ u: Double) -> CGPoint {
-                let a = Calm.tau * (u / period + ph)
-                let free = CGPoint(x: c0.x + ax * CGFloat(sin(a)), y: c0.y + ay * CGFloat(sin(2 * a)))
-                let near = CGPoint(x: moon.x + ax * 0.22 * CGFloat(sin(a * 3)), y: moon.y + ay * 0.3 * CGFloat(sin(a * 6)))
-                return CGPoint(x: free.x + (near.x - free.x) * CGFloat(gather), y: free.y + (near.y - free.y) * CGFloat(gather))
+    // MARK: The Iron Saint
+
+    private var saintFrame: CGRect {
+        canvas(art("sp_saint.png"), aspect: 0.43, at: PoolLayout.point(layout.saint.foot), anchor: .bottom, height: layout.saint.height)
+    }
+
+    /// In the water: her base under the surface, and her reflection, shorter, darker and bluer,
+    /// fading with distance (the ripples bend both).
+    private func mirror(_ g: inout GraphicsContext) {
+        guard let a = art("sp_saint.png") else { return }
+        let r = stage.rect(saintFrame, Self.ground)
+        let line = stage.pt(layout.waterLine, Self.ground).y
+        // The base, seen through the water.
+        var b = g
+        b.clip(to: Path(CGRect(x: r.minX, y: line, width: r.width, height: max(0, r.maxY - line))))
+        b.addFilter(.colorMultiply(Color(red: 0.32, green: 0.42, blue: 0.62)))
+        b.addFilter(.blur(radius: len(3)))
+        b.opacity = 0.5
+        b.draw(a.image, in: r)
+        // The reflection: her picture turned over at the water line.
+        let shrink: CGFloat = 0.46
+        let reach = (line - r.minY) * shrink
+        g.drawLayer { l in
+            l.clipToLayer { m in
+                m.fill(Path(CGRect(x: r.minX, y: line, width: r.width, height: reach)),
+                       with: .linearGradient(Gradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.55), location: 0.45), .init(color: .clear, location: 1)]),
+                                             startPoint: CGPoint(x: r.midX, y: line), endPoint: CGPoint(x: r.midX, y: line + reach)))
             }
-            let a = at(lt), b = at(lt + 0.4), c = at(lt + 0.8)
-            let h1 = atan2(b.y - a.y, b.x - a.x), h2 = atan2(c.y - b.y, c.x - b.x)
-            var turn = Double(h2 - h1)
-            if turn > Double.pi { turn -= Calm.tau } else if turn < -Double.pi { turn += Calm.tau }
-            let curl = Ink.smooth(0.012, 0.06, abs(turn))
-            let q = stage.pt(a, Self.ground)
-            var f = g
-            f.addFilter(.blur(radius: len(3.5)))
-            f.translateBy(x: q.x, y: q.y)
-            f.rotate(by: .radians(Double(h1)))
-            let L = len(k.length)
-            if let straight, curl < 0.98 {
-                var s = f
-                s.opacity = 0.62 * (1 - curl)
-                let w = L * straight.size.width / max(1, straight.box.width), h = w * straight.size.height / straight.size.width
-                s.draw(straight.image, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
-                s.blendMode = .plusLighter
-                s.opacity = 0.3 * (1 - curl)
-                s.draw(straight.image, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
-            }
-            if let bent, curl > 0.02 {
-                var s = f
-                s.opacity = 0.62 * curl
-                // The bent fish is painted turning clockwise; the other turn is its mirror.
-                if turn < 0 { s.scaleBy(x: 1, y: -1) }
-                let w = L * 1.2, h = w * bent.size.height / bent.size.width
-                s.draw(bent.image, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
-                s.blendMode = .plusLighter
-                s.opacity = 0.3 * curl
-                s.draw(bent.image, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
-            }
-            if straight == nil {
-                f.fill(Path(ellipseIn: CGRect(x: -L / 2, y: -L * 0.14, width: L, height: L * 0.28)), with: .color(.black.opacity(0.45)))
+            var c = l
+            c.translateBy(x: 0, y: line)
+            c.scaleBy(x: 1, y: -shrink)
+            c.translateBy(x: 0, y: -line)
+            c.addFilter(.colorMultiply(Color(red: 0.62, green: 0.72, blue: 0.95)))
+            c.addFilter(.brightness(0.05))
+            c.addFilter(.blur(radius: len(1.6)))
+            c.opacity = asleep ? 0.3 : 0.62
+            c.clip(to: Path(CGRect(x: r.minX, y: r.minY, width: r.width, height: line - r.minY)))
+            c.draw(a.image, in: r)
+            if let lit = art("sp_saint_lit.png"), thinking > 0.01 {
+                var e = c
+                e.opacity = 0.5 * thinking
+                e.draw(lit.image, in: r)
             }
         }
     }
 
-    private func storm(_ g: inout GraphicsContext, _ th: PoolThing) {
-        let arr = arrival(th)
-        guard arr > 0.01 else { return }
-        let f = frame(th)
-        let q = stage.pt(CGPoint(x: f.midX, y: f.midY), Self.ground)
-        let w = len(f.width), tilt = layout.pool.squash * 1.15, h = w * tilt
-        let ph = phase(th)
-        let lit = th.id == hovered || th.id == selected
-        let spin = (ph > 0.5 ? 1.0 : -1.0) * (th.variant == "full" ? 0.11 : 0.07)
+    /// The Saint above the water: the statue, the water running down her, her light while she
+    /// thinks, her gold, and what a wish does to her palms and her bead.
+    private func saint(_ g: inout GraphicsContext) {
+        let f = saintFrame
+        let r = stage.rect(f, Self.ground)
+        let line = stage.pt(layout.waterLine, Self.ground).y
+        let lit = things.first { $0.kind == .saint }.map { glow($0.id) } ?? 0
+        guard let a = art("sp_saint.png") else {
+            let b = stage.rect(box(nil, f), Self.ground)
+            g.fill(Path(roundedRect: CGRect(x: b.minX + b.width * 0.2, y: b.minY, width: b.width * 0.6, height: max(1, line - b.minY)), cornerRadius: b.width * 0.2),
+                   with: .color(Color(hex: "#1C2A44")))
+            return
+        }
         var c = g
-        c.opacity = min(1, arr * 1.3)
-        var k = c
-        k.translateBy(x: q.x, y: q.y)
-        k.scaleBy(x: 1, y: tilt)
-        k.rotate(by: .radians(lt * spin + ph * 6 + (1 - arr) * 3))
-        let breathe = 1 + 0.03 * CGFloat(Calm.wave(lt, 6, ph))
-        k.scaleBy(x: breathe, y: breathe)
-        if let a = art(Self.file(th)) {
-            k.opacity = (th.variant == "breaking" ? 0.6 : 0.85) * min(1, arr * 1.3)
-            // Under the water it is darker than it was painted; its glow and its lightning are drawn over it.
-            k.addFilter(.colorMultiply(Color(red: 0.62, green: 0.68, blue: 0.82)))
-            k.addFilter(.blur(radius: len(1.5)))
-            k.draw(a.image, in: CGRect(x: -w / 2, y: -w / 2, width: w, height: w))
-        } else {
-            k.addFilter(.blur(radius: len(14)))
-            for i in 0..<3 {
-                let ang = Double(i) * 2.1
-                k.fill(Path(ellipseIn: CGRect(x: CGFloat(cos(ang)) * w * 0.14 - w * 0.3, y: CGFloat(sin(ang)) * w * 0.14 - w * 0.3, width: w * 0.6, height: w * 0.6)),
-                       with: .color(Color(hex: "#0A0F1C").opacity(0.85)))
+        // The water line laps a little.
+        let lap = still ? 0 : len(2) * CGFloat(Calm.wave(lt, 3.1))
+        c.clip(to: Path(CGRect(x: r.minX - 4, y: r.minY - 4, width: r.width + 8, height: line + lap - r.minY + 4)))
+        if asleep { c.addFilter(.saturation(0.6)); c.addFilter(.brightness(-0.05)) }
+        c.draw(a.image, in: r)
+        let think = thinking
+        if let on = art("sp_saint_lit.png"), think > 0.01 {
+            var e = c
+            e.opacity = think
+            e.draw(on.image, in: r)
+        }
+        if lit > 0.01 {
+            // Pointed at or open: the moonlight on her grows.
+            var h = c
+            h.blendMode = .plusLighter
+            h.opacity = 0.16 * lit
+            h.draw(a.image, in: r)
+        }
+        // The water that runs down her: bright bands slide down the painted streams.
+        if let tears = art("sp_saint_tears.png"), !asleep {
+            var w = c
+            w.blendMode = .plusLighter
+            w.opacity = 0.22 + 0.2 * think
+            w.draw(tears.image, in: r)
+            if !still {
+                c.drawLayer { l in
+                    let band = r.height / 6
+                    l.clipToLayer { m in
+                        let shift = CGFloat(fract(lt * 0.16)) * band
+                        for i in -1..<7 {
+                            let y = r.minY + CGFloat(i) * band + shift
+                            m.fill(Path(CGRect(x: r.minX, y: y, width: r.width, height: band)),
+                                   with: .linearGradient(Gradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.55), .init(color: .clear, location: 0.8)]),
+                                                         startPoint: CGPoint(x: r.midX, y: y), endPoint: CGPoint(x: r.midX, y: y + band)))
+                        }
+                    }
+                    var s = l
+                    s.blendMode = .plusLighter
+                    s.opacity = 0.75 + 0.25 * think
+                    s.draw(tears.image, in: r)
+                }
             }
         }
-        // A cold glow that pulses, brighter under the pointer.
-        var glow = c
-        glow.blendMode = .plusLighter
-        let pulse = 0.55 + 0.45 * Calm.breath(lt, 3.6, ph)
-        let strength = th.variant == "breaking" ? 0.5 : 1.0
-        soft(&glow, q, w * 0.5, h * 0.5, [Color(hex: "#5E8BD6").opacity((lit ? 0.36 : 0.12) * pulse * strength), .clear])
-        // Lightning, drawn here: a full storm every few seconds, a forming one seldom and faint, a
-        // breaking one never. The same storm flashes at the same moments.
-        guard !still, th.variant != "breaking", arr > 0.9 else { return }
-        let faint = th.variant == "forming"
-        let period = (faint ? 9.0 : 4.0) + ph * (faint ? 5 : 3)
-        let clock = t + ph * 17
-        let slot = floor(clock / period)
-        let at = 0.4 + fract(sin(slot * 12.9898 + ph * 78.233) * 43758.5453) * (period - 1.2)
-        var dt = clock - slot * period - at
-        // A storm also flashes once when the pointer reaches it (the label says what it is).
-        if lit, dt < 0 || dt > 0.32 { dt = fract(t * 0.8) * 1.25 }
-        guard dt >= 0, dt < 0.32 else { return }
-        let flash = (dt < 0.08 ? 1 : (dt > 0.16 && dt < 0.24 ? 0.7 : 0.15)) * (faint ? 0.45 : 1)
-        var bolt = Path()
-        var x = q.x - w * 0.16, y = q.y - h * 0.22
-        bolt.move(to: CGPoint(x: x, y: y))
-        for n in 0..<6 {
-            let r = fract(sin((slot + Double(n)) * 7.13 + ph * 3.1) * 9137.7)
-            x += w * CGFloat(0.05 + 0.04 * r)
-            y += h * CGFloat((n % 2 == 0 ? 0.2 : -0.07) + 0.08 * r)
-            bolt.addLine(to: CGPoint(x: x, y: y))
+        // Her gold breathes while she thinks.
+        gold(&c, "sp_saint_gold.png", r)
+        // Where she meets the water: a soft line of light around her, and slow rings.
+        let hem = stage.rect(box(a, f), Self.ground)
+        var wl = g
+        wl.blendMode = .screen
+        let hw = hem.width * 0.36
+        soft(&wl, CGPoint(x: hem.midX + hem.width * 0.02, y: line), hw * 1.25, hw * 0.2, [Color(hex: "#CFE0FF").opacity(asleep ? 0.08 : 0.22), Color(hex: "#CFE0FF").opacity(0.07), .clear])
+        if !still, !asleep {
+            wl.addFilter(.blur(radius: max(0.6, len(2.4))))
+            for i in 0..<3 {
+                let u = fract(lt / 5.5 + Double(i) / 3)
+                let rr = hw * CGFloat(0.9 + 0.9 * u)
+                wl.stroke(Path(ellipseIn: CGRect(x: hem.midX - rr, y: line - rr * 0.16, width: rr * 2, height: rr * 0.32)),
+                          with: .color(Color(hex: "#DCE8FF").opacity(0.1 * sin(Double.pi * u))), lineWidth: max(0.8, len(3)))
+            }
         }
-        glow.stroke(bolt, with: .color(Color(hex: "#D8E8FF").opacity(0.6 * flash)), lineWidth: max(1, len(3)))
-        soft(&glow, q, w * 0.4, h * 0.4, [Color(hex: "#BFD8FF").opacity(0.34 * flash), .clear])
+        // A wish granted: her palms glow, then her bead flares. An idea acknowledged: the bead alone.
+        let wish = pulse(motion.wishAt.map { $0 + 1.5 }), bless = pulse(motion.blessAt)
+        var s = g
+        s.blendMode = .plusLighter
+        if wish > 0.01 {
+            for hnd in layout.saint.hands {
+                let q = stage.pt(onSaint(hnd), Self.ground)
+                soft(&s, q, len(120), len(84), [Color(hex: "#FFD98A").opacity(0.75 * wish), Color(hex: "#FFC86B").opacity(0.2 * wish), .clear])
+            }
+        }
+        let flare = max(pulse(motion.wishAt.map { $0 + 2.1 }), bless)
+        if flare > 0.01 {
+            let q = stage.pt(onSaint(layout.saint.bead), Self.ground)
+            soft(&s, q, len(150), len(150), [Color(hex: "#EAF2FF").opacity(0.9 * flare), Color(hex: "#9CC0FF").opacity(0.25 * flare), .clear])
+            soft(&s, CGPoint(x: r.midX, y: r.minY + r.height * 0.3), len(520), len(620), [Color(hex: "#9CC0FF").opacity(0.1 * flare), .clear])
+        }
+    }
+
+    /// The gold of a picture (its own mask), lit while the Saint thinks: it breathes.
+    private func gold(_ g: inout GraphicsContext, _ file: String, _ r: CGRect) {
+        let think = thinking
+        guard think > 0.01, let m = art(file) else { return }
+        var c = g
+        c.blendMode = .plusLighter
+        c.opacity = think * (0.35 + 0.65 * Calm.breath(lt, 4.2))
+        c.draw(m.image, in: r)
+        c.draw(m.image, in: r)
+    }
+
+    // MARK: Koi (setbacks)
+
+    /// A koi under the water, flat on it: it swims its own loop around the Saint. Far away it is
+    /// smaller, softer and bluer; near, it is clear. Pointed at or open, it turns gold and rises.
+    private func koi(_ g: inout GraphicsContext, _ th: PoolThing) {
+        let here = koiHere(th)
+        guard here > 0.01 else { return }
+        let pose = koiPose(th), h = glow(th.id)
+        let pale = art("sp_koi_pale.png"), golden = art("sp_koi_gold.png")
+        let deep = th.variant == "small" ? 0.55 : th.variant == "calm" ? 0.8 : 1.0
+        let L = pose.length * CGFloat(1 + 0.08 * h) * CGFloat(0.8 + 0.2 * here)
+        var c = g
+        c.translateBy(x: pose.q.x, y: pose.q.y)
+        c.scaleBy(x: 1, y: tilt)
+        c.rotate(by: .radians(pose.angle))
+        guard let pale else {
+            c.fill(Path(ellipseIn: CGRect(x: -L * 0.14, y: -L / 2, width: L * 0.28, height: L)), with: .color(Color(hex: "#C9D6EA").opacity(0.5 * here)))
+            return
+        }
+        let w = L * pale.size.width / pale.size.height
+        let rect = CGRect(x: -w / 2, y: -L / 2, width: w, height: L)
+        let ph = phase(th)
+        let beat = lt * Calm.tau / (th.variant == "calm" ? 3.4 : 2.4) + ph * 9 + 1.4 * sin(Calm.tau * lt / 17 + ph * 9)
+        let sh = ShaderLibrary.paintSwim(.float4(rect.minX, rect.minY, rect.width, rect.height), .float(w * 0.15), .float(Calm.wrap(beat)))
+        let blur = len(CGFloat((2.6 - 1.9 * pose.near) * (2 - deep) * (1 - 0.7 * h)))
+        let cool = (0.55 + 0.4 * pose.near) * (0.75 + 0.25 * deep)
+        c.clip(to: Path(rect.insetBy(dx: -w * 0.25 - 4 - 3 * blur, dy: -4 - 3 * blur)))
+        c.drawLayer { layer in
+            if !still { layer.addFilter(.distortionShader(sh, maxSampleOffset: CGSize(width: w * 0.2 + 2, height: 1))) }
+            if blur > 0.3 { layer.addFilter(.blur(radius: blur)) }
+            var f = layer
+            // Under the water it takes the water's colour, more the farther and deeper it is.
+            f.addFilter(.colorMultiply(Color(red: 0.6 + 0.4 * cool, green: 0.72 + 0.28 * cool, blue: 0.92 + 0.08 * cool)))
+            f.opacity = here * (0.62 + 0.36 * pose.near) * (0.7 + 0.3 * deep) * (1 - 0.85 * h)
+            f.draw(pale.image, in: rect)
+            if h > 0.01 {
+                var gl = layer
+                gl.opacity = here * h
+                gl.draw((golden ?? pale).image, in: rect)
+                gl.blendMode = .plusLighter
+                gl.opacity = here * h * 0.35
+                gl.draw((golden ?? pale).image, in: rect)
+            }
+        }
+    }
+
+    // MARK: Lanterns (what works)
+
+    /// Every slot: a lantern for an insight, or a dark one waiting on the rim.
+    private func lanterns(_ g: inout GraphicsContext) {
+        for slot in 0..<layout.lanterns.count {
+            let th = things.first { $0.kind == .lantern && $0.order == slot }
+            let shape = th.map { Self.lanternShapes.contains($0.variant) ? $0.variant : "small" } ?? Self.lanternShapes[slot % 3]
+            let id = th?.id ?? "slot-\(slot)"
+            let st = lanternState(slot, used: th != nil)
+            let f = lanternFrame(slot, shape: shape, up: st.up, id: id)
+            let d = Self.ground + (Self.air - Self.ground) * CGFloat(st.up)
+            let a = art("sp_lantern_\(shape).png")
+            let r = stage.rect(f, d), b = stage.rect(box(a, f), d)
+            let ph = Self.phase(id), h = glow(id)
+            let lit = asleep ? st.lit * 0.5 : st.lit
+            // Its warm light in the air, larger when pointed at.
+            if lit > 0.01 {
+                var halo = g
+                halo.blendMode = .screen
+                let breath = 0.8 + 0.2 * Calm.breath(lt, 5.5, ph)
+                let hr = max(b.width, b.height) * CGFloat(1.15 + 0.35 * h)
+                let mid = CGPoint(x: b.midX, y: b.midY)
+                halo.fill(Path(ellipseIn: CGRect(x: mid.x - hr, y: mid.y - hr, width: hr * 2, height: hr * 2)),
+                          with: .radialGradient(Gradient(colors: [Color(hex: "#FFC86B").opacity((0.28 + 0.16 * h) * breath * lit), Color(hex: "#FFB24A").opacity(0.06 * lit), .clear]),
+                                                center: mid, startRadius: 0, endRadius: hr))
+            }
+            // The lantern: it sways from its cord once it hangs.
+            var k = g
+            let sway = (shape == "tall" ? 5.0 : shape == "round" ? 4.0 : 3.0) * st.up
+            k.translateBy(x: b.midX, y: b.minY)
+            k.rotate(by: .degrees(sway * Calm.wave(lt, 7 + ph * 2, ph)))
+            k.translateBy(x: -b.midX, y: -b.minY)
+            guard let a else {
+                k.fill(Path(roundedRect: b, cornerRadius: b.width * 0.35), with: .color(Color(hex: "#E0A043").opacity(0.25 + 0.75 * lit)))
+                continue
+            }
+            // Dark: the paper is cold and grey. Lit: the painting as it is, and a flame that is never still.
+            var dark = k
+            dark.addFilter(.saturation(0.25))
+            dark.addFilter(.colorMultiply(Color(red: 0.34, green: 0.38, blue: 0.5)))
+            dark.draw(a.image, in: r)
+            if lit > 0.01 {
+                var on = k
+                on.opacity = lit
+                on.draw(a.image, in: r)
+                on.blendMode = .plusLighter
+                on.opacity = lit * (0.04 + 0.1 * flicker(ph) + 0.16 * h)
+                on.draw(a.image, in: r)
+            } else if h > 0.01 {
+                var on = k
+                on.blendMode = .plusLighter
+                on.opacity = 0.2 * h
+                on.draw(a.image, in: r)
+            }
+        }
+    }
+
+    /// Each lit lantern's warm light on the water under it.
+    private func lanternLight(_ g: inout GraphicsContext) {
+        for th in things where th.kind == .lantern {
+            let st = lanternState(th.order, used: true)
+            guard st.lit > 0.05 else { continue }
+            let f = frame(th)
+            let under = CGPoint(x: f.midX, y: min(max(layout.poolCenter.y - 60, f.maxY + 380), layout.poolCenter.y + 150))
+            let q = stage.pt(under, Self.ground)
+            var c = g
+            c.blendMode = .screen
+            let k = (0.13 + 0.1 * glow(th.id)) * (0.8 + 0.2 * flicker(phase(th))) * st.lit
+            soft(&c, q, len(190), len(190) * layout.pool.squash, [Color(hex: "#FFC86B").opacity(k), .clear])
+        }
+    }
+
+    // MARK: Lotus (next steps)
+
+    /// A lotus's light on the water around it.
+    private func lotusLight(_ g: inout GraphicsContext, _ th: PoolThing) {
+        guard lotusEnd(th) == nil else { return }
+        let st = lotusState(th)
+        guard st.lit > 0.05 else { return }
+        let b = stage.rect(box(art(Self.file(th)), frame(th)), Self.ground)
+        var c = g
+        c.blendMode = .screen
+        let k = (0.2 + 0.16 * glow(th.id)) * (0.75 + 0.25 * flicker(phase(th))) * st.lit
+        soft(&c, CGPoint(x: b.midX, y: b.maxY - b.height * 0.15), b.width * 1.15, b.width * 0.5, [Color(hex: "#FFC86B").opacity(k), .clear])
+    }
+
+    /// A lotus on the water: it rises and lights after the answer, drifts in its small circle,
+    /// and turns to dust when it is released (the dust goes to the Saint's palms) or left unused
+    /// when the next prayer begins.
+    private func lotus(_ g: inout GraphicsContext, _ th: PoolThing) {
+        let f = frame(th)
+        let a = art(Self.file(th))
+        let r = stage.rect(f, Self.ground), b = stage.rect(box(a, f), Self.ground)
+        let ph = phase(th), h = glow(th.id)
+        var alpha = 1.0, lit = 1.0
+        if let end = lotusEnd(th) {
+            let u = t - end.at
+            guard u < 3.4 else { return }
+            if u > 0 {
+                alpha = 1 - Ink.smooth(0, 0.7, u)
+                dust(&g, from: b, start: end.at, wish: end.wish, seed: ph)
+            }
+        } else {
+            let st = lotusState(th)
+            alpha = st.here; lit = st.lit
+        }
+        guard alpha > 0.01 else { return }
+        var k = g
+        k.opacity = alpha
+        // It comes up through the surface: a little lower and smaller at first.
+        let rise = CGFloat(1 - alpha)
+        k.translateBy(x: b.midX, y: b.maxY + b.height * 0.25 * rise)
+        k.rotate(by: .degrees(2.5 * Calm.wave(lt, 3.8, ph)))
+        k.scaleBy(x: 1 - 0.12 * rise, y: 1 - 0.12 * rise)
+        k.translateBy(x: -b.midX, y: -b.maxY)
+        guard let a else {
+            k.fill(Path(ellipseIn: CGRect(x: b.minX, y: b.midY, width: b.width, height: b.height * 0.5)), with: .color(Color(hex: "#E8B45A").opacity(0.4 + 0.6 * lit)))
+            return
+        }
+        var dark = k
+        dark.addFilter(.saturation(0.3))
+        dark.addFilter(.colorMultiply(Color(red: 0.4, green: 0.44, blue: 0.56)))
+        dark.draw(a.image, in: r)
+        if lit > 0.01 {
+            var on = k
+            on.opacity = alpha * lit
+            on.draw(a.image, in: r)
+            on.blendMode = .plusLighter
+            on.opacity = alpha * lit * (0.05 + 0.12 * flicker(ph) + 0.2 * h)
+            on.draw(a.image, in: r)
+        }
+    }
+
+    /// A lotus turned to gold dust. A wish: the dust drifts to the Saint's open palms. Unused: it
+    /// rises a little and is gone.
+    private func dust(_ g: inout GraphicsContext, from b: CGRect, start: Double, wish: Bool, seed: Double) {
+        var c = g
+        c.blendMode = .plusLighter
+        let hands = layout.saint.hands.map { stage.pt(onSaint($0), Self.ground) }
+        for i in 0..<34 {
+            let n = Double(i)
+            let r1 = fract(sin(n * 12.9898 + seed * 78.233) * 43758.5453), r2 = fract(sin(n * 39.346 + seed * 11.135) * 24634.6345)
+            let r3 = fract(sin(n * 7.13 + seed * 3.1) * 9137.7)
+            let life = wish ? 1.9 + 0.7 * r3 : 1.3 + 0.6 * r3
+            let u = (t - start - 0.5 * r1) / life
+            guard u > 0, u < 1 else { continue }
+            let from = CGPoint(x: b.minX + b.width * CGFloat(r1), y: b.minY + b.height * CGFloat(0.2 + 0.7 * r2))
+            var q: CGPoint
+            if wish, !hands.isEmpty {
+                let to = hands[i % hands.count]
+                let e = CGFloat(u * u * (3 - 2 * u))
+                // An arc: up first, then into her palm.
+                q = CGPoint(x: from.x + (to.x - from.x) * e + CGFloat(sin(u * 6 + n)) * len(14),
+                            y: from.y + (to.y - from.y) * e - CGFloat(sin(Double.pi * u)) * len(CGFloat(70 + 60 * r2)))
+            } else {
+                q = CGPoint(x: from.x + CGFloat(sin(u * 5 + n)) * len(18) + len(CGFloat(40 * (r1 - 0.5) * u)), y: from.y - len(CGFloat((90 + 80 * r2) * u)))
+            }
+            let fade = Ink.smooth(0, 0.15, u) * (1 - Ink.smooth(0.7, 1, u))
+            let sz = max(0.7, len(CGFloat(2.2 + 2.6 * r3)))
+            c.fill(Path(ellipseIn: CGRect(x: q.x - sz, y: q.y - sz, width: sz * 2, height: sz * 2)),
+                   with: .color(Color(hex: wish ? "#FFD98A" : "#C9B58A").opacity((wish ? 0.85 : 0.5) * fade)))
+        }
+    }
+
+    // MARK: The stream
+
+    /// The stream: small glints of moonlight ride the water out of the pool. They spread as the
+    /// channel widens, run fast in the middle and slow at the banks, and fade in and out.
+    private func stream(_ g: inout GraphicsContext, painted: Bool) {
+        if !painted {
+            var path = Path()
+            for i in 0...30 {
+                let q = stage.pt(layout.onStream(Double(i) / 30), Self.ground)
+                if i == 0 { path.move(to: q) } else { path.addLine(to: q) }
+            }
+            g.stroke(path, with: .color(Color(hex: "#070C16")), style: StrokeStyle(lineWidth: len(layout.stream.width[0]), lineCap: .round))
+        }
+        guard !still, !asleep else { return }
+        var c = g
+        c.blendMode = .screen
+        for i in 0..<26 {
+            let n = Double(i)
+            let lane = fract(n * 0.618 + 0.13) * 2 - 1                 // -1 ... 1 across the stream
+            let speed = (1 - 0.6 * lane * lane) / (9 + 4 * fract(n * 0.37))
+            let u = fract(lt * speed + n * 0.173)
+            let a = layout.onStream(u), b = layout.onStream(min(1, u + 0.02))
+            let dx = b.x - a.x, dy = b.y - a.y, d = max(0.001, (dx * dx + dy * dy).squareRoot())
+            let wide = layout.streamWidth(u) * 0.36
+            let wob = CGFloat(sin(lt * 0.7 + n * 2.1)) * 6
+            let pos = CGPoint(x: a.x - dy / d * (wide * CGFloat(lane) + wob), y: a.y + dx / d * (wide * CGFloat(lane) + wob) * 0.5)
+            let q = stage.pt(pos, Self.ground)
+            let fade = Ink.smooth(0, 0.12, u) * (1 - Ink.smooth(0.72, 1, u)) * (0.4 + 0.6 * Calm.breath(lt, 2.2 + fract(n * 0.29) * 2, n * 0.11))
+            var k = c
+            k.translateBy(x: q.x, y: q.y)
+            k.rotate(by: .radians(atan2(Double(dy), Double(dx))))
+            let lw = len(CGFloat(16 + 22 * fract(n * 0.47))), lh = max(0.8, len(2.4))
+            k.fill(Path(ellipseIn: CGRect(x: -lw / 2, y: -lh / 2, width: lw, height: lh)), with: .color(Color(hex: "#B8D2F6").opacity(0.2 * fade)))
+        }
+    }
+
+    // MARK: The Keeper
+
+    /// The Keeper kneels before the Saint: at rest she looks up; for a prayer she bows her head
+    /// and joins her hands. When a wish is granted, light falls on her raised face.
+    private func keeper(_ g: inout GraphicsContext) {
+        guard let th = things.first(where: { $0.kind == .keeper }) else { return }
+        let f = frame(th)
+        let r = stage.rect(f, Self.ground)
+        let rest = art("sp_keeper_rest.png"), pray = art("sp_keeper_pray.png")
+        let b = stage.rect(box(rest, f), Self.ground)
+        var praying = 0.0
+        if let u = sincePray { praying = Ink.smooth(0, 0.7, u) } else if let v = sinceAnswer, motion.arrivedAt != nil || still { praying = 1 - Ink.smooth(0.9, 1.8, v) }
+        if asleep { praying = 0 }
+        var c = g
+        if asleep { c.addFilter(.saturation(0.55)); c.addFilter(.brightness(-0.06)) }
+        guard let rest else {
+            c.fill(Path(roundedRect: b, cornerRadius: b.width * 0.3), with: .color(Color(hex: "#1C2A44")))
+            return
+        }
+        let h = glow(th.id)
+        // One pose gives way to the other (the two pictures share one canvas).
+        let restA = 1 - Ink.smooth(0.35, 1, praying), prayA = Ink.smooth(0, 0.65, praying)
+        if restA > 0.01 { var k = c; k.opacity = restA; k.draw(rest.image, in: r) }
+        if prayA > 0.01, let pray { var k = c; k.opacity = prayA; k.draw(pray.image, in: r) }
+        let top = (praying > 0.5 ? pray : rest) ?? rest
+        // The Saint's light on her: more while the Saint thinks, and when she is pointed at.
+        let shine = 0.1 * thinking + 0.2 * h
+        if shine > 0.01 {
+            var k = c
+            k.blendMode = .plusLighter
+            k.opacity = shine
+            k.draw(top.image, in: r)
+        }
+        gold(&c, praying > 0.5 ? "sp_keeper_pray_gold.png" : "sp_keeper_rest_gold.png", r)
+        // A wish granted: her face takes the light, and a small cone of it shines back toward the Saint.
+        let wish = pulse(motion.wishAt.map { $0 + 2.3 }, rise: 0.5, fade: 2.4)
+        if wish > 0.01, praying < 0.5 {
+            let face = CGPoint(x: b.minX + b.width * 0.63, y: b.minY + b.height * 0.115)
+            let to = stage.pt(onSaint(layout.saint.eyes), Self.ground)
+            let ang = atan2(Double(to.y - face.y), Double(to.x - face.x))
+            var k = g
+            k.blendMode = .plusLighter
+            soft(&k, face, len(46), len(46), [Color(hex: "#FFE9B8").opacity(0.8 * wish), Color(hex: "#FFD98A").opacity(0.2 * wish), .clear])
+            k.translateBy(x: face.x, y: face.y)
+            k.rotate(by: .radians(ang))
+            let reach = len(210)
+            var cone = Path()
+            cone.move(to: CGPoint(x: len(8), y: 0))
+            cone.addLine(to: CGPoint(x: reach, y: -reach * 0.2))
+            cone.addLine(to: CGPoint(x: reach, y: reach * 0.2))
+            cone.closeSubpath()
+            k.addFilter(.blur(radius: len(10)))
+            k.fill(cone, with: .linearGradient(Gradient(colors: [Color(hex: "#FFE9B8").opacity(0.5 * wish), .clear]), startPoint: .zero, endPoint: CGPoint(x: reach, y: 0)))
+        }
     }
 
     private func fract(_ x: Double) -> Double { x - floor(x) }
 
-    /// A rising lantern's warm light on the water under it.
-    private func reflection(_ g: inout GraphicsContext, _ th: PoolThing) {
-        let arr = arrival(th)
-        guard arr > 0.05 else { return }
-        let q = stage.pt(waterUnder(th), Self.ground)
-        let breath = 0.8 + 0.2 * Calm.breath(lt, 5.5, phase(th))
-        let lit = th.id == hovered || th.id == selected
+    /// The moonlight's way: from the hole in the ceiling through the Saint's halo and down onto
+    /// the Keeper. The painted beam is behind the Saint; this is its light in front of her, in her
+    /// halo and on the Keeper's hood and shoulders.
+    private func shaft(_ g: inout GraphicsContext) {
+        guard !asleep else { return }
+        let halo = stage.pt(onSaint(layout.saint.halo), Self.ground)
+        let kf = canvas(art("sp_keeper_rest.png"), aspect: 0.64, at: PoolLayout.point(layout.keeper.foot), anchor: .bottom, height: layout.keeper.height)
+        let kb = stage.rect(box(art("sp_keeper_rest.png"), kf), Self.ground)
+        let head = CGPoint(x: kb.minX + kb.width * layout.keeper.head[0], y: kb.minY + kb.height * layout.keeper.head[1])
+        let level = (0.6 + 0.4 * Calm.breath(lt, 11)) * (1 + 0.6 * thinking)
         var c = g
         c.blendMode = .screen
-        soft(&c, q, len(170), len(170) * layout.pool.squash, [Color(hex: "#FFC86B").opacity((lit ? 0.3 : 0.17) * breath * arr), .clear])
-    }
-
-    private func lantern(_ g: inout GraphicsContext, _ th: PoolThing) {
-        let arr = arrival(th)
-        guard arr > 0.01 else { return }
-        let d = Self.depth(.lantern)
-        let r = stage.rect(frame(th), d), b = bounds(th)
-        let ph = phase(th)
-        let lit = th.id == hovered || th.id == selected
-        var c = g
-        c.opacity = min(1, arr * 1.5)
-        // The halo: warm light that breathes, larger under the pointer.
-        var halo = c
-        halo.blendMode = .screen
-        let breath = 0.82 + 0.18 * Calm.breath(lt, 5.5, ph)
-        let hr = max(b.width, b.height) * (lit ? 1.25 : 0.95)
-        let mid = CGPoint(x: b.midX, y: b.midY)
-        halo.fill(Path(ellipseIn: CGRect(x: mid.x - hr, y: mid.y - hr, width: hr * 2, height: hr * 2)),
-                  with: .radialGradient(Gradient(colors: [Color(hex: "#FFC86B").opacity((lit ? 0.42 : 0.26) * breath), Color(hex: "#FFB24A").opacity(0.06), .clear]),
-                                        center: mid, startRadius: 0, endRadius: hr))
-        // The lantern, swaying from the top of its cord.
-        var k = c
-        let sway = th.variant == "tall" ? 5.0 : th.variant == "round" ? 4.0 : 3.0
-        k.translateBy(x: b.midX, y: b.minY)
-        k.rotate(by: .degrees((selected == th.id ? 0.4 : 1) * sway * Calm.wave(lt, 7 + ph * 2, ph)))
-        k.translateBy(x: -b.midX, y: -b.minY)
-        if let a = art(Self.file(th)) {
-            k.draw(a.image, in: r)
-            // The candle: its light is never quite still.
-            var f = k
-            f.blendMode = .plusLighter
-            f.opacity = (0.05 + 0.05 * Calm.breath(lt, 1.3, ph) + (lit ? 0.12 : 0)) * min(1, arr * 1.5)
-            f.draw(a.image, in: r)
-        } else {
-            k.fill(Path(roundedRect: b, cornerRadius: b.width * 0.35),
-                   with: .linearGradient(Gradient(colors: [Color(hex: "#FFE3A3"), Color(hex: "#E0A043"), Color(hex: "#9A5A1C")]),
-                                         startPoint: CGPoint(x: b.midX, y: b.minY), endPoint: CGPoint(x: b.midX, y: b.maxY)))
+        // In the halo: the ring holds the light.
+        soft(&c, halo, len(250), len(250), [Color(hex: "#CFE0FF").opacity(0.2 * level), Color(hex: "#CFE0FF").opacity(0.06 * level), .clear])
+        // From the halo down to the Keeper: a soft line of light, wider toward her.
+        for i in 0..<6 {
+            let f = CGFloat(i) / 5
+            let m = CGPoint(x: halo.x + (head.x - halo.x) * f, y: halo.y + (head.y - halo.y) * f)
+            soft(&c, m, len(120 + 90 * f), len(200), [Color(hex: "#CFE0FF").opacity(0.05 * level), .clear])
         }
-    }
-
-    /// A soft shadow where something stands on the stone.
-    private func shadow(_ g: inout GraphicsContext, _ b: CGRect, strength: Double = 0.5) {
-        let w = b.width * 1.15, h = max(6, b.width * 0.16)
-        let c = CGPoint(x: b.midX, y: b.maxY - h * 0.25)
-        soft(&g, c, w / 2, h / 2, [.black.opacity(strength), .black.opacity(strength * 0.6), .clear])
-    }
-
-    /// A piece of stone that stands in the cave: the altar, the tablet.
-    private func standing(_ g: inout GraphicsContext, _ th: PoolThing) {
-        let r = stage.rect(frame(th), Self.ground), b = bounds(th)
-        let lit = th.id == hovered || th.id == selected
-        shadow(&g, b)
-        if let a = art(Self.file(th)) {
-            var c = g
-            if asleep { c.addFilter(.saturation(0.6)) }
-            c.draw(a.image, in: r)
-            if lit {
-                c.blendMode = .plusLighter
-                c.opacity = 0.22
-                c.draw(a.image, in: r)
-            }
-        } else {
-            g.fill(Path(roundedRect: b, cornerRadius: len(12)), with: .color(Color(hex: "#1A2234")))
-            g.stroke(Path(roundedRect: b.insetBy(dx: len(10), dy: len(10)), cornerRadius: len(6)), with: .color(p.gold.color(lit ? 0.7 : 0.4)), lineWidth: max(1, len(3)))
-        }
-    }
-
-    /// What floats: a river lantern on the stream, a Big Idea's lantern in the pool.
-    private func floating(_ g: inout GraphicsContext, _ th: PoolThing) {
-        let arr = arrival(th)
-        guard arr > 0.01 else { return }
-        var alpha = min(1, arr * 1.4)
-        if let leftAt = motion.gone[th.id] { alpha *= still ? 0 : max(0, min(1, 1 - (t - leftAt - 3.5) / 2)) }
-        guard alpha > 0.01 else { return }
-        let r = stage.rect(frame(th), Self.ground), b = bounds(th)
-        let lit = th.id == hovered || th.id == selected
-        afloat(&g, file: Self.file(th), r: r, b: b, alpha: alpha, glow: th.kind == .idea ? th.glow : 1, lit: lit, phase: phase(th))
-    }
-
-    private func afloat(_ g: inout GraphicsContext, file: String, r: CGRect, b: CGRect, alpha: Double, glow: Double, lit: Bool, phase ph: Double) {
-        var c = g
-        c.opacity = alpha
-        // Its light on the water around it.
-        var halo = c
-        halo.blendMode = .screen
-        let hr = b.width * (lit ? 1.25 : 0.9)
-        let foot = CGPoint(x: b.midX, y: b.maxY - b.height * 0.2)
-        soft(&halo, foot, hr, hr * 0.42, [Color(hex: "#FFC86B").opacity((lit ? 0.42 : 0.24) * (0.3 + 0.7 * glow)), .clear])
-        var k = c
-        k.translateBy(x: b.midX, y: b.maxY)
-        k.rotate(by: .degrees(2.5 * Calm.wave(lt, 3.8, ph)))
-        k.translateBy(x: -b.midX, y: -b.maxY)
-        if let a = art(file) {
-            // A Big Idea's lantern is dim until its quests get done.
-            if glow < 1 { k.addFilter(.colorMultiply(Color(white: 0.5 + 0.5 * glow))) }
-            k.draw(a.image, in: r)
-            if glow > 0.02 || lit {
-                var f = k
-                f.blendMode = .plusLighter
-                f.opacity = alpha * ((glow < 1 ? 0.25 * glow : 0.05 + 0.05 * Calm.breath(lt, 1.1, ph)) + (lit ? 0.15 : 0))
-                f.draw(a.image, in: r)
-            }
-        } else {
-            k.fill(Path(ellipseIn: CGRect(x: b.minX, y: b.midY, width: b.width, height: b.height * 0.5)), with: .color(Color(hex: "#5A3A16")))
-            k.fill(Path(ellipseIn: CGRect(x: b.midX - b.width * 0.2, y: b.minY, width: b.width * 0.4, height: b.height * 0.7)),
-                   with: .color(Color(hex: "#E8B45A").opacity(0.5 + 0.5 * glow)))
-        }
-    }
-
-    /// Paper boats released from the altar: from the Big Idea's mooring to the pool's mouth, then
-    /// down the stream and out of sight.
-    private func boats(_ g: inout GraphicsContext) {
-        guard !still else { return }
-        let a = art("sp_river_boat.png")
-        for f in motion.floats {
-            for i in 0..<min(f.count, 8) {
-                let u = (t - f.at - Double(i) * 0.8) / 7.5
-                guard u > 0, u < 1 else { continue }
-                let mouth = layout.onStream(0)
-                let at: CGPoint
-                if u < 0.25 {
-                    let k = CGFloat(Ink.smooth(0, 0.25, u))
-                    at = CGPoint(x: f.from.x + (mouth.x - f.from.x) * k, y: f.from.y + (mouth.y - f.from.y) * k)
-                } else {
-                    at = layout.onStream((u - 0.25) / 0.75)
-                }
-                let fr = canvas(a, aspect: 1.5, at: at, anchor: .bottom, width: layout.riverWidth * 0.95)
-                let r = stage.rect(fr, Self.ground)
-                var b = r
-                if let a, a.size.width > 0 {
-                    let k = fr.width / a.size.width
-                    b = stage.rect(CGRect(x: fr.minX + a.box.minX * k, y: fr.minY + a.box.minY * k, width: a.box.width * k, height: a.box.height * k), Self.ground)
-                }
-                let alpha = u < 0.08 ? u / 0.08 : u > 0.82 ? (1 - u) / 0.18 : 1
-                afloat(&g, file: "sp_river_boat.png", r: r, b: b, alpha: alpha, glow: 1, lit: false, phase: Double(i) * 0.17)
-            }
-        }
-    }
-
-    /// The stream: faint streaks of light moving down it.
-    private func stream(_ g: inout GraphicsContext, painted: Bool) {
-        var path = Path()
-        for i in 0...30 {
-            let q = stage.pt(layout.onStream(Double(i) / 30), Self.ground)
-            if i == 0 { path.move(to: q) } else { path.addLine(to: q) }
-        }
-        if !painted {
-            g.stroke(path, with: .color(Color(hex: "#1A2234")), style: StrokeStyle(lineWidth: len(layout.stream.width[1]), lineCap: .round))
-            g.stroke(path, with: .color(Color(hex: "#070C16")), style: StrokeStyle(lineWidth: len(layout.stream.width[0]), lineCap: .round))
-        }
-        guard !still else { return }
-        var c = g
-        c.blendMode = .screen
-        for (k, off) in [(0, -34.0), (1, 6.0), (2, 44.0)] {
-            c.stroke(path.offsetBy(dx: len(CGFloat(off)), dy: 0),
-                     with: .color(Color(hex: "#9CC0F0").opacity(0.13 - Double(k) * 0.025)),
-                     style: StrokeStyle(lineWidth: max(1, len(5)), lineCap: .round, dash: [len(46), len(120)],
-                                        dashPhase: -len(CGFloat(Calm.wrap(t, turns: 400) * (60 + Double(k) * 15)))))
-        }
-    }
-
-    /// The Keeper: she breathes; her hands hold the stone, or are empty while it is in the water.
-    private func keeper(_ g: inout GraphicsContext) {
-        guard let th = things.first(where: { $0.kind == .keeper }) else { return }
-        let f = frame(th)
-        let r = stage.rect(f, Self.ground), b = bounds(th)
-        let lit = th.id == hovered || th.id == selected
-        shadow(&g, CGRect(x: b.minX + b.width * 0.08, y: b.minY, width: b.width * 0.7, height: b.height), strength: 0.55)
-        // 0: the stone is in her hands. 1: her hands are empty.
-        var empty = 0.0
-        if !still, let d = motion.dropAt {
-            empty = Ink.smooth(0, 0.12, t - d)
-            if let back = motion.stoneBackAt { empty *= 1 - Ink.smooth(0, 0.6, t - back) }
-        }
-        var c = g
-        if asleep { c.addFilter(.saturation(0.55)); c.addFilter(.brightness(-0.06)) }
-        let breathe = 1 + 0.005 * CGFloat(Calm.wave(lt, 5))
-        c.translateBy(x: b.midX, y: b.maxY)
-        c.scaleBy(x: 1, y: breathe)
-        c.translateBy(x: -b.midX, y: -b.maxY)
-        let holding = art("sp_keeper.png"), open = art("sp_keeper_open.png")
-        if let holding {
-            if let open, empty > 0.99 {
-                c.draw(open.image, in: r)
-            } else {
-                c.draw(holding.image, in: r)
-                if let open, empty > 0.01 { var o = c; o.opacity = empty; o.draw(open.image, in: r) }
-            }
-            if lit && !asleep {
-                // The moonlight on her hood and shoulders grows.
-                var h = c
-                h.blendMode = .plusLighter
-                h.opacity = 0.22
-                h.draw((empty > 0.5 ? open ?? holding : holding).image, in: r)
-            }
-        } else {
-            var cloak = Path()
-            cloak.move(to: CGPoint(x: b.minX + b.width * 0.1, y: b.maxY))
-            cloak.addQuadCurve(to: CGPoint(x: b.minX + b.width * 0.5, y: b.minY + b.height * 0.08), control: CGPoint(x: b.minX + b.width * 0.15, y: b.minY + b.height * 0.3))
-            cloak.addQuadCurve(to: CGPoint(x: b.minX + b.width * 0.85, y: b.maxY), control: CGPoint(x: b.minX + b.width * 0.8, y: b.minY + b.height * 0.5))
-            cloak.closeSubpath()
-            c.fill(cloak, with: .color(Color(hex: "#1C2A44")))
-            c.stroke(cloak, with: .color(p.gold.color(0.45)), lineWidth: max(1, len(3)))
-        }
-        stone(&g, keeper: f, holding: holding)
-    }
-
-    /// Where the stone is in her hands (plate pixels).
-    func hands(keeper f: CGRect, holding: PoolArt.Art?) -> CGPoint {
-        guard let a = holding, let st = a.stone, a.size.width > 0 else { return CGPoint(x: f.maxX - f.width * 0.1, y: f.minY + f.height * 0.36) }
-        let k = f.width / a.size.width
-        return CGPoint(x: f.minX + st.midX * k, y: f.minY + st.midY * k)
-    }
-
-    /// The stone falling from her hands to the water, and the splash.
-    private func stone(_ g: inout GraphicsContext, keeper f: CGRect, holding: PoolArt.Art?) {
-        guard !still, let d = motion.dropAt else { return }
-        let u = t - d
-        let from = hands(keeper: f, holding: holding), to = layout.dropPoint
-        if u >= 0, u < Self.fall {
-            let k = CGFloat(u / Self.fall)
-            let pos = CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k * k)
-            let q = stage.pt(pos, Self.ground)
-            let w = len(layout.keeper.height * 0.17)
-            var c = g
-            c.translateBy(x: q.x, y: q.y)
-            c.rotate(by: .degrees(Double(k) * 50))
-            if let a = art("sp_stone.png") {
-                let h = w * a.size.height / a.size.width
-                c.draw(a.image, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
-            } else {
-                c.fill(Path(ellipseIn: CGRect(x: -w / 2, y: -w * 0.3, width: w, height: w * 0.6)), with: .color(Color(hex: "#E6ECF5")))
-            }
-        } else if u >= Self.fall, u < Self.fall + 0.9 {
-            // The splash: a crown of drops that rise and fall back.
-            let k = (u - Self.fall) / 0.9
-            let q = stage.pt(to, Self.ground)
-            var c = g
-            c.blendMode = .plusLighter
-            for i in 0..<14 {
-                let ang = Double(i) / 14 * Calm.tau + 0.3
-                let dist = len(CGFloat(18 + 80 * k))
-                let x = q.x + CGFloat(cos(ang)) * dist
-                let y = q.y + CGFloat(sin(ang)) * dist * layout.pool.squash - len(CGFloat((70 + Double(i % 3) * 25) * sin(Double.pi * k)))
-                let sz = len(CGFloat(4 + i % 3))
-                c.fill(Path(ellipseIn: CGRect(x: x - sz, y: y - sz, width: sz * 2, height: sz * 2)), with: .color(Color(hex: "#DCE8FF").opacity(0.75 * (1 - k))))
-            }
-            let cr = len(CGFloat(30 + 60 * k))
-            soft(&c, q, cr, cr * 0.4, [Color(hex: "#DCE8FF").opacity(0.5 * (1 - k)), .clear])
-        }
+        // On her: a pool of moonlight on her hood and shoulders, and on the stone around her.
+        soft(&c, CGPoint(x: head.x, y: head.y + kb.height * 0.12), kb.width * 0.75, kb.height * 0.42, [Color(hex: "#DCE8FF").opacity(0.2 * level), .clear])
+        soft(&c, CGPoint(x: kb.midX, y: kb.maxY - kb.height * 0.04), kb.width * 1.1, kb.width * 0.3, [Color(hex: "#CFE0FF").opacity(0.12 * level), .clear])
     }
 
     /// The moonbeam breathing over the painted one, and dust rising in it.
@@ -764,7 +973,7 @@ struct PoolScene {
         let quad = layout.beam.map(PoolLayout.point)
         let d: CGFloat = 0.3
         var level = (asleep ? 0.25 : 1) * (0.55 + 0.45 * Calm.breath(lt, 11))
-        if consulting, !still { level += 0.5 * Calm.breath(t, 1.6) }
+        if !still { level += 0.45 * thinking * Calm.breath(t, 4.2) }
         var c = g
         c.blendMode = .screen
         // Soft light along the beam's middle line (no hard edges over the painting's own beam).
@@ -818,7 +1027,7 @@ struct PoolScene {
         var c = g
         c.blendMode = .screen
         let span = m.x[1] - m.x[0], mid = (m.y[0] + m.y[1]) / 2, tall = m.y[1] - m.y[0]
-        let thick = m.density * (consulting && m.depth < 0.5 ? 1.5 : 1)
+        let thick = m.density * (m.depth < 0.5 ? 1 + 0.5 * thinking : 1)
         for i in 0..<5 {
             let n = Double(i)
             let w = span * CGFloat(0.42 + 0.08 * fract(n * 0.37 + 0.2))
@@ -844,32 +1053,20 @@ struct PoolScene {
                                      startPoint: CGPoint(x: w * 0.42, y: 0), endPoint: CGPoint(x: w, y: 0)))
     }
 
-    /// A gold ring under the open thing, and the pointed thing's name beside it.
-    private func marks(_ g: inout GraphicsContext) {
-        if let id = selected, let th = things.first(where: { $0.id == id }), motion.gone[id] == nil {
-            let b = bounds(th)
-            var w = max(b.width * 1.1, 40), h = max(10, w * 0.2)
-            var c = CGPoint(x: b.midX, y: b.maxY - h * 0.15)
-            if th.kind == .storm {
-                c = CGPoint(x: b.midX, y: b.midY); h = b.height * 1.12; w = b.width * 1.12
-            } else if th.kind == .lantern {
-                c = stage.pt(waterUnder(th), Self.ground); w = len(210); h = w * layout.pool.squash
-            }
-            g.stroke(Path(ellipseIn: CGRect(x: c.x - w / 2, y: c.y - h / 2, width: w, height: h)), with: .color(p.gold.color(0.75)), lineWidth: 1.4)
-        }
+    /// The pointed thing's name, in words alone, beside it.
+    private func name(_ g: inout GraphicsContext) {
         guard let id = hovered, let th = things.first(where: { $0.id == id }), let label = labels[id], !label.isEmpty else { return }
         let b = bounds(th)
-        if id != selected {
-            g.stroke(Path(roundedRect: b.insetBy(dx: -7, dy: -7), cornerRadius: 5), with: .color(p.gold.color(0.45)), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
-        }
         let resolved = g.resolve(Text(label).font(.body(13, .semibold)).foregroundStyle(p.ivory.color))
-        let sz = resolved.measure(in: CGSize(width: 360, height: 80))
-        var x = b.midX, y = b.minY - 16
-        if y - sz.height - 10 < 6 { y = b.maxY + sz.height + 22 }
+        let sz = resolved.measure(in: CGSize(width: 340, height: 80))
+        var x = b.midX, y = b.minY - 12
+        if th.kind == .saint { y = b.minY + b.height * 0.04 }
+        if y - sz.height < 8 { y = b.maxY + sz.height + 14 }
         x = min(max(x, sz.width / 2 + 16), stage.size.width - sz.width / 2 - 16)
-        let bg = CGRect(x: x - sz.width / 2 - 10, y: y - sz.height - 6, width: sz.width + 20, height: sz.height + 10)
-        g.fill(Path(roundedRect: bg, cornerRadius: 4), with: .color(Color(hex: "#05080F").opacity(0.86)))
-        g.stroke(Path(roundedRect: bg, cornerRadius: 4), with: .color(p.gold.color(0.45)), lineWidth: 1)
-        g.draw(resolved, in: bg.insetBy(dx: 10, dy: 5))
+        var c = g
+        c.opacity = min(1, glow(id) * 1.6)
+        c.addFilter(.shadow(color: .black.opacity(0.95), radius: 5))
+        c.addFilter(.shadow(color: .black.opacity(0.8), radius: 12))
+        c.draw(resolved, in: CGRect(x: x - sz.width / 2, y: y - sz.height, width: sz.width, height: sz.height))
     }
 }

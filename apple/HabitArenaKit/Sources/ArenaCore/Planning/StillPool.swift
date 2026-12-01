@@ -1,32 +1,31 @@
-// The Still Pool (docs/STILL_POOL.md, November 30, 2026): what is in the Well Keeper's cave.
-// A reading's golden lanterns, storms and river lanterns, and the open Big Ideas, as things with
-// stable ids, an order and a look. Pure: no clock, no places on the screen (the app's scene.json
-// has those), nothing stored. A lantern's shape, a storm's state and whether a river lantern has
-// left are worked out each time from the facts and the open quests, so they never go stale.
+// The Still Pool (docs/STILL_POOL.md): what is in the Iron Saint's cave.
+// A reading's lanterns (what works), koi (setbacks) and lotus (next steps), as things with stable
+// ids, an order and a look. Pure: no clock, no places on the screen (the app's scene.json has
+// those), nothing stored. A lantern's shape, a koi's size and whether a lotus has been released
+// are worked out each time from the facts and the open quests, so they never go stale.
+// (A stored reading keeps its first names: "storms" are the setbacks, "river" the next steps.)
 
 import Foundation
 
 public struct PoolThing: Identifiable, Equatable, Sendable {
-    public enum Kind: String, Sendable { case keeper, lantern, storm, river, idea, altar, tablet }
+    public enum Kind: String, Sendable { case keeper, saint, lantern, koi, lotus }
     public let id: String
     public let kind: Kind
-    /// A lantern's shape (round: the summary; tall: a peak window; small: a strength), a storm's
-    /// state (forming, full, breaking), or "".
+    /// A lantern's shape (round: the summary; tall: a peak window; small: a strength), a koi's
+    /// look (big: a problem; small: something to watch; calm: its fix is an open quest), or "".
     public let variant: String
-    /// Its place among its kind: the mooring it takes, and the order the keys walk.
+    /// Its place among its kind: the spot it takes, and the order the keys walk.
     public let order: Int
-    /// What it shows: the reading's item, or the Big Idea, as stored.
+    /// What it shows: the reading's item, as stored.
     public let data: JSON
-    /// A Big Idea's share of quests done (0 ... 1); 1 for everything else.
-    public let glow: Double
 }
 
 public enum StillPool {
     /// How many of each kind the cave has room for (the app's scene.json).
     public struct Places: Sendable {
-        public var lanterns: Int, storms: Int, river: Int, ideas: Int
-        public init(lanterns: Int, storms: Int, river: Int, ideas: Int) {
-            self.lanterns = lanterns; self.storms = storms; self.river = river; self.ideas = ideas
+        public var lanterns: Int, koi: Int, lotus: Int
+        public init(lanterns: Int, koi: Int, lotus: Int) {
+            self.lanterns = lanterns; self.koi = koi; self.lotus = lotus
         }
     }
 
@@ -37,8 +36,8 @@ public enum StillPool {
         title.lowercased().split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).joined(separator: " ")
     }
 
-    /// A reading's lanterns, storms and river lanterns. A reading saved before the Still Pool used
-    /// threats, peaks and orders: they map to the same things.
+    /// A reading's lanterns, setbacks ("storms") and next steps ("river"), as stored. A reading
+    /// saved before the Still Pool used threats, peaks and orders: they map to the same things.
     public static func parts(_ r: JSON) -> (lanterns: [JSON], storms: [JSON], river: [JSON]) {
         var lanterns = r["lanterns"].arrayValue
         if lanterns.isEmpty {
@@ -52,12 +51,17 @@ public enum StillPool {
         return (lanterns, storms, river)
     }
 
-    /// Everything in the cave for a saved reading (or none yet) and the Big Ideas.
+    /// The id of the thing for the item at `index` of a reading's list of that kind (as stored).
+    public static func id(_ reading: JSON, _ kind: PoolThing.Kind, _ index: Int) -> String {
+        "r" + (reading["id"].int.map(String.init) ?? reading["id"].stringValue) + "-\(kind.rawValue)-\(index)"
+    }
+
+    /// Everything in the cave for a saved reading (or none yet).
     /// `openQuests` holds the open quests' titles, each through `key`.
-    public static func things(reading: JSON?, ideas: [JSON], openQuests: Set<String>, places: Places) -> [PoolThing] {
-        var out = [PoolThing(id: "keeper", kind: .keeper, variant: "", order: 0, data: .null, glow: 1)]
+    public static func things(reading: JSON?, openQuests: Set<String>, places: Places) -> [PoolThing] {
+        var out = [PoolThing(id: "keeper", kind: .keeper, variant: "", order: 0, data: .null),
+                   PoolThing(id: "saint", kind: .saint, variant: "", order: 0, data: .null)]
         if let reading, !reading.isNull {
-            let rid = "r" + (reading["id"].int.map(String.init) ?? reading["id"].stringValue)
             let facts = Dictionary(reading["facts"].arrayValue.map { ($0["id"].stringValue, $0) }, uniquingKeysWith: { a, _ in a })
             let (lanterns, storms, river) = parts(reading["reading"])
             func cited(_ item: JSON) -> [JSON] { item["facts"].arrayValue.compactMap { facts[$0.stringValue] } }
@@ -79,41 +83,34 @@ public enum StillPool {
             }
             shaped.sort { ($0.rank, $0.index) < ($1.rank, $1.index) }
             for (n, l) in shaped.prefix(places.lanterns).enumerated() {
-                out.append(PoolThing(id: "\(rid)-lantern-\(l.index)", kind: .lantern, variant: l.shape, order: n, data: l.data, glow: 1))
+                out.append(PoolThing(id: id(reading, .lantern, l.index), kind: .lantern, variant: l.shape, order: n, data: l.data))
             }
 
-            // Storms: full ones (they cite a problem) first, then forming ones (only things to watch).
-            var stated: [(rank: Int, index: Int, state: String, data: JSON)] = []
+            // Koi, one for each setback: big ones (they cite a problem) first, then small ones
+            // (only things to watch). A koi whose fix is an open quest swims calm.
+            var stated: [(rank: Int, index: Int, look: String, data: JSON)] = []
             for (i, s) in storms.enumerated() {
-                let full = cited(s).contains { $0["tone"].stringValue == "threat" }
+                let big = cited(s).contains { $0["tone"].stringValue == "threat" }
                 let acted = !key(s["action"].stringValue).isEmpty && openQuests.contains(key(s["action"].stringValue))
-                stated.append((full ? 0 : 1, i, acted ? "breaking" : full ? "full" : "forming", s))
+                stated.append((big ? 0 : 1, i, acted ? "calm" : big ? "big" : "small", s))
             }
             stated.sort { ($0.rank, $0.index) < ($1.rank, $1.index) }
-            for (n, s) in stated.prefix(places.storms).enumerated() {
-                out.append(PoolThing(id: "\(rid)-storm-\(s.index)", kind: .storm, variant: s.state, order: n, data: s.data, glow: 1))
+            for (n, s) in stated.prefix(places.koi).enumerated() {
+                out.append(PoolThing(id: id(reading, .koi, s.index), kind: .koi, variant: s.look, order: n, data: s.data))
             }
 
-            // River lanterns: each keeps its mooring; one whose words are an open quest has left.
-            for (i, o) in river.prefix(places.river).enumerated() where !openQuests.contains(key(o["action"].stringValue)) {
-                out.append(PoolThing(id: "\(rid)-river-\(i)", kind: .river, variant: "", order: i, data: o, glow: 1))
+            // Lotus, one for each next step: each keeps its spot; one whose words are an open quest
+            // has been released.
+            for (i, o) in river.prefix(places.lotus).enumerated() where !openQuests.contains(key(o["action"].stringValue)) {
+                out.append(PoolThing(id: id(reading, .lotus, i), kind: .lotus, variant: "", order: i, data: o))
             }
         }
-        out.append(PoolThing(id: "altar", kind: .altar, variant: "", order: 0, data: .null, glow: 1))
-        // Open Big Ideas: lanterns moored by the altar, brighter as their quests get done.
-        for (n, idea) in ideas.filter({ $0["status"].stringValue == "open" }).prefix(places.ideas).enumerated() {
-            let quests = idea["quests"].arrayValue.count
-            let share = quests == 0 ? 0 : Double(idea["quests_done"].int ?? 0) / Double(quests)
-            let id = idea["id"].int.map(String.init) ?? idea["id"].stringValue
-            out.append(PoolThing(id: "idea-\(id)", kind: .idea, variant: "", order: n, data: idea, glow: max(0, min(1, share))))
-        }
-        out.append(PoolThing(id: "tablet", kind: .tablet, variant: "", order: 0, data: .null, glow: 1))
         return out
     }
 
-    /// The order the arrow keys walk: the Keeper, lanterns, storms, river lanterns, the altar, its ideas, the tablet.
+    /// The order the arrow keys walk: the Keeper, the Saint, lanterns, koi, lotus.
     public static func walk(_ things: [PoolThing]) -> [PoolThing] {
-        let rank: [PoolThing.Kind: Int] = [.keeper: 0, .lantern: 1, .storm: 2, .river: 3, .altar: 4, .idea: 5, .tablet: 6]
+        let rank: [PoolThing.Kind: Int] = [.keeper: 0, .saint: 1, .lantern: 2, .koi: 3, .lotus: 4]
         return things.sorted { (rank[$0.kind] ?? 9, $0.order) < (rank[$1.kind] ?? 9, $1.order) }
     }
 }

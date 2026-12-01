@@ -1,5 +1,7 @@
 # The Still Pool (home of the Well Keeper)
 
+> **Redesigned on November 30, 2026 (the Iron Saint).** This file still describes the first design (the Well Keeper's stone, storms, the tablet, the altar) in its body. What is built now: SPEC.md section 4x and `apple/STATUS.md`. The tools and the art folders are the same.
+
 **Takeaway:** the All-Being Insider becomes a place. A hidden cave holds a still black pool. You
 click the Well Keeper; she drops a white stone; the water rings while Apple's on-device model
 reads your weeks. Then what the app counted comes up out of the water: **golden lanterns** rise

@@ -11,9 +11,12 @@ struct PoolLayout: Decodable {
     struct Moon: Decodable { var center: [CGFloat]; var radius: [CGFloat] }
     struct Pool: Decodable { var center: [CGFloat]; var squash: CGFloat; var outline: [[CGFloat]] }
     struct Stream: Decodable { var path: [[CGFloat]]; var width: [CGFloat] }
-    struct Keeper: Decodable { var foot: [CGFloat]; var height: CGFloat; var drop: [CGFloat] }
-    struct Standing: Decodable { var foot: [CGFloat]; var height: CGFloat }
-    struct Koi: Decodable { var center: [CGFloat]; var radius: [CGFloat]; var count: Int; var length: CGFloat }
+    struct Keeper: Decodable { var foot: [CGFloat]; var height: CGFloat; var head: [CGFloat] }
+    /// The Iron Saint: her foot (the bottom of her base), her height with the base, the share of
+    /// it under the water, and where her eyes, her bead, her halo's middle and her palms are on her (each axis 0 ... 1).
+    struct Saint: Decodable { var foot: [CGFloat]; var height: CGFloat; var sink: CGFloat; var eyes: [CGFloat]; var bead: [CGFloat]; var halo: [CGFloat]; var hands: [[CGFloat]] }
+    struct Ring: Decodable { var center: [CGFloat]; var radius: [CGFloat] }
+    struct Koi: Decodable { var center: [CGFloat]; var radius: [CGFloat]; var count: Int; var length: CGFloat; var keepOut: Ring }
     struct Edge: Decodable { var x: CGFloat; var height: CGFloat }
     struct Mist: Decodable { var y: [CGFloat]; var x: [CGFloat]; var density: Double; var speed: Double; var depth: CGFloat }
 
@@ -22,24 +25,21 @@ struct PoolLayout: Decodable {
     var focus: [CGFloat]
     var cardEdgeX: CGFloat
     var minLeft: CGFloat
-    /// The plate x that stays in view on the left, however narrow the window (the Keeper's back).
+    /// The plate x that stays in view on the left, however narrow the window (the pool's left rim).
     var keepLeft: CGFloat
     var crack: [CGFloat]
     var beam: [[CGFloat]]
     var moon: Moon
     var pool: Pool
     var stream: Stream
+    var saint: Saint
     var keeper: Keeper
-    var tablet: Standing
-    var altar: Standing
+    /// Where the lit lanterns hang, and where they rest unlit on the pool's rim.
     var lanterns: [[CGFloat]]
+    var lanternRest: [[CGFloat]]
     var lanternHeights: [String: CGFloat]
-    var storms: [[CGFloat]]
-    var stormWidth: CGFloat
-    var river: [Double]
-    var riverWidth: CGFloat
-    var ideas: [[CGFloat]]
-    var ideaHeight: CGFloat
+    var lotus: [[CGFloat]]
+    var lotusWidth: CGFloat
     var koi: Koi
     var column: Edge
     var stump: Edge
@@ -47,7 +47,7 @@ struct PoolLayout: Decodable {
 
     /// The numbers of apple/Art/StillPool/scene.json, for when the file is not in the app.
     static let fallback = #"""
-    {"version":2,"plate":[3840,2160],"back":{"file":"sp_back.jpg","rect":[-653,0,5142,2160]},"focus":[1500,1300],"card_edge_x":2420,"min_left":430,"keep_left":480,"crack":[1810,50],"beam":[[1700,90],[1930,90],[1668,1336],[1168,1336]],"moon":{"center":[1418,1336],"radius":[250,74]},"pool":{"center":[1440,1415],"squash":0.3,"outline":[[600,1340],[650,1290],[720,1262],[870,1288],[885,1222],[1060,1214],[1300,1196],[1560,1188],[1800,1198],[1960,1216],[2110,1222],[2240,1275],[2282,1340],[2265,1402],[2180,1452],[2100,1497],[2098,1562],[2000,1598],[1800,1606],[1620,1632],[1320,1642],[1100,1620],[940,1542],[760,1460],[612,1394]]},"stream":{"path":[[1985,1590],[2080,1700],[2230,1810],[2310,1930],[2370,2050],[2430,2180]],"width":[190,330]},"keeper":{"foot":[668,1490],"height":430,"drop":[858,1500]},"tablet":{"foot":[1210,1165],"height":300},"altar":{"foot":[1780,2030],"height":330},"lanterns":[[1480,690],[1960,830],[930,940]],"lantern_heights":{"round":250,"tall":300,"small":170},"storms":[[1130,1470],[1940,1345],[1600,1440]],"storm_width":380,"river":[0.08,0.26,0.44],"river_width":130,"ideas":[[1830,1574],[1640,1598],[1450,1608]],"idea_height":170,"koi":{"center":[1440,1420],"radius":[620,150],"count":3,"length":190},"column":{"x":60,"height":2330},"stump":{"x":3500,"height":1190},"mist":[{"y":[1150,1460],"x":[500,2400],"density":0.08,"speed":12,"depth":0.2},{"y":[1820,2160],"x":[-653,4489],"density":0.1,"speed":-18,"depth":0.8}]}
+    {"version":3,"plate":[3840,2160],"back":{"file":"sp_back.jpg","rect":[-653,0,5142,2160]},"focus":[1500,1300],"card_edge_x":2420,"min_left":430,"keep_left":480,"crack":[1810,50],"beam":[[1700,90],[1930,90],[1668,1336],[1168,1336]],"moon":{"center":[1418,1336],"radius":[250,74]},"pool":{"center":[1440,1415],"squash":0.3,"outline":[[600,1340],[650,1290],[720,1262],[870,1288],[885,1222],[1060,1214],[1300,1196],[1560,1188],[1800,1198],[1960,1216],[2110,1222],[2240,1275],[2282,1340],[2265,1402],[2180,1452],[2100,1497],[2098,1562],[2000,1598],[1800,1606],[1620,1632],[1320,1642],[1100,1620],[940,1542],[760,1460],[612,1394]]},"stream":{"path":[[1985,1590],[2080,1700],[2230,1810],[2310,1930],[2370,2050],[2430,2180]],"width":[190,330]},"saint":{"foot":[1610,1854],"height":1680,"sink":0.27,"eyes":[0.49,0.165],"bead":[0.565,0.018],"halo":[0.6,0.1],"hands":[[0.08,0.485],[0.63,0.53]]},"keeper":{"foot":[1330,1800],"height":470,"head":[0.6,0.1]},"lanterns":[[1090,600],[2170,560],[2310,930]],"lantern_rest":[[800,1318],[2190,1296],[2300,1490]],"lantern_heights":{"round":150,"tall":185,"small":105},"lotus":[[1010,1400],[1990,1540],[2100,1375]],"lotus_width":120,"koi":{"center":[1480,1425],"radius":[570,140],"count":3,"length":300,"keep_out":{"center":[1610,1410],"radius":[290,80]}},"column":{"x":60,"height":2330},"stump":{"x":3500,"height":1190},"mist":[{"y":[1150,1460],"x":[500,2400],"density":0.08,"speed":12,"depth":0.2},{"y":[1820,2160],"x":[-653,4489],"density":0.1,"speed":-18,"depth":0.8}]}
     """#
 
     static let shared: PoolLayout = {
@@ -64,9 +64,10 @@ struct PoolLayout: Decodable {
         func pair(_ v: [CGFloat]) -> Bool { v.count >= 2 }
         return pair(plate) && plate[1] > 0 && back.rect.count == 4 && pair(focus) && pair(crack) && beam.count == 4 && beam.allSatisfy(pair)
             && pair(moon.center) && pair(moon.radius) && pair(pool.center) && pool.outline.count >= 3 && pool.outline.allSatisfy(pair)
-            && stream.path.count >= 2 && stream.path.allSatisfy(pair) && pair(stream.width) && pair(keeper.foot) && pair(keeper.drop)
-            && pair(tablet.foot) && pair(altar.foot) && !lanterns.isEmpty && lanterns.allSatisfy(pair) && !storms.isEmpty && storms.allSatisfy(pair)
-            && !river.isEmpty && !ideas.isEmpty && ideas.allSatisfy(pair) && pair(koi.center) && pair(koi.radius)
+            && stream.path.count >= 2 && stream.path.allSatisfy(pair) && pair(stream.width) && pair(keeper.foot)
+            && pair(saint.foot) && pair(saint.eyes) && pair(saint.bead) && pair(saint.halo) && pair(keeper.head) && saint.hands.count == 2 && saint.hands.allSatisfy(pair)
+            && !lanterns.isEmpty && lanterns.allSatisfy(pair) && lanternRest.count == lanterns.count && lanternRest.allSatisfy(pair)
+            && !lotus.isEmpty && lotus.allSatisfy(pair) && pair(koi.center) && pair(koi.radius) && pair(koi.keepOut.center) && pair(koi.keepOut.radius)
             && mist.allSatisfy { pair($0.x) && pair($0.y) }
     }
 
@@ -75,8 +76,9 @@ struct PoolLayout: Decodable {
     var backRect: CGRect { CGRect(x: back.rect[0], y: back.rect[1], width: back.rect[2], height: back.rect[3]) }
     var moonCenter: CGPoint { Self.point(moon.center) }
     var poolCenter: CGPoint { Self.point(pool.center) }
-    var dropPoint: CGPoint { Self.point(keeper.drop) }
-    var places: StillPool.Places { StillPool.Places(lanterns: lanterns.count, storms: storms.count, river: river.count, ideas: ideas.count) }
+    /// Where the Saint meets the water (plate pixels): the middle of her water line.
+    var waterLine: CGPoint { CGPoint(x: saint.foot[0], y: saint.foot[1] - saint.height * saint.sink) }
+    var places: StillPool.Places { StillPool.Places(lanterns: lanterns.count, koi: koi.count, lotus: lotus.count) }
 
     /// The pool's water, as a closed path through its outline (plate pixels).
     var poolOutline: [CGPoint] { pool.outline.map(Self.point) }
@@ -97,17 +99,15 @@ struct PoolLayout: Decodable {
     /// The stream's width at `u`.
     func streamWidth(_ u: Double) -> CGFloat { stream.width[0] + (stream.width[1] - stream.width[0]) * CGFloat(max(0, min(1, u))) }
 
-    /// Where a thing rests (plate pixels): a lantern's middle, a storm's middle, a floating thing's waterline.
+    /// Where a thing rests (plate pixels): a lit lantern's middle, a lotus's water line, a figure's foot.
     func home(_ thing: PoolThing) -> CGPoint {
         func at(_ list: [[CGFloat]], _ i: Int) -> CGPoint { Self.point(list[min(max(0, i), list.count - 1)]) }
         switch thing.kind {
         case .lantern: return at(lanterns, thing.order)
-        case .storm: return at(storms, thing.order)
-        case .river: return onStream(river[min(max(0, thing.order), river.count - 1)])
-        case .idea: return at(ideas, thing.order)
+        case .lotus: return at(lotus, thing.order)
+        case .koi: return Self.point(koi.center)
         case .keeper: return Self.point(keeper.foot)
-        case .altar: return Self.point(altar.foot)
-        case .tablet: return Self.point(tablet.foot)
+        case .saint: return Self.point(saint.foot)
         }
     }
 }

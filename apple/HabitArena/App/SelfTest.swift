@@ -196,24 +196,19 @@ enum SelfTest {
             let drawn = missing.isEmpty && model.poolKeys != nil
             note("still pool: page \(model.page.rawValue), art decoded \(PoolArt.files.count - missing.count) of \(PoolArt.files.count), keys ready \(model.poolKeys != nil) -> \(drawn ? "PASS" : "FAIL")")
             await cpuNote("while the still pool rests", limit: 60)
-            press(w, "t", 17, [], queued: true); await wait(0.7)
-            let tablet = model.poolOpen == "tablet"
-            press(w, "b", 11, [], queued: true); await wait(0.7)
-            let altar = model.poolOpen == "altar"
-            press(w, "k", 40, [], queued: true); await wait(0.7)
-            let keeper = model.poolOpen == "keeper"
+            press(w, "s", 1, [], queued: true); await wait(0.7)
+            let whole = model.poolOpen == "all"
             press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
             let closed = model.poolOpen == nil
-            note("still pool keys: T opens the tablet \(tablet), B the altar \(altar), K the Keeper \(keeper), Esc closes \(closed) -> \(tablet && altar && keeper && closed ? "PASS" : "FAIL")")
-            // The arrows walk the cave (the Keeper first), Return opens what is pointed at.
+            note("still pool keys: S opens the Saint's whole reading \(whole), Esc closes \(closed) -> \(whole && closed ? "PASS" : "FAIL")")
+            // The arrows walk the cave (the Keeper, the Saint, then the lanterns), Return opens what is pointed at.
             let right = String(UnicodeScalar(NSRightArrowFunctionKey)!)
-            press(w, right, 124, [.function, .numericPad], queued: true); await wait(0.4)
-            press(w, right, 124, [.function, .numericPad], queued: true); await wait(0.4)
+            for _ in 0..<3 { press(w, right, 124, [.function, .numericPad], queued: true); await wait(0.4) }
             press(w, "\r", 36, [], queued: true); await wait(0.7)
-            let walked = model.poolOpen != nil && model.poolOpen != "keeper"
-            note("still pool arrows: two steps right and Return opened \(model.poolOpen ?? "nothing") -> \(walked ? "PASS" : "FAIL")")
+            let walked = model.poolOpen?.contains("lantern") == true
+            note("still pool arrows: three steps right and Return opened \(model.poolOpen ?? "nothing") -> \(walked ? "PASS" : "FAIL")")
             press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
-            // Clicks: on the altar (its card opens), on the card (it stays), on empty rock (it closes).
+            // Clicks: on the Saint (the card opens), on the card (it stays), on a lotus (its part), on empty rock (it closes).
             func click(_ at: CGPoint) async {
                 let h = w.contentView?.bounds.height ?? w.frame.height
                 for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
@@ -225,45 +220,47 @@ enum SelfTest {
                 }
                 await wait(0.7)
             }
-            if let altarAt = model.poolSpot?("altar") {
-                await click(altarAt)
-                let opened = model.poolOpen == "altar"
+            if let saintAt = model.poolSpot?("saint") {
+                await click(saintAt)
+                let opened = model.poolOpen == "all"
                 let size = w.contentView?.bounds.size ?? w.frame.size
-                await click(CGPoint(x: size.width - 120, y: 180))
-                let stays = model.poolOpen == "altar"
-                if let tabletAt = model.poolSpot?("tablet") { await click(tabletAt) }
-                let switched = model.poolOpen == "tablet"
-                if let keeperAt = model.poolSpot?("keeper") { await click(CGPoint(x: keeperAt.x + 30, y: keeperAt.y - 260)) }
+                await click(CGPoint(x: size.width - 200, y: 62))
+                let stays = model.poolOpen == "all"
+                if let lotusAt = model.poolSpot?("lotus") { await click(lotusAt) }
+                let switched = model.poolOpen?.contains("lotus") == true
+                if let again = model.poolSpot?("saint") { await click(CGPoint(x: again.x - 420, y: again.y)) }
                 let shut = model.poolOpen == nil
-                note("still pool clicks: the altar opens its card \(opened), a click on the card keeps it \(stays), the tablet takes over \(switched), empty rock closes it \(shut) -> \(opened && stays && switched && shut ? "PASS" : "FAIL")")
+                note("still pool clicks: the Saint opens the card \(opened), a click on the card keeps it \(stays), a lotus shows its part \(switched), empty rock closes it \(shut) -> \(opened && stays && switched && shut ? "PASS" : "FAIL")")
             } else {
-                note("still pool clicks: FAIL (no place for the altar)")
+                note("still pool clicks: FAIL (no place for the Saint)")
             }
-            func readings() -> Int { (model.pageData["insider_readings"] ?? .null).list.count }
-            var before = readings()
+            // The newest reading's id (the list shows only the last few, so its length may not grow).
+            func newest() -> String { (model.pageData["insider_readings"] ?? .null).list.first?["id"].str ?? "" }
+            var before = newest()
             if InsiderOracle.status == .ready, (model.pageData["insider_facts"] ?? .null)["enough"].on, model.canWrite {
-                // A click on the Keeper drops the stone: a reading comes from the on-device model.
+                // A click on the Keeper: she prays, and a reading comes from the on-device model.
                 var waited = 0.0
                 if let keeperAt = model.poolSpot?("keeper") {
                     await click(keeperAt)
-                    while readings() == before, waited < 60 { await wait(0.5); waited += 0.5 }
-                    note(String(format: "a click on the Keeper drops the stone: a reading came after %.1f s (readings %d -> %d) -> %@", waited, before, readings(),
-                                readings() == before + 1 ? "PASS" : "FAIL"))
+                    while newest() == before, waited < 60 { await wait(0.5); waited += 0.5 }
+                    note(String(format: "a click on the Keeper starts a prayer: a new reading came after %.1f s -> %@", waited, newest() != before ? "PASS" : "FAIL"))
                     await wait(6.5)
                     press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
                 }
-                before = readings()
+                before = newest()
                 press(w, " ", 49, [], queued: true)
                 waited = 0.0
-                while readings() == before, waited < 60 { await wait(0.5); waited += 0.5 }
-                let came = readings() == before + 1
-                note(String(format: "Space drops the stone: a reading came after %.1f s (readings %d -> %d), the Keeper's card open %@, no match offered %@ -> %@",
-                            waited, before, readings(), "\(model.poolOpen == "keeper")", "\(model.matchFound == nil)",
-                            came && model.poolOpen == "keeper" && model.matchFound == nil ? "PASS" : "FAIL"))
-                await cpuNote("while the reading's lanterns rise", limit: 80)
+                while newest() == before, waited < 60 { await wait(0.5); waited += 0.5 }
+                let came = newest() != before
+                await cpuNote("while the answer's lanterns rise", limit: 80)
+                var opened = 0.0
+                while model.poolOpen != "all", opened < 9 { await wait(0.5); opened += 0.5 }
+                note(String(format: "Space starts a prayer: a new reading came after %.1f s, the whole reading's card opened %@, no match offered %@ -> %@",
+                            waited, "\(model.poolOpen == "all")", "\(model.matchFound == nil)",
+                            came && model.poolOpen == "all" && model.matchFound == nil ? "PASS" : "FAIL"))
                 await wait(3)
             } else {
-                note("Space drops the stone: skipped (status \(InsiderOracle.status.rawValue), enough \((model.pageData["insider_facts"] ?? .null)["enough"].on))")
+                note("Space starts a prayer: skipped (status \(InsiderOracle.status.rawValue), enough \((model.pageData["insider_facts"] ?? .null)["enough"].on))")
             }
             if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                 v.cacheDisplay(in: v.bounds, to: rep)
