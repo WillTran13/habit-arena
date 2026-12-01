@@ -1,6 +1,6 @@
 # The Still Pool: from the image AI to the app
 
-> **Redesigned on November 30, 2026 (the Iron Saint).** This file still describes the first design (the Well Keeper's stone, storms, the tablet, the altar) in its body. What is built now: SPEC.md section 4x and `apple/STATUS.md`. The tools and the art folders are the same.
+> **Redesigned on November 30, 2026 (the statue Ennoia, then called the Iron Saint).** This file still describes the first design (the Well Keeper's stone, storms, the tablet, the altar) in its body. What is built now: SPEC.md section 4x and `apple/STATUS.md`. The tools and the art folders are the same.
 
 **Takeaway:** the image AI's 15 pictures sit in one folder. One command cuts every piece off its
 gray backdrop, splits the rows of three, sizes each piece, keeps the Keeper's two frames lined up

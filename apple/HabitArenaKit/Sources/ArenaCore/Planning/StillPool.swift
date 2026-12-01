@@ -1,4 +1,4 @@
-// The Still Pool (docs/STILL_POOL.md): what is in the Iron Saint's cave.
+// The Still Pool (docs/STILL_POOL.md): what is in Ennoia's cave.
 // A reading's lanterns (what works), koi (setbacks) and lotus (next steps), as things with stable
 // ids, an order and a look. Pure: no clock, no places on the screen (the app's scene.json has
 // those), nothing stored. A lantern's shape, a koi's size and whether a lotus has been released

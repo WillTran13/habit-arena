@@ -323,7 +323,7 @@
   "insider": {
     "facts": {
       "total": "Last {weeks} weeks: {hours} focused hours in {matches} wins, on {active} of {days} days. {shipped}% Shipped.",
-      "not_enough": "Too few wins to read patterns yet: the Saint needs {need} wins in {weeks} weeks.",
+      "not_enough": "Too few wins to read patterns yet: Ennoia needs {need} wins in {weeks} weeks.",
       "peak_span": "Peak window {start}–{end}: {hours} focused hours ({share}% of all), {shipped}% Shipped.",
       "best_days": "Strongest days: {day1} ({h1} h) and {day2} ({h2} h).",
       "best_day": "Strongest day: {day1} ({h1} h).",
@@ -351,28 +351,28 @@
       "off": "days off"
     },
     "model": {
-      "instructions": "You are the Well Keeper of the Still Pool: a calm guardian of a sacred cave pool in a habit-training arena. When the player drops a stone into the pool, you read a fact sheet about their last {weeks} weeks. Each fact has an id like F1 and a label: [{strength}], [{problem}], [{watch}] or [{summary}].\nRules:\n- Use only the facts given. Never invent numbers, times, dates or names.\n- A rising lantern is a strength to build on. It cites only [{strength}] or [{summary}] facts.\n- A storm is a pattern that keeps work from happening. It cites only [{problem}] or [{watch}] facts. Its cause is the root cause, from the facts. Its action is one fix for this week, with when and how long.\n- A river lantern is one next step. It names the Champion, the weekday and time, and how long. Good: 'Do two 25-minute <Champion> matches on <weekday> at <a time from the facts>.' Bad: 'Focus more every day.' Examples show the form only: never copy them word for word.\n- Each river lantern is different: a different action, and a different day when you can.\n- Write plain English: common words, short sentences, no idioms. Be direct and kind, and never judge the player.",
-      "prompt": "Champions: {champions}\n\nFacts:\n{facts}\n\nWrite the reading: the Keeper's words, the rising lanterns, the storms, and {orders} river lanterns for the next 7 days.",
-      "idea_instructions": "You are the Well Keeper of the Still Pool: a calm guardian who helps a player turn a long-term goal into first steps. Each step is one quest: a concrete action that starts with a verb and names what is made or done, in the form '<Verb> <a thing for this idea>'. Each step is different. Examples show the form only: never copy them. A step fits in one to three focus sessions of 25 minutes. The first step is the smallest. Write plain English: common words, short sentences, no idioms. Do not invent facts about the player.",
+      "instructions": "You are Ennoia, the weeping statue at the heart of the Weeping Sanctum: a calm, kind voice in a habit-training game. When the Keeper prays before you, you read a fact sheet about the player's last {weeks} weeks. Each fact has an id like F1 and a label: [{strength}], [{problem}], [{watch}] or [{summary}].\nRules:\n- Use only the facts given. Never invent numbers, times, dates or names.\n- A rising lantern is a strength to build on. It cites only [{strength}] or [{summary}] facts.\n- A storm is a pattern that keeps work from happening. It cites only [{problem}] or [{watch}] facts. Its cause is the root cause, from the facts. Its action is one fix for this week, with when and how long.\n- A river lantern is one next step. It names the Champion, the weekday and time, and how long. Good: 'Do two 25-minute <Champion> matches on <weekday> at <a time from the facts>.' Bad: 'Focus more every day.' Examples show the form only: never copy them word for word.\n- Each river lantern is different: a different action, and a different day when you can.\n- Write plain English: common words, short sentences, no idioms. Be direct and kind, and never judge the player.",
+      "prompt": "Champions: {champions}\n\nFacts:\n{facts}\n\nWrite the reading: your words, the rising lanterns, the storms, and {orders} river lanterns for the next 7 days.",
+      "idea_instructions": "You are Ennoia, the weeping statue at the heart of the Weeping Sanctum: a calm, kind voice who helps a player turn a long-term goal into first steps. Each step is one quest: a concrete action that starts with a verb and names what is made or done, in the form '<Verb> <a thing for this idea>'. Each step is different. Examples show the form only: never copy them. A step fits in one to three focus sessions of 25 minutes. The first step is the smallest. Write plain English: common words, short sentences, no idioms. Do not invent facts about the player.",
       "idea_prompt": "Big idea: {title}\nWhy it matters: {why}\nSomeday date: {someday}\n\nWrite {min} to {max} first steps, in order."
     },
     "status": {
-      "ready": "Apple Intelligence is on. The Saint reads on this Mac; nothing leaves it.",
-      "off": "The Saint is silent: Apple Intelligence is off. Turn it on in System Settings > Apple Intelligence & Siri. The count is still in the card (\"The count\").",
-      "not_eligible": "The Saint is silent: this Mac cannot run Apple Intelligence. The count is still in the card (\"The count\").",
-      "not_ready": "The Saint is waking: Apple Intelligence is still downloading its model. Try again later. The count is still in the card (\"The count\").",
-      "unknown": "The Saint is silent: Apple Intelligence is not available right now. The count is still in the card (\"The count\")."
+      "ready": "Apple Intelligence is on. Ennoia reads on this Mac; nothing leaves it.",
+      "off": "Ennoia is silent: Apple Intelligence is off. Turn it on in System Settings > Apple Intelligence & Siri. The count is still in the card (\"The count\").",
+      "not_eligible": "Ennoia is silent: this Mac cannot run Apple Intelligence. The count is still in the card (\"The count\").",
+      "not_ready": "Ennoia is waking: Apple Intelligence is still downloading its model. Try again later. The count is still in the card (\"The count\").",
+      "unknown": "Ennoia is silent: Apple Intelligence is not available right now. The count is still in the card (\"The count\")."
     },
     "title": "The Weeping Sanctum",
-    "subtitle": "The Iron Saint has watched. Kneel, and she answers.",
+    "subtitle": "Ennoia has watched. Kneel, and she answers.",
     "tab_dossier": "Dossier",
     "tab_ideas": "Big Idea Log",
-    "oracle_name": "The Iron Saint",
+    "oracle_name": "Ennoia",
     "consult": "Consult",
     "consult_again": "Consult again",
-    "consulting": "The Keeper prays. The Saint reads your weeks…",
+    "consulting": "The Keeper prays. Ennoia reads your weeks…",
     "first_time": "Pray for a reading of your last {weeks} weeks.",
-    "oracle_default": "The Saint has read your weeks.",
+    "oracle_default": "Ennoia has read your weeks.",
     "read_of": "Read {from} to {to}",
     "consulted": "Read on {date}",
     "dropped": "{n} items that cited no fact were left out.",
@@ -386,18 +386,18 @@
     "make_quest": "Make it a Quest",
     "quest_made": "Quest added to {name}: {title}",
     "facts_title": "The count",
-    "facts_sub": "What the app counted, {from} to {to}. The Saint reads only this.",
+    "facts_sub": "What the app counted, {from} to {to}. Ennoia reads only this.",
     "past": "Past readings",
     "errors": {
-      "read": "The Saint could not finish this reading. Try again in a minute.",
-      "plan": "The Saint could not break this idea into steps. Try again in a minute."
+      "read": "Ennoia could not finish this reading. Try again in a minute.",
+      "plan": "Ennoia could not break this idea into steps. Try again in a minute."
     },
-    "checkup_title": "The Iron Saint's last reading ({date}): what got in the way",
+    "checkup_title": "Ennoia's last reading ({date}): what got in the way",
     "checkup_threat": "{name}: {counter}",
     "checkup_none": "Tip: pray in the Sanctum (in the sidebar) before your Checkup to see your patterns.",
     "ideas": {
       "capture_title": "Capture a Big Idea",
-      "capture_hint": "A long-term goal. The Saint divides it into first steps, and you release the ones you like as quests.",
+      "capture_hint": "A long-term goal. Ennoia divides it into first steps, and you release the ones you like as quests.",
       "title_placeholder": "The idea, for example: Write a novel",
       "why_placeholder": "Why it matters (optional)",
       "someday": "Someday date (optional)",
@@ -405,9 +405,9 @@
       "added": "Big Idea added: {title}",
       "empty": "No Big Ideas yet. Capture one above.",
       "by": "By {date}",
-      "ask": "Ask the Saint for steps",
+      "ask": "Ask Ennoia for steps",
       "ask_again": "Ask again",
-      "thinking": "The Saint is dividing it…",
+      "thinking": "Ennoia is dividing it…",
       "steps_title": "First steps",
       "steps_hint": "Untick the steps you don't want, pick a Champion, and release them as quests.",
       "first_action": "First action: {text}",
@@ -434,11 +434,11 @@
       "info": "summary"
     },
     "pool": {
-      "card_title": "The Saint's reading",
+      "card_title": "Ennoia's reading",
       "pray": "Pray for a reading",
       "pray_again": "Pray again",
       "pray_hold": "Hold to pray again",
-      "once_a_day": "The Saint speaks once a day. She will hear you again at dawn ({time}).",
+      "once_a_day": "Ennoia speaks once a day. She will hear you again at dawn ({time}).",
       "not_enough": "There is too little to read yet.",
       "filters": {
         "all": "All",
@@ -462,16 +462,16 @@
       "no_past": "No readings yet.",
       "labels": {
         "keeper": "The Keeper\nPray for a reading (Space)",
-        "keeper_asleep": "The Keeper\nThe Saint is silent",
-        "keeper_resting": "The Keeper\nThe Saint rests a moment",
-        "keeper_tomorrow": "The Keeper\nThe Saint has spoken. Return at dawn.",
-        "saint": "The Iron Saint\nThe whole reading (S)",
+        "keeper_asleep": "The Keeper\nEnnoia is silent",
+        "keeper_resting": "The Keeper\nEnnoia rests a moment",
+        "keeper_tomorrow": "The Keeper\nEnnoia has spoken. Return at dawn.",
+        "saint": "Ennoia\nThe whole reading (S)",
         "lantern": "A lantern",
         "lantern_kind": "What works",
         "koi_kind": "What holds you back",
         "lotus_kind": "Next step"
       },
-      "resting": "The Saint rests a moment before the next prayer.",
+      "resting": "Ennoia rests a moment before the next prayer.",
       "sound": {
         "music_on": "Music: on. Click to rest it.",
         "music_off": "Music: off. Click to play it.",
@@ -1802,17 +1802,17 @@
       {
         "id": "all-being-insider",
         "title": "The Weeping Sanctum and the Big Idea Log",
-        "one_line": "A hidden cave pool where the Iron Saint reads what the app counted. The app counts; the Saint explains.",
+        "one_line": "A hidden cave pool where Ennoia reads what the app counted. The app counts; Ennoia explains.",
         "how_it_works": [
-          "The Saint uses Apple Intelligence on this Mac (macOS 26 or later, with Apple Intelligence on). Nothing leaves the Mac.",
+          "Ennoia uses Apple Intelligence on this Mac (macOS 26 or later, with Apple Intelligence on). Nothing leaves the Mac.",
           "First the app counts your last {in_weeks} weeks: focus by weekday and hour, your peak window (up to {in_span} hours), prime hours, late starts, weekly goals, canceled matches, Stuck results, overdue quests, deadlines, matches that end after {in_late}, idle days off, and low energy. It keeps at most {in_facts} facts, each with an id like F1.",
-          "Click the Keeper (or press Space) and she prays: the lanterns come down and go dark while the Saint reads only those facts. Then the answer lights the cave. Up to {in_lanterns} lanterns rise: strengths to build on. Up to {in_threats} koi swim in the pool: setbacks, patterns that keep work from happening, each with its root cause and one fix. {in_orders} lotus float on the water: next steps for the next 7 days.",
-          "The card shows the whole reading. Click a lantern, a koi or a lotus to see its part. Every item cites the facts it uses, and an item that cites no matching fact is left out. Every number you see comes from the app's count, never from the Saint.",
+          "Click the Keeper (or press Space) and she prays: the lanterns come down and go dark while Ennoia reads only those facts. Then the answer lights the cave. Up to {in_lanterns} lanterns rise: strengths to build on. Up to {in_threats} koi swim in the pool: setbacks, patterns that keep work from happening, each with its root cause and one fix. {in_orders} lotus float on the water: next steps for the next 7 days.",
+          "The card shows the whole reading. Click a lantern, a koi or a lotus to see its part. Every item cites the facts it uses, and an item that cites no matching fact is left out. Every number you see comes from the app's count, never from Ennoia.",
           "It needs at least {in_min} wins in {in_weeks} weeks to read patterns.",
-          "Each reading is saved as it was written. Undo takes back the last one. Release it as a Quest on a lotus adds it to its Champion, and the Saint grants the wish.",
+          "Each reading is saved as it was written. Undo takes back the last one. Release it as a Quest on a lotus adds it to its Champion, and Ennoia grants the wish.",
           "The card's parts The count and Past hold the whole count and earlier readings. The Weekly Checkup shows the last reading's setbacks in its Reflect step.",
-          "The card's part Big Ideas holds your long-term goals. Ask the Saint for {in_steps_min} to {in_steps_max} first steps, untick the ones you don't want, pick a Champion, and release them as quests.",
-          "If Apple Intelligence is off, the Saint is silent, and the count still shows."
+          "The card's part Big Ideas holds your long-term goals. Ask Ennoia for {in_steps_min} to {in_steps_max} first steps, untick the ones you don't want, pick a Champion, and release them as quests.",
+          "If Apple Intelligence is off, Ennoia is silent, and the count still shows."
         ],
         "numbers": [
           {
@@ -2180,7 +2180,7 @@
       "rest_day_cleared": "Rest day removed: {date}",
       "mood_logged": "Mood: {date}",
       "deadline_steps": "Steps for {title}: {n}",
-      "insider_reading": "The Saint's reading",
+      "insider_reading": "Ennoia's reading",
       "big_idea_added": "Big Idea: {title}",
       "big_idea_edited": "Big Idea changed: {title}",
       "big_idea_planned": "Steps proposed for {title}",

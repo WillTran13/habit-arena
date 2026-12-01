@@ -13,7 +13,7 @@ struct PoolLayout: Decodable {
     struct Stream: Decodable { var path: [[CGFloat]]; var width: [CGFloat] }
     /// The Keeper: her foot, her height, and where her head and her face are on her (each axis 0 ... 1).
     struct Keeper: Decodable { var foot: [CGFloat]; var height: CGFloat; var head: [CGFloat]; var face: [CGFloat] }
-    /// The Iron Saint: her foot (the bottom of her base), her height with the base, the share of
+    /// Ennoia (the statue; "saint" in the code): her foot (the bottom of her base), her height with the base, the share of
     /// it under the water, and where her eyes, her bead, her halo's middle and her palms are on her (each axis 0 ... 1).
     struct Saint: Decodable { var foot: [CGFloat]; var height: CGFloat; var sink: CGFloat; var eyes: [CGFloat]; var bead: [CGFloat]; var halo: [CGFloat]; var hands: [[CGFloat]] }
     struct Ring: Decodable { var center: [CGFloat]; var radius: [CGFloat] }

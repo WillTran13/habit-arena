@@ -130,7 +130,7 @@ enum Snapshots {
             return
         }
 
-        // The Well Keeper live (./build.sh insidershots, November 30, 2026): Apple's on-device
+        // Ennoia live (./build.sh insidershots, November 30, 2026): Apple's on-device
         // model reads the demo facts, then breaks a demo Big Idea into steps. Demo data only.
         if model.options.only == "insider" {
             let status = InsiderOracle.status

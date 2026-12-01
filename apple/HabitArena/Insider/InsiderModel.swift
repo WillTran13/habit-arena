@@ -1,4 +1,4 @@
-// The Well Keeper's voice (the Still Pool, docs/STILL_POOL.md; November 30, 2026). Apple's on-device
+// Ennoia's voice (the Still Pool, docs/STILL_POOL.md; November 30, 2026). Apple's on-device
 // model (FoundationModels, macOS 26 and later, nothing leaves the Mac) reads only the fact sheet
 // the engine counted (ArenaCore Planning/Insider.swift) and answers in a fixed shape (guided
 // generation). Each fact is labelled a strength, a problem, a watch or the summary. A rising
@@ -104,8 +104,8 @@ enum InsiderOracle {
         vars["facts"] = facts.map { "\($0["id"].stringValue) [\(label($0["tone"].stringValue))]: \($0["text"].stringValue)" }.joined(separator: "\n")
         let prompt = t("insider.model.prompt", vars)
 
-        let root = DynamicGenerationSchema(name: "StillPoolReading", description: "The Well Keeper's reading of the player's last weeks.", properties: [
-            DynamicGenerationSchema.Property(name: "keeper", description: "The Well Keeper's words: one calm sentence. Plain English. No numbers.",
+        let root = DynamicGenerationSchema(name: "StillPoolReading", description: "Ennoia's reading of the player's last weeks.", properties: [
+            DynamicGenerationSchema.Property(name: "keeper", description: "Your own words, as Ennoia: one calm sentence. Plain English. No numbers.",
                                              schema: DynamicGenerationSchema(type: String.self, guides: [])),
             array(RisingLanternOut.self, "lanterns", "Strengths and the summary, as lanterns rising from the pool.", min: nil, max: maxLanterns),
             array(UnderwaterStormOut.self, "storms", "Problem patterns, as storms under the water.", min: nil, max: maxStorms),

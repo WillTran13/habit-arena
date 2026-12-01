@@ -1,4 +1,4 @@
-// The Still Pool (docs/STILL_POOL.md): the cave of the Iron Saint. A painted cave drawn full
+// The Still Pool (docs/STILL_POOL.md): the cave of Ennoia. A painted cave drawn full
 // window; the reading lives in it. The Saint stands in the pool, and the Keeper kneels before
 // her. Click the Keeper (or press Space) and she prays: the lanterns come down and go dark, the
 // Saint thinks (Apple's on-device model reads the app's own count, InsiderModel.swift), and the

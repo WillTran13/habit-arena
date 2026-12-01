@@ -1,4 +1,4 @@
-// The Still Pool's things (StillPool.swift): what a reading puts in the Iron Saint's cave. Pure: the same input always gives the same things, ids and order.
+// The Still Pool's things (StillPool.swift): what a reading puts in Ennoia's cave. Pure: the same input always gives the same things, ids and order.
 import XCTest
 @testable import ArenaCore
 

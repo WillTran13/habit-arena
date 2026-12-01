@@ -1,4 +1,4 @@
-// The Still Pool drawn (docs/STILL_POOL.md): the painted cave, the Iron Saint standing in the
+// The Still Pool drawn (docs/STILL_POOL.md): the painted cave, Ennoia standing in the
 // pool, the Keeper kneeling before her, and every motion made in code: the water on the Saint and
 // her reflection, ripples (PoolShaders.metal), koi that steer around her, lanterns that go dark
 // and come down for a prayer and rise lit with the answer, lotus that turn to dust, the stream,
@@ -503,7 +503,7 @@ struct PoolScene {
         }
     }
 
-    // MARK: The Iron Saint
+    // MARK: Ennoia
 
     private var saintFrame: CGRect {
         canvas(art("sp_saint.png"), aspect: 0.43, at: PoolLayout.point(layout.saint.foot), anchor: .bottom, height: layout.saint.height)

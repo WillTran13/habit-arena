@@ -289,7 +289,7 @@ struct CheckupSheet: View {
     @State var schedSaved: [String: JSON] = [:]
     /// The reviewed week's wellbeing check (WellbeingViews.swift).
     @State var wellbeing: JSON = .null
-    /// The Well Keeper's readings (the Still Pool): the last one's storms help Reflect.
+    /// Ennoia's readings (the Still Pool): the last one's storms help Reflect.
     @State var insider: JSON = .null
     private let steps = ["look", "reflect", "plan", "commit"]
 

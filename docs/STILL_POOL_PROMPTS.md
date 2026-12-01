@@ -1,6 +1,6 @@
 # The Still Pool: image prompts (one chat, in order)
 
-> **Redesigned on November 30, 2026 (the Iron Saint).** This file still describes the first design (the Well Keeper's stone, storms, the tablet, the altar) in its body. What is built now: SPEC.md section 4x and `apple/STATUS.md`. The tools and the art folders are the same.
+> **Redesigned on November 30, 2026 (the statue Ennoia, then called the Iron Saint).** This file still describes the first design (the Well Keeper's stone, storms, the tablet, the altar) in its body. What is built now: SPEC.md section 4x and `apple/STATUS.md`. The tools and the art folders are the same.
 
 **Takeaway:** open one new chat in one image tool. Paste Prompt 0 first: it paints the empty cave,
 and it becomes the style reference for everything after it. Then paste Prompts 1 to 13 in order,

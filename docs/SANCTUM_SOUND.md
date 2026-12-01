@@ -3,8 +3,8 @@
 Added November 30, 2026. Three parts, each with its own switch in the cave:
 
 1. **Music** (background). It rests while a break's music plays, so two pieces never play at once.
-2. **Waterfall**: the falls from the Saint's hands.
-3. **Effects**: a sound for every moment of the page, and the sound of a prayer, which lasts for as long as the Saint reads.
+2. **Waterfall**: the falls from Ennoia's hands.
+3. **Effects**: a sound for every moment of the page, and the sound of a prayer, which lasts for as long as Ennoia reads.
 
 The waterfall and the effects play on while a break's music plays.
 
@@ -75,9 +75,9 @@ It never repeats: a seed (the time you came in) draws the chords and the notes. 
 
 ## 3. The effects
 
-The waterfall (ArenaSound `SanctumStream(.water)`, its own switch): the falls from the Saint's hands, as one steady, soft rush. No bubbles and no drops: Will found them distracting (November 30, 2026).
+The waterfall (ArenaSound `SanctumStream(.water)`, its own switch): the falls from Ennoia's hands, as one steady, soft rush. No bubbles and no drops: Will found them distracting (November 30, 2026).
 
-The prayer (ArenaSound `SanctumStream(.prayer)`, under the effects switch): it plays from the moment the Keeper prays until the answer comes, however long the Saint reads. The Keeper's low hummed line circles D and never arrives (D E D C, D F E D, one note every 8 seconds) over a held fifth, with a high, even shimmer of glass above it and a bowl every second bar.
+The prayer (ArenaSound `SanctumStream(.prayer)`, under the effects switch): it plays from the moment the Keeper prays until the answer comes, however long Ennoia reads. The Keeper's low hummed line circles D and never arrives (D E D C, D F E D, one note every 8 seconds) over a held fifth, with a high, even shimmer of glass above it and a bowl every second bar.
 
 Short sounds (`Cue.sanctum...`, played by `SanctumSound.play`):
 
@@ -91,12 +91,12 @@ Short sounds (`Cue.sanctum...`, played by `SanctumSound.play`):
 | Another part of the reading (a chip, another thing) | A glass tick | `sanctumTurn` | interface |
 | You open a koi | A drop into the pool | `sanctumKoi` | actions |
 | The Keeper prays | The bell is invited (two bowls); three glass notes fall as the lanterns come down | `sanctumPray` | actions |
-| While the Saint reads | The prayer (above), for as long as it takes | stream `.prayer` | - |
-| The Saint answers | A low gong, three bells rising, a choir that opens, three lights as the lanterns rise | `sanctumAnswer` | moments |
+| While Ennoia reads | The prayer (above), for as long as it takes | stream `.prayer` | - |
+| Ennoia answers | A low gong, three bells rising, a choir that opens, three lights as the lanterns rise | `sanctumAnswer` | moments |
 | A past reading is shown again | Two soft bells | `sanctumRecall` | actions |
 | A lotus is released as a quest | The grandest sound of the page. Glass dust and a run of nine notes that climbs. Then, 1.5 s in, as the beam from the sky flares: a gong and a drum, four bells opening through the fifth, a full choir from low D to high A, and sparks that fall after | `sanctumRelease` | moments |
 | A fix or an idea's steps become quests | The bead on her halo rings once | `sanctumBless` | actions |
-| You pray when it is not possible (the Saint rests or is silent) | A bowl touched and held still | `sanctumRest` | actions |
+| You pray when it is not possible (Ennoia rests or is silent) | A bowl touched and held still | `sanctumRest` | actions |
 | The reading fails | The app's own error sound | `error` | interface |
 
 ## 4. Switches and levels
