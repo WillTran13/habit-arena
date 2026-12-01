@@ -11,7 +11,8 @@ struct PoolLayout: Decodable {
     struct Moon: Decodable { var center: [CGFloat]; var radius: [CGFloat] }
     struct Pool: Decodable { var center: [CGFloat]; var squash: CGFloat; var outline: [[CGFloat]] }
     struct Stream: Decodable { var path: [[CGFloat]]; var width: [CGFloat] }
-    struct Keeper: Decodable { var foot: [CGFloat]; var height: CGFloat; var head: [CGFloat] }
+    /// The Keeper: her foot, her height, and where her head and her face are on her (each axis 0 ... 1).
+    struct Keeper: Decodable { var foot: [CGFloat]; var height: CGFloat; var head: [CGFloat]; var face: [CGFloat] }
     /// The Iron Saint: her foot (the bottom of her base), her height with the base, the share of
     /// it under the water, and where her eyes, her bead, her halo's middle and her palms are on her (each axis 0 ... 1).
     struct Saint: Decodable { var foot: [CGFloat]; var height: CGFloat; var sink: CGFloat; var eyes: [CGFloat]; var bead: [CGFloat]; var halo: [CGFloat]; var hands: [[CGFloat]] }
@@ -29,6 +30,9 @@ struct PoolLayout: Decodable {
     var keepLeft: CGFloat
     var crack: [CGFloat]
     var beam: [[CGFloat]]
+    /// The beam as the background was painted (it fell to the pool's middle): the scene dims it, since
+    /// the light now falls on the Keeper.
+    var paintedBeam: [[CGFloat]]?
     var moon: Moon
     var pool: Pool
     var stream: Stream
@@ -47,7 +51,7 @@ struct PoolLayout: Decodable {
 
     /// The numbers of apple/Art/StillPool/scene.json, for when the file is not in the app.
     static let fallback = #"""
-    {"version":3,"plate":[3840,2160],"back":{"file":"sp_back.jpg","rect":[-653,0,5142,2160]},"focus":[1500,1300],"card_edge_x":2420,"min_left":430,"keep_left":480,"crack":[1810,50],"beam":[[1700,90],[1930,90],[1668,1336],[1168,1336]],"moon":{"center":[1418,1336],"radius":[250,74]},"pool":{"center":[1440,1415],"squash":0.3,"outline":[[600,1340],[650,1290],[720,1262],[870,1288],[885,1222],[1060,1214],[1300,1196],[1560,1188],[1800,1198],[1960,1216],[2110,1222],[2240,1275],[2282,1340],[2265,1402],[2180,1452],[2100,1497],[2098,1562],[2000,1598],[1800,1606],[1620,1632],[1320,1642],[1100,1620],[940,1542],[760,1460],[612,1394]]},"stream":{"path":[[1985,1590],[2080,1700],[2230,1810],[2310,1930],[2370,2050],[2430,2180]],"width":[190,330]},"saint":{"foot":[1610,1854],"height":1680,"sink":0.27,"eyes":[0.49,0.165],"bead":[0.565,0.018],"halo":[0.6,0.1],"hands":[[0.08,0.485],[0.63,0.53]]},"keeper":{"foot":[1330,1800],"height":470,"head":[0.6,0.1]},"lanterns":[[1090,600],[2170,560],[2310,930]],"lantern_rest":[[800,1318],[2190,1296],[2300,1490]],"lantern_heights":{"round":150,"tall":185,"small":105},"lotus":[[1010,1400],[1990,1540],[2100,1375]],"lotus_width":120,"koi":{"center":[1480,1425],"radius":[570,140],"count":3,"length":300,"keep_out":{"center":[1610,1410],"radius":[290,80]}},"column":{"x":60,"height":2330},"stump":{"x":3500,"height":1190},"mist":[{"y":[1150,1460],"x":[500,2400],"density":0.08,"speed":12,"depth":0.2},{"y":[1820,2160],"x":[-653,4489],"density":0.1,"speed":-18,"depth":0.8}]}
+    {"version":3,"plate":[3840,2160],"back":{"file":"sp_back.jpg","rect":[-653,0,5142,2160]},"focus":[1500,1300],"card_edge_x":2420,"min_left":430,"keep_left":480,"crack":[1810,50],"beam":[[1715,63],[1937,160],[867,1672],[492,1533]],"painted_beam":[[1730,150],[1900,150],[1640,1150],[1250,1150]],"moon":{"center":[1418,1336],"radius":[250,74]},"pool":{"center":[1440,1415],"squash":0.3,"outline":[[600,1340],[650,1290],[720,1262],[870,1288],[885,1222],[1060,1214],[1300,1196],[1560,1188],[1800,1198],[1960,1216],[2110,1222],[2240,1275],[2282,1340],[2265,1402],[2180,1452],[2100,1497],[2098,1562],[2000,1598],[1800,1606],[1620,1632],[1320,1642],[1100,1620],[940,1542],[760,1460],[612,1394]]},"stream":{"path":[[1985,1590],[2080,1700],[2230,1810],[2310,1930],[2370,2050],[2430,2180]],"width":[190,330]},"saint":{"foot":[1472,1854],"height":1680,"sink":0.27,"eyes":[0.49,0.165],"bead":[0.565,0.018],"halo":[0.6,0.1],"hands":[[0.08,0.485],[0.63,0.53]]},"keeper":{"foot":[690,1690],"height":470,"head":[0.55,0.1],"face":[0.66,0.085]},"lanterns":[[1010,660],[2050,560],[2260,930]],"lantern_rest":[[985,1240],[2190,1296],[2300,1490]],"lantern_heights":{"round":150,"tall":185,"small":105},"lotus":[[840,1395],[1800,1612],[2110,1378]],"lotus_width":120,"koi":{"center":[1472,1420],"radius":[570,140],"count":3,"length":300,"keep_out":{"center":[1472,1410],"radius":[290,80]}},"column":{"x":60,"height":2330},"stump":{"x":3500,"height":1190},"mist":[{"y":[1150,1460],"x":[500,2400],"density":0.08,"speed":12,"depth":0.2},{"y":[1820,2160],"x":[-653,4489],"density":0.1,"speed":-18,"depth":0.8}]}
     """#
 
     static let shared: PoolLayout = {
@@ -65,7 +69,7 @@ struct PoolLayout: Decodable {
         return pair(plate) && plate[1] > 0 && back.rect.count == 4 && pair(focus) && pair(crack) && beam.count == 4 && beam.allSatisfy(pair)
             && pair(moon.center) && pair(moon.radius) && pair(pool.center) && pool.outline.count >= 3 && pool.outline.allSatisfy(pair)
             && stream.path.count >= 2 && stream.path.allSatisfy(pair) && pair(stream.width) && pair(keeper.foot)
-            && pair(saint.foot) && pair(saint.eyes) && pair(saint.bead) && pair(saint.halo) && pair(keeper.head) && saint.hands.count == 2 && saint.hands.allSatisfy(pair)
+            && pair(saint.foot) && pair(saint.eyes) && pair(saint.bead) && pair(saint.halo) && pair(keeper.head) && pair(keeper.face) && saint.hands.count == 2 && saint.hands.allSatisfy(pair)
             && !lanterns.isEmpty && lanterns.allSatisfy(pair) && lanternRest.count == lanterns.count && lanternRest.allSatisfy(pair)
             && !lotus.isEmpty && lotus.allSatisfy(pair) && pair(koi.center) && pair(koi.radius) && pair(koi.keepOut.center) && pair(koi.keepOut.radius)
             && mist.allSatisfy { pair($0.x) && pair($0.y) }

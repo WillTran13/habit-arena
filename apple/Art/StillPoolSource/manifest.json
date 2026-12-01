@@ -21,5 +21,6 @@
   "p15_saint_lit":    { "kind": "cutout", "out": "sp_saint_lit.png", "canvas": [1024, 1600], "anchor": "bottom", "margin": 16, "pair": "p14_saint", "optional": true },
   "p16_keeper_pray":  { "kind": "cutout", "out": "sp_keeper_pray.png", "canvas": [840, 1100], "anchor": "bottom", "margin": 20, "pair": "p17_keeper_rest" },
   "p17_keeper_rest":  { "kind": "cutout", "out": "sp_keeper_rest.png", "canvas": [840, 1100], "anchor": "bottom", "margin": 20, "pair": "p16_keeper_pray" },
-  "p18_koi":          { "kind": "row", "count": 2, "out": ["sp_koi_pale.png", "sp_koi_gold.png"], "canvas": [[384, 768], [384, 768]], "anchor": "center", "margin": 10, "no_shadow": true }
+  "p18_koi":          { "kind": "row", "count": 2, "out": ["sp_koi_pale.png", "sp_koi_gold.png"], "canvas": [[384, 768], [384, 768]], "anchor": "center", "margin": 10, "no_shadow": true },
+  "p19_keeper_face_lit": { "kind": "patch", "base": "sp_keeper_rest.png", "out": "sp_keeper_rest_lit.png", "crop": [330, 0, 690, 360], "center": [522, 110], "sigma": 24, "optional": true }
 }

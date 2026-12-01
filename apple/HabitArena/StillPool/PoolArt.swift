@@ -29,10 +29,10 @@ enum PoolArt {
     static let folder = "StillPool"
     static let files = ["sp_back.jpg", "sp_saint.png", "sp_keeper_rest.png", "sp_keeper_pray.png", "sp_column_left.png", "sp_column_right.png",
                         "sp_lantern_round.png", "sp_lantern_tall.png", "sp_lantern_small.png", "sp_river_lotus.png",
-                        "sp_koi_pale.png", "sp_koi_gold.png", "sp_saint_tears.png", "sp_back_gold.png", "sp_saint_gold.png",
+                        "sp_koi_pale.png", "sp_koi_gold.png", "sp_saint_tears.png", "sp_back_gold.png", "sp_saint_gold.png", "sp_saint_rust.png",
                         "sp_keeper_rest_gold.png", "sp_keeper_pray_gold.png", "sp_card_stone.jpg", "sp_card_corner.png"]
-    /// Art the scene uses when it is there: the Saint with her light on.
-    static let optional = ["sp_saint_lit.png"]
+    /// Art the scene uses when it is there: the Saint with her light on, the Keeper with light on her face.
+    static let optional = ["sp_saint_lit.png", "sp_keeper_rest_lit.png"]
 
     private static let lock = NSLock()
     private static var store: [String: Art?] = [:]

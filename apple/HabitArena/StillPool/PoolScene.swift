@@ -216,14 +216,19 @@ struct PoolScene {
     func koiPose(_ th: PoolThing) -> (q: CGPoint, angle: Double, length: CGFloat, near: Double) {
         let k = layout.koi, n = max(0, th.order)
         let c0 = PoolLayout.point(k.center)
-        let ring = [0.94, 0.72, 0.84, 0.62][n % 4], dir = n % 2 == 0 ? 1.0 : -1.0
-        let period = [61.0, 83, 71, 97][n % 4] * (th.variant == "calm" ? 1.5 : 1)
-        let ph = [0.08, 0.47, 0.76, 0.3][n % 4] + Self.phase(th.id) * 0.2
+        // All koi circle the Saint the same way (clockwise from above), spaced evenly around her, so
+        // they never meet. Each keeps a slightly different lane and its own small changes of pace.
+        let count = max(1, min(k.count, things.filter { $0.kind == .koi }.count))
+        let own = Self.phase(th.id)
+        let ring = [0.84, 0.93, 0.76, 0.88][n % 4] + 0.04 * (own - 0.5)
+        let period = 64.0 * (th.variant == "calm" ? 1.0 : 1.0)
+        let ph = Double(n) / Double(count) + 0.03 * (own - 0.5)
         let out = PoolLayout.point(k.keepOut.center), orx = k.keepOut.radius[0], ory = k.keepOut.radius[1]
         func at(_ u: Double) -> CGPoint {
             // Its pace swells and eases (glide, then stroke), and never stops.
-            let a = dir * Calm.tau * (u / period + ph + 0.012 * sin(Calm.tau * u / 17 + ph * 9))
-            let wob = 1 + 0.07 * sin(3 * a + ph * 20)
+            let a = Calm.tau * (u / period + ph + 0.012 * sin(Calm.tau * u / (15 + 6 * own) + own * 9) + 0.006 * sin(Calm.tau * u / 7.3 + own * 31))
+            // Not a perfect circle: its lane swells and narrows a little as it goes around.
+            let wob = 1 + 0.06 * sin(2 * a + own * 20) + 0.03 * sin(5 * a + own * 7)
             var x = c0.x + k.radius[0] * CGFloat(ring * wob * cos(a)), y = c0.y + k.radius[1] * CGFloat(ring * wob * sin(a))
             // The Saint stands in the water: a path that comes near her bends around her.
             let dx = (x - out.x) / orx, dy = (y - out.y) / ory, d = (dx * dx + dy * dy).squareRoot()
@@ -386,6 +391,19 @@ struct PoolScene {
             var c = g
             if asleep { c.addFilter(.saturation(0.5)); c.addFilter(.brightness(-0.05)) }
             c.draw(a.image, in: stage.rect(layout.backRect, Self.ground))
+            if let old = layout.paintedBeam, old.count == 4 {
+                // The painted beam is dimmed: the moonlight's way is drawn by `beam`, down to the Keeper.
+                var path = Path()
+                for (i, q) in old.enumerated() {
+                    let s = stage.pt(PoolLayout.point(q), Self.ground)
+                    if i == 0 { path.move(to: s) } else { path.addLine(to: s) }
+                }
+                path.closeSubpath()
+                var dim = g
+                dim.addFilter(.blur(radius: len(70)))
+                dim.blendMode = .multiply
+                dim.fill(path, with: .color(Color(red: 0.42, green: 0.45, blue: 0.55)))
+            }
             return true
         }
         // Plain shapes: a dark cave, lighter where the moonlight comes in, a rim and black water.
@@ -511,7 +529,8 @@ struct PoolScene {
         b.draw(a.image, in: r)
         // The reflection: her picture turned over at the water line.
         let shrink: CGFloat = 0.46
-        let reach = (line - r.minY) * shrink
+        // Only her robe near the water shows in it: farther out the water is too dark and too rough.
+        let reach = (line - r.minY) * shrink * 0.27
         g.drawLayer { l in
             l.clipToLayer { m in
                 m.fill(Path(CGRect(x: r.minX, y: line, width: r.width, height: reach)),
@@ -595,6 +614,7 @@ struct PoolScene {
         }
         // Her gold breathes while she thinks.
         gold(&c, "sp_saint_gold.png", r)
+        gold(&c, "sp_saint_rust.png", r)
         // Where she meets the water: a soft line of light around her, and slow rings.
         let hem = stage.rect(box(a, f), Self.ground)
         var wl = g
@@ -676,10 +696,13 @@ struct PoolScene {
             f.draw(pale.image, in: rect)
             if h > 0.01 {
                 var gl = layer
-                gl.opacity = here * h
+                // Gold, in the cave's own muted tone: under the water, not a light of its own.
+                gl.addFilter(.saturation(0.62))
+                gl.addFilter(.colorMultiply(Color(red: 0.86, green: 0.8, blue: 0.74)))
+                gl.opacity = here * h * 0.92
                 gl.draw((golden ?? pale).image, in: rect)
                 gl.blendMode = .plusLighter
-                gl.opacity = here * h * 0.35
+                gl.opacity = here * h * 0.08
                 gl.draw((golden ?? pale).image, in: rect)
             }
         }
@@ -818,34 +841,31 @@ struct PoolScene {
         }
     }
 
-    /// A lotus turned to gold dust. A wish: the dust drifts to the Saint's open palms. Unused: it
-    /// rises a little and is gone.
+    /// A lotus turned to gold dust: it scatters every way, rises, twinkles and is gone. A wish's
+    /// dust is brighter and goes farther.
     private func dust(_ g: inout GraphicsContext, from b: CGRect, start: Double, wish: Bool, seed: Double) {
         var c = g
         c.blendMode = .plusLighter
-        let hands = layout.saint.hands.map { stage.pt(onSaint($0), Self.ground) }
-        for i in 0..<34 {
+        for i in 0..<(wish ? 46 : 30) {
             let n = Double(i)
             let r1 = fract(sin(n * 12.9898 + seed * 78.233) * 43758.5453), r2 = fract(sin(n * 39.346 + seed * 11.135) * 24634.6345)
-            let r3 = fract(sin(n * 7.13 + seed * 3.1) * 9137.7)
-            let life = wish ? 1.9 + 0.7 * r3 : 1.3 + 0.6 * r3
-            let u = (t - start - 0.5 * r1) / life
+            let r3 = fract(sin(n * 7.13 + seed * 3.1) * 9137.7), r4 = fract(sin(n * 23.71 + seed * 5.7) * 3571.3)
+            let life = wish ? 2.0 + 1.0 * r3 : 1.3 + 0.6 * r3
+            let u = (t - start - 0.45 * r4) / life
             guard u > 0, u < 1 else { continue }
             let from = CGPoint(x: b.minX + b.width * CGFloat(r1), y: b.minY + b.height * CGFloat(0.2 + 0.7 * r2))
-            var q: CGPoint
-            if wish, !hands.isEmpty {
-                let to = hands[i % hands.count]
-                let e = CGFloat(u * u * (3 - 2 * u))
-                // An arc: up first, then into her palm.
-                q = CGPoint(x: from.x + (to.x - from.x) * e + CGFloat(sin(u * 6 + n)) * len(14),
-                            y: from.y + (to.y - from.y) * e - CGFloat(sin(Double.pi * u)) * len(CGFloat(70 + 60 * r2)))
-            } else {
-                q = CGPoint(x: from.x + CGFloat(sin(u * 5 + n)) * len(18) + len(CGFloat(40 * (r1 - 0.5) * u)), y: from.y - len(CGFloat((90 + 80 * r2) * u)))
-            }
-            let fade = Ink.smooth(0, 0.15, u) * (1 - Ink.smooth(0.7, 1, u))
-            let sz = max(0.7, len(CGFloat(2.2 + 2.6 * r3)))
+            // Out from the lotus in its own direction, fast at first, then slowing; always a little upward.
+            let ang = Calm.tau * r4, far = (wish ? 150.0 + 190.0 * r3 : 60.0 + 80.0 * r3) * (1 - pow(1 - u, 2.2))
+            let q = CGPoint(x: from.x + len(CGFloat(cos(ang) * far)) + CGFloat(sin(u * 5 + n)) * len(10),
+                            y: from.y + len(CGFloat(sin(ang) * far * 0.45)) - len(CGFloat((70 + 110 * r2) * u)))
+            let twinkle = 0.55 + 0.45 * sin(t * (7 + 6 * r1) + n)
+            let fade = Ink.smooth(0, 0.12, u) * (1 - Ink.smooth(0.55, 1, u)) * twinkle
+            let sz = max(0.7, len(CGFloat(1.8 + 2.8 * r3)))
             c.fill(Path(ellipseIn: CGRect(x: q.x - sz, y: q.y - sz, width: sz * 2, height: sz * 2)),
-                   with: .color(Color(hex: wish ? "#FFD98A" : "#C9B58A").opacity((wish ? 0.85 : 0.5) * fade)))
+                   with: .color(Color(hex: wish ? "#FFD98A" : "#C9B58A").opacity((wish ? 0.9 : 0.5) * fade)))
+            if wish, i % 5 == 0 {
+                soft(&c, q, sz * 4, sz * 4, [Color(hex: "#FFD98A").opacity(0.35 * fade), .clear])
+            }
         }
     }
 
@@ -919,33 +939,42 @@ struct PoolScene {
             k.draw(top.image, in: r)
         }
         gold(&c, praying > 0.5 ? "sp_keeper_pray_gold.png" : "sp_keeper_rest_gold.png", r)
-        // A wish granted: her face takes the light, and a small cone of it shines back toward the Saint.
-        let wish = pulse(motion.wishAt.map { $0 + 2.3 }, rise: 0.5, fade: 2.4)
+        // A wish granted: light wakes in her face, under the hood, and shines out of it toward the Saint.
+        let wish = pulse(motion.wishAt.map { $0 + 1.9 }, rise: 0.6, fade: 2.8)
         if wish > 0.01, praying < 0.5 {
-            let face = CGPoint(x: b.minX + b.width * 0.63, y: b.minY + b.height * 0.115)
+            let face = CGPoint(x: b.minX + b.width * layout.keeper.face[0], y: b.minY + b.height * layout.keeper.face[1])
+            if let on = art("sp_keeper_rest_lit.png") {
+                var k = c
+                k.opacity = wish
+                k.draw(on.image, in: r)
+            }
             let to = stage.pt(onSaint(layout.saint.eyes), Self.ground)
             let ang = atan2(Double(to.y - face.y), Double(to.x - face.x))
             var k = g
             k.blendMode = .plusLighter
-            soft(&k, face, len(46), len(46), [Color(hex: "#FFE9B8").opacity(0.8 * wish), Color(hex: "#FFD98A").opacity(0.2 * wish), .clear])
+            // The light is in her face first (small and bright), then it reaches out.
+            soft(&k, face, len(22), len(30), [Color(hex: "#FFF1CC").opacity(0.95 * wish), Color(hex: "#FFD98A").opacity(0.45 * wish), .clear])
+            soft(&k, face, len(70), len(70), [Color(hex: "#FFD98A").opacity(0.3 * wish), .clear])
             k.translateBy(x: face.x, y: face.y)
             k.rotate(by: .radians(ang))
-            let reach = len(210)
+            let reach = len(CGFloat(120 + 150 * wish))
             var cone = Path()
-            cone.move(to: CGPoint(x: len(8), y: 0))
-            cone.addLine(to: CGPoint(x: reach, y: -reach * 0.2))
-            cone.addLine(to: CGPoint(x: reach, y: reach * 0.2))
+            cone.move(to: CGPoint(x: 0, y: -len(5)))
+            cone.addLine(to: CGPoint(x: reach, y: -reach * 0.16))
+            cone.addLine(to: CGPoint(x: reach, y: reach * 0.16))
+            cone.addLine(to: CGPoint(x: 0, y: len(5)))
             cone.closeSubpath()
-            k.addFilter(.blur(radius: len(10)))
-            k.fill(cone, with: .linearGradient(Gradient(colors: [Color(hex: "#FFE9B8").opacity(0.5 * wish), .clear]), startPoint: .zero, endPoint: CGPoint(x: reach, y: 0)))
+            k.addFilter(.blur(radius: len(7)))
+            k.fill(cone, with: .linearGradient(Gradient(stops: [.init(color: Color(hex: "#FFF1CC").opacity(0.6 * wish), location: 0), .init(color: Color(hex: "#FFD98A").opacity(0.22 * wish), location: 0.4), .init(color: .clear, location: 1)]),
+                                               startPoint: .zero, endPoint: CGPoint(x: reach, y: 0)))
         }
     }
 
     private func fract(_ x: Double) -> Double { x - floor(x) }
 
     /// The moonlight's way: from the hole in the ceiling through the Saint's halo and down onto
-    /// the Keeper. The painted beam is behind the Saint; this is its light in front of her, in her
-    /// halo and on the Keeper's hood and shoulders.
+    /// the Keeper (the beam's path is scene.json's `beam`). Here: its light held in the halo, and
+    /// its pool on the Keeper's hood and shoulders and on the stone around her.
     private func shaft(_ g: inout GraphicsContext) {
         guard !asleep else { return }
         let halo = stage.pt(onSaint(layout.saint.halo), Self.ground)
@@ -955,17 +984,9 @@ struct PoolScene {
         let level = (0.6 + 0.4 * Calm.breath(lt, 11)) * (1 + 0.6 * thinking)
         var c = g
         c.blendMode = .screen
-        // In the halo: the ring holds the light.
         soft(&c, halo, len(250), len(250), [Color(hex: "#CFE0FF").opacity(0.2 * level), Color(hex: "#CFE0FF").opacity(0.06 * level), .clear])
-        // From the halo down to the Keeper: a soft line of light, wider toward her.
-        for i in 0..<6 {
-            let f = CGFloat(i) / 5
-            let m = CGPoint(x: halo.x + (head.x - halo.x) * f, y: halo.y + (head.y - halo.y) * f)
-            soft(&c, m, len(120 + 90 * f), len(200), [Color(hex: "#CFE0FF").opacity(0.05 * level), .clear])
-        }
-        // On her: a pool of moonlight on her hood and shoulders, and on the stone around her.
-        soft(&c, CGPoint(x: head.x, y: head.y + kb.height * 0.12), kb.width * 0.75, kb.height * 0.42, [Color(hex: "#DCE8FF").opacity(0.2 * level), .clear])
-        soft(&c, CGPoint(x: kb.midX, y: kb.maxY - kb.height * 0.04), kb.width * 1.1, kb.width * 0.3, [Color(hex: "#CFE0FF").opacity(0.12 * level), .clear])
+        soft(&c, CGPoint(x: head.x, y: head.y + kb.height * 0.14), kb.width * 0.85, kb.height * 0.5, [Color(hex: "#DCE8FF").opacity(0.26 * level), Color(hex: "#DCE8FF").opacity(0.08 * level), .clear])
+        soft(&c, CGPoint(x: kb.midX, y: kb.maxY - kb.height * 0.04), kb.width * 1.5, kb.width * 0.42, [Color(hex: "#CFE0FF").opacity(0.2 * level), .clear])
     }
 
     /// The moonbeam breathing over the painted one, and dust rising in it.
@@ -977,14 +998,29 @@ struct PoolScene {
         var c = g
         c.blendMode = .screen
         // Soft light along the beam's middle line (no hard edges over the painting's own beam).
-        for i in 0..<5 {
-            let f = CGFloat(i) / 4
+        for i in 0..<9 {
+            let f = CGFloat(i) / 8
             let l = CGPoint(x: quad[0].x + (quad[3].x - quad[0].x) * f, y: quad[0].y + (quad[3].y - quad[0].y) * f)
             let r = CGPoint(x: quad[1].x + (quad[2].x - quad[1].x) * f, y: quad[1].y + (quad[2].y - quad[1].y) * f)
             let m = stage.pt(CGPoint(x: (l.x + r.x) / 2, y: (l.y + r.y) / 2), d)
-            let w = len((r.x - l.x) * 0.75), h = len((quad[3].y - quad[0].y) * 0.2)
-            soft(&c, m, w, h, [Color(hex: "#CFE0FF").opacity(0.06 * level), .clear])
+            let w = len((r.x - l.x) * 0.6), h = len((quad[3].y - quad[0].y) * 0.13)
+            soft(&c, m, w, h, [Color(hex: "#CFE0FF").opacity(0.085 * level), .clear])
         }
+        // The shaft itself: a soft band of light from the hole in the ceiling down to where it lands.
+        var band = Path()
+        for (i, q) in quad.enumerated() {
+            let s = stage.pt(q, d)
+            if i == 0 { band.move(to: s) } else { band.addLine(to: s) }
+        }
+        band.closeSubpath()
+        let top = stage.pt(CGPoint(x: (quad[0].x + quad[1].x) / 2, y: (quad[0].y + quad[1].y) / 2), d)
+        let low = stage.pt(CGPoint(x: (quad[2].x + quad[3].x) / 2, y: (quad[2].y + quad[3].y) / 2), d)
+        var sh = c
+        sh.addFilter(.blur(radius: len(34)))
+        sh.fill(band, with: .linearGradient(Gradient(stops: [.init(color: Color(hex: "#CFE0FF").opacity(0.36 * level), location: 0),
+                                                             .init(color: Color(hex: "#CFE0FF").opacity(0.24 * level), location: 0.55),
+                                                             .init(color: Color(hex: "#CFE0FF").opacity(0.15 * level), location: 1)]),
+                                            startPoint: top, endPoint: low))
         guard !asleep else { return }
         c.blendMode = .plusLighter
         for i in 0..<30 {

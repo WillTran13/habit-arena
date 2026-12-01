@@ -267,6 +267,19 @@ def main():
             im = Image.open(path).convert("RGB").resize(tuple(m["size"]), Image.LANCZOS)
             im.save(os.path.join(out, m["out"]), quality=90)
             report[m["out"]] = {"size": list(im.size), "from": os.path.basename(path)}
+        elif kind == "patch":
+            # A part of a finished piece painted again (the Keeper's face with light in it, made by
+            # ComfyUI from a crop of the piece): blended back in around one point, inside the piece only.
+            base = np.asarray(Image.open(os.path.join(out, m["base"])).convert("RGBA"), dtype=np.float32) / 255
+            x0, y0, x1, y1 = m["crop"]
+            new = np.asarray(Image.open(path).convert("RGB").resize((x1 - x0, y1 - y0), Image.LANCZOS), dtype=np.float32) / 255
+            yy, xx = np.mgrid[y0:y1, x0:x1]
+            w = np.exp(-(((xx - m["center"][0]) ** 2 + (yy - m["center"][1]) ** 2) / (2.0 * m["sigma"] ** 2)))
+            w = np.clip(w * 1.6, 0, 1)[..., None]
+            lit = base.copy()
+            lit[y0:y1, x0:x1, :3] = base[y0:y1, x0:x1, :3] * (1 - w) + new * w
+            Image.fromarray((lit * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(out, m["out"]), optimize=True)
+            report[m["out"]] = {"size": [lit.shape[1], lit.shape[0]], "from": os.path.basename(path), "base": m["base"]}
         elif kind == "cutout":
             pm = piece(key)
             box = None
@@ -354,6 +367,16 @@ def extras(out):
             save(name.replace(".png", "_gold.png"), a[..., :3], gold_of(a[..., :3], a[..., 3]))
     a = rgba("sp_saint.png")
     if a is not None:
+        # The rust on her halo: it glows gold while the Keeper prays.
+        rgb = a[..., :3]
+        mx, mn = rgb.max(-1), rgb.min(-1)
+        sat = (mx - mn) / np.maximum(mx, 1e-4)
+        warm = (rgb[..., 0] > rgb[..., 1] * 1.12) & (rgb[..., 1] > rgb[..., 2] * 1.05)
+        ys, xs = np.nonzero(a[..., 3] > 0.5)
+        fy = (np.mgrid[0:a.shape[0], 0:a.shape[1]][0] - ys.min()) / max(1, ys.max() - ys.min())
+        k = sstep(0.25, 0.45, sat) * sstep(0.2, 0.34, mx) * warm * (1 - sstep(0.2, 0.24, fy)) * a[..., 3]
+        k = ndi.gaussian_filter(k.astype(np.float32), 1.2)
+        save("sp_saint_rust.png", np.ones_like(rgb) * np.array([1.0, 0.78, 0.42], dtype=np.float32), k * 0.9)
         # The water on her: thin streaks lighter than the stone around them, below her chin.
         val = a[..., :3].mean(-1)
         streak = val - ndi.grey_opening(val, size=(1, 15))
