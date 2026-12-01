@@ -53,3 +53,4 @@ Times before 02:34 were estimated while writing; exact times are in STATE.md's t
 - D47 (03:10) Ysmay tells Imra she is proud in 2029-S3, chapter 6 ("Now go, before I say something soft"). Why: the turn is canon in her bio but had no scene, and her own season is the right place.
 - D48 (03:10) Reverted the R17 week change in 2032-S2: "On the eighth week" in a week-9 chapter is a pattern, not a slip (act two always starts in week 8). Why: a careful reader of two seasons sees the rule; one season alone hid it.
 - D49 (03:15) New rule for the rest of the night: after every device commit, compare container and device checksums before logging. Why: 7 files were silently stale on the device; a commit that reports success is not proof.
+- D50 (03:18) Refines D49: wait about 30 seconds between writing a file and committing it. Why: a 4-second wait still sent stale copies; 30 seconds did not.

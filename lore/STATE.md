@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R22: polish 2033-S3 (Starwake: the first sign on the new island, S26 second layer), checked against the seal
+- Next step: cycle R23: polish 2028-S3 (Bronze Oath, Hephra: plants S12 and S26, 'a woman in a hood showed me'), checked against the seal
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -69,3 +69,4 @@ Read this first after any reset. Then continue from "Next step".
 - 03:12 Cycle R19 done: seasons/2034-S3.md polished (151-160 words); all 4 built pieces told in the story.
 - 03:15 Cycle R20 done: seasons/2029-S1.md polished. Sync fault found: 7 lore files were stale on the device; all re-committed and verified.
 - 03:17 Cycle R21 done: seasons/2036-S2.md polished (151-161 words); 2 silent canon cameos given lines.
+- 03:20 Cycle R22 done: seasons/2033-S3.md polished (151-164 words); the thin year now carries the logo's meaning.
