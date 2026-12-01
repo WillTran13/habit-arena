@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R11: TONGUE check: extract every Velun line in lore/ and test it against the 40 roots and the grammar rules
+- Next step: cycle R12: check CORE section 7 (every built feature's meaning in the world) against SPEC.md and config/rules.json, so no story needs a built feature to change (rule 4)
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -58,3 +58,4 @@ Read this first after any reset. Then continue from "Next step".
 - 02:50 Cycle R8 done: all 31 Legend rows checked against canon (2 fixes, 1 reversal, 2 continuity answers: S33, S23).
 - 02:52 Cycle R9 done: reveal calendar balanced (2033 now carries S26's meaning); 2036 rows merged; Tiko row fixed.
 - 02:56 Cycle R10 done: seasons/2035-S3.md polished (152-179 words); canon_check.py run on all 5 polished seasons.
+- 02:57 Cycle R11 done: TONGUE check clean (8 Velun lines, 13 places).
