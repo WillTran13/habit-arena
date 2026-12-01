@@ -35,3 +35,5 @@ Spoiler note: some lines name story facts from the sealed campaign.
 - D30 (02:33) Sevrin scratched out "tomorrow" on the tenth door (S32). Why: canon left it unanswered; it fits his "I'll help" and his lesson, and the careful handwriting is a fair clue.
 - D31 (02:33) Propose changing the 2033-S1 crest from "a stepped throne in iron and gold" to "a stepped seat of black stone with a gold seal". Why: an iron throne is a banned source's signature object.
 - D32 (02:33) Juno's old pages are known by their shelf mark, not their words; the link to Sevrin's vow comes a season later. Why: Calyx never read the stolen book, so she cannot know its words.
+- D33 (02:35) Polished a third season, 2027-S3, as a bonus. Why: it is Ennoia's debut as a Legend, and the Dec 1 insertion there was rushed. The brief's two polished seasons are still 2027-S1 and 2027-S2.
+- D34 (02:35) Ennoia enters 2027-S3 as a grandmother's folk belief, not as a scene. Why: legends feel older when people already tell stories about them; the player meets her in the Sanctum, not in the season.
