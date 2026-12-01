@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: R106: read every rule sentence for extras (a rule told with more than the app does). Then at 06:30: regress.py, git audit, finalize.py, STATE DONE.
+- Next step: keep revising until 06:30 (light checks only). At 06:30: regress.py, git audit, finalize.py <time> <decisions> <commits> <last cycle>, STATE DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -139,3 +139,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:53 Cycle R103 done: 2027-S1 read in full; chapter 6 tells the finale window; app-side item 13 (canon finale lore) added (D68).
 - 05:55 Cycle R104 done: 2027-S2 read in full; one sentence clarified; a SECRETS misquote fixed; alignment edits scripted and tested.
 - 05:56 Cycle R105 done: 2027-S3 read in full; its twist line no longer promises more than the app does.
+- 05:58 Cycles R106-R107 done: no other rule told with extras; 2028-S3 read clean.
