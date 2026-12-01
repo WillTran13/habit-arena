@@ -299,11 +299,13 @@ def main():
                 # little below the disc's back edge (`sink`, a share of the top face's height).
                 cols = np.nonzero(al[max(by0, top - 4)])[0]
                 xl, xr = int(cols.min()), int(cols.max()) + 1
-                seat = top + int(round(m["sink"][i] * 0.11 * wdisc))
+                seat = top + int(round(m.get("sink", [0, 0, 0])[i] * 0.11 * wdisc))
                 yy, xx = np.mgrid[0:d.shape[0], 0:d.shape[1]]
                 # Beside the lantern the disc's face starts a little higher (its far edge is narrower).
                 far = top - int(round(0.05 * wdisc))
                 is_lamp = (yy < far) | ((yy < seat) & (xx >= xl) & (xx < xr))
+                if not m.get("bases", True):
+                    is_lamp = np.ones_like(is_lamp)        # the lantern stands by itself: nothing to cut off
                 lamp_d, lamp_l, base = d * is_lamp[..., None], l * is_lamp[..., None], d * (~is_lamp)[..., None]
                 for y in range(far, seat):
                     # Where the lantern stood, the disc's face goes on (from the pixels beside it).
@@ -315,6 +317,11 @@ def main():
                 box = bbox(lamp_d[..., 3])
                 fit_d, s_l = fit(lamp_d, m["canvas"][i], "bottom", 8, box)
                 fit_l, _ = fit(lamp_l, m["canvas"][i], "bottom", 8, box)
+                to_image(fit_d).save(os.path.join(out, f"sp_lamp_{name}_dark.png"), optimize=True)
+                to_image(fit_l).save(os.path.join(out, f"sp_lamp_{name}.png"), optimize=True)
+                report[f"sp_lamp_{name}.png"] = {"size": m["canvas"][i], "from": os.path.basename(path), "part": i, "scale": round(s_l, 4)}
+                if not m.get("bases", True):
+                    continue
                 bbox_b = bbox(base[..., 3])
                 fit_b, s_b = fit(base, m["base_canvas"], "center", 6, bbox_b)
                 to_image(fit_d).save(os.path.join(out, f"sp_lamp_{name}_dark.png"), optimize=True)

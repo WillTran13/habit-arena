@@ -141,7 +141,7 @@ struct PoolScene {
         switch th.kind {
         case .keeper: "sp_keeper_rest.png"
         case .saint: "sp_saint.png"
-        case .lantern: "sp_lamp_\(lanternShapes.contains(th.variant) ? th.variant : "small").png"
+        case .lantern: "sp_lamp_\(lanternShapes[max(0, th.order) % 3]).png"
         case .lotus: "sp_river_lotus.png"
         case .koi: "sp_koi_pale.png"
         }
@@ -184,14 +184,14 @@ struct PoolScene {
     }
 
     /// A lantern's canvas (plate pixels) for a slot, a shape and how far up it is. At rest it
-    /// stands on its base on the pool's rim; lit, it lifts off the base and floats in the air.
+    /// stands on the stone by the pool; lit, it lifts off and floats in the air.
     func lanternFrame(_ slot: Int, shape: String, up: Double, id: String) -> CGRect {
         let a = art("sp_lamp_\(shape).png")
         let h = layout.lanternHeights[shape] ?? 180
         let n = min(max(0, slot), layout.lanterns.count - 1)
         let hang = PoolLayout.point(layout.lanterns[n]), rest = PoolLayout.point(layout.lanternRest[n])
         let k = CGFloat(up)
-        // Its foot: on the base's seat, or under its place in the air; it bobs only once it floats.
+        // Its foot: on the stone, or under its place in the air; it bobs only once it floats.
         let foot = CGPoint(x: rest.x + (hang.x - rest.x) * k,
                            y: rest.y + (hang.y + h / 2 - rest.y) * k + CGFloat(Calm.wave(lt, 6.5, Self.phase(id))) * 9 * k)
         let aspect: CGFloat = shape == "tall" ? 0.6 : shape == "round" ? 0.75 : 1.05
@@ -262,8 +262,7 @@ struct PoolScene {
         case .saint:
             return canvas(a, aspect: aspect, at: home, anchor: .bottom, height: layout.saint.height)
         case .lantern:
-            let shape = Self.lanternShapes.contains(th.variant) ? th.variant : "small"
-            return lanternFrame(th.order, shape: shape, up: lanternState(th.order, used: true).up, id: th.id)
+            return lanternFrame(th.order, shape: Self.lanternShapes[max(0, th.order) % 3], up: lanternState(th.order, used: true).up, id: th.id)
         case .lotus:
             // It drifts in a small circle and bobs.
             let ph = phase(th)
@@ -737,12 +736,13 @@ struct PoolScene {
 
     // MARK: Lanterns (what works)
 
-    /// Every slot: its base on the pool's rim, and its lantern: standing dark on the base, or lit
-    /// and floating for an insight.
+    /// Every slot's lantern: standing dark on the stone by the pool, or lit and floating for an insight.
     private func lanterns(_ g: inout GraphicsContext) {
         for slot in 0..<layout.lanterns.count {
             let th = things.first { $0.kind == .lantern && $0.order == slot }
-            let shape = th.map { Self.lanternShapes.contains($0.variant) ? $0.variant : "small" } ?? Self.lanternShapes[slot % 3]
+            // Each place has its own lantern (round, tall, small): all three designs are always in the cave.
+            // What a lantern means (the summary, a peak window, a strength) is said in the card.
+            let shape = Self.lanternShapes[slot % 3]
             let id = th?.id ?? "slot-\(slot)"
             let st = lanternState(slot, used: th != nil)
             let f = lanternFrame(slot, shape: shape, up: st.up, id: id)
@@ -751,23 +751,12 @@ struct PoolScene {
             let r = stage.rect(f, d), b = stage.rect(box(a, f), d)
             let ph = Self.phase(id), h = glow(id)
             let lit = asleep ? st.lit * 0.5 : st.lit
-            // The base stays on the stone.
-            if let base = art("sp_lamp_\(shape)_base.png"), let seat = base.seat, let a, a.box.height > 0 {
-                let k = (layout.lanternHeights[shape] ?? 180) / a.box.height * (base.rel ?? 1)
-                let rest = PoolLayout.point(layout.lanternRest[min(slot, layout.lanternRest.count - 1)])
-                let br = stage.rect(CGRect(x: rest.x - seat.x * k, y: rest.y - seat.y * k, width: base.size.width * k, height: base.size.height * k), Self.ground)
-                var c = g
-                if asleep { c.addFilter(.saturation(0.6)) }
-                c.draw(base.image, in: br)
-                // A lit lantern near its base warms it.
-                let near = lit * (1 - min(1, st.up * 4))
-                if near > 0.02 {
-                    var w = g
-                    w.blendMode = .plusLighter
-                    w.opacity = 0.5 * near
-                    w.addFilter(.colorMultiply(Color(red: 1, green: 0.72, blue: 0.4)))
-                    w.draw(base.image, in: br)
-                }
+            // Standing lit on the stone, it warms the stone around its foot.
+            let near = lit * (1 - min(1, st.up * 3))
+            if near > 0.02 {
+                var w = g
+                w.blendMode = .screen
+                soft(&w, CGPoint(x: b.midX, y: b.maxY - b.height * 0.04), b.width * 1.5, b.width * 0.42, [Color(hex: "#FFC070").opacity(0.4 * near), Color(hex: "#FFB24A").opacity(0.1 * near), .clear])
             }
             // Its warm light in the air, larger when pointed at.
             if lit > 0.01 {

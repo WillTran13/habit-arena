@@ -22,7 +22,7 @@
   "p16_keeper_pray":  { "kind": "cutout", "out": "sp_keeper_pray.png", "canvas": [840, 1100], "anchor": "bottom", "margin": 20, "pair": "p17_keeper_rest" },
   "p17_keeper_rest":  { "kind": "cutout", "out": "sp_keeper_rest.png", "canvas": [840, 1100], "anchor": "bottom", "margin": 20, "pair": "p16_keeper_pray" },
   "p18_koi":          { "kind": "row", "count": 2, "out": ["sp_koi_pale.png", "sp_koi_gold.png"], "canvas": [[384, 768], [384, 768]], "anchor": "center", "margin": 10, "no_shadow": true },
-  "p21_lanterns_base": { "kind": "lamps", "dark": "p22_lanterns_base_dark", "count": 3, "names": ["round", "tall", "small"],
-                         "canvas": [[448, 672], [352, 736], [448, 512]], "base_canvas": [448, 192], "sink": [0.0, 0.2, 0.12], "optional": true },
+  "p23_lanterns":     { "kind": "lamps", "dark": "p24_lanterns_dark", "count": 3, "names": ["round", "tall", "small"],
+                        "canvas": [[448, 640], [384, 768], [448, 512]], "bases": false, "optional": true },
   "p19_keeper_face_lit": { "kind": "patch", "base": "sp_keeper_rest.png", "out": "sp_keeper_rest_lit.png", "crop": [330, 0, 690, 360], "center": [522, 110], "sigma": 24, "optional": true }
 }
