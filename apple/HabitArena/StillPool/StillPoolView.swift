@@ -53,6 +53,8 @@ struct StillPoolView: View {
     @State private var leaving: [PoolThing] = []
     /// Set when the art is decoded, so a still page draws it then.
     @State private var artReady = false
+    /// The place's name shows when the page opens, then fades so the cave is left alone.
+    @State private var named = true
 
     private var still: Bool { (snap && check == nil) || reduceMotion }
     private var now: Double { check?.t ?? Date().timeIntervalSince(start) }
@@ -165,6 +167,7 @@ struct StillPoolView: View {
                 }
                 .shadow(color: .black.opacity(0.8), radius: 8)
                 .padding(.leading, 28).padding(.top, 22)
+                .opacity(named || snap ? 1 : 0)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
 
@@ -200,6 +203,12 @@ struct StillPoolView: View {
         .background(Color(hex: "#05070B"))
         .onAppear {
             PoolArt.preload { artReady = true }
+        }
+        .task {
+            named = true
+            try? await Task.sleep(for: .seconds(max(1, model.rules.at("insider.pool_title_seconds").i)))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 1.2)) { named = false }
         }
         .onChange(of: cardOpen) { _, on in model.poolOpen = on ? (focus ?? filter.rawValue) : nil }
         .onChange(of: focus) { _, id in model.poolOpen = cardOpen ? (id ?? filter.rawValue) : nil }

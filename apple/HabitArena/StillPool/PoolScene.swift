@@ -118,9 +118,13 @@ struct PoolScene {
     var thinking: Double {
         if asleep { return 0 }
         if let u = sincePray { return Ink.smooth(0.5, 3.5, u) }
-        guard motion.prayFrom != nil || still, let v = sinceAnswer else { return 0 }
-        return 1 - Ink.smooth(1.2, 6.5, v)
+        guard motion.prayFrom != nil || still, let v = sinceAnswer else { return granting }
+        return max(granting, 1 - Ink.smooth(1.2, 6.5, v))
     }
+    /// 0 ... 1: a wish granted (a lotus released). The Saint glows as she does when she thinks, for a short time.
+    var granting: Double { pulse(motion.wishAt.map { $0 + 1.5 }, rise: 0.6, fade: 2.2) }
+    /// 0 ... 1: the moonbeam's short, strong flash when a wish is granted: something is sent down.
+    var cast: Double { pulse(motion.wishAt.map { $0 + 1.5 }, rise: 0.3, fade: 1.5) }
     /// A short swell and a long fade after a moment (a wish granted, an idea acknowledged).
     func pulse(_ at: Double?, rise: Double = 0.35, fade: Double = 2.6) -> Double {
         guard !still, let at else { return 0 }
@@ -573,21 +577,39 @@ struct PoolScene {
             w.opacity = 0.22 + 0.2 * think
             w.draw(tears.image, in: r)
             if !still {
-                c.drawLayer { l in
-                    let band = r.height / 6
-                    l.clipToLayer { m in
-                        let shift = CGFloat(fract(lt * 0.16)) * band
-                        for i in -1..<7 {
-                            let y = r.minY + CGFloat(i) * band + shift
-                            m.fill(Path(CGRect(x: r.minX, y: y, width: r.width, height: band)),
-                                   with: .linearGradient(Gradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.55), .init(color: .clear, location: 0.8)]),
-                                                         startPoint: CGPoint(x: r.midX, y: y), endPoint: CGPoint(x: r.midX, y: y + band)))
+                // Two sets of bright bands slide down the streams at different speeds, so the water never repeats.
+                for (parts, speed, strength) in [(13.0, 0.62, 0.8), (8.0, 0.41, 0.55)] {
+                    c.drawLayer { l in
+                        let band = r.height / CGFloat(parts)
+                        l.clipToLayer { m in
+                            let shift = CGFloat(fract(lt * speed)) * band
+                            for i in -1..<Int(parts) + 1 {
+                                let y = r.minY + CGFloat(i) * band + shift
+                                m.fill(Path(CGRect(x: r.minX, y: y, width: r.width, height: band)),
+                                       with: .linearGradient(Gradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.6), .init(color: .clear, location: 0.72)]),
+                                                             startPoint: CGPoint(x: r.midX, y: y), endPoint: CGPoint(x: r.midX, y: y + band)))
+                            }
                         }
+                        var s = l
+                        s.blendMode = .plusLighter
+                        s.opacity = strength + 0.2 * think
+                        s.draw(tears.image, in: r)
                     }
-                    var s = l
-                    s.blendMode = .plusLighter
-                    s.opacity = 0.75 + 0.25 * think
-                    s.draw(tears.image, in: r)
+                }
+                // Small drops run down inside the streams, faster as they fall: only the painted water shows them.
+                c.drawLayer { l in
+                    l.clipToLayer { m in m.draw(tears.image, in: r) }
+                    var d = l
+                    d.blendMode = .plusLighter
+                    for i in 0..<Self.tearDrops {
+                        let a = fract(sin(Double(i) * 12.9898) * 43758.5453), b = fract(sin(Double(i) * 78.233) * 12345.6789)
+                        let u = fract(lt * (0.2 + 0.22 * b) + a * 7)
+                        let x = r.minX + r.width * CGFloat(0.2 + 0.6 * a)
+                        let y = r.minY + r.height * CGFloat(0.185 + 0.7 * (0.25 * u + 0.75 * u * u))
+                        let w = max(1.2, len(CGFloat(5 + 4 * b))), h = w * CGFloat(2.2 + 2.5 * u)
+                        d.fill(Path(ellipseIn: CGRect(x: x - w / 2, y: y, width: w, height: h)),
+                               with: .color(.white.opacity((0.75 + 0.25 * think) * sin(Double.pi * u))))
+                    }
                 }
             }
         }
@@ -609,17 +631,11 @@ struct PoolScene {
                           with: .color(Color(hex: "#DCE8FF").opacity(0.1 * sin(Double.pi * u))), lineWidth: max(0.8, len(3)))
             }
         }
-        // A wish granted: her palms glow, then her bead flares. An idea acknowledged: the bead alone.
-        let wish = pulse(motion.wishAt.map { $0 + 1.5 }), bless = pulse(motion.blessAt)
+        // An idea acknowledged: her bead flares. (A wish granted makes her glow as when she thinks: see `granting`.)
+        let bless = pulse(motion.blessAt)
         var s = g
         s.blendMode = .plusLighter
-        if wish > 0.01 {
-            for hnd in layout.saint.hands {
-                let q = stage.pt(onSaint(hnd), Self.ground)
-                soft(&s, q, len(120), len(84), [Color(hex: "#FFD98A").opacity(0.75 * wish), Color(hex: "#FFC86B").opacity(0.2 * wish), .clear])
-            }
-        }
-        let flare = max(pulse(motion.wishAt.map { $0 + 2.1 }), bless)
+        let flare = bless
         if flare > 0.01 {
             let q = stage.pt(onSaint(layout.saint.bead), Self.ground)
             soft(&s, q, len(150), len(150), [Color(hex: "#EAF2FF").opacity(0.9 * flare), Color(hex: "#9CC0FF").opacity(0.25 * flare), .clear])
@@ -1010,6 +1026,8 @@ struct PoolScene {
     }
 
     private func fract(_ x: Double) -> Double { x - floor(x) }
+    /// How many small drops run down the Saint's streams (a look of the drawing, not a rule).
+    private static let tearDrops = 260
 
     /// The moonlight's way: from the hole in the ceiling through the Saint's halo and down onto
     /// the Keeper (the beam's path is scene.json's `beam`). Here: its light held in the halo, and
@@ -1020,7 +1038,7 @@ struct PoolScene {
         let kf = canvas(art("sp_keeper_rest.png"), aspect: 0.64, at: PoolLayout.point(layout.keeper.foot), anchor: .bottom, height: layout.keeper.height)
         let kb = stage.rect(box(art("sp_keeper_rest.png"), kf), Self.ground)
         let head = CGPoint(x: kb.minX + kb.width * layout.keeper.head[0], y: kb.minY + kb.height * layout.keeper.head[1])
-        let level = (0.6 + 0.4 * Calm.breath(lt, 11)) * (1 + 0.6 * thinking)
+        let level = (0.6 + 0.4 * Calm.breath(lt, 11)) * (1 + 0.6 * thinking + 1.2 * cast)
         var c = g
         c.blendMode = .screen
         soft(&c, halo, len(250), len(250), [Color(hex: "#CFE0FF").opacity(0.2 * level), Color(hex: "#CFE0FF").opacity(0.06 * level), .clear])
@@ -1033,7 +1051,7 @@ struct PoolScene {
         let quad = layout.beam.map(PoolLayout.point)
         let d: CGFloat = 0.3
         var level = (asleep ? 0.25 : 1) * (0.55 + 0.45 * Calm.breath(lt, 11))
-        if !still { level += 0.45 * thinking * Calm.breath(t, 4.2) }
+        if !still { level += 0.45 * thinking * Calm.breath(t, 4.2) + 1.6 * cast }
         var c = g
         c.blendMode = .screen
         // Soft light along the beam's middle line (no hard edges over the painting's own beam).
