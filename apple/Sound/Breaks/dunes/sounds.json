@@ -1,0 +1,64 @@
+{
+  "theme": "dunes",
+  "rate": 32000,
+  "crossfade": 6.0,
+  "home": 62,
+  "chimes": null,
+  "bodies": [
+    {
+      "file": "body-1.m4a",
+      "seconds": 170.0,
+      "shift": 0,
+      "from": 0.0,
+      "to": 170.0,
+      "gain_db": -12.9,
+      "peak_db": -13.0,
+      "key": "A minor",
+      "key_fit": 0.66
+    },
+    {
+      "file": "body-2.m4a",
+      "seconds": 174.0,
+      "shift": 0,
+      "from": 0.0,
+      "to": 174.0,
+      "gain_db": -12.9,
+      "peak_db": -13.0,
+      "key": "D minor",
+      "key_fit": 0.69
+    },
+    {
+      "file": "body-3.m4a",
+      "seconds": 174.0,
+      "shift": 0,
+      "from": 0.0,
+      "to": 174.0,
+      "gain_db": -12.9,
+      "peak_db": -12.9,
+      "key": "D minor",
+      "key_fit": 0.73
+    },
+    {
+      "file": "body-4.m4a",
+      "seconds": 174.0,
+      "shift": 0,
+      "from": 0.0,
+      "to": 174.0,
+      "gain_db": -12.9,
+      "peak_db": -13.1,
+      "key": "D minor",
+      "key_fit": 0.74
+    }
+  ],
+  "closing": {
+    "file": "close.m4a",
+    "seconds": 42.5,
+    "shift": 0,
+    "from": 0.0,
+    "to": 42.5,
+    "gain_db": -12.1,
+    "peak_db": -12.2,
+    "key": "F major",
+    "key_fit": 0.78
+  }
+}

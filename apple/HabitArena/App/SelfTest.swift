@@ -232,7 +232,7 @@ enum SelfTest {
                 let ok = got == ["MW-", "-W-", "MW-", "M--", "MWP", "MW-", "MW-", "---"] && rang
                 // The break themes from Will's recordings (docs/SOUND_REVAMP_PLAN.md), read from the bundle and
                 // rendered offline: the start of a 5-minute break near the coded music's level, and its closing.
-                for (theme, coded) in [(BreakTheme.petals, -25.7), (.koi, -27.8)] {
+                for (theme, coded) in [(BreakTheme.petals, -25.7), (.koi, -27.8), (.dunes, -27.0)] {
                     let recorded = RecordedBreaks.themes[theme] != nil
                     func level(_ b: StereoBuffer) -> Double {
                         20 * log10(max(1e-9, (b.left.reduce(0.0) { $0 + Double($1 * $1) } / Double(max(1, b.count))).squareRoot()))

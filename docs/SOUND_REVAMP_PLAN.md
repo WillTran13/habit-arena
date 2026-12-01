@@ -1,6 +1,6 @@
 # Sound revamp with ACE-Step 1.5: plan
 
-Written November 30, 2026. Progress: the Sanctum's music and prayer play from recordings (Gemini, Lyria 3 Pro), and so do two break themes, the petals and the koi pond (December 1, 2026). See section 11.
+Written November 30, 2026. Progress: the Sanctum's music and prayer play from recordings (Gemini, Lyria 3 Pro), and so do three break themes, the petals, the koi pond and Desert Stars (December 1, 2026). See section 11.
 
 ## 0. The short version
 
@@ -184,7 +184,8 @@ The code versions stay until you approve each file version. Nothing gets worse w
 | Sanctum music, prayer | recorded, playing | `apple/Sound/Sanctum`, `build_sanctum.py`, `FilePiece` (docs/SANCTUM_SOUND.md) |
 | Break: petals at dusk | recorded, playing | 4 bodies + closing; `apple/Sound/Breaks/petals`, `build_break.py`, `RecordedBreakStream` |
 | Break: koi pond | recorded, playing | 4 bodies + closing, centered on G (G minor with Japanese-mode colors); the closing shifted down 1 semitone |
-| Other 8 break themes | coded | prompts to come |
+| Break: Desert Stars (dunes) | recorded, playing | 4 bodies + closing, centered on A (A Phrygian: the notes of F major), no shifts; the end bell rings D, then A, the closing's last chord |
+| Other 7 break themes | coded | prompts to come |
 
 The tool that makes the takes changed: Will used **Gemini (Lyria 3 Pro)** instead of ACE-Step. Its limits on Google AI Pro: up to 3 minutes a track, 20 tracks a day, MP3 download. ACE-Step stays installed in ComfyUI as a second option.
 
@@ -201,3 +202,4 @@ Lessons from the first theme:
 - **Lyria ignores lengths and "no fade".** The closing asked for 45 seconds came back at 2 minutes, with a louder middle; the build uses only its last 40 seconds (`from`). Bodies all fade out; the build cuts the fade.
 - A recorded theme plays only its takes (Will, December 1, 2026): the coded nature layers (birds, chimes, stream ...) are left out. A theme's `sounds.json` can bring them back with `"nature": true`. The end bell (the home note, then its fifth) stays: it tells you the break is over.
 - The koi pond asked for D, E, G, A, B (a Japanese pentatonic on D); the takes came back centered on G (G minor, with A-flat and E colors in two bodies) and the closing in E major. The closing was shifted down 1 semitone; body 2 (77% in G minor, its best match needed 5 semitones) was kept as recorded. The build's major/minor key guess is weak for modal music: check the notes against the common set instead (as done here).
+- Desert Stars asked for A major; the takes came back centered on A with B-flat, C, F and G (A Phrygian, the notes of F major). All five takes match that note set (87 to 93%), so nothing was shifted, although the build's key guess says "A minor" for body 1 (it has the most A). The closing ends on an open D and A, so `home` is D (62).
