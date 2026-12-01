@@ -200,6 +200,7 @@ Say-aloud guide in brackets.
 | 02:06-02:08 | Glawmor, Waiara, Ritesa, Velun, Liosan, Yunti, Hoku | no major match |
 | 02:10 | Olivo, Suan, Yibei | no major match |
 | 02:38 | Hephra, Sevrin, Ilyra, Ysmay, Vorne | only hobby worldbuilding pages and fan chat bots; no major character |
+| 04:10 | Arinn | no major match (only minor game characters named Arin) |
 | not searched | Imra, Ivi, Odalys, Tiko, Hollis, Sancha, Aurel, Velia, Corvin, Carmine, Sirr, Rin, Tavi, Morrow, Calyx, Haru, Ling, Amata, Constan | real given names or common words; low risk by nature. Corvin and Ling noted above. |
 
 ### 4.3 Things
