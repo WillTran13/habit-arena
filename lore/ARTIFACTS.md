@@ -176,7 +176,7 @@
 > But someone has scratched it out, and written underneath, in small, careful letters, like someone afraid to make a mistake: today.
 
 **2036-S3, S32 reveal.** Chapter 2, after "Sevrin.":
-> On a landing, Sevrin falls into step beside you. "The word on the tenth door," he says. "That was mine. The first thing I ever wrote that I could keep."
+> On a landing, Sevrin falls into step beside you, thin and smiling. "The word on the tenth door," he says. "Tomorrow, scratched out, and today written underneath. That was mine." He looks up at the clouds. "The first thing I ever wrote that I could keep."
 
 **2029-S3 (Sea of Dunes), S11.** Chapter 6, after "Finished futures are for statues.":
 > "And it was not you I saw, a hundred years ago," she adds. "It was the shape. You chose to fill it."

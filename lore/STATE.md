@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R6: polish 2036-S3 (the finale) to show every thread landing: the Keeper's name, Sevrin's word, the rope, the warm tears
+- Next step: cycle R7: answer the Ysmay/Kassur gap (canon: Ysmay is Imra's mother; Kassur was a street child at nine) in SECRETS, checked against Ysmay's, Imra's and Kassur's canon text
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -50,3 +50,4 @@ Read this first after any reset. Then continue from "Next step".
 - 02:32 Cycle R3 done: Keeper guest card draft; CORE consistency pass.
 - 02:34 Cycle R4 done: BRIEF_CHECK.md; 22 names web-checked in total.
 - 02:34 Cycle R5 done: readability pass; plain takeaways added to CORE and ARTIFACTS; time-estimate note added.
+- 02:42 Cycle R6 done: seasons/2036-S3.md polished and checked against the seal (153-170 words per chapter; 4 draft errors fixed; 2 canon gaps logged).
