@@ -328,6 +328,8 @@ enum Synth {
 struct Reverb {
     struct Space { var room: Double; var damp: Double; var wet: Double; var width: Double = 1 }
     static let temple = Space(room: 0.88, damp: 0.5, wet: 0.32)
+    /// The Weeping Sanctum: a longer, darker tail than the temple's (a stone cave over water).
+    static let sanctum = Space(room: 0.95, damp: 0.56, wet: 0.36)
     static let hall = Space(room: 0.8, damp: 0.45, wet: 0.24)
     static let room = Space(room: 0.55, damp: 0.55, wet: 0.14)
 

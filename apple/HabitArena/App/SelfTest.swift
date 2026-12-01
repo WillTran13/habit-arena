@@ -196,6 +196,30 @@ enum SelfTest {
             let drawn = missing.isEmpty && model.poolKeys != nil
             note("still pool: page \(model.page.rawValue), art decoded \(PoolArt.files.count - missing.count) of \(PoolArt.files.count), keys ready \(model.poolKeys != nil) -> \(drawn ? "PASS" : "FAIL")")
             await cpuNote("while the still pool rests", limit: 60)
+            // The Sanctum's sound (docs/SANCTUM_SOUND.md), at level 0: with the page open its music and
+            // its water play; a break's music takes the music's place and gives it back; the effects
+            // switch quiets the water and leaves the music.
+            do {
+                let sp = SoundPlayer.shared
+                sp.muted = false; sp.silentTest = true
+                SanctumSound.refresh(model); await wait(1.0)
+                let both = SanctumSound.playing
+                BreakAmbience.state.playing = true; await wait(0.3)
+                let rested = SanctumSound.playing
+                BreakAmbience.state.playing = false; await wait(0.3)
+                let back = SanctumSound.playing
+                let was = SanctumSound.state.effects
+                SanctumSound.setEffects(false, model); await wait(0.2)
+                let quiet = SanctumSound.playing
+                SanctumSound.setEffects(was, model); await wait(0.2)
+                sp.play(.sanctumAnswer, force: true); await wait(0.6)
+                let rang = sp.isPlaying(.sanctumAnswer)
+                sp.stopAll(); sp.muted = true; sp.silentTest = false
+                SanctumSound.refresh(model); await wait(0.2)
+                let off = SanctumSound.playing
+                let ok = both == (true, true) && rested == (false, true) && back == (true, true) && quiet == (true, false) && rang && off == (false, false)
+                note("sanctum sound: music and water play \(both), a break's music rests the music \(rested) and gives it back \(back), effects off quiets the water \(quiet), the answer rings \(rang), sound off ends both \(off) -> \(ok ? "PASS" : "FAIL")")
+            }
             press(w, "s", 1, [], queued: true); await wait(0.7)
             let whole = model.poolOpen == "all"
             press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
@@ -228,7 +252,9 @@ enum SelfTest {
                 let stays = model.poolOpen == "all"
                 if let lotusAt = model.poolSpot?("lotus") { await click(lotusAt) }
                 let switched = model.poolOpen?.contains("lotus") == true
-                if let again = model.poolSpot?("saint") { await click(CGPoint(x: again.x - 420, y: again.y)) }
+                // Empty rock: on the stairs, between the Keeper and the Saint (always inside the page, however
+                // far the open card has slid the cave; a fixed step left of the Saint could land in the sidebar).
+                if let again = model.poolSpot?("saint"), let k = model.poolSpot?("keeper") { await click(CGPoint(x: (again.x + k.x) / 2, y: k.y - 120)) }
                 let shut = model.poolOpen == nil
                 note("still pool clicks: the Saint opens the card \(opened), a click on the card keeps it \(stays), a lotus shows its part \(switched), empty rock closes it \(shut) -> \(opened && stays && switched && shut ? "PASS" : "FAIL")")
             } else {
@@ -244,8 +270,15 @@ enum SelfTest {
                     await click(keeperAt)
                     while newest() == before, waited < 60 { await wait(0.5); waited += 0.5 }
                     note(String(format: "a click on the Keeper starts a prayer: a new reading came after %.1f s -> %@", waited, newest() != before ? "PASS" : "FAIL"))
+                    let clicked = newest() != before
+                    let answered = Date()
                     await wait(6.5)
                     press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
+                    // The Saint rests after a reading (rules insider.pray_cooldown_seconds): wait it out
+                    // before the next prayer (only if the click's reading came).
+                    if clicked { await wait(max(0, Double(model.rules.at("insider.pray_cooldown_seconds").i) + 1.5 - Date().timeIntervalSince(answered))) }
+                } else {
+                    note("a click on the Keeper: FAIL (no place for the Keeper; the page's places are \(model.poolSpot == nil ? "gone" : "there"), page \(model.page.rawValue))")
                 }
                 before = newest()
                 press(w, " ", 49, [], queued: true)
@@ -258,6 +291,16 @@ enum SelfTest {
                 note(String(format: "Space starts a prayer: a new reading came after %.1f s, the whole reading's card opened %@, no match offered %@ -> %@",
                             waited, "\(model.poolOpen == "all")", "\(model.matchFound == nil)",
                             came && model.poolOpen == "all" && model.matchFound == nil ? "PASS" : "FAIL"))
+                if !came { note("  the prayer's last step: \(model.poolStep)") }
+                // The Saint rests after a reading: Space asks for nothing, so a stray key costs no reading.
+                if came {
+                    await wait(3)
+                    press(w, "\u{1b}", 53, [], queued: true); await wait(0.7)
+                    before = newest()
+                    press(w, " ", 49, [], queued: true); await wait(4)
+                    let held = newest() == before && model.poolStep.hasPrefix("not now") && model.poolStep.contains("resting true")
+                    note("Space during the Saint's rest asks for no reading: step \"\(model.poolStep)\" -> \(held ? "PASS" : "FAIL")")
+                }
                 await wait(3)
             } else {
                 note("Space starts a prayer: skipped (status \(InsiderOracle.status.rawValue), enough \((model.pageData["insider_facts"] ?? .null)["enough"].on))")

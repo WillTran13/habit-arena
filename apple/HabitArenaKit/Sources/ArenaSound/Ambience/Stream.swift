@@ -244,6 +244,23 @@ public final class AmbienceStream {
         if self.from > 0 { score.begin(at: self.from) }
     }
 
+    /// A piece that is not a break theme (the Sanctum: SanctumStream), from its own score and
+    /// nature. It always begins at its start, as a fresh break does. `theme` means nothing here.
+    init(score: Score, nature: [NatureLayer], seed: UInt64, fadeIn: Double, parts: Parts) {
+        theme = .petals
+        self.score = score
+        self.nature = nature
+        room = score.room
+        reverb = FDN(score.room)
+        self.parts = parts
+        fadeInSamples = max(1, Int(fadeIn * soundRate))
+        self.fadeIn = max(0.001, fadeIn)
+        fresh = true
+        noteSeed = seed &* 0x9E37_79B9 &+ 17
+        from = 0
+        sceneClock = 0
+    }
+
     /// Seconds rendered so far.
     public var seconds: Double { Double(done) / soundRate }
 

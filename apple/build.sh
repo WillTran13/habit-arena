@@ -33,6 +33,7 @@
 #   ./build.sh install  release, then put it in /Applications and open it
 #   ./build.sh sounds   every take of every sound as WAV + measurements in build-output/sounds/
 #   ./build.sh ambience the break sounds as WAV + measurements in build-output/ambience/
+#   ./build.sh sanctum  the Weeping Sanctum's music, water and effects as WAV + levels in build-output/sanctum/
 #   ./build.sh phone    the phone scripts (phone/scriptable) into Scriptable's iCloud folder,
 #                       with HA Config.json; then they show up in Scriptable on the iPhone
 set -uo pipefail
@@ -93,7 +94,16 @@ case "$mode" in
   soundtest)
     # Only the sound tests (ArenaSoundTests: the cues, the break themes and their sounds;
     # ArenaVoicesTests: AudioKit's instruments rendered offline).
-    (cd HabitArenaKit && swift test --filter "ArenaSoundTests|AmbienceTests|ArenaVoicesTests" 2>&1 | grep -E "error:|warning:|failed|passed|Executed" | grep -v "/.build/checkouts/" | tail -80)
+    (cd HabitArenaKit && swift test --filter "ArenaSoundTests|AmbienceTests|SanctumTests|ArenaVoicesTests" 2>&1 | grep -E "error:|warning:|failed|passed|Executed" | grep -v "/.build/checkouts/" | tail -80)
+    ;;
+  sanctum)
+    # The Weeping Sanctum's sound (docs/SANCTUM_SOUND.md): its music, its water and every effect as
+    # WAV in build-output/sanctum/, with their levels (sanctum.tsv). Seconds of music:
+    # build-output/sanctum-seconds (default 90).
+    rm -rf "$OUT/sanctum"; mkdir -p "$OUT/sanctum"
+    (cd HabitArenaKit && swift build -c release --product arena-sounds 2>&1 | grep -E "error:|warning:|Build complete" | head -80)
+    secs="$(head -c 10 "$OUT/sanctum-seconds" 2>/dev/null | tr -cd '0-9.')"; [ -n "$secs" ] || secs=90
+    HabitArenaKit/.build/release/arena-sounds "$OUT/sanctum" --sanctum "$secs" | tail -40
     ;;
   ambience)
     # The break sounds (docs/BREAK_THEMES.md): each theme's first seconds (build-output/ambience-seconds,

@@ -33,16 +33,20 @@ public enum Cue: String, CaseIterable, Sendable {
          storyCard, storyStat, season, claim
     // Break
     case breakReady, breakStart, breakEnd
+    // The Weeping Sanctum (docs/SANCTUM_SOUND.md): the page's own sounds
+    case sanctumEnter, sanctumLeave, sanctumHover, sanctumOpen, sanctumClose, sanctumTurn, sanctumKoi, sanctumRest,
+         sanctumPray, sanctumChant, sanctumAnswer, sanctumRecall, sanctumRelease, sanctumBless
 
     public var kind: SoundKind {
         switch self {
-        case .tap, .toggleOn, .toggleOff, .select, .page, .sheetOpen, .sheetClose, .undo, .error: .interface
+        case .tap, .toggleOn, .toggleOff, .select, .page, .sheetOpen, .sheetClose, .undo, .error,
+             .sanctumHover, .sanctumOpen, .sanctumClose, .sanctumTurn: .interface
         case .questAdded, .questDone, .mainQuest, .care, .mood1, .mood2, .mood3, .mood4, .mood5, .saved,
              .deadlineAdded, .steps, .restDay, .shutdown, .checkup, .fund, .unlock, .pause, .resume, .endEarly,
-             .noPoints: .actions
+             .noPoints, .sanctumLeave, .sanctumKoi, .sanctumRest, .sanctumPray, .sanctumChant, .sanctumRecall, .sanctumBless: .actions
         case .matchFound, .matchStart, .lastMinute, .timesUp: .cues
         case .win, .points, .mark1, .mark2, .mark3, .mark4, .rankUp, .rankDown, .streak, .shield, .deadlineDone,
-             .clash, .storyCard, .storyStat, .season, .claim: .moments
+             .clash, .storyCard, .storyStat, .season, .claim, .sanctumEnter, .sanctumAnswer, .sanctumRelease: .moments
         case .breakReady, .breakStart, .breakEnd: .rest
         }
     }
@@ -71,7 +75,7 @@ public enum SoundBook {
     public static func takes(_ cue: Cue) -> Int { recipes(cue).count }
 
     /// Sounds heard often have a few small variants, played in turn so they never sound mechanical.
-    public static func variants(_ cue: Cue) -> Int { [.tap, .points, .select].contains(cue) ? 3 : 1 }
+    public static func variants(_ cue: Cue) -> Int { [.tap, .points, .select, .sanctumHover].contains(cue) ? 3 : 1 }
 
     /// The finished sound: rendered, trimmed and set to its kind's level.
     public static func render(_ cue: Cue, take: Int? = nil, variant: Int = 0) -> StereoBuffer {
@@ -90,6 +94,9 @@ public enum SoundBook {
     static func trim(_ cue: Cue) -> Double {
         switch cue {
         case .points: -16
+        case .sanctumChant: -5
+        case .sanctumEnter, .sanctumRelease: -3
+        case .sanctumHover, .sanctumTurn: -2
         case .storyStat, .storyCard: -8
         case .mark1, .mark2, .mark3, .mark4: -6
         case .lastMinute: -4
@@ -511,6 +518,151 @@ public enum SoundBook {
                 b.add(Instrument.bell(Note.A4, t60: 2.4, mallet: 3200, seed: seed), pan: -0.1)
                 b.add(Instrument.bell(Note.E5, t60: 2.2, mallet: 3400, seed: seed &+ 1), at: 0.25, gain: 0.8, pan: 0.1)
                 return Reverb.apply(b, Reverb.temple, tail: 1.8)
+            }]
+
+        // MARK: The Weeping Sanctum (docs/SANCTUM_SOUND.md)
+
+        // Coming in: a low bowl is struck, the air of the cave opens, two glass notes rise (a fifth).
+        case .sanctumEnter:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 3.2)
+                b.add(Instrument.bowl(Note.D3, t60: 5.0, mallet: 1400, seed: seed), gain: 0.9)
+                b.add(Synth.air(260, 820, seconds: 1.5, attack: 0.9, release: 0.6, q: 0.8, seed: seed &+ 1), gain: 0.16)
+                b.add(Instrument.crystal(Note.D5, t60: 2.6, mallet: 2400, seed: seed &+ 2), at: 0.55, gain: 0.3, pan: -0.25)
+                b.add(Instrument.crystal(Note.A5, t60: 2.6, mallet: 2400, seed: seed &+ 3), at: 0.95, gain: 0.24, pan: 0.25)
+                return Reverb.apply(b, Reverb.sanctum, tail: 2.6)
+            }]
+        // Going out: the same fifth, falling, and the bowl once more, far away.
+        case .sanctumLeave:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 1.6)
+                b.add(Instrument.crystal(Note.A5, t60: 1.6, mallet: 2200, seed: seed), gain: 0.5, pan: 0.2)
+                b.add(Instrument.crystal(Note.D5, t60: 1.8, mallet: 2200, seed: seed &+ 1), at: 0.24, gain: 0.55, pan: -0.2)
+                b.add(Instrument.bowl(Note.D3, t60: 2.2, mallet: 1200, seed: seed &+ 2), at: 0.1, gain: 0.35)
+                return Reverb.apply(b, Reverb.temple, tail: 1.6)
+            }]
+        // A thing pointed at: one small glass note, far away (three in turn: D, A, the D above).
+        case .sanctumHover:
+            return [{ v in
+                let f = [Note.A5, Note.D6, Note.E6][v % 3]
+                return Reverb.apply(mono(Instrument.crystal(f, t60: 0.45, mallet: 2600, seed: seed &+ UInt64(v)), pan: [-0.2, 0.2, 0][v % 3]), Reverb.hall, tail: 0.7)
+            }]
+        // The stone card slides in, and a small bell.
+        case .sanctumOpen:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 0.6)
+                b.add(Synth.air(420, 240, seconds: 0.26, attack: 0.06, release: 0.14, q: 1.0, seed: seed), gain: 0.5)
+                b.add(Instrument.stone(220, t60: 0.09, mallet: 2600, click: 0.08, seed: seed &+ 1), at: 0.2, gain: 0.7)
+                b.add(Instrument.crystal(Note.D5, t60: 0.4, mallet: 2400, seed: seed &+ 2), at: 0.22, gain: 0.35)
+                return Reverb.apply(b, Reverb.hall, tail: 0.5)
+            }]
+        case .sanctumClose:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 0.4)
+                b.add(Synth.air(300, 190, seconds: 0.2, attack: 0.04, release: 0.12, q: 1.0, seed: seed), gain: 0.45)
+                b.add(Instrument.stone(196, t60: 0.08, mallet: 2200, click: 0.06, seed: seed &+ 1), at: 0.12, gain: 0.7)
+                return Reverb.apply(b, Reverb.hall, tail: 0.7)
+            }]
+        // Another part of the reading.
+        case .sanctumTurn:
+            return [{ _ in Reverb.apply(mono(Instrument.crystal(Note.A5, t60: 0.35, mallet: 2600, seed: seed)), Reverb.room, tail: 0.4) }]
+        // A koi: a drop into the pool, and its echo.
+        case .sanctumKoi:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 0.5)
+                b.add(Water.drip(620, rise: 0.6, t60: 0.09), gain: 0.8, pan: -0.1)
+                b.add(Water.drip(980, rise: 0.5, t60: 0.06), at: 0.09, gain: 0.45, pan: 0.2)
+                return Reverb.apply(b, Reverb.temple, tail: 1.0)
+            }]
+        // Not now (the Saint rests, or is silent): a bowl touched and held still.
+        case .sanctumRest:
+            return [{ _ in Reverb.apply(mono(Instrument.bowl(Note.D3, t60: 0.45, mallet: 900, seed: seed)), Reverb.room, tail: 0.5) }]
+        // The Keeper prays: the bell is invited (struck once, then a lower one), and the lanterns
+        // come down: three glass notes, falling.
+        case .sanctumPray:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 3.6)
+                b.add(Instrument.bowl(Note.D4, t60: 4.6, mallet: 2000, seed: seed))
+                b.add(Instrument.bowl(Note.A3, t60: 4.2, mallet: 1700, seed: seed &+ 1), at: 0.95, gain: 0.7)
+                for (k, f) in [Note.A5, hz(77), Note.D5].enumerated() {
+                    b.add(Instrument.crystal(f, t60: 1.4, mallet: 2200, seed: seed &+ 2 &+ UInt64(k)), at: 0.35 + 0.45 * Double(k), gain: 0.26,
+                          pan: -0.3 + 0.3 * Double(k))
+                }
+                return Reverb.apply(b, Reverb.sanctum, tail: 2.6)
+            }]
+        // The prayer itself: a low hummed line that barely moves, with the pulse of murmured words.
+        case .sanctumChant:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 10.5)
+                var line = [Float](repeating: 0, count: Int(10.5 * soundRate))
+                var at = 0.0
+                for (k, (f, len)) in [(Note.D3, 2.6), (Note.E3, 1.3), (Note.D3, 1.7), (hz(48), 1.6), (Note.D3, 3.0)].enumerated() {
+                    let x = Synth.choir([f], seconds: len + 0.5, attack: 0.45, release: 0.6, vowel: .oo, voices: 4, seed: seed &+ UInt64(k))
+                    let o = Int(at * soundRate)
+                    for i in 0..<x.count where o + i < line.count { line[o + i] += x[i] }
+                    at += len
+                }
+                // Syllables: the level dips a little, unevenly, about three times a second.
+                for i in 0..<line.count {
+                    let t = Double(i) / soundRate
+                    let m = 0.72 + 0.28 * (0.6 * sin(2 * Double.pi * 3.1 * t) + 0.4 * sin(2 * Double.pi * 1.7 * t + 1.3))
+                    let fade = min(1, t / 1.2) * min(1, (10.5 - t) / 2.0)
+                    line[i] *= Float(m * fade)
+                }
+                b.add(line)
+                b.add(Synth.choir([Note.A2], seconds: 10, attack: 2.5, release: 2.5, vowel: .oo, voices: 3, seed: seed &+ 9), gain: 0.5)
+                return Reverb.apply(b, Reverb.sanctum, tail: 2.2)
+            }]
+        // The Saint answers: a low gong, three bells rising through the open fifth, a choir that
+        // opens, and three small lights as the lanterns rise.
+        case .sanctumAnswer:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 5.2)
+                b.add(Instrument.gong(Note.D2, t60: 5.0, seed: seed), gain: 0.42)
+                b.add(Instrument.bell(Note.D4, t60: 4.2, mallet: 2600, seed: seed &+ 1), gain: 0.9, pan: -0.15)
+                b.add(Instrument.bell(Note.A4, t60: 3.8, mallet: 2800, seed: seed &+ 2), at: 0.38, gain: 0.72, pan: 0.15)
+                b.add(Instrument.bell(Note.D5, t60: 3.4, mallet: 3000, seed: seed &+ 3), at: 0.76, gain: 0.6)
+                b.add(Synth.choir([Note.D4, Note.A4, Note.D5], seconds: 3.6, attack: 1.3, release: 2.0, voices: 3, seed: seed &+ 4), at: 0.2, gain: 0.8)
+                for (k, f) in [Note.D6, Note.A6, Note.D7].enumerated() {
+                    b.add(Instrument.crystal(f, t60: 1.6, mallet: 3200, seed: seed &+ 5 &+ UInt64(k)), at: 1.7 + 0.6 * Double(k), gain: 0.2,
+                          pan: [-0.4, 0.4, 0][k])
+                }
+                return Reverb.apply(b, Reverb.sanctum, tail: 3.2)
+            }]
+        // A past reading is shown again: two soft bells.
+        case .sanctumRecall:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 1.8)
+                b.add(Instrument.bell(Note.D5, t60: 1.8, mallet: 2200, seed: seed), gain: 0.8, pan: -0.15)
+                b.add(Instrument.bell(Note.A5, t60: 1.6, mallet: 2200, seed: seed &+ 1), at: 0.22, gain: 0.6, pan: 0.15)
+                return Reverb.apply(b, Reverb.temple, tail: 1.8)
+            }]
+        // A lotus released: it turns to dust (many small glass grains, rising and thinning), then
+        // the light comes down (a bell on the fifth and a short choir).
+        case .sanctumRelease:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 4.4)
+                var rng = Noise(seed: seed)
+                let dust: [Double] = [86, 88, 91, 93, 96, 98, 100]
+                for k in 0..<18 {
+                    let u = Double(k) / 17
+                    let f = hz(dust[min(dust.count - 1, Int(u * 4 + rng.unit() * 3))])
+                    b.add(Instrument.crystal(f, t60: 0.5, mallet: 5200, seed: seed &+ UInt64(k)), at: 0.05 + 1.35 * pow(u, 0.8) + rng.unit() * 0.04,
+                          gain: 0.2 * (1 - 0.6 * u), pan: rng.unit() * 1.4 - 0.7)
+                }
+                b.add(Synth.air(700, 2600, seconds: 1.3, attack: 0.9, release: 0.35, q: 1.0, seed: seed &+ 40), at: 0.5, gain: 0.1)
+                b.add(Instrument.bell(Note.A4, t60: 3.2, mallet: 2800, seed: seed &+ 41), at: 1.55, gain: 0.85, pan: -0.1)
+                b.add(Instrument.bell(Note.D5, t60: 3.0, mallet: 3000, seed: seed &+ 42), at: 1.75, gain: 0.6, pan: 0.1)
+                b.add(Synth.choir([Note.A4, Note.D5, Note.A5], seconds: 2.4, attack: 0.7, release: 1.5, voices: 3, seed: seed &+ 43), at: 1.5, gain: 0.6)
+                return Reverb.apply(b, Reverb.sanctum, tail: 2.8)
+            }]
+        // Something was sent on its way (a fix, an idea's steps): the bead on her halo rings once.
+        case .sanctumBless:
+            return [{ _ in
+                var b = StereoBuffer(seconds: 2.0)
+                b.add(Instrument.bell(Note.D6, t60: 1.9, mallet: 4200, shimmer: 1.4, seed: seed), gain: 0.8)
+                b.add(Instrument.crystal(Note.A6, t60: 1.2, mallet: 3600, seed: seed &+ 1), at: 0.12, gain: 0.3, pan: 0.2)
+                return Reverb.apply(b, Reverb.sanctum, tail: 2.0)
             }]
         }
     }

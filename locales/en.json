@@ -469,6 +469,12 @@
         "lotus_kind": "Next step"
       },
       "resting": "The Saint rests a moment before the next prayer.",
+      "sound": {
+        "music_on": "Music: on. Click to rest it.",
+        "music_off": "Music: off. Click to play it.",
+        "effects_on": "Water and sound effects: on. Click to quiet them.",
+        "effects_off": "Water and sound effects: off. Click to hear them."
+      },
       "cause": "Root cause",
       "fix": "One fix",
       "from_count": "From the count",

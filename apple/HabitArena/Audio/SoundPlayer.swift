@@ -145,6 +145,9 @@ final class SoundPlayer {
 
     func stopAll() { stop { _ in true } }
 
+    /// Ends one sound if it plays now (the Sanctum's chant, when the answer comes).
+    func stop(_ cue: SoundCue) { stop { $0 == cue } }
+
     // MARK: Sound effects
 
     /// This run's files: one folder per running copy of the app (a test copy has its own).

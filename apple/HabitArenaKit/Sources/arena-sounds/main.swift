@@ -110,6 +110,55 @@ if let k = args.firstIndex(of: "--ambience") {
     print(rep)
     exit(0)
 }
+// --sanctum SECONDS: the Weeping Sanctum's sound (docs/SANCTUM_SOUND.md). Its music and its water,
+// SECONDS of each, as OUT_DIR/sanctum-music.wav and sanctum-water.wav; each of its effects as
+// OUT_DIR/<sound>.wav; and sanctum.tsv with their levels, beside one break theme's music for scale.
+if let k = args.firstIndex(of: "--sanctum") {
+    let seconds = k + 1 < args.count ? (Double(args[k + 1]) ?? 90) : 90
+    func rmsDB(_ b: StereoBuffer, from: Double = 0) -> Double {
+        let a = min(b.count, Int(from * soundRate))
+        var sq = 0.0
+        for i in a..<b.count { sq += Double(b.left[i] * b.left[i] + b.right[i] * b.right[i]) / 2 }
+        return 20 * log10(max(1e-9, (sq / Double(max(1, b.count - a))).squareRoot()))
+    }
+    func long(_ render: (Double) -> StereoBuffer) -> (StereoBuffer, Double) {
+        let t0 = Date()
+        var l: [Float] = [], r: [Float] = []
+        while Double(l.count) / soundRate < seconds {
+            let b = render(2)
+            l += b.left
+            r += b.right
+        }
+        return (StereoBuffer(left: l, right: r), seconds / max(1e-6, Date().timeIntervalSince(t0)))
+    }
+    var rep = "sound\tkind\tpeak_db\tloud_db\trms_db\tcentroid_hz\thigh_share\tlength_s\tspeed_x_or_ms\n"
+    let music = SanctumStream(.music, seed: 1), water = SanctumStream(.water, seed: 1)
+    let ref = AmbienceStream(theme: .petals, seed: 1, parts: .music)
+    for (name, render) in [("sanctum-music", { music.render(seconds: $0) }), ("sanctum-water", { water.render(seconds: $0) }),
+                           ("break-petals-music", { ref.render(seconds: $0) })] as [(String, (Double) -> StereoBuffer)] {
+        let (b, speed) = long(render)
+        let m = SoundMeter.measure(b)
+        if name.hasPrefix("sanctum") { try WAV.data(b).write(to: out.appendingPathComponent("\(name).wav")) }
+        rep += String(format: "%@\t-\t%.1f\t%.1f\t%.1f\t%.0f\t%.3f\t%.1f\t%.0f\n", name, m.peakDB, m.loudDB, rmsDB(b, from: 8), m.centroid, m.highShare, m.seconds, speed)
+    }
+    for cue in Cue.allCases where cue.rawValue.hasPrefix("sanctum") {
+        for v in 0..<SoundBook.variants(cue) {
+            let t0 = Date()
+            let b = SoundBook.render(cue, variant: v)
+            let ms = Date().timeIntervalSince(t0) * 1000
+            let m = SoundMeter.measure(b)
+            let name = SoundBook.variants(cue) > 1 ? "\(cue.rawValue)-\(v + 1)" : cue.rawValue
+            try WAV.data(b).write(to: out.appendingPathComponent("\(name).wav"))
+            rep += String(format: "%@\t%@\t%.1f\t%.1f\t%.1f\t%.0f\t%.3f\t%.2f\t%.0f\n", name, cue.kind.rawValue, m.peakDB, m.loudDB, rmsDB(b), m.centroid, m.highShare, m.seconds, ms)
+        }
+    }
+    var tsv = "at\tvoice\tmidi\n"
+    for n in SanctumStream.score(seed: 1, seconds: 600) { tsv += String(format: "%.3f\t%@\t%.0f\n", n.at, n.voice, n.midi) }
+    try tsv.write(to: out.appendingPathComponent("sanctum-score.tsv"), atomically: true, encoding: .utf8)
+    try rep.write(to: out.appendingPathComponent("sanctum.tsv"), atomically: true, encoding: .utf8)
+    print(rep)
+    exit(0)
+}
 var report = "sound\ttake\tkind\tchosen\tpeak_db\tloud_db\tcentroid_hz\thigh_share\tring_s\tlength_s\trender_ms\n"
 var total = 0.0
 for cue in Cue.allCases {

@@ -194,9 +194,16 @@ struct StillPoolView: View {
                     Text(model.t(praying ? "insider.consulting" : "insider.pool.hint")).font(.body(13)).foregroundStyle(p.ivory.color(0.8))
                         .frame(maxWidth: 520, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                         .shadow(color: .black.opacity(0.9), radius: 6)
-                        .padding(.leading, 28).padding(.bottom, 26)
+                        .padding(.leading, 28).padding(.bottom, 54)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         .allowsHitTesting(false)
+                }
+
+                // The sound's two switches, small, in the corner.
+                if !snap {
+                    SanctumSoundSwitches()
+                        .padding(.leading, 58).padding(.bottom, 16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
 
                 if card.open {
@@ -204,7 +211,7 @@ struct StillPoolView: View {
                              reading: c.reading, sheet: c.sheet, readings: c.readings, things: c.things, status: c.status,
                              consulting: consulting, problem: problem, canPray: c.canPray, resting: c.resting,
                              pray: { pray(c) },
-                             showReading: { id in shown = id; motion.prayFrom = motion.prayFrom ?? now; motion.arrivedAt = now },
+                             showReading: { id in shown = id; motion.prayFrom = motion.prayFrom ?? now; motion.arrivedAt = now; SanctumSound.play(.sanctumRecall) },
                              released: { id in if let th = c.things.first(where: { $0.id == id }) { release(th) } },
                              blessed: bless,
                              close: close)
@@ -221,7 +228,12 @@ struct StillPoolView: View {
         .background(Color(hex: "#05070B"))
         .onAppear {
             PoolArt.preload { artReady = true }
+            if !snap, check == nil { SanctumSound.enter(model) }
         }
+        // A break's music takes the Sanctum's music's place, and gives it back.
+        .onChange(of: BreakAmbience.state.playing) { _, _ in SanctumSound.refresh(model) }
+        // A thing pointed at (or walked to with the arrows) answers with one small note.
+        .onChange(of: hovered) { _, id in if id != nil, !cardOpen || linked == nil { SanctumSound.play(.sanctumHover) } }
         .task {
             if let at = model.poolAnsweredAt { rest(from: at) }
             // Like the name of a new place in a game: it rises in, stays, and leaves.
@@ -234,10 +246,12 @@ struct StillPoolView: View {
         .onChange(of: focus) { _, id in model.poolOpen = cardOpen ? (id ?? filter.rawValue) : nil }
         .onChange(of: filter) { _, f in
             model.poolOpen = cardOpen ? (focus ?? f.rawValue) : nil
+            if cardOpen { SanctumSound.play(.sanctumTurn) }
             // Another part of the reading: the thing that was in front no longer is.
             if let id = focus, let th = current().things.first(where: { $0.id == id }), PoolFilter.of(th.kind) != f { focus = nil }
         }
         .onDisappear {
+            SanctumSound.leave()
             model.poolKeys = nil
             model.poolSpot = nil
             model.poolOpen = nil
@@ -267,6 +281,8 @@ struct StillPoolView: View {
         switch th.kind {
         case .keeper:
             if c.canPray { pray(c); return }
+            // Not now (the Saint is silent, rests, or has too little to read): a bowl held still.
+            SanctumSound.play(.sanctumRest)
             show(.all, nil)
         case .saint:
             show(.all, nil)
@@ -277,7 +293,9 @@ struct StillPoolView: View {
 
     /// Opens the card on a part of the reading, with a thing's item in front.
     private func show(_ part: PoolFilter, _ id: String?) {
-        Sound.play(.select)
+        // The card slides in; or, already open, it turns to another part. A koi answers with a drop.
+        if let id, current().things.first(where: { $0.id == id })?.kind == .koi { SanctumSound.play(.sanctumKoi) }
+        SanctumSound.play(cardOpen ? .sanctumTurn : .sanctumOpen)
         filter = part
         focus = id
         cardOpen = true
@@ -285,7 +303,7 @@ struct StillPoolView: View {
 
     private func close() {
         guard cardOpen else { return }
-        Sound.play(.sheetClose)
+        SanctumSound.play(.sanctumClose)
         cardOpen = false
         focus = nil
         linked = nil
@@ -293,12 +311,19 @@ struct StillPoolView: View {
 
     /// The Keeper prays: the lanterns come down and go dark, and the Saint reads.
     private func pray(_ c: Now) {
-        guard c.canPray else { show(.all, nil); return }
+        guard c.canPray else {
+            model.poolStep = "not now: model \(c.status.rawValue), enough \(c.sheet["enough"].on), praying \(consulting), resting \(c.resting), can write \(model.canWrite)"
+            show(.all, nil)
+            return
+        }
+        model.poolStep = "praying"
         cardOpen = false
         focus = nil
         linked = nil
         motion.prayFrom = now
-        Sound.play(.storyCard)
+        // The bell is invited, the lanterns come down, and the Keeper's low prayer begins.
+        SanctumSound.play(.sanctumPray)
+        SanctumSound.play(.sanctumChant)
         consulting = true
         Task { await consult(c.sheet) }
     }
@@ -315,13 +340,17 @@ struct StillPoolView: View {
                 shown = nil
                 await model.reloadPageData()
                 saved = true
+                model.poolStep = "answered"
                 model.poolAnsweredAt = Date()
                 rest(from: Date())
-                Sound.play(.streak)
+                SanctumSound.stop(.sanctumChant)
+                SanctumSound.play(.sanctumAnswer)
             }
         } catch {
             NSLog("Still Pool reading failed: \(error)")
+            model.poolStep = "the reading failed: \(error)"
             problem = model.t("insider.errors.read")
+            SanctumSound.stop(.sanctumChant)
             Sound.play(.error)
         }
         // The answer (or none): the lanterns light again. The card opens when they have risen.
@@ -345,7 +374,7 @@ struct StillPoolView: View {
         motion.gone[th.id] = t
         motion.wishAt = t
         motion.ripples.append((layout.home(th), t, 5))
-        Sound.play(.steps)
+        SanctumSound.play(.sanctumRelease)
         if focus == th.id { focus = nil }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) {
             leaving.removeAll { $0.id == th.id }
@@ -356,7 +385,7 @@ struct StillPoolView: View {
     /// Something was sent on its way (a setback's fix, a Big Idea's steps): the Saint's bead flares once.
     private func bless() {
         motion.blessAt = now
-        Sound.play(.steps)
+        SanctumSound.play(.sanctumBless)
     }
 
     // MARK: Keys
@@ -379,7 +408,6 @@ struct StillPoolView: View {
                 filter = PoolFilter.of(live[next].kind)
                 focus = live[next].kind == .saint ? nil : live[next].id
             }
-            Sound.play(.tap)
             return true
         case .return:
             guard let id = hovered, let th = live.first(where: { $0.id == id }) else { return false }

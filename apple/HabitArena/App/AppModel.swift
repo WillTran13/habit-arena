@@ -419,6 +419,8 @@ final class AppModel {
     @ObservationIgnored var poolKeys: ((KeyPress) -> Bool)? = nil
     /// The thing whose card is open in the Still Pool (for the self-test).
     @ObservationIgnored var poolOpen: String? = nil
+    /// The last step of a prayer in the Still Pool, in a few words (for the self-test, when one fails).
+    @ObservationIgnored var poolStep = "none"
     /// When the Still Pool's last reading came (this run of the app): a new prayer waits `insider.pray_cooldown_seconds` after it.
     @ObservationIgnored var poolAnsweredAt: Date? = nil
     /// Where a thing of the Still Pool is in the window, by its id or its kind (for the self-test).
