@@ -204,16 +204,17 @@ def main():
     manifest = json.load(open(os.path.join(src, "manifest.json"), encoding="utf-8"))
     raw = os.path.join(src, "raw")
     os.makedirs(out, exist_ok=True)
-    report, cuts = {}, {}
+    report, cuts, seats = {}, {}, {}
 
     def piece(key):
         if key not in cuts:
+            opts = manifest.get(key, {})
             path = find_raw(raw, key)
             if not path:
                 raise SystemExit(f"missing raw file for {key}")
             # The outermost pixels of an AI picture often hold a line or a frame: leave them out.
-            rgb, alpha = cut(load(path)[8:-8, 8:-8], soft=manifest[key].get("soft", False))
-            if manifest[key].get("no_shadow"):
+            rgb, alpha = cut(load(path)[8:-8, 8:-8], soft=opts.get("soft", False))
+            if opts.get("no_shadow"):
                 # A painted drop shadow on the gray: darker than the backdrop and without colour.
                 val, sat = rgb.max(-1), (rgb.max(-1) - rgb.min(-1)) / np.maximum(rgb.max(-1), 1e-4)
                 shadow = ndi.binary_opening((val < 0.52) & (sat < 0.16), iterations=1)
@@ -225,6 +226,13 @@ def main():
                     sizes = ndi.sum(alpha > 0.3, lab_n, range(1, n + 1))
                     keep = np.isin(lab_n, 1 + np.nonzero(sizes > 0.02 * sizes.max())[0])
                     alpha = alpha * ndi.binary_dilation(keep, iterations=2)
+            other = opts.get("alpha_of")
+            if other and find_raw(raw, other):
+                # The same piece painted again with light in it: its light may spill onto the gray,
+                # so it takes the first picture's outline.
+                o = piece(other)
+                if o.shape[:2] == alpha.shape:
+                    alpha = o[..., 3]
             cuts[key] = premul(rgb, alpha)
         return cuts[key]
 
@@ -250,7 +258,7 @@ def main():
                 # The same cave painted wider: find where the 16:9 painting sits in it, keep the
                 # 16:9 painting in the middle (it is sharper) and blend its sides into the wide one.
                 wide, r, (dx, dy) = match_wide(Image.open(wide_path).convert("RGB"), im)
-                if r < 0.9:
+                if r < m.get("min_match", 0.9):
                     print(f"  the wide painting does not match the 16:9 one (match {r:.2f}): left out")
                 else:
                     wide = wide.crop((0, dy, wide.width, dy + h))
@@ -262,11 +270,63 @@ def main():
                     info.update({"wide_from": os.path.basename(wide_path), "match": round(r, 3), "plate_at": [dx, 0, w, h]})
             im.save(os.path.join(out, m["out"]), quality=93, subsampling=0)
             info["size"] = list(im.size)
+            print("  background", info)
             report[m["out"]] = info
         elif kind == "swatch":
             im = Image.open(path).convert("RGB").resize(tuple(m["size"]), Image.LANCZOS)
             im.save(os.path.join(out, m["out"]), quality=90)
             report[m["out"]] = {"size": list(im.size), "from": os.path.basename(path)}
+        elif kind == "lamps":
+            # Standing lanterns, lit, with the same row painted dark: each lantern is cut from its
+            # base, so it can lift off and leave the base on the stone. The dark row gives the
+            # shapes; the lit row is cut the same way, so the two match to the pixel.
+            lit, dark = piece(key), piece(m["dark"])
+            if lit.shape != dark.shape:
+                raise SystemExit(f"{key}: the lit and the dark rows differ in size")
+            parts = spans(dark[..., 3], m["count"])
+            for i, name in enumerate(m["names"]):
+                x0, x1 = parts[i]
+                d, l = dark[:, x0:x1].copy(), lit[:, x0:x1].copy()
+                al = d[..., 3] > 0.5
+                bx0, by0, bx1, by1 = bbox(d[..., 3])
+                wide = al.sum(1)
+                low = by0 + int((by1 - by0) * 0.8)       # the disc and its feet are the lowest fifth
+                wdisc = wide[low:by1].max()
+                top = int(low + np.argmax(wide[low:by1]))
+                while top > by0 and wide[top - 1] >= 0.975 * wdisc:
+                    top -= 1
+                # The lantern stands on the disc's top face: inside its own width it reaches a
+                # little below the disc's back edge (`sink`, a share of the top face's height).
+                cols = np.nonzero(al[max(by0, top - 4)])[0]
+                xl, xr = int(cols.min()), int(cols.max()) + 1
+                seat = top + int(round(m["sink"][i] * 0.11 * wdisc))
+                yy, xx = np.mgrid[0:d.shape[0], 0:d.shape[1]]
+                # Beside the lantern the disc's face starts a little higher (its far edge is narrower).
+                far = top - int(round(0.05 * wdisc))
+                is_lamp = (yy < far) | ((yy < seat) & (xx >= xl) & (xx < xr))
+                lamp_d, lamp_l, base = d * is_lamp[..., None], l * is_lamp[..., None], d * (~is_lamp)[..., None]
+                for y in range(far, seat):
+                    # Where the lantern stood, the disc's face goes on (from the pixels beside it).
+                    if base[y, max(0, xl - 3), 3] < 0.5 or base[y, min(base.shape[1] - 1, xr + 2), 3] < 0.5:
+                        continue
+                    a, b = base[y, max(0, xl - 3)], base[y, min(base.shape[1] - 1, xr + 2)]
+                    t = np.linspace(0, 1, xr - xl)[:, None]
+                    base[y, xl:xr] = a * (1 - t) + b * t
+                box = bbox(lamp_d[..., 3])
+                fit_d, s_l = fit(lamp_d, m["canvas"][i], "bottom", 8, box)
+                fit_l, _ = fit(lamp_l, m["canvas"][i], "bottom", 8, box)
+                bbox_b = bbox(base[..., 3])
+                fit_b, s_b = fit(base, m["base_canvas"], "center", 6, bbox_b)
+                to_image(fit_d).save(os.path.join(out, f"sp_lamp_{name}_dark.png"), optimize=True)
+                to_image(fit_l).save(os.path.join(out, f"sp_lamp_{name}.png"), optimize=True)
+                to_image(fit_b).save(os.path.join(out, f"sp_lamp_{name}_base.png"), optimize=True)
+                # Where the lantern's foot sits on the base's canvas, and the base's scale against the lantern's.
+                bw, bh = round((bbox_b[2] - bbox_b[0]) * s_b), round((bbox_b[3] - bbox_b[1]) * s_b)
+                ox = 6 + (m["base_canvas"][0] - 12 - bw) // 2
+                oy = 6 + (m["base_canvas"][1] - 12 - bh) // 2
+                seats[f"sp_lamp_{name}_base.png"] = {"seat": [round(ox + ((xl + xr) / 2 - bbox_b[0]) * s_b, 1), round(oy + (seat - bbox_b[1]) * s_b, 1)],
+                                                     "rel": round(s_l / s_b, 4)}
+                report[f"sp_lamp_{name}.png"] = {"size": m["canvas"][i], "from": os.path.basename(path), "part": i, "scale": round(s_l, 4)}
         elif kind == "patch":
             # A part of a finished piece painted again (the Keeper's face with light in it, made by
             # ComfyUI from a crop of the piece): blended back in around one point, inside the piece only.
@@ -325,6 +385,13 @@ def main():
             big = 1 + int(np.argmax(ndi.sum(gone, lab_n, range(1, n + 1))))
             ys, xs = np.nonzero(lab_n == big)
             sprites["sp_keeper.png"]["stone"] = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+    # A lantern's base keeps where the lantern stands on it (kept from the last run when this one made other pieces).
+    old = {}
+    if os.path.exists(os.path.join(out, "sprites.json")):
+        old = json.load(open(os.path.join(out, "sprites.json"), encoding="utf-8"))
+    for name, entry in sprites.items():
+        extra = seats.get(name) or {k: old.get(name, {})[k] for k in ("seat", "rel") if k in old.get(name, {})}
+        entry.update(extra)
     json.dump(sprites, open(os.path.join(out, "sprites.json"), "w"), indent=1)
     if "--sheet" in opts:
         sheet(out, report, opts["--sheet"])

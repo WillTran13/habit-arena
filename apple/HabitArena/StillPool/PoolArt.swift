@@ -15,6 +15,9 @@ enum PoolArt {
         let size: CGSize
         /// Where the piece sits on its canvas (sprites.json): pieces are placed and sized by this box.
         let box: CGRect
+        /// A lantern's base: where the lantern's foot stands on its canvas, and its scale against the lantern's.
+        var seat: CGPoint? = nil
+        var rel: CGFloat? = nil
         /// A small map of where the piece is solid, for the pointer.
         let mask: [UInt8]
         let maskSize: Int
@@ -28,15 +31,16 @@ enum PoolArt {
 
     static let folder = "StillPool"
     static let files = ["sp_back.jpg", "sp_saint.png", "sp_keeper_rest.png", "sp_keeper_pray.png", "sp_column_left.png", "sp_column_right.png",
-                        "sp_lantern_round.png", "sp_lantern_tall.png", "sp_lantern_small.png", "sp_river_lotus.png",
+                        "sp_lamp_round.png", "sp_lamp_tall.png", "sp_lamp_small.png", "sp_lamp_round_dark.png", "sp_lamp_tall_dark.png", "sp_lamp_small_dark.png",
+                        "sp_lamp_round_base.png", "sp_lamp_tall_base.png", "sp_lamp_small_base.png", "sp_river_lotus.png",
                         "sp_koi_pale.png", "sp_koi_yellow.png", "sp_saint_tears.png", "sp_back_gold.png", "sp_saint_gold.png", "sp_saint_rust.png",
-                        "sp_keeper_rest_gold.png", "sp_keeper_pray_gold.png", "sp_card_stone.jpg", "sp_card_corner.png"]
-    /// Art the scene uses when it is there: the Saint with her light on, the Keeper with light on her face.
-    static let optional = ["sp_saint_lit.png", "sp_keeper_rest_lit.png"]
+                        "sp_keeper_rest_gold.png", "sp_keeper_pray_gold.png", "sp_saint_lit.png", "sp_keeper_rest_lit.png", "sp_card_stone.jpg", "sp_card_corner.png"]
+    static let optional: [String] = []
 
     private static let lock = NSLock()
     private static var store: [String: Art?] = [:]
-    private static var boxes: [String: CGRect]? = nil
+    private static var boxes: [String: Entry]? = nil
+    private struct Entry: Decodable { var box: [Double]; var seat: [Double]?; var rel: Double? }
     private static var generation = 0
 
     /// A piece that is already decoded; nil when it is missing or not decoded yet. Never decodes,
@@ -101,21 +105,19 @@ enum PoolArt {
             }
         }
         return Art(image: Image(decorative: cg, scale: 1), cg: cg, size: size,
-                   box: placed ?? CGRect(origin: .zero, size: size), mask: mask, maskSize: n)
+                   box: placed.map { CGRect(x: $0.box[0], y: $0.box[1], width: $0.box[2] - $0.box[0], height: $0.box[3] - $0.box[1]) } ?? CGRect(origin: .zero, size: size),
+                   seat: placed?.seat.flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil }, rel: placed?.rel.map { CGFloat($0) }, mask: mask, maskSize: n)
     }
 
-    /// sprites.json: each piece's box on its canvas.
-    private static func placement(_ file: String) -> CGRect? {
+    /// sprites.json: each piece's box on its canvas (and a lantern base's seat).
+    private static func placement(_ file: String) -> Entry? {
         lock.lock()
         if let book = boxes { lock.unlock(); return book[file] }
         lock.unlock()
-        var book: [String: CGRect] = [:]
-        struct Entry: Decodable { var box: [Double] }
+        var book: [String: Entry] = [:]
         if let url = url("sprites", "json"), let data = try? Data(contentsOf: url),
            let read = try? JSONDecoder().decode([String: Entry].self, from: data) {
-            for (k, e) in read where e.box.count == 4 {
-                book[k] = CGRect(x: e.box[0], y: e.box[1], width: e.box[2] - e.box[0], height: e.box[3] - e.box[1])
-            }
+            book = read.filter { $0.value.box.count == 4 }
         }
         lock.lock(); boxes = book; lock.unlock()
         return book[file]

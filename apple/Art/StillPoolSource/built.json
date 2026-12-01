@@ -1,17 +1,17 @@
 {
  "sp_back.jpg": {
-  "from": "raw:p00_back.png",
+  "from": "p20_back_nolight.jpg",
   "plate_at": [
-   464,
+   428,
    0,
-   2730,
-   1535
+   2556,
+   1437
   ],
   "wide_from": "raw:p00w_back_wide.png",
-  "match": 0.99,
+  "match": 0.835,
   "size": [
-   3654,
-   1535
+   3404,
+   1437
   ]
  },
  "sp_keeper.png": {
@@ -184,5 +184,90 @@
   ],
   "from": "raw:p13_card_corner.png",
   "scale": 0.3575
+ },
+ "sp_saint.png": {
+  "size": [
+   1024,
+   1600
+  ],
+  "from": "p14_saint.jpg",
+  "scale": 0.7022
+ },
+ "sp_saint_lit.png": {
+  "size": [
+   1024,
+   1600
+  ],
+  "from": "p15_saint_lit.jpg",
+  "scale": 0.7022
+ },
+ "sp_keeper_pray.png": {
+  "size": [
+   840,
+   1100
+  ],
+  "from": "p16_keeper_pray.jpg",
+  "scale": 0.8724
+ },
+ "sp_keeper_rest.png": {
+  "size": [
+   840,
+   1100
+  ],
+  "from": "p17_keeper_rest.jpg",
+  "scale": 0.8724
+ },
+ "sp_koi_pale.png": {
+  "size": [
+   384,
+   768
+  ],
+  "from": "p18_koi.png",
+  "part": 0,
+  "scale": 0.5732
+ },
+ "sp_koi_gold.png": {
+  "size": [
+   384,
+   768
+  ],
+  "from": "p18_koi.png",
+  "part": 1,
+  "scale": 0.5803
+ },
+ "sp_lamp_round.png": {
+  "size": [
+   448,
+   672
+  ],
+  "from": "p21_lanterns_base.jpg",
+  "part": 0,
+  "scale": 0.7714
+ },
+ "sp_lamp_tall.png": {
+  "size": [
+   352,
+   736
+  ],
+  "from": "p21_lanterns_base.jpg",
+  "part": 1,
+  "scale": 0.6614
+ },
+ "sp_lamp_small.png": {
+  "size": [
+   448,
+   512
+  ],
+  "from": "p21_lanterns_base.jpg",
+  "part": 2,
+  "scale": 0.8197
+ },
+ "sp_keeper_rest_lit.png": {
+  "size": [
+   840,
+   1100
+  ],
+  "from": "p19_keeper_face_lit.png",
+  "base": "sp_keeper_rest.png"
  }
 }
