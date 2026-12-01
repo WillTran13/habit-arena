@@ -93,7 +93,7 @@
     "rewards": "Rewards",
     "show_sidebar": "Show sidebar",
     "hide_sidebar": "Hide sidebar",
-    "insider": "Still Pool"
+    "insider": "Sanctum"
   },
   "common": {
     "save": "Save",
@@ -363,7 +363,7 @@
       "not_ready": "The Saint is waking: Apple Intelligence is still downloading its model. Try again later. The count is still in the card (\"The count\").",
       "unknown": "The Saint is silent: Apple Intelligence is not available right now. The count is still in the card (\"The count\")."
     },
-    "title": "The Still Pool",
+    "title": "The Weeping Sanctum",
     "subtitle": "The Iron Saint has watched. Kneel, and she answers.",
     "tab_dossier": "Dossier",
     "tab_ideas": "Big Idea Log",
@@ -394,7 +394,7 @@
     },
     "checkup_title": "The Iron Saint's last reading ({date}): what got in the way",
     "checkup_threat": "{name}: {counter}",
-    "checkup_none": "Tip: pray in the Still Pool (in the sidebar) before your Checkup to see your patterns.",
+    "checkup_none": "Tip: pray in the Sanctum (in the sidebar) before your Checkup to see your patterns.",
     "ideas": {
       "capture_title": "Capture a Big Idea",
       "capture_hint": "A long-term goal. The Saint divides it into first steps, and you release the ones you like as quests.",
@@ -459,11 +459,16 @@
       },
       "no_past": "No readings yet.",
       "labels": {
-        "keeper": "The Keeper: pray for a reading (Space)",
-        "keeper_asleep": "The Keeper waits: the Saint is silent",
-        "saint": "The Iron Saint: the whole reading (S)",
-        "lantern": "A lantern"
+        "keeper": "The Keeper\nPray for a reading (Space)",
+        "keeper_asleep": "The Keeper\nThe Saint is silent",
+        "keeper_resting": "The Keeper\nThe Saint rests a moment",
+        "saint": "The Iron Saint\nThe whole reading (S)",
+        "lantern": "A lantern",
+        "lantern_kind": "What works",
+        "koi_kind": "What holds you back",
+        "lotus_kind": "Next step"
       },
+      "resting": "The Saint rests a moment before the next prayer.",
       "cause": "Root cause",
       "fix": "One fix",
       "from_count": "From the count",
@@ -1785,7 +1790,7 @@
       },
       {
         "id": "all-being-insider",
-        "title": "The Still Pool and the Big Idea Log",
+        "title": "The Weeping Sanctum and the Big Idea Log",
         "one_line": "A hidden cave pool where the Iron Saint reads what the app counted. The app counts; the Saint explains.",
         "how_it_works": [
           "The Saint uses Apple Intelligence on this Mac (macOS 26 or later, with Apple Intelligence on). Nothing leaves the Mac.",

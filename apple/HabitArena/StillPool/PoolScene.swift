@@ -1107,7 +1107,7 @@ struct PoolScene {
         for (file, e, aspect) in [("sp_column_left.png", layout.column, CGFloat(0.4)), ("sp_column_right.png", layout.stump, CGFloat(0.97))] {
             let a = art(file)
             let f = canvas(a, aspect: aspect, at: CGPoint(x: e.x, y: ph + e.height * 0.035), anchor: .bottom, height: e.height)
-            let r = stage.rect(f, 1)
+            let r = stage.rect(f, Self.ground)   // with the cave, not ahead of it: the columns do not slide when the pointer moves
             guard r.maxX > -20, r.minX < stage.size.width + 20 else { continue }
             if let a {
                 var c = g
@@ -1155,17 +1155,23 @@ struct PoolScene {
     private func name(_ g: inout GraphicsContext) {
         guard let id = hovered, let th = things.first(where: { $0.id == id }), let label = labels[id], !label.isEmpty else { return }
         let b = bounds(th)
-        let resolved = g.resolve(Text(label).font(.body(13, .semibold)).foregroundStyle(p.ivory.color))
-        let sz = resolved.measure(in: CGSize(width: 340, height: 80))
+        // Two short lines in the place's own face: what it is, then what it says or does.
+        let parts = label.split(separator: "\n", maxSplits: 1).map(String.init)
+        let head = g.resolve(Text(parts[0]).font(.display(15, bold: true)).foregroundStyle(p.goldHi.color))
+        let body = parts.count > 1 ? g.resolve(Text(parts[1]).font(.display(11.5)).foregroundStyle(p.ivory.color(0.9))) : nil
+        let hs = head.measure(in: CGSize(width: 260, height: 60)), bs = body?.measure(in: CGSize(width: 240, height: 80)) ?? .zero
+        let gap: CGFloat = body == nil ? 0 : 3
+        let sz = CGSize(width: max(hs.width, bs.width), height: hs.height + gap + bs.height)
         var x = b.midX, y = b.minY - 12
         if th.kind == .saint { y = b.minY + b.height * 0.04 }
         if y - sz.height < 8 { y = b.maxY + sz.height + 14 }
         x = min(max(x, sz.width / 2 + 16), stage.size.width - sz.width / 2 - 16)
         var c = g
         // The name waits a moment, then fades in.
-        c.opacity = Ink.smooth(0.3, 0.85, glow(id))
+        c.opacity = Ink.smooth(0.45, 0.92, glow(id))
         c.addFilter(.shadow(color: .black.opacity(0.95), radius: 5))
         c.addFilter(.shadow(color: .black.opacity(0.8), radius: 12))
-        c.draw(resolved, in: CGRect(x: x - sz.width / 2, y: y - sz.height, width: sz.width, height: sz.height))
+        c.draw(head, in: CGRect(x: x - hs.width / 2, y: y - sz.height, width: hs.width, height: hs.height))
+        if let body { c.draw(body, in: CGRect(x: x - bs.width / 2, y: y - bs.height, width: bs.width, height: bs.height)) }
     }
 }

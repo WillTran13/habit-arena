@@ -22,6 +22,8 @@ struct PoolCard: View {
     var consulting: Bool
     var problem: String?
     var canPray: Bool
+    /// A reading just came: the next prayer waits a short time.
+    var resting: Bool = false
     var pray: () -> Void
     var showReading: (String) -> Void
     /// A lotus (by its thing's id) was made a quest: the Saint grants the wish.
@@ -150,6 +152,7 @@ struct PoolCard: View {
                 }
                 .arenaButton(reading == nil ? .gold : .ghost).disabled(!canPray).writes(model)
                 if consulting && !snap { ProgressView().controlSize(.small) }
+                if resting && !consulting { Text(model.t("insider.pool.resting")).font(.body(11.5)).foregroundStyle(p.slate.color) }
             }
         }
     }

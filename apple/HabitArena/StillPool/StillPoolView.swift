@@ -55,6 +55,7 @@ struct StillPoolView: View {
     @State private var artReady = false
     /// The place's name shows when the page opens, then fades so the cave is left alone.
     @State private var named = false
+    @State private var restUntil: Date? = nil
 
     private var still: Bool { (snap && check == nil) || reduceMotion }
     private var now: Double { check?.t ?? Date().timeIntervalSince(start) }
@@ -69,8 +70,22 @@ struct StillPoolView: View {
         var reading: JSON?
         var status: InsiderOracle.Status
         var canPray: Bool
+        var resting: Bool
         var things: [PoolThing]
         var labels: [String: String]
+    }
+
+    /// After a reading, a new prayer waits a short time, so a stray Space does not ask the Saint twice.
+    private var resting: Bool { restUntil.map { $0 > Date() } ?? false }
+
+    private func rest(from at: Date) {
+        let until = at.addingTimeInterval(Double(model.rules.at("insider.pray_cooldown_seconds").i))
+        guard until > Date() else { restUntil = nil; return }
+        restUntil = until
+        Task {
+            try? await Task.sleep(for: .seconds(until.timeIntervalSinceNow + 0.05))
+            if restUntil == until { restUntil = nil }
+        }
     }
 
     private func current() -> Now {
@@ -84,15 +99,16 @@ struct StillPoolView: View {
         var labels: [String: String] = [:]
         for th in things {
             switch th.kind {
-            case .keeper: labels[th.id] = model.t(status == .ready ? "insider.pool.labels.keeper" : "insider.pool.labels.keeper_asleep")
+            // Two lines: what it is, then what it says or does (PoolScene.name draws them, centered).
+            case .keeper: labels[th.id] = model.t(status != .ready ? "insider.pool.labels.keeper_asleep" : resting ? "insider.pool.labels.keeper_resting" : "insider.pool.labels.keeper")
             case .saint: labels[th.id] = model.t("insider.pool.labels.saint")
-            case .lantern: labels[th.id] = th.data["title"].on ? th.data["title"].str : model.t("insider.pool.labels.lantern")
-            case .koi: labels[th.id] = th.data["name"].str
-            case .lotus: labels[th.id] = th.data["action"].str
+            case .lantern: labels[th.id] = model.t("insider.pool.labels.lantern_kind") + "\n" + (th.data["title"].on ? th.data["title"].str : model.t("insider.pool.labels.lantern"))
+            case .koi: labels[th.id] = model.t("insider.pool.labels.koi_kind") + "\n" + th.data["name"].str
+            case .lotus: labels[th.id] = model.t("insider.pool.labels.lotus_kind") + "\n" + th.data["action"].str
             }
         }
         return Now(sheet: sheet, readings: readings, reading: reading, status: status,
-                   canPray: status == .ready && sheet["enough"].on && !consulting && model.canWrite, things: things, labels: labels)
+                   canPray: status == .ready && sheet["enough"].on && !consulting && !resting && model.canWrite, resting: resting, things: things, labels: labels)
     }
 
     /// In a snapshot: the card's part and the thing in front, from `open`.
@@ -153,7 +169,7 @@ struct StillPoolView: View {
                 .accessibilityLabel(model.t("insider.title"))
                 .accessibilityChildren {
                     ForEach(StillPool.walk(c.things)) { th in
-                        Button(c.labels[th.id] ?? th.id) { activate(th, c) }
+                        Button((c.labels[th.id] ?? th.id).replacingOccurrences(of: "\n", with: ": ")) { activate(th, c) }
                     }
                 }
 
@@ -186,7 +202,7 @@ struct StillPoolView: View {
                 if card.open {
                     PoolCard(filter: snap ? .constant(card.filter) : $filter, focus: card.focus, linked: $linked,
                              reading: c.reading, sheet: c.sheet, readings: c.readings, things: c.things, status: c.status,
-                             consulting: consulting, problem: problem, canPray: c.canPray,
+                             consulting: consulting, problem: problem, canPray: c.canPray, resting: c.resting,
                              pray: { pray(c) },
                              showReading: { id in shown = id; motion.prayFrom = motion.prayFrom ?? now; motion.arrivedAt = now },
                              released: { id in if let th = c.things.first(where: { $0.id == id }) { release(th) } },
@@ -207,6 +223,7 @@ struct StillPoolView: View {
             PoolArt.preload { artReady = true }
         }
         .task {
+            if let at = model.poolAnsweredAt { rest(from: at) }
             // Like the name of a new place in a game: it rises in, stays, and leaves.
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.9)) { named = true }
             try? await Task.sleep(for: .seconds(max(1, model.rules.at("insider.pool_title_seconds").i)))
@@ -298,6 +315,8 @@ struct StillPoolView: View {
                 shown = nil
                 await model.reloadPageData()
                 saved = true
+                model.poolAnsweredAt = Date()
+                rest(from: Date())
                 Sound.play(.streak)
             }
         } catch {
