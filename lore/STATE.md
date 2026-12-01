@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R52: check every season's chapter text for lines that sound like rules the app does not have (counts, doubles, numbers), like 2027-S1's double wick
+- Next step: cycle R53: scan whispers (all 30 seasons) the same way: rule-like whispers must match the built rules word for word in meaning
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -96,3 +96,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:26 Cycle R49 done: five codex entries added; codex length rule made true.
 - 04:27 Cycle R50 done: README refreshed with tonight's rules.
 - 04:29 Cycle R51 done: 2027-S1 now tells its mechanic, event and finale; D62.
+- 04:31 Cycle R52 done: rule scan of chapters; 2 lines fixed; 2 app-side notes for ALIGNMENT.
