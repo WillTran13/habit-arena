@@ -31,7 +31,7 @@ enum PoolArt {
 
     static let folder = "StillPool"
     static let files = ["sp_back.jpg", "sp_saint.png", "sp_keeper_rest.png", "sp_keeper_pray.png", "sp_column_left.png", "sp_column_right.png",
-                        "sp_lamp_round.png", "sp_lamp_tall.png", "sp_lamp_small.png", "sp_lamp_round_dark.png", "sp_lamp_tall_dark.png", "sp_lamp_small_dark.png", "sp_river_lotus.png",
+                        "sp_lamp_round.png", "sp_lamp_tall.png", "sp_lamp_small.png", "sp_lamp_round_dark.png", "sp_lamp_tall_dark.png", "sp_lamp_small_dark.png", "sp_lamp_round_foot.png", "sp_lamp_tall_foot.png", "sp_lamp_small_foot.png", "sp_river_lotus.png",
                         "sp_koi_pale.png", "sp_koi_yellow.png", "sp_saint_tears.png", "sp_back_gold.png", "sp_saint_gold.png", "sp_saint_rust.png",
                         "sp_keeper_rest_gold.png", "sp_keeper_pray_gold.png", "sp_saint_lit.png", "sp_keeper_rest_lit.png", "sp_card_stone.jpg", "sp_card_corner.png"]
     static let optional: [String] = []

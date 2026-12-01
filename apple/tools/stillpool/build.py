@@ -418,6 +418,56 @@ def gold_of(rgb, alpha=None):
     return k if alpha is None else k * alpha
 
 
+FOOT_PAD = 48           # a lantern's foot glow canvas: its own canvas with this much more left, right and below
+
+
+def foot_of(a):
+    """Where a dark lantern's bottom catches the gold light under it (it stands on the pool's
+    rim): 0 ... 1, on the lantern's canvas grown by FOOT_PAD left, right and below, so the glow
+    under it is never cut off. Traced from the lantern's own bottom edge, column by column;
+    brightest on the edge, fading up the base, and only in the lantern's lowest part."""
+    a = np.pad(a, ((0, FOOT_PAD), (FOOT_PAD, FOOT_PAD), (0, 0)))
+    al = a[..., 3]
+    H, W = al.shape
+    solid = al > 0.5
+    rows = np.nonzero(solid.any(1))[0]
+    if rows.size == 0:
+        return np.zeros_like(al)
+    top, bot = rows.min(), rows.max()
+    bh = max(1, bot - top)
+    ys = np.arange(H, dtype=np.float32)[:, None]
+    edge = np.where(solid.any(0), H - 1 - np.argmax(solid[::-1], 0), -10**6).astype(np.float32)
+    d = edge[None, :] - ys                                  # how far above the bottom edge of its column
+    fall = np.exp(-np.maximum(d, 0) / (0.045 * bh)) * (d >= 0)
+    wide = np.exp(-np.maximum(d, 0) / (0.1 * bh)) * (d >= 0)
+    low = sstep(bot - 0.22 * bh, bot - 0.03 * bh, ys)       # only the bottom of the lantern
+    lum = a[..., :3].mean(-1)
+    lo, hi = np.percentile(lum[solid], [5, 98])
+    shine = np.clip((lum - lo) / max(1e-4, hi - lo), 0, 1)  # its metal catches more light than its paper
+    inside = np.maximum(fall, 0.45 * wide) * low * (0.3 + 0.7 * shine) * al
+    line = ndi.gaussian_filter(((d >= 0) & (d < 0.022 * bh) & solid).astype(np.float32) * low, 1.5)
+    glow = ndi.gaussian_filter(np.maximum(line, inside), 0.045 * bh) * 1.8
+    # The glow fades out before the canvas's edge, so the edge never cuts it off.
+    xs = np.arange(W, dtype=np.float32)[None, :]
+    near = np.minimum(np.minimum(ys, H - 1 - ys), np.minimum(xs, W - 1 - xs))
+    glow = glow * sstep(0, 8, near)
+    return np.clip(np.maximum.reduce([inside, 0.9 * line, glow * (1 - 0.6 * al)]), 0, 1)
+
+
+def lamp_feet(out):
+    """sp_lamp_<shape>_foot.png: the warm glow on a dark lantern's bottom while the gold around
+    the pool shines (the Keeper prays). The lantern's painting is not changed."""
+    for shape in ("round", "tall", "small"):
+        path = os.path.join(out, f"sp_lamp_{shape}_dark.png")
+        if not os.path.exists(path):
+            continue
+        a = np.asarray(Image.open(path).convert("RGBA"), dtype=np.float32) / 255
+        k = foot_of(a)
+        tint = np.broadcast_to(np.array([1.0, 0.8, 0.45], dtype=np.float32), k.shape + (3,))
+        im = np.dstack([tint, k])
+        Image.fromarray((im * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(out, f"sp_lamp_{shape}_foot.png"), optimize=True)
+
+
 def extras(out):
     """Masks the app lights on their own: the gold of the painting and of the figures (it breathes
     while the Keeper prays), and the water that runs down the Saint (it moves)."""
@@ -429,6 +479,7 @@ def extras(out):
         im = np.dstack([np.clip(rgb, 0, 1), np.clip(k, 0, 1)])
         Image.fromarray((im * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(out, name), optimize=True)
 
+    lamp_feet(out)
     back = os.path.join(out, "sp_back.jpg")
     if os.path.exists(back):
         im = Image.open(back).convert("RGB")

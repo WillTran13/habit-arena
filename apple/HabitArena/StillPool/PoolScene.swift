@@ -695,8 +695,8 @@ struct PoolScene {
     }
 
     /// The gold of a picture (its own mask), lit while the Saint thinks: it breathes.
-    private func gold(_ g: inout GraphicsContext, _ file: String, _ r: CGRect) {
-        let think = thinking
+    private func gold(_ g: inout GraphicsContext, _ file: String, _ r: CGRect, weight: Double = 1) {
+        let think = thinking * weight
         guard think > 0.01, let m = art(file) else { return }
         var c = g
         c.blendMode = .plusLighter
@@ -805,6 +805,15 @@ struct PoolScene {
                     var dim = k
                     dim.addFilter(.saturation(0.25)); dim.addFilter(.colorMultiply(Color(red: 0.34, green: 0.38, blue: 0.5)))
                     dim.draw(a.image, in: r)
+                }
+                // Dark on the pool's rim while the gold around the pool shines: its bottom catches that
+                // warm light (its own traced bottom edge, sp_lamp_<shape>_foot.png). The lantern stays as it is.
+                // Its canvas is the lantern's, grown left, right and below so the glow under it is never cut off.
+                let foot = "sp_lamp_\(shape)_foot.png"
+                if let m = art(foot), a.size.width > 0 {
+                    let px = r.width / a.size.width, pad = (m.size.width - a.size.width) / 2
+                    let fr = CGRect(x: r.minX - pad * px, y: r.minY, width: m.size.width * px, height: m.size.height * px)
+                    gold(&k, foot, fr, weight: (1 - lit) * (1 - min(1, st.up * 3)))
                 }
             }
             if lit > 0.01 {
