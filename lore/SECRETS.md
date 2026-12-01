@@ -46,6 +46,7 @@
 | S31 | Whose face did Ysmay see in the tide? (2029-S3) | 2036-S2 | canon |
 | S32 | Who scratched out "tomorrow" on the tenth door? (2035-S3) | 2036-S3 | proposed |
 | S33 | Why was Kassur a street child, if Imra's mother is alive? (a canon gap found tonight) | 2029-S3 | proposed |
+| S34 | Who made a vow too big on the silent hill? (2031-S3; a canon hook with no answer) | 2031-S3 | proposed |
 
 ## 3. The answers
 
@@ -212,6 +213,11 @@
 - **Hint:** 2027-S2, chapter 4 (polished): her brother stole candles to buy her bread. Then chapter 5: "Mother."
 - **Reveal:** 2029-S3, chapter 1, one line (ARTIFACTS section 7).
 
+### S34. Who made a vow too big on the silent hill? (proposed; a canon hook found tonight)
+- **The hook:** 2031-S3, chapter 4 (canon): one field bell is cracked from the inside, "just like the Last Bell", and Sancha says, "Someone made a vow too big here." Canon never says who.
+- **Answer:** Sancha herself. At fifteen, home from Hephra's forge, she cast that bell in one night to prove she was as good as her teacher, who cast the Last Bell in one night. It cracked the first time she rang it. She hung it on her home hill anyway, so she would remember.
+- **Reveal:** 2031-S3, chapter 6 (polished). The cracked bell rings with all the others ("every field bell rings", canon), a low, broken note, and she tells you. It mirrors the end of the whole story: the crack is still there, and it rings anyway (2036-S3).
+
 ## 4. The reveal calendar
 
 | Year | Reveals |
@@ -220,7 +226,7 @@
 | 2028 | no story-wide reveal; a payoff inside its season (canon: Tiko opens one cask "for the ones who came", 2028-S2) and plants (S12, S14, S26) |
 | 2029 | S7, S11, S28, S33 |
 | 2030 | S14, S15 |
-| 2031 | S21 |
+| 2031 | S21, S34 |
 | 2032 | S1, S4, S5, S10, S12, S18, S19, S20, S26 |
 | 2033 | S26, second layer (the sign's meaning, 2033-S3) |
 | 2034 | S9, S17, S18 |

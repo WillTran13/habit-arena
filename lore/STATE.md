@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R35: polish 2031-S3 (Sancha, the field bells; S21), checked against the seal; then 2033-S2, 2034-S1, 2034-S2, 2035-S1, 2035-S2
+- Next step: cycle R36: polish 2033-S2 (Kite Steppe, Tavi), checked against the seal; then 2034-S1, 2034-S2, 2035-S1, 2035-S2
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -82,3 +82,4 @@ Read this first after any reset. Then continue from "Next step".
 - 03:44 Cycle R32 done: seasons/2030-S3.md polished (151-156 words); S9 planted; S18 answer made exact.
 - 03:46 Cycle R33 done: seasons/2031-S1.md polished (152-160 words); 2 silent cameos placed; a Legacy-rank app gap logged.
 - 03:48 Cycle R34 done: seasons/2031-S2.md polished (150-159 words).
+- 03:51 Cycle R35 done: seasons/2031-S3.md polished (152-176 words); S34 answered in its own season.
