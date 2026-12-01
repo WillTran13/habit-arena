@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R32: polish 2030-S3 (the Reliquarian's vault), checked against the seal; then 2031-S1..S3, 2033-S2, 2034-S1, 2034-S2, 2035-S1, 2035-S2
+- Next step: cycle R33: polish 2031-S1 (Crimson Procession, Carmine), checked against the seal; then 2031-S2, 2031-S3, 2033-S2, 2034-S1, 2034-S2, 2035-S1, 2035-S2
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -79,3 +79,4 @@ Read this first after any reset. Then continue from "Next step".
 - 03:36 Cycle R29 done: seasons/2028-S2.md polished (151-161 words).
 - 03:38 Cycle R30 done: seasons/2029-S2.md polished (151-158 words); S19 planted fairly; stalls and shrines joined.
 - 03:40 Cycle R31 done: seasons/2030-S1.md polished (151-157 words); S15 revealed in a song; Hollis row fixed.
+- 03:44 Cycle R32 done: seasons/2030-S3.md polished (151-156 words); S9 planted; S18 answer made exact.

@@ -136,7 +136,7 @@
 - **Answer:** Mother Carmine, who left her on a mask maker's step with a red ribbon. Revealed in 2034-S3 (Unmasking).
 
 ### S18. Who took the record of the night the Bell stopped? (canon)
-- **Answer:** the Reliquarian, afraid of what it said. He sold it to Velia and asks for it back in 2034-S3.
+- **Answer (made exact tonight):** canon says the book "passed through many hands: a merchant, a priest, and finally a man in a gold mask" (2032-S1). So a merchant carried it out of the Archive a hundred years ago, to sell. It went to a priest, who hid it. The Reliquarian took it from the priest, because he was afraid of what it said ("I took it", 2034-S3). He tore out pages to pay for his vault (S19), sold the rest to Velia long ago, and asks for it back in 2034-S3.
 
 ### S19. What is Juno's "very old, very dangerous" data? (proposed)
 - **Answer:** years ago Juno bought a bundle of old pages from a man in a gold mask: the Reliquarian, who quietly sold pages torn from the record he stole, to pay for his vault. Some of those pages held **the ringer's vow, word for word**. The words of an impossible vow pull at anyone who reads them. Juno wired them into the Ward's brightest shrine signs as a loop of old code, not knowing what they were. **That is why Vesper Ward never sleeps:** its brightest shrines whisper "never stop, never fail".
