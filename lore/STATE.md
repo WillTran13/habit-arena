@@ -1,0 +1,39 @@
+# Overnight lore session: state
+
+Read this first after any reset. Then continue from "Next step".
+
+## Phase
+- Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
+- Current layer: L1
+- Next step: write lore/RESEARCH.md (techniques, name checks)
+
+## Rules I work by (short)
+- Write only inside lore/. Do not touch app code, content/ or live data.
+- Commit locally after each cycle (as WillTran13). Never push.
+- Never wait for Will. Log open choices in lore/DECISIONS.md.
+- Story text can be literary. Notes to Will: plain English.
+
+## Layer plan (the brief was cut off after L0; the rest is my plan, see DECISIONS.md D1)
+| Layer | File | Budget |
+|---|---|---|
+| L0 Inventory | INVENTORY.md | 01:55-02:20 |
+| L1 Research (shrink first) | RESEARCH.md | 02:20-02:40 |
+| L2 Story core and the player | CORE.md | 02:40-03:15 |
+| L3 Cultures and names | CULTURES.md, NAMES.md, TONGUE.md | 03:15-04:00 |
+| L4 Characters | CHARACTERS.md | 04:00-04:35 |
+| L5 History and secrets | SECRETS.md | 04:35-05:05 |
+| L6 The ten-year arc | ARC.md | 05:05-05:35 |
+| L7 Artifacts (shrink second) | ARTIFACTS.md | 05:35-05:50 |
+| L8 Two polished seasons (never cut) | seasons/2027-S1.md, seasons/2027-S2.md | 05:50-06:30 |
+| Alignment (never cut) | ALIGNMENT.md, MORNING.md | 06:30-07:00 |
+
+## The cycle (every layer, every revision)
+1. Run `date`. Log the time below.
+2. Draft (or revise the weakest piece).
+3. Critique against CRITIQUE.md's checklist. Log the findings there.
+4. Revise. Save.
+5. Update this file. Commit.
+
+## Time log
+- 01:53 Session start. Created lore/, STATE.md, DECISIONS.md.
+- 01:58 L0 done: INVENTORY.md and CRITIQUE.md. Found a full 30-season campaign already written.
