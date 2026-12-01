@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R53: scan whispers (all 30 seasons) the same way: rule-like whispers must match the built rules word for word in meaning
+- Next step: cycle R56: check every SECRETS reveal line is really in its reveal season's polished file (sample the proposed ones)
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -97,3 +97,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:27 Cycle R50 done: README refreshed with tonight's rules.
 - 04:29 Cycle R51 done: 2027-S1 now tells its mechanic, event and finale; D62.
 - 04:31 Cycle R52 done: rule scan of chapters; 2 lines fixed; 2 app-side notes for ALIGNMENT.
+- 04:33 Cycles R53-R55 done: whisper, real-name and Velun scans clean.
