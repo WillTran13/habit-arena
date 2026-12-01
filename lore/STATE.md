@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (light checks only; the ALIGNMENT and MORNING drafts in /home/claude/align are complete except the final numbers). At 06:30: re-run the regression, finish ALIGNMENT.md and MORNING.md, set STATE to DONE.
+- Next step: keep revising until 06:30 (next: R85 full reads continue: 2029-S2 Juno, 2030-S1 Hollis). At 06:30: re-run the regression, finish ALIGNMENT.md and MORNING.md from /home/claude/align, set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -121,3 +121,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:12 Cycles R78-R79 done: 2036-S3 read clean; one TONGUE gloss tightened.
 - 05:13 Cycle R80 done: CULTURES matches the seasons.
 - 05:14 Cycle R81 done: app-side items pinned to files.
+- 05:16 Cycles R82-R84 done: checklist rows true; 2028-S1 read clean; 2028-S2 one sentence clarified.
