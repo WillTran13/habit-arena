@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (next: R69 read the Ennoia beats in the six seasons that name her, back to back, for one consistent voice). At 06:30: finish ALIGNMENT.md from /home/claude/align/ALIGNMENT_draft.md, write MORNING.md, set STATE to DONE.
+- Next step: keep revising until 06:30 (next: R70 a last look at RESEARCH and INVENTORY for statements tonight made stale). At 06:30: finish ALIGNMENT.md and MORNING.md from the drafts in /home/claude/align (container), set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -111,3 +111,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:57 Cycle R66 done: seven seasons now tell rules that only whispers told; 2032-S1's unit fixed.
 - 04:59 Cycle R67 done: three more rule fixes (2032-S2, 2031-S1, 2029-S1).
 - 05:00 Cycle R68 done: 2027-S3 tells the whole twist; Ysmay's CHARACTERS row updated.
+- 05:02 Cycle R69 done: Ennoia reads as one picture; D40 annotated as changed by D63.
