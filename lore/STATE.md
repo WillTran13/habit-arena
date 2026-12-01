@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R37: polish 2034-S1 (Greywater, Morrow the Wrecker), checked against the seal; check whether Hollis found him after 2030-S1; then 2034-S2, 2035-S1, 2035-S2
+- Next step: cycle R38: polish 2034-S2 (Vorne, the Storm-Bishop), checked against the seal; then 2035-S1, 2035-S2
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -84,3 +84,4 @@ Read this first after any reset. Then continue from "Next step".
 - 03:48 Cycle R34 done: seasons/2031-S2.md polished (150-159 words).
 - 03:51 Cycle R35 done: seasons/2031-S3.md polished (152-176 words); S34 answered in its own season.
 - 03:53 Cycle R36 done: seasons/2033-S2.md polished (151-160 words).
+- 03:55 Cycle R37 done: seasons/2034-S1.md polished (151-162 words); the gift lamp matches its story; Hollis and Morrow rows fixed.
