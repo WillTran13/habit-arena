@@ -156,6 +156,7 @@
 ### S23. What is Kassur's half candle? (canon)
 - **Answer:** fifty years ago he left half his candle with the twins, so a light would burn somewhere if his went out. The halves join in 2036-S2.
 - **The deeper question (added tonight):** canon says Kassur "could not leave the candle alone". So how did half of it reach the Saelune Groves? **Answer:** the week after Imra left, he set out after her, carrying the candle. By the ninth day, in a valley of blossom trees, the wind had nearly put it out a dozen times, and he understood he could not keep both promises. He split the candle, left half burning at the shrine, and walked home to keep the other half. He never told Imra he tried.
+- **Plant:** 2036-S1, chapter 4 (polished): the twins' grandmother remembers that he walked nine days to get there, then went back the way he came. She never knew why.
 - **Proposed line:** 2036-S2, chapter 6, after "They burn together, one flame.": "I followed her once," he says. "Nine days." (He is still a man of few words here; he speaks freely only in 2036-S3.)
 
 ### S24. What will you promise at the top? (canon)
