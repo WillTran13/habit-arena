@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R57: check that each polished season hands over its canon gift in the last chapter (scan gift names and lore against chapter 6)
+- Next step: cycle R58: event rules: check that each season's week-6 event chapter names the event and its rule (like the gift check)
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -99,3 +99,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:31 Cycle R52 done: rule scan of chapters; 2 lines fixed; 2 app-side notes for ALIGNMENT.
 - 04:33 Cycles R53-R55 done: whisper, real-name and Velun scans clean.
 - 04:35 Cycle R56 done: SECRETS quotes now match the polished seasons; sources fixed for S9, S10.
+- 04:38 Cycle R57 done: five gifts handed over; the ribbon thread made consistent; D63.
