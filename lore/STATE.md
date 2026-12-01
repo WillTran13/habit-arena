@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R49: fresh-eyes read of README.md and ARTIFACTS codex entries against CORE section 7 (add codex entries for the five new rows if missing)
+- Next step: cycle R50: fresh-eyes read of README.md (reading order, rules, how to add and seal a season) against tonight's tools and files
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -93,3 +93,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:18 Cycles R44-R45 done: BRIEF_CHECK refreshed; Amata, Imra, Odalys web-checked.
 - 04:21 Cycle R46 done: cross-check clean; four silent cameos given one beat each; D60.
 - 04:24 Cycles R47-R48 done: rename counts gathered; CORE section 7 completed against SPEC; D61.
+- 04:26 Cycle R49 done: five codex entries added; codex length rule made true.

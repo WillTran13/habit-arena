@@ -10,11 +10,13 @@
 
 ## 1. The Codex: built features, explained by the world
 
-*Each entry is 40 to 70 words: about 15 seconds. They could live in the Codex page or as tooltips. None changes a feature.*
+*Each entry is one to four sentences, at most 70 words: 15 seconds or less. They could live in the Codex page or as tooltips. None changes a feature.*
 
 **Champions.** In Vael, a promise kept long enough takes a shape. Climbers call these shapes their Champions: the scholar you are becoming, the maker, the runner, the one who rests. You never climb the Stair alone. You climb with the people you are turning into, and some days they carry you.
 
 **Vitality.** The Champion who carries all the others. Feed it first. Skarn says it plainly: feed the fire before you are cold.
+
+**Balance.** Hollis's fire, set against the road. The Balance meter shows how much of your week went to the climb and how much to the fire. Give the fire a real share, not the leftovers. A Balanced Week, one where the fire was tended too, warms every Champion you have.
 
 **Matches.** One bout of the climb: the time it takes one mark of a candle to burn. Light it, work until it burns down, then rest. A win is a mark burned all the way.
 
@@ -38,6 +40,8 @@
 
 **Clash.** A night march: the caravans' hard push to reach a well before it dries. Short, hard, then rest. A caravan that marches every night arrives nowhere.
 
+**Deadlines and pace.** The caravans count back from the well they must reach, and so do you. Give a deadline its size in matches, and the pace line spreads them over the days before it, with one day spare. Each deadline names its next physical action: the first step of the night march. On a hard day, a ten-minute warm-up still keeps you on pace.
+
 **Frozen.** Banked fire: covered with ash, not out. Nothing is lost while it waits.
 
 **Undo.** The Keeper's mercy. One step back, and no one asks why.
@@ -56,11 +60,17 @@
 
 **Care points.** Warmth: what Hollis's fire gives back to the one who sits beside it. You earn it by resting well: a finished break, an honest Checkup, a meal outside with people. Rest is a skill. Care points are its practice, made visible.
 
+**Daily limits.** A shrine that never rests burns out; Juno learned it the hard way. After four hours of matches in one day, the Stair stops paying and asks you to stop. A match begun in the hour before sleep pays nothing either: that hour belongs to the vigil. After two heavy weeks, the Keepers ask, gently, about a rest day.
+
 **The Bench.** Five Champions climb at once, and Vitality besides. The rest wait safely on the Bench, resting by the fire. They are not lost, and the tide does not touch them. When you call one back, it remembers everything it learned.
 
 **Normal mode.** A week walked without a vow. In a busy week, a Champion can set down its weekly goal: nothing promised, so nothing can break. Its matches still count, its rank still climbs, and the tide does not call it stopping.
 
+**End dates and retiring.** Some vows have an end, and that does not make them smaller. A Champion with a Target End Date climbs a stair cut to its own length. When the date comes, you choose: retire it, or set a new date. Retiring lays a finished promise to rest, with thanks. It keeps its last mask, and nothing it earned is taken back.
+
 **Mastery.** How long your relief on the Stair's wall has grown. Corvin carves one line for every hour you kept.
+
+**Stats and Recaps.** Corvin carves every kept day on the Stair's wall. The Stats page is the wall itself. A Recap is a walk along it: each week, each season, and once a year, the whole year. The carvers also give you a name for your way of climbing, like the Marathoner or the Night Owl.
 
 **Backups.** The Drowned Archive keeps a copy of every vow ever made. Nothing written is ever fully lost. It only waits for a reader.
 
