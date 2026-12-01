@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (next: R67 the same strict word check for events, twists and finales with a lower bar, reading each flagged one). At 06:30: finish ALIGNMENT.md from /home/claude/align/ALIGNMENT_draft.md, write MORNING.md, set STATE to DONE.
+- Next step: keep revising until 06:30 (next: R68 fresh-eyes read of CHARACTERS.md rows against tonight's season changes). At 06:30: finish ALIGNMENT.md from /home/claude/align/ALIGNMENT_draft.md, write MORNING.md, set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -109,3 +109,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:53 Cycle R64 done: lint clean; alignment draft prepared in scratch.
 - 04:55 Cycle R65 done: 2027-S2 and 2027-S3 now tell their rules; Ysmay proud of both children.
 - 04:57 Cycle R66 done: seven seasons now tell rules that only whispers told; 2032-S1's unit fixed.
+- 04:59 Cycle R67 done: three more rule fixes (2032-S2, 2031-S1, 2029-S1).
