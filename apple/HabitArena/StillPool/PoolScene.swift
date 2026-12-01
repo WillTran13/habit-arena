@@ -939,28 +939,30 @@ struct PoolScene {
             }
             g.stroke(path, with: .color(Color(hex: "#070C16")), style: StrokeStyle(lineWidth: len(layout.stream.width[0]), lineCap: .round))
         }
-        guard !still, !asleep else { return }
+        guard !asleep else { return }
+        // No current is drawn: the water lies in its channel and catches the moonlight. Each glint keeps
+        // its place, rises and sinks a little with the water, and grows bright and dim: small, flat
+        // lights, wider when near, as ripples look from the side.
         var c = g
         c.blendMode = .screen
-        for i in 0..<26 {
+        c.addFilter(.blur(radius: max(0.3, len(1.2))))
+        for i in 0..<Self.streamGlints {
             let n = Double(i)
-            let lane = fract(n * 0.618 + 0.13) * 2 - 1                 // -1 ... 1 across the stream
-            let speed = (1 - 0.6 * lane * lane) / (9 + 4 * fract(n * 0.37))
-            let u = fract(lt * speed + n * 0.173)
-            let a = layout.onStream(u), b = layout.onStream(min(1, u + 0.02))
-            let dx = b.x - a.x, dy = b.y - a.y, d = max(0.001, (dx * dx + dy * dy).squareRoot())
-            let wide = layout.streamWidth(u) * 0.36
-            let wob = CGFloat(sin(lt * 0.7 + n * 2.1)) * 6
-            let pos = CGPoint(x: a.x - dy / d * (wide * CGFloat(lane) + wob), y: a.y + dx / d * (wide * CGFloat(lane) + wob) * 0.5)
-            let q = stage.pt(pos, Self.ground)
-            let fade = Ink.smooth(0, 0.12, u) * (1 - Ink.smooth(0.72, 1, u)) * (0.4 + 0.6 * Calm.breath(lt, 2.2 + fract(n * 0.29) * 2, n * 0.11))
-            var k = c
-            k.translateBy(x: q.x, y: q.y)
-            k.rotate(by: .radians(atan2(Double(dy), Double(dx))))
-            let lw = len(CGFloat(16 + 22 * fract(n * 0.47))), lh = max(0.8, len(2.4))
-            k.fill(Path(ellipseIn: CGRect(x: -lw / 2, y: -lh / 2, width: lw, height: lh)), with: .color(Color(hex: "#B8D2F6").opacity(0.2 * fade)))
+            let u = 0.03 + 0.9 * fract(sin(n * 12.9898) * 43758.5453)    // along the channel
+            let lane = fract(sin(n * 78.233) * 12345.6789) * 2 - 1      // -1 ... 1 across it
+            let mid = layout.onStream(u), wide = layout.streamWidth(u) * 0.4
+            let bob = still ? 0 : CGFloat(sin(lt * (0.9 + 0.5 * fract(n * 0.29)) + n * 1.7)) * (3 + 5 * CGFloat(u))
+            let q = stage.pt(CGPoint(x: mid.x + wide * CGFloat(lane), y: mid.y + bob), Self.ground)
+            let twinkle = still ? 0.6 : 0.25 + 0.75 * Calm.breath(lt, 1.8 + 2.4 * fract(n * 0.47), n * 0.13)
+            let edge = 1 - lane * lane * 0.6
+            let swell = still ? 1 : 0.8 + 0.2 * CGFloat(sin(lt * 1.3 + n))
+            let lw = len(CGFloat(22 + 80 * fract(sin(n * 39.346) * 2345.67)) * (0.6 + 0.9 * CGFloat(u))) * swell, lh = max(0.9, len(2.6 + 3 * CGFloat(u)))
+            c.fill(Path(ellipseIn: CGRect(x: q.x - lw / 2, y: q.y - lh / 2, width: lw, height: lh)),
+                   with: .color(Color(hex: "#C4D9F8").opacity(0.3 * twinkle * edge * Ink.smooth(0, 0.08, u) * (1 - Ink.smooth(0.85, 1, u)))))
         }
     }
+    /// How many glints lie on the outflow (a look of the drawing, not a rule).
+    private static let streamGlints = 70
 
     // MARK: The Keeper
 
