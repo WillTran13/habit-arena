@@ -130,3 +130,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:33 Cycle R94 done: every mechanic re-checked by hand; five seasons fixed; two canon sentences I had changed were restored (D67).
 - 05:39 Cycle R95 done: every event, twist and finale re-checked by hand; 15 seasons fixed; 2027-S1's finale no longer says work while the city sleeps.
 - 05:41 Cycle R96 done: every gift checked; 2032-S1 and 2032-S2 now hand theirs over.
+- 05:42 Cycle R97 done: overwork scan; two of my 2029-S1 lines no longer praise pain or all-night work.
