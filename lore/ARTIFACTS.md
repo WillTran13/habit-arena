@@ -175,6 +175,9 @@
 **2035-S3, S32 clue.** Chapter 6, change the last sentence to:
 > But someone has scratched it out, and written underneath, in small, careful letters, like someone afraid to make a mistake: today.
 
+**2036-S2 (The Final Vigil), S23.** Chapter 6, after "Kassur joins the two halves of his candle." and before "'I cannot climb it,' he says.":
+> "I followed her once," he says. "Nine days."
+
 **2036-S3, S32 reveal.** Chapter 2, after "Sevrin.":
 > On a landing, Sevrin falls into step beside you, thin and smiling. "The word on the tenth door," he says. "Tomorrow, scratched out, and today written underneath. That was mine." He looks up at the clouds. "The first thing I ever wrote that I could keep."
 

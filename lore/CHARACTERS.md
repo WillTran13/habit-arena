@@ -72,7 +72,7 @@ The **flaw in the vow** is the thread that ties every Legend to the main plot. S
 | **Regent Aurel** | to keep Vael safe | fear of a second tide | refuse every climber | fear dressed as duty | direction (2033-S1) | lets the climb go on; climbs too (2036-S3) | - | - |
 | **Tavi** | the whole sky | (light) | let the line run | none | letting go (2033-S2) | - | - | Tavi (title: the Kite Fighter) |
 | **Teva** | that no one be lost at sea | (light) | read the sky every night | none | planning (2033-S3) | - | - | Hoku |
-| **Morrow** | to stop | wrecks ships on orders | save every sailor, every time | he can't stop, so he never starts again: "tomorrow" | coming back after a fall (2034-S1) | goes home to Hollis's fire (by 2036-S2) | - | - |
+| **Morrow** | to stop | wrecks ships on orders | save every sailor, every time | he means to stop, and keeps saying "tomorrow" | coming back after a fall (2034-S1) | goes home to Hollis's fire (by 2036-S2) | - | - |
 | **Storm-Bishop Vorne** | that the Bell never ring | learned how it cracked | stop every climber | the same fear as Aurel, with storms | recovery (2034-S2) | stops the storms; climbs beside Aurel (2036-S3) | - | - |
 | **Duchess Velia** | to know who left her | found on a doorstep with a red ribbon | never show her face | hides to stay safe | becoming (2034-S3) | unmasks; meets her mother | **her house makes the rank masks; the Iron mask is the one it does not make** | - |
 | **Grandmother Jade-Steam** | (none: content) | (none) | one cup a day | none | patience (2035-S1) | - | - | Grandmother Yibei |

@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R8 batch 3: canon sweep of CHARACTERS rows for chained-saint nyx aurel tavi teva morrow vorne velia
+- Next step: cycle R9: the reveal calendar. 2028 and 2033 have no reveals and 2032 has nine; merge the two 2036 rows; move or add reveals so the thin year (2033) carries a thread
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -55,3 +55,4 @@ Read this first after any reset. Then continue from "Next step".
 - 02:46 Cycle R7 done: S33 answered (Ysmay is Imra's mother by choice); 2027-S2 ch4 plant (196 words); fixes in CHARACTERS, NAMES, 2036-S3.
 - 02:47 Cycle R8 batch 1 done: 8 Legends checked against canon; Hephra row fixed; Imra's lantern is Ivi's first.
 - 02:48 Cycle R8 batch 2 done: 7 rows match canon; my R6 Carmine/Velia change reversed (mother and daughter).
+- 02:50 Cycle R8 done: all 31 Legend rows checked against canon (2 fixes, 1 reversal, 2 continuity answers: S33, S23).
