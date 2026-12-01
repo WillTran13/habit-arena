@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R50: fresh-eyes read of README.md (reading order, rules, how to add and seal a season) against tonight's tools and files
+- Next step: cycle R51: weakest-piece hunt: rank the 30 polished seasons by risk (oldest polish, most rewordings, open source fixes) and re-read the weakest one in full
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -94,3 +94,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:21 Cycle R46 done: cross-check clean; four silent cameos given one beat each; D60.
 - 04:24 Cycles R47-R48 done: rename counts gathered; CORE section 7 completed against SPEC; D61.
 - 04:26 Cycle R49 done: five codex entries added; codex length rule made true.
+- 04:27 Cycle R50 done: README refreshed with tonight's rules.

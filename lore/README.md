@@ -21,11 +21,11 @@
 | 5 | CULTURES.md | the 18 regions: how each keeps promises, what real cultures inspire it | writing a place |
 | 6 | NAMES.md, TONGUE.md | sound systems, every name's root, the Keeper's language (Velun) | naming anything |
 | 7 | ARTIFACTS.md | ready text: Codex entries, rank masks, captions, Sanctum lines, and exact lines for content/ (section 7) | putting text in the app |
-| 8 | seasons/ | polished seasons, one file each (2027-S1 and 2027-S2 first; the rest are bonus seasons that carry big reveals) | sealing a season |
+| 8 | seasons/ | all 30 seasons, polished and checked against their seals, one file each (2027-S1 and 2027-S2 first; the other 28 are bonus polishes) | sealing a season |
 | 9 | RESEARCH.md | sources, risks, and the source-echo fixes | checking a borrowed idea |
 | 10 | INVENTORY.md | what canon already contains (written first, from the seals) | checking a fact |
 
-Working files: STATE.md (where the night's work stands), DECISIONS.md (every choice, one line of reasoning each), CRITIQUE.md (what each review found), BRIEF_CHECK.md (the brief, line by line).
+Working files: STATE.md (where the night's work stands), DECISIONS.md (every choice, one line of reasoning each), CRITIQUE.md (what each review found), BRIEF_CHECK.md (the brief, line by line). Tool: tools/canon_check.py (compares a polished season with its sealed text; read-only).
 
 ## 3. Rules that never break
 
@@ -47,5 +47,7 @@ Working files: STATE.md (where the night's work stands), DECISIONS.md (every cho
 3. Pick the one thread beat this season carries (ARC thread matrix), and check the reveal calendar (SECRETS section 4).
 4. Write 6 chapters of 150 to 200 words, 17 whispers, and an invocation and an epilogue of 4 lines or more.
 5. Keep every built number: mechanics, weeks, rewards (rule 5).
-6. If you polish a sealed season, run the check: `python3 lore/tools/canon_check.py content/sealed/<key>.seal lore/seasons/<key>.md`. Review every sentence it lists.
-7. To put it in the app: `python3 tools/content.py open <key>`, edit `content/_open/<key>.json`, then `python3 tools/content.py seal <key>`. Sealing removes the open copy and runs the content checks. Then run the tests.
+6. Tell the season's built pieces inside the story: the mechanic, the week-6 event and its rule, the week-8 twist (every season's twist starts in week 8, so the week-9 chapter tells it), the finale, and the gift, handed over in the last chapter.
+7. Give every listed cameo at least one beat. A cameo may appear without a name (the silent monk, the man in the gold mask), but not be missing.
+8. If you polish a sealed season, run the check: `python3 lore/tools/canon_check.py content/sealed/<key>.seal lore/seasons/<key>.md`. Add `--near` to see, under each changed sentence, the closest sentence in your draft. Review every sentence it lists.
+9. To put it in the app: `python3 tools/content.py open <key>`, edit `content/_open/<key>.json`, then `python3 tools/content.py seal <key>`. Copy each chapter, the whispers, and the invocation and epilogue lines from the polished file into the matching fields. Sealing removes the open copy and runs the content checks. Then run the tests. Seal in teaser order: 2027-S1 first (its teaser shows December 18).
