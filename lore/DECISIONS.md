@@ -39,3 +39,5 @@ Times before 02:34 were estimated while writing; exact times are in STATE.md's t
 - D33 (02:35) Polished a third season, 2027-S3, as a bonus. Why: it is Ennoia's debut as a Legend, and the Dec 1 insertion there was rushed. The brief's two polished seasons are still 2027-S1 and 2027-S2.
 - D34 (02:35) Ennoia enters 2027-S3 as a grandmother's folk belief, not as a scene. Why: legends feel older when people already tell stories about them; the player meets her in the Sanctum, not in the season.
 - D35 (02:34) Drafted an optional guest card for the Keeper; it never prints her name. Why: she deserves a Codex page like Ennoia's, and the name belongs to the epilogue.
+- D36 (02:42) Polished the finale, 2036-S3, as a bonus. Why: it is where every thread of the core lands. Writing it against the sealed text found 4 errors in my own draft and 2 canon gaps.
+- D37 (02:42) The finale's "family laugh" does not name Ysmay. Why: canon makes her Imra's mother but never says she is Kassur's mother. That gap gets a written answer first (cycle R7).
