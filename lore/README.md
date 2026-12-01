@@ -48,4 +48,4 @@ Working files: STATE.md (where the night's work stands), DECISIONS.md (every cho
 4. Write 6 chapters of 150 to 200 words, 17 whispers, and an invocation and an epilogue of 4 lines or more.
 5. Keep every built number: mechanics, weeks, rewards (rule 5).
 6. If you polish a sealed season, run the check: `python3 lore/tools/canon_check.py content/sealed/<key>.seal lore/seasons/<key>.md`. Review every sentence it lists.
-7. To put it in the app: `python3 tools/content.py open <key>`, edit `content/_open/<key>.json`, then `python3 tools/content.py seal <key>` and `python3 tools/content.py check`, then run the tests.
+7. To put it in the app: `python3 tools/content.py open <key>`, edit `content/_open/<key>.json`, then `python3 tools/content.py seal <key>`. Sealing removes the open copy and runs the content checks. Then run the tests.

@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R16: polish 2032-S1 (the truth year opens: the first vow tablet S26, the missing record S18, Juno's data S19), with its 3 ARTIFACTS inserts tested in scene
+- Next step: cycle R17: polish 2032-S2 (the Chained Saint: S1 why the Bell stopped, S12 Hephra's note, S19 step 2, the water on the stair), its 3 ARTIFACTS inserts tested in scene
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -63,3 +63,4 @@ Read this first after any reset. Then continue from "Next step".
 - 03:00 Cycle R13 done: 6 Codex entries for newly mapped features; 2 of my own R12 errors fixed against SPEC; 2 app-side naming gaps logged for ALIGNMENT.
 - 03:01 Cycle R14 done: README.md start-here page; sealing steps checked against tools/content.py.
 - 03:02 Cycle R15 done: all 18 CULTURES sheets checked against world.seal; 4 tagging slips fixed.
+- 03:06 Cycle R16 done: seasons/2032-S1.md polished (151-182 words); S26 tablet origin answered; S12 clue sharpened.

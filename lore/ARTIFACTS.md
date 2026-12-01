@@ -48,6 +48,18 @@
 
 **Season's end.** The masks go back. The candles do not. Ranks start again because the Bell's law is renewal: a fresh start is not a punishment, it is a gift the world gives on purpose. A Champion you stopped tending feels the tide a little. It comes back when you do.
 
+**Decay.** Near the top of the Stair the tide pulls harder. Stop climbing at Diamond or above for two weeks, and it starts to draw you down, a little each day, but never out of Diamond. A busy day, a frozen week or the Bench is not stopping. And nothing the tide takes is lost: Ennoia holds it, and gives it back, match by match, when you return.
+
+**The skill tree.** Each Champion has its own small stair: a landing for every node you finish, a flight of steps for every branch. The Hall's high doors open only for a climber whose own stair is built far enough. The three highest names, Master, Grandmaster and Challenger, go only to one who has also kept six weeks running.
+
+**Energy.** Before each match, say how much light you have. On a low night, the Keepers do not ask for a full candle. They light a stub, ten minutes long, and it still counts as the vigil. *Tora le, tora le*: small step, small step.
+
+**Care points.** Warmth: what Hollis's fire gives back to the one who sits beside it. You earn it by resting well: a finished break, an honest Checkup, a meal outside with people. Rest is a skill. Care points are its practice, made visible.
+
+**The Bench.** Five Champions climb at once, and Vitality besides. The rest wait safely on the Bench, resting by the fire. They are not lost, and the tide does not touch them. When you call one back, it remembers everything it learned.
+
+**Normal mode.** A week walked without a vow. In a busy week, a Champion can set down its weekly goal: nothing promised, so nothing can break. Its matches still count, its rank still climbs, and the tide does not call it stopping.
+
 **Mastery.** How long your relief on the Stair's wall has grown. Corvin carves one line for every hour you kept.
 
 **Backups.** The Drowned Archive keeps a copy of every vow ever made. Nothing written is ever fully lost. It only waits for a reader.
@@ -139,7 +151,7 @@
 **2029-S1 (Marble Silence), S7 and S28.** In chapter 4, after the word Ennoia in the dust (already added Dec 1), a second line appears days later:
 > Under it, a second question, in the same hand: "Why do you think her Keeper prays in a tongue that has no word for tomorrow without a promise in it?" And under that, smaller, a third: "Why do you think she answers only once a day?"
 
-**2032-S1 (The Drowned Library), S26 and S3 hint.** Chapter 2, after "Shelf three is where you live." (canon already lists vows "still being decided"; this is the one that is *still kept*):
+**2032-S1 (The Drowned Library), S26 and S3 hint.** End of chapter 2, after "Memory is a leaky boat." (canon already lists vows "still being decided"; this is the one that is *still kept*):
 > At the very bottom of the library, where the sea floor is, the oldest record is not a book. It is a flat stone, older than writing, and the library was built around it. Someone long ago scratched a ring on it, broken in four places, a dot in each break, and beside it, in the first letters anyone ever made: *I will come back here tomorrow.* There is no name. Calyx's card for it says only two words. *Still kept.* "By whom?" you ask. Calyx does not know. It is the only record she has never been able to file.
 
 **2032-S1, S19 (step 1).** End of chapter 4, after "'Masks,' she says. 'Of course.'":

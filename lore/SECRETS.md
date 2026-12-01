@@ -171,11 +171,12 @@
 - **Hints:** the logo (from day one); Hephra's stamp (2028-S3); the note (2032-S1).
 - **Reveal:** 2032-S1. The first record in the Drowned Archive is not a book. It is a flat stone, older than the library and older than writing, that the library was built around (the way Ossuar was built around its stone). On it: a ring scratched in the stone, broken in four places, a dot in each break, and beside it, in the first letters anyone ever made, *"I will come back here tomorrow."* No name. Calyx's catalog card for it says only: **still kept.**
 - **Why it matters for the app:** the four beads are the four Marks of a division. Each Mark sets a bead. Four mend the ring.
+- **Who wrote the tablet, and why is it on a far coast? (added tonight):** the first Keeper, the woman's daughter (S27). She made the first letters to keep her mother's vow, and scratched it on stones along every road she walked, so that anyone who rested there would read it; "here" means wherever you read it. One stone, on the shore, outlasted the rest, and the library was later built around the oldest writing anyone knew. It is *still kept* because the Keepers have come back every day since (S6). Calyx never learns this; the player can put it together after 2035-S3, when the girl in the hood appears on the oldest panels.
 - **Second layer (added tonight, for the thin year 2033):** 2032-S1 shows where the sign came from. 2033-S3 shows that people still use it, far from Ossuar, and says what it means: Teva draws it on the new island in chapter 6 (ARTIFACTS section 7). "Whichever way the wind breaks you, come back and mend it." 
 
 ### S27. What happened to the woman with no name? (proposed)
-- **Answer:** she came back every day of her life. When she could not walk, her daughter carried her. When she died, the stone remembered her so well that, over thousands of years, it grew her face. Her daughter became the first Keeper.
-- **Reveal:** 2035-S3, with S3.
+- **Answer:** she came back every day of her life. When she could not walk, her daughter carried her. When she died, the stone remembered her so well that, over thousands of years, it grew her face. Her daughter became the first Keeper, and carved what she had seen on the rock: the oldest panels, older than the Stair. She was not a carver, but every line is true.
+- **Reveal:** 2035-S3, chapter 3, with S3: three panels (the woman on the stone; the woman, old, carried by a girl; the girl, grown, kneeling in a hood). The panels show the first Keeper. The current Keeper's name waits for the 2036-S3 epilogue (S6).
 
 ### S28. Why does Ennoia answer only once a day? (proposed)
 - **Answer:** the first vow was about *tomorrow*. She keeps the shape of a vow: one day, then the next.
