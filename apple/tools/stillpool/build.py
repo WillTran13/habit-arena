@@ -434,7 +434,15 @@ def extras(out):
         im = Image.open(back).convert("RGB")
         im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
         rgb = np.asarray(im, dtype=np.float32) / 255
-        save("sp_back_gold.png", rgb, gold_of(rgb))
+        # The cave is blue and dim, so its gold inlay (the bands around the pool, the lines on the
+        # pillars) is the only place where red is over blue. The picture's own gold is too dark to
+        # light anything, so the mask carries a bright gold of its own, with a soft glow around it.
+        warm = rgb[..., 0] - rgb[..., 2]
+        k = sstep(-0.03, 0.03, warm) * sstep(0.1, 0.2, rgb.max(-1))
+        k = ndi.gaussian_filter(k.astype(np.float32), 0.8)
+        glow = ndi.gaussian_filter(k, 5.0) * 1.3
+        tint = np.broadcast_to(np.array([1.0, 0.78, 0.4], dtype=np.float32), rgb.shape)
+        save("sp_back_gold.png", tint, np.maximum(k, glow))
     for name in ("sp_saint.png", "sp_keeper_pray.png", "sp_keeper_rest.png"):
         a = rgba(name)
         if a is not None:

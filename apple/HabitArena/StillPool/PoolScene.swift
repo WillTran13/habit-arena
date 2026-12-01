@@ -399,6 +399,8 @@ struct PoolScene {
             var c = g
             if asleep { c.addFilter(.saturation(0.5)); c.addFilter(.brightness(-0.05)) }
             c.draw(a.image, in: stage.rect(layout.backRect, Self.ground))
+            // The gold bands around the pool and the lines on the pillars: lit while the Saint thinks, as her own gold is.
+            gold(&c, "sp_back_gold.png", stage.rect(layout.backRect, Self.ground))
             if let old = layout.paintedBeam, old.count == 4 {
                 // The painted beam is dimmed: the moonlight's way is drawn by `beam`, down to the Keeper.
                 var path = Path()
