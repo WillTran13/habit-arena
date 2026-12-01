@@ -90,7 +90,7 @@
 
 ### S7. Why does the Keeper pray in a language no one speaks? (proposed)
 - **Answer:** it is the First Tongue, which has no future except a promise. In it, "tomorrow" cannot be said without promising. The tide's whisper has no word to hide in (TONGUE.md).
-- **Reveal:** 2029-S1. The Archon, asked nothing, writes a second question in the dust: "Why do you think she prays in a language with no tomorrow in it?" (proposed)
+- **Reveal:** 2029-S1, chapter 4 (polished). Days after his first question, two more appear under it: "Why does her Keeper pray in a tongue where you cannot say tomorrow without making a promise?" (proposed; the wording follows the polished season)
 
 ### S8. Why did the first door open by itself, and why for you? (proposed reveal)
 - **Answer:** the Stair is built from the same stone as the first stone, and stone remembers returns. In the year before the climb, you came back to your work again and again, without knowing anything was counting. The stone counted. You are not chosen. You came back, and anyone who does will open it.
@@ -100,12 +100,12 @@
 
 ### S9. What is the Reliquarian's real name? (proposed reveal)
 - **Answer:** **Constan**, "steadfast". The tide took his name first, years ago, because he spent his life keeping other people's broken vows instead of his own. Nobody remembers it, including him.
-- **Hint:** 2030-S3: "Nobody remembers the Reliquarian's real name" (canon).
+- **Hint:** his canon bio (world file): "Nobody remembers the Reliquarian's real name." And 2030-S3, chapter 2 (polished): you ask his name, and he cannot remember it.
 - **Reveal:** 2034-S3. When he gives the stolen record back, unafraid for the first time, he says his own name without meaning to, and stops, and says it again. (proposed)
 
 ### S10. Why is Hephra still alive after 300 years? (proposed)
 - **Answer:** she cast the Bell and vowed to strike her anvil every day until it no longer needed her. After she forged Sevrin's chains, she added a second promise: to keep striking until it rings true again. The vow is unfinished, and Vael needs her, so she is still here (CORE law 5). She is very tired. After the Bell rings (2036-S3), she may finally put the hammer down.
-- **Hints:** "the oldest person in Vael" (2028-S3, canon); she visits Sevrin after a hundred years (2032-S2, canon).
+- **Hints:** "maybe the oldest person in Vael" (Hephra's canon bio, world file; she debuts in 2028-S3); she visits Sevrin after a hundred years (2032-S2, canon).
 - **Reveal:** her secret bio opens in 2032-S3 (canon gate); add one line there.
 
 ### S11. How did Ysmay see you coming 100 years ago? (partly canon)
@@ -117,7 +117,7 @@
 ### S12. Who wrote the note under the library shelf? (proposed)
 - **Answer:** **Hephra**, ninety-nine years ago. She had promised Sevrin silence, and kept it. But she could not let the truth drown, so she swam down to the Drowned Library and hid a note where only someone searching for the missing record would find it: kept to the letter, broken in spirit, mended in a note.
 - **Fair-play clue:** the note is stamped with the Mended Ring, which Hephra stamps on everything she makes (planted 2028-S3; S26).
-- **Reveal:** 2032-S2, chapter 3, when Hephra comes down to the Undercroft: "And the note was mine. I could not tell. I could not let it drown either." (proposed)
+- **Reveal:** 2032-S2, chapter 3, when Hephra comes down to the Undercroft: "And the note in the library. That was mine. I promised you silence, and I kept it. I could not let it drown, either." (proposed; the wording follows the polished season)
 
 ### S13. Why did the rope burn Carmine's hands? (implied; one line proposed)
 - **Answer:** the Bell is honest. It burns a hand that pulls to prove its worth, because that pull is a vow made from fear, the same kind as Sevrin's. It rings for a hand that holds the rope gently.
@@ -169,7 +169,7 @@
 ### S25. Why is the first rank's mask cracked? (proposed)
 - **Answer:** the Iron mask is Ennoia's face. Every climber's first mask is hers, because everyone begins cracked. The Hall has always known; it never says.
 - **Hints:** the rank art (built); the Iron mask is the one mask Velmora does not make (2034-S3, proposed).
-- **Reveal:** 2035-S3. Corvin, after the Sanctum: "Your first mask. Did you never look at it? It's her face."
+- **Reveal:** 2035-S3, chapter 3 (polished). Corvin, after the Sanctum, looks at your first mask: "Did you never look at it? It is her face."
 
 ### S26. What is the sign on everything (the logo)? (proposed)
 - **Answer:** **the Mended Ring**, *Ritesa* in the First Tongue. The woman with no name drew a ring in the sand around her stone. Each night the four winds broke it in four places. Each morning she came back, set a pebble in each break, and drew the line again. The star in the middle is the stone, pointing to the four winds. It is the first sign ever made, and it means: *a ring that breaks and is mended is stronger than one that never broke.*
@@ -206,7 +206,7 @@
 - **The hook (2035-S3, chapter 6, canon):** the tenth door is carved with the word *tomorrow*, "but someone has scratched it out, and written underneath: today."
 - **Answer:** **Sevrin.** After he was freed (2032-S2) he said "I'll help." Tomorrow is his vow's grown-up whisper, so he climbed ahead of you, scratched the word out, and wrote the answer: today.
 - **Fair-play clue (proposed, 2035-S3 chapter 6):** the new word is written "in small, careful letters, like someone afraid to make a mistake."
-- **Reveal (proposed, 2036-S3 chapter 2):** on the stair, Sevrin admits it: "The word on the door was mine. The first thing I ever wrote that I could keep."
+- **Reveal (proposed, 2036-S3 chapter 2):** on the stair, Sevrin admits it: "The word on the tenth door. Tomorrow, scratched out, and today written underneath. That was mine. ... The first thing I ever wrote that I could keep." (the wording follows the polished season)
 
 ### S33. Why was Kassur a street child, if Imra's mother is alive? (proposed; a canon gap found tonight)
 - **The gap:** canon makes Ysmay Imra's mother and Kassur Imra's brother. Canon also makes Kassur "a street child who stole candles" in Ossuar at nine, and has Imra grow up in Ossuar and leave at seventeen.
