@@ -146,7 +146,7 @@
 *These are the exact story lines the proposed reveals need. ALIGNMENT.md says where each goes. Each is written to fit the season's existing voice.*
 
 **2028-S3 (Bronze Oath), plant S12 and S26.** Chapter 2, after the shelf of small bronze things:
-> Everything she makes carries the same small mark, struck with a stamp worn smooth by centuries: a ring, broken in four places, a dot in each break. You ask where it comes from. "A woman in a hood showed me," she says, "the night before I cast the Bell. She said everything worth making should know how to be mended." She will not say more.
+> Everything she makes carries the same small mark, struck with a stamp worn smooth by centuries: a ring, broken in four places, a dot in each break. You have seen it before, inside the little iron bell Kassur gave you. You ask where it comes from. "A woman in a hood showed me," she says, "the night before I cast the Bell. She said everything worth making should know how to be mended." She will not say more.
 
 **2029-S1 (Marble Silence), S7 and S28.** In chapter 4, after the word Ennoia in the dust (already added Dec 1), a second line appears days later:
 > Days later, two more questions appear under the first. "Why does her Keeper pray in a tongue where you cannot say tomorrow without making a promise?" And, smaller: "Why does she answer only once a day?"
