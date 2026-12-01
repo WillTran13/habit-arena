@@ -25,7 +25,7 @@
 
 1. **Seal 2027-S1** (no decision needed, just the steps).
 2. **2027-S2's proposals:** the tagline "Salt is wealth" (instead of water), and Imra without the surname "Saltwind". Before April 17, 2027.
-3. **Name fixes** (NAMES.md section 5). Two matter most, because the names come from stories we promised not to borrow from: Pip Marigold and the Greywater Coast. You have until April 2028.
+3. **Name fixes** (NAMES.md section 5). Two matter most, because the names come from stories we promised not to borrow from: Pip Marigold and the Greywater Coast. You have until April 2028. Two of my own low-priority proposals turned out to echo well-known anime and game characters (Haru, Ling); NAMES.md section 4.5 has the details.
 4. **The 2033-S1 crest**, which describes a throne of iron and gold. A replacement is proposed.
 5. **One open story choice** for the very last season: say the Keeper's name aloud in the last lines, or leave it unsaid. Both work.
 6. **Thirteen app-side items** that lore cannot fix by itself, such as a "Legacy rank" that one season mentions but the app does not have, or "embers" meaning two things since the Rewards feature arrived (ALIGNMENT.md section 5).
