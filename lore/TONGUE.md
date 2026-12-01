@@ -119,7 +119,7 @@ What the Pool Keeper murmurs while Ennoia reads (the built "prayer" moment). Eac
 | *Velila na.* | "Tomorrow, I promise." | the Keepers' good night; an inscription over the Sanctum door |
 | *Mu mena a e.* | "I do not forget you." | carved on the pool's rim; a whisper |
 | *Tora le, tora le.* | "Small step, small step." | the Keepers' walking chant on the stairs down to the pool |
-| *Mu hona samire.* | "Still water makes no sound." | why the Undertow cannot enter her pool |
+| *Mu hona samire.* | "Held water makes no sound." (*samire* is held water, rule 11; held water is still) | why the Undertow cannot enter her pool |
 | *Ritesa.* | "The mended ring." | the logo's oldest name; stamped on Hephra's work |
 | *Ho, vela na e?* | "Will you come back?" | what the Keeper asks a newcomer; the only question she ever asks |
 | *Au.* | "So be it." | the last word of any prayer |
