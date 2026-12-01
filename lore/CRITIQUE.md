@@ -18,3 +18,4 @@ Every piece is checked against this list before it is saved. Findings go below, 
 ## Findings
 
 - 02:20 INVENTORY.md: (4) two threads I listed as open are answered in canon (the missing record; the note's finder). Fixed. (10) "tonight-1" was unclear; replaced with dates.
+- 02:10 RESEARCH.md: (6) I had counted 11 failing names; there are 14 once Juno is held to the same test as Nyx. Fixed. (1) Found two high-risk echoes of banned sources in canon (Pip Marigold; the Greywater Coast). Logged as proposals, not applied.

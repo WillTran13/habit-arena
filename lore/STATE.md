@@ -4,8 +4,8 @@ Read this first after any reset. Then continue from "Next step".
 
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
-- Current layer: L1
-- Next step: write lore/RESEARCH.md (techniques, name checks)
+- Current layer: L2
+- Next step: write lore/CORE.md (the story core, the player, the feature-to-myth map)
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -37,3 +37,4 @@ Read this first after any reset. Then continue from "Next step".
 ## Time log
 - 01:53 Session start. Created lore/, STATE.md, DECISIONS.md.
 - 01:58 L0 done: INVENTORY.md and CRITIQUE.md. Found a full 30-season campaign already written.
+- 02:00 L1 done: RESEARCH.md. Source audit found 2 high-risk echoes (Pip Marigold, Greywater). 14 names fail the naming rules.
