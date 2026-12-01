@@ -45,6 +45,7 @@
 | S30 | Who filled the wells with sand? (2027-S2) | 2027-S2 | proposed (polished season) |
 | S31 | Whose face did Ysmay see in the tide? (2029-S3) | 2036-S2 | canon |
 | S32 | Who scratched out "tomorrow" on the tenth door? (2035-S3) | 2036-S3 | proposed |
+| S33 | Why was Kassur a street child, if Imra's mother is alive? (a canon gap found tonight) | 2029-S3 | proposed |
 
 ## 3. The answers
 
@@ -197,12 +198,19 @@
 - **Fair-play clue (proposed, 2035-S3 chapter 6):** the new word is written "in small, careful letters, like someone afraid to make a mistake."
 - **Reveal (proposed, 2036-S3 chapter 2):** on the stair, Sevrin admits it: "The word on the door was mine. The first thing I ever wrote that I could keep."
 
+### S33. Why was Kassur a street child, if Imra's mother is alive? (proposed; a canon gap found tonight)
+- **The gap:** canon makes Ysmay Imra's mother and Kassur Imra's brother. Canon also makes Kassur "a street child who stole candles" in Ossuar at nine, and has Imra grow up in Ossuar and leave at seventeen.
+- **Answer:** Ysmay is Imra's mother by choice, not by birth. Kassur and Imra were born in the Reach, to a salt-carrying family that moved to Ossuar. Their parents died there in a fever winter, when Kassur was eight. He stole candles to buy his little sister bread, until the Bellkeepers caught him and gave him one to keep (canon). At seventeen Imra walked back toward the Reach alone. Half dead of thirst, she found a blind woman sitting by a well, as if she had been waiting. The woman told her she was late, and took her in.
+- **Why it fits canon:** Ysmay's ties list only Imra, and Kassur's never list Ysmay. Ysmay is "a hundred and thirty", so she could not have borne a daughter who is 57 in 2027. And the greeting she gives the player ("You are later than I hoped. That is fine.") is the one she once gave Imra.
+- **Hint:** 2027-S2, chapter 4 (polished): her brother stole candles to buy her bread. Then chapter 5: "Mother."
+- **Reveal:** 2029-S3, chapter 1, one line (ARTIFACTS section 7).
+
 ## 4. The reveal calendar
 
 | Year | Reveals |
 |---|---|
 | 2027 | S30 (the wells); everything else is hints |
-| 2029 | S7, S11, S28 |
+| 2029 | S7, S11, S28, S33 |
 | 2030 | S14, S15 |
 | 2031 | S21 |
 | 2032 | S1, S4, S5, S10, S12, S18, S19, S20, S26 |

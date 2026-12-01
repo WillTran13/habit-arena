@@ -41,3 +41,4 @@ Times before 02:34 were estimated while writing; exact times are in STATE.md's t
 - D35 (02:34) Drafted an optional guest card for the Keeper; it never prints her name. Why: she deserves a Codex page like Ennoia's, and the name belongs to the epilogue.
 - D36 (02:42) Polished the finale, 2036-S3, as a bonus. Why: it is where every thread of the core lands. Writing it against the sealed text found 4 errors in my own draft and 2 canon gaps.
 - D37 (02:42) The finale's "family laugh" does not name Ysmay. Why: canon makes her Imra's mother but never says she is Kassur's mother. That gap gets a written answer first (cycle R7).
+- D38 (02:46) S33: Ysmay is Imra's mother by choice, not by birth; Kassur and Imra were street children in Ossuar after their parents died. Why: it is the only reading that fits every canon line (her ties, his past, Imra leaving at seventeen, Ysmay's age), and it turns Ysmay's greeting into an echo.

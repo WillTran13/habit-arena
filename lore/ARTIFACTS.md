@@ -178,6 +178,9 @@
 **2036-S3, S32 reveal.** Chapter 2, after "Sevrin.":
 > On a landing, Sevrin falls into step beside you, thin and smiling. "The word on the tenth door," he says. "Tomorrow, scratched out, and today written underneath. That was mine." He looks up at the clouds. "The first thing I ever wrote that I could keep."
 
+**2029-S3 (Sea of Dunes), S33.** Chapter 1, after "'Mother lives out there,' she says.":
+> "Not my mother by birth," she adds. "I walked out of Ossuar at seventeen, half dead of thirst, and she was sitting by a well as if she had been waiting for me. She told me I was late."
+
 **2029-S3 (Sea of Dunes), S11.** Chapter 6, after "Finished futures are for statues.":
 > "And it was not you I saw, a hundred years ago," she adds. "It was the shape. You chose to fill it."
 

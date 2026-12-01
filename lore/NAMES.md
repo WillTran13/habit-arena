@@ -155,7 +155,7 @@ Say-aloud guide in brackets.
 
 | Name | Culture | Root and source | Meaning | Why it fits | Status |
 |---|---|---|---|---|---|
-| **Kassur** [KAH-soor] | Reach | root *k-s-r* "to break" + *-ur* | "the one who breaks" | Ysmay heard a line break in the sand the night he was born. He broke one promise and spent forty years mending it. The name is a warning he outgrows. | keep |
+| **Kassur** [KAH-soor] | Reach | root *k-s-r* "to break" + *-ur* | "the one who breaks" | He was born in the Reach on a night the dunes sang a sound like something breaking. He broke one promise and spent forty years mending it. The name is a warning he outgrows. | keep |
 | **Imra** Saltwind [IM-ra] | Reach | root *'-m-r* "life, dwelling" + *-a* | "she who keeps a home alive" | she keeps the roads of Vael alive (canon) | **propose:** drop "Saltwind" (glued). **Imra, the Caravan Mistress.** |
 | **Ivi** [EE-vee] | Delta | *i-* "little" + *vi* "fine, tiny" | "little fine one", like a brush's tip | a painter of fine lacquer. (The plainer "Vi" is a main character in a banned source, so the *i-* stays.) | keep |
 | **Ennoia** [en-NOY-a] | Meridaean | *ennoia* "thought", from First Tongue *eno* "to keep in mind" | "thought; what is kept in mind" | she is the stone's memory of the first vow | keep |
