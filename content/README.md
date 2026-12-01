@@ -29,6 +29,7 @@ python3 tools/content.py seal 2027-S1   # seal it back; runs the checks
 4. Rite seasons keep every element of the tower look. Bloom seasons mix: some break out, some keep parts.
 5. Season rules change LP or CP by at most 25%. Mechanics come from a fixed list the engine knows.
 6. Each season introduces one new Legend. Every Legend, region, and cameo exists in the world file.
+   One Legend belongs to no season: Ennoia, the statue in the Sanctum (added December 1, 2026). She appears only as a guest.
 7. Every season is fully written: an invocation and an epilogue (4+ lines each), 6 chapters of 60+ words,
    17 whispers, lore for the mechanic, event, and finale, reward flavor, and a tier gift.
 8. Every region has lore and a saying; every Legend has a bio, quotes, and a verse.
