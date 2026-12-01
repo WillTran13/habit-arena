@@ -3,6 +3,12 @@
 > **Spoilers.** This is the foundation every season, feature and painting builds on.
 > It keeps all existing canon (content/ and the built app) and deepens it. Changes are logged in DECISIONS.md.
 
+## 0. The takeaway, in plain words
+
+- **One law holds the world together: what is kept, stays.** A habit is a promise to come back, and in Vael kept promises are what make the ground solid.
+- **Ennoia is not new. She is the stone from the first promise in the creation story**, and she holds every promise people drop until they come back for it.
+- **The player is the Aspirant**: not chosen, only someone who kept coming back. Every built feature has a meaning in this world (section 7), and none needs to change.
+
 ## 1. The core in one paragraph
 
 Vael is a world where **what is kept, stays**. Before the first promise, nothing in the world held still. A woman with no name stood on a stone and promised to come back the next day, and she did, and the stone remembered her. Every kept promise since has added stone to the world. A hundred years ago a frightened bell-ringer made a promise no person can keep, the Last Bell cracked rather than carry it, and a cold tide rose that makes people forget what they promised themselves. Under the city, the first stone, which still remembers the woman, weeps for every promise the tide takes, and holds each one until its owner comes back for it. That stone wears a face now. People call her **Ennoia**. You are **the Aspirant**: not a chosen one, not a hero, only someone who kept coming back, so the Stair opened for you. Ten years, ten tiers. At the top, you will ring the Bell with the only vow that was ever true: *when I fall, I will come back.*
@@ -48,7 +54,7 @@ Every Legend's story is somewhere between these two. Every built feature that sp
 
 ## 4. Ennoia, the first stone
 
-She is the deepest new piece. She must never feel bolted on, so she is not a new power. **She is the oldest thing in the story, hiding in plain sight in the creation verse.**
+She is the deepest new piece. She must never feel bolted on, so she is not a new power. **She is the oldest thing in the story. She was in the creation verse all along, and nobody noticed.**
 
 **What she is (the answer; the reveals are in SECRETS.md):**
 

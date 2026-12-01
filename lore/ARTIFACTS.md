@@ -3,6 +3,11 @@
 > Story text: literary, short, ready to paste. Notes in italics are plain English for Will.
 > **Spoilers** in section 7 (the drafted lines for content/).
 
+## 0. The takeaway
+
+- **Ready-to-paste story text** for the app: Codex entries that explain each built feature from inside the world, lore for the ten rank masks, captions for the ten break scenes, and texts for the Sanctum.
+- **Section 7 is the most important part:** the exact lines content/ needs for the new reveals, each with its season and chapter. ALIGNMENT.md turns it into a to-do list.
+
 ## 1. The Codex: built features, explained by the world
 
 *Each entry is 40 to 70 words: about 15 seconds. They could live in the Codex page or as tooltips. None changes a feature.*

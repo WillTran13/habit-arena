@@ -17,6 +17,8 @@ Every piece is checked against this list before it is saved. Findings go below, 
 
 ## Findings
 
+*Times before 02:34 were estimated while writing. The exact times are in STATE.md's time log, one line per commit.*
+
 - 02:20 INVENTORY.md: (4) two threads I listed as open are answered in canon (the missing record; the note's finder). Fixed. (10) "tonight-1" was unclear; replaced with dates.
 - 02:10 RESEARCH.md: (6) I had counted 11 failing names; there are 14 once Juno is held to the same test as Nyx. Fixed. (1) Found two high-risk echoes of banned sources in canon (Pip Marigold; the Greywater Coast). Logged as proposals, not applied.
 - 02:20 CORE.md: (4) "She is the first stone" clashed with the Dec 1 history line "Under Ossuar's first stone there is a cave". Fixed: the stone's top is the square's stone, its root in the cave is Ennoia. (4) Iron cannot be "carved"; changed to "dressed". (8) Checked that Ennoia adds no new power: she only holds and answers. Passes.
@@ -32,3 +34,4 @@ Every piece is checked against this list before it is saved. Findings go below, 
 - 02:34 CORE.md consistency pass: (4) section 9 said Hephra "will not say where she learned" the ring, but the drafted line has her say "a woman in a hood showed me". Aligned CORE to the draft. All other CORE claims match SECRETS, CHARACTERS and the polished seasons.
 - 02:34 CHARACTERS.md: added an optional guest card for the Keeper. Checked it against the content rules (2+ bio paragraphs, 3+ quotes, a verse) and against D20 (her only spoken line is the question; the other quotes are prayer).
 - 02:34 BRIEF_CHECK.md: every brief requirement mapped; one real gap (27 seasons still have 40-second chapters), planned for ALIGNMENT. Web-checked 5 more names (Hephra, Sevrin, Ilyra, Ysmay, Vorne): clean.
+- 02:36 Cycle R5 (readability): removed one idiom from a note ("in plain sight"); renamed "Pays off" columns; added plain takeaways to CORE and ARTIFACTS. No Latin abbreviations found in any lore file.

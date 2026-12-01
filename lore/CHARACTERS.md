@@ -86,7 +86,7 @@ The **flaw in the vow** is the thread that ties every Legend to the main plot. S
 
 Each is planted in one season and needs a line or two in content/ (ALIGNMENT.md lists the exact places). None changes a plot.
 
-| Tie | Planted | Paid off |
+| Tie | Planted | Resolved in |
 |---|---|---|
 | Ivi's lanterns rise in the Sanctum | 2027-S3 (done Dec 1) | the Sanctum's lanterns every day |
 | Hephra stamps the Mended Ring on her work | 2028-S3 (proposed) | 2032-S1: the same sign signs the first vow |
