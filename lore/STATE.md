@@ -144,3 +144,4 @@ Read this first after any reset. Then continue from "Next step".
 - 06:00 Cycles R110-R111 done: 2035-S1 clean; 2035-S3 finale number told.
 - 06:02 Cycle R112 done: stricter finale check; 2028-S1, 2029-S2, 2033-S2 fixed.
 - 06:04 Cycles R113-R115 done: 2036-S1 and 2034-S3 clean; full regression clean.
+- 06:05 Cycles R116-R117 done: 2033-S3 and 2033-S1 reads clean.
