@@ -53,7 +53,8 @@ final class PoolMotion {
         if still {
             lit = Dictionary(uniqueKeysWithValues: hot.map { ($0, 1.0) })
         } else {
-            let k = 1 - exp(-dt / 0.22)
+            // A pointed thing wakes slowly: nothing in the cave answers at once.
+            let k = 1 - exp(-dt / 0.4)
             for id in hot { lit[id] = (lit[id] ?? 0) + (1 - (lit[id] ?? 0)) * k }
             for (id, v) in lit where !hot.contains(id) {
                 let n = v * (1 - k)
@@ -1161,7 +1162,8 @@ struct PoolScene {
         if y - sz.height < 8 { y = b.maxY + sz.height + 14 }
         x = min(max(x, sz.width / 2 + 16), stage.size.width - sz.width / 2 - 16)
         var c = g
-        c.opacity = min(1, glow(id) * 1.6)
+        // The name waits a moment, then fades in.
+        c.opacity = Ink.smooth(0.3, 0.85, glow(id))
         c.addFilter(.shadow(color: .black.opacity(0.95), radius: 5))
         c.addFilter(.shadow(color: .black.opacity(0.8), radius: 12))
         c.draw(resolved, in: CGRect(x: x - sz.width / 2, y: y - sz.height, width: sz.width, height: sz.height))

@@ -54,7 +54,7 @@ struct StillPoolView: View {
     /// Set when the art is decoded, so a still page draws it then.
     @State private var artReady = false
     /// The place's name shows when the page opens, then fades so the cave is left alone.
-    @State private var named = true
+    @State private var named = false
 
     private var still: Bool { (snap && check == nil) || reduceMotion }
     private var now: Double { check?.t ?? Date().timeIntervalSince(start) }
@@ -158,16 +158,18 @@ struct StillPoolView: View {
                 }
 
                 // The place's name, quietly.
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(model.t("insider.title")).font(.display(26)).foregroundStyle(p.ivory.color(0.92))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(model.t("insider.title")).font(.display(narrow ? 30 : 42)).foregroundStyle(p.ivory.color(0.95))
+                    if !narrow { Rectangle().fill(p.gold.color(0.7)).frame(width: 64, height: 1.5) }
                     if !narrow {
-                        Text(model.t("insider.subtitle", ["weeks": model.rules.at("insider.weeks").i])).font(.body(13)).foregroundStyle(p.ivory.color(0.62))
+                        Text(model.t("insider.subtitle")).font(.body(15)).foregroundStyle(p.ivory.color(0.72))
                             .frame(maxWidth: 400, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .shadow(color: .black.opacity(0.8), radius: 8)
                 .padding(.leading, 28).padding(.top, 22)
                 .opacity(named || snap ? 1 : 0)
+                .offset(y: named || snap || reduceMotion ? 0 : 8)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
 
@@ -205,7 +207,8 @@ struct StillPoolView: View {
             PoolArt.preload { artReady = true }
         }
         .task {
-            named = true
+            // Like the name of a new place in a game: it rises in, stays, and leaves.
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.9)) { named = true }
             try? await Task.sleep(for: .seconds(max(1, model.rules.at("insider.pool_title_seconds").i)))
             guard !Task.isCancelled else { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 1.2)) { named = false }
