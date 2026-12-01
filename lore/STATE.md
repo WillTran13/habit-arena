@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R19: polish 2034-S3 (Velia: S9 Constan, S17 the red ribbon, S18 the record returns, S25 plant), its ARTIFACTS inserts tested in scene
+- Next step: cycle R20: polish 2029-S1 (the Quiet Archon: S7, S28, the Dec 1 dust word), checked against the seal
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -66,3 +66,4 @@ Read this first after any reset. Then continue from "Next step".
 - 03:06 Cycle R16 done: seasons/2032-S1.md polished (151-182 words); S26 tablet origin answered; S12 clue sharpened.
 - 03:08 Cycle R17 done: seasons/2032-S2.md polished (150-168 words); a canon week slip fixed; the Chain Feast shown in story.
 - 03:10 Cycle R18 done: seasons/2029-S3.md polished (151-163 words); Ysmay's turn placed; R17 week change reverted.
+- 03:12 Cycle R19 done: seasons/2034-S3.md polished (151-160 words); all 4 built pieces told in the story.
