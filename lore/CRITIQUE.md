@@ -152,3 +152,4 @@ Every piece is checked against this list before it is saved. Findings go below, 
 - 06:09 Cycle R122: read ALIGNMENT.md sections 0 and 1 as Will will. The priority table now says to fix 2027-S1's finale lore (item 13) in the same open as its sealing, since that is the one app-side item with a date.
 - 06:10 Cycle R123: every chapter heading in all 30 drafts matches its seal's title and unlock week (180 chapters, 0 mismatches), so the "week N" a reader sees is the week the app opens the chapter.
 - 06:11 Cycle R124: paragraph length across all 1,173 story paragraphs (the app shows each one as a block). Only two ran past 85 words, both in 2027-S3 (91 and 92); each is now split in two at a natural turn, with the same words.
+- 06:12 Cycle R125: whisper length across all 510 whispers: 18 words at most, 10 in the middle; the longest of mine (2027-S1 whisper 7) is 18. Nothing to change.

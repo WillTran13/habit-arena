@@ -152,3 +152,4 @@ Read this first after any reset. Then continue from "Next step".
 - 06:10 Cycle R122 done: ALIGNMENT priority row 1 now includes item 13.
 - 06:11 Cycle R123 done: all 180 chapter headings match their seals.
 - 06:12 Cycle R124 done: two long 2027-S3 paragraphs split.
+- 06:12 Cycle R125 done: whisper lengths fine.
