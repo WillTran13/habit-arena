@@ -1,0 +1,64 @@
+{
+  "theme": "koi",
+  "rate": 32000,
+  "crossfade": 6.0,
+  "home": 67,
+  "chimes": null,
+  "bodies": [
+    {
+      "file": "body-1.m4a",
+      "seconds": 165.5,
+      "shift": 0,
+      "from": 0.0,
+      "to": 165.5,
+      "gain_db": -13.8,
+      "peak_db": -13.7,
+      "key": "G minor",
+      "key_fit": 0.79
+    },
+    {
+      "file": "body-2.m4a",
+      "seconds": 169.5,
+      "shift": 0,
+      "from": 0.0,
+      "to": 169.5,
+      "gain_db": -13.7,
+      "peak_db": -13.7,
+      "key": "C major",
+      "key_fit": 0.79
+    },
+    {
+      "file": "body-3.m4a",
+      "seconds": 170.5,
+      "shift": 0,
+      "from": 0.0,
+      "to": 170.5,
+      "gain_db": -13.4,
+      "peak_db": -13.3,
+      "key": "D minor",
+      "key_fit": 0.6
+    },
+    {
+      "file": "body-4.m4a",
+      "seconds": 163.5,
+      "shift": 0,
+      "from": 0.0,
+      "to": 163.5,
+      "gain_db": -13.8,
+      "peak_db": -13.9,
+      "key": "G minor",
+      "key_fit": 0.84
+    }
+  ],
+  "closing": {
+    "file": "close.m4a",
+    "seconds": 44.5,
+    "shift": -1,
+    "from": 0.0,
+    "to": 44.5,
+    "gain_db": -14.4,
+    "peak_db": -12.1,
+    "key": "G minor",
+    "key_fit": 0.91
+  }
+}

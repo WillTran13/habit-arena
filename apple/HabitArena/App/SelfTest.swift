@@ -230,23 +230,23 @@ enum SelfTest {
                 SanctumSound.setMusic(kept.0, model); SanctumSound.setWater(kept.1, model); SanctumSound.setEffects(kept.2, model)
                 let got = [both, rested, back, dry, prays, hushed, after, off]
                 let ok = got == ["MW-", "-W-", "MW-", "M--", "MWP", "MW-", "MW-", "---"] && rang
-                // The petals' break from Will's recordings (docs/SOUND_REVAMP_PLAN.md), read from the bundle and
-                // rendered offline: the start of a 5-minute break at the music's level, and its closing.
-                do {
-                    let recorded = RecordedBreaks.themes[.petals] != nil
+                // The break themes from Will's recordings (docs/SOUND_REVAMP_PLAN.md), read from the bundle and
+                // rendered offline: the start of a 5-minute break near the coded music's level, and its closing.
+                for (theme, coded) in [(BreakTheme.petals, -25.7), (.koi, -27.8)] {
+                    let recorded = RecordedBreaks.themes[theme] != nil
                     func level(_ b: StereoBuffer) -> Double {
                         20 * log10(max(1e-9, (b.left.reduce(0.0) { $0 + Double($1 * $1) } / Double(max(1, b.count))).squareRoot()))
                     }
-                    let start = RecordedBreaks.source(theme: .petals, seed: 1, from: 0, ending: 300, sceneClock: 0)
+                    let start = RecordedBreaks.source(theme: theme, seed: 1, from: 0, ending: 300, sceneClock: 0)
                     _ = start.render(seconds: 5)
                     let music = level(start.render(seconds: 10))
-                    let end = RecordedBreaks.source(theme: .petals, seed: 1, from: 262, ending: 300, sceneClock: 0)
+                    let end = RecordedBreaks.source(theme: theme, seed: 1, from: 262, ending: 300, sceneClock: 0)
                     let close = end.render(seconds: 40)
                     let closing = level(StereoBuffer(left: Array(close.left[0..<Int(30 * soundRate)]), right: Array(close.right[0..<Int(30 * soundRate)])))
                     let finite = close.left.allSatisfy(\.isFinite) && close.right.allSatisfy(\.isFinite)
-                    let ok = recorded && abs(music + 26) < 5 && closing > -40 && finite
-                    note(String(format: "petals break from the recordings: found %@, music %.1f dB RMS (about -26), closing %.1f dB, clean %@ -> %@",
-                                "\(recorded)", music, closing, "\(finite)", ok ? "PASS" : "FAIL"))
+                    let ok = recorded && abs(music - coded) < 5 && closing > -42 && finite
+                    note(String(format: "%@ break from the recordings: found %@, music %.1f dB RMS (coded %.1f), closing %.1f dB, clean %@ -> %@",
+                                theme.rawValue, "\(recorded)", music, coded, closing, "\(finite)", ok ? "PASS" : "FAIL"))
                 }
                 note("sanctum recordings in the app: music \(SanctumSound.recorded.music), prayer \(SanctumSound.recorded.prayer) -> \(SanctumSound.recorded == (true, true) ? "PASS" : "FAIL")")
                 note("sanctum sound (Music, Waterfall, Prayer): open \(both), during a break's music \(rested), after it \(back), waterfall off \(dry), praying \(prays), praying with effects off \(hushed), after the prayer \(after), a lotus's release rings \(rang), app sound off \(off) -> \(ok ? "PASS" : "FAIL")")

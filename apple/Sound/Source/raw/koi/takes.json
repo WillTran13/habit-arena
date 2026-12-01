@@ -1,0 +1,8 @@
+{
+  "home": 67,
+  "target_rms": -27.8,
+  "crossfade": 6.0,
+  "takes": {
+    "koi-close-1.mp3": {"shift": -1}
+  }
+}
