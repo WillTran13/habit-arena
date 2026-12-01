@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (next: R80 CULTURES.md read for the Lacquer Delta and how each region keeps promises, against the seasons). At 06:30: finish ALIGNMENT.md and MORNING.md from the drafts in /home/claude/align (container; regression table in regression.txt), set STATE to DONE.
+- Next step: keep revising until 06:30 (next: R81 prepare ALIGNMENT section 3 and 5 tables in the scratch draft; then light checks only). At 06:30: finish ALIGNMENT.md and MORNING.md from the drafts in /home/claude/align (container; regression table in regression.txt), set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -119,3 +119,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:09 Cycles R75-R76 done: 2033-S1 read clean; bookkeeping clean.
 - 05:10 Cycle R77 done: 2036-S2 read; one habit trimmed; the Whole Candle stays a keepsake.
 - 05:12 Cycles R78-R79 done: 2036-S3 read clean; one TONGUE gloss tightened.
+- 05:13 Cycle R80 done: CULTURES matches the seasons.
