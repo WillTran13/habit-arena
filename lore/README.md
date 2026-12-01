@@ -25,7 +25,7 @@
 | 9 | RESEARCH.md | sources, risks, and the source-echo fixes | checking a borrowed idea |
 | 10 | INVENTORY.md | what canon already contains (written first, from the seals) | checking a fact |
 
-Working files: STATE.md (where the night's work stands), DECISIONS.md (every choice, one line of reasoning each), CRITIQUE.md (what each review found), BRIEF_CHECK.md (the brief, line by line). Tool: tools/canon_check.py (compares a polished season with its sealed text; read-only).
+Working files: STATE.md (where the night's work stands), DECISIONS.md (every choice, one line of reasoning each), CRITIQUE.md (what each review found), BRIEF_CHECK.md (the brief, line by line). Tools: tools/canon_check.py (compares a polished season with its sealed text; read-only) and tools/apply_polish.py (copies a polished season's story text into an opened season file).
 
 ## 3. Rules that never break
 
@@ -50,4 +50,4 @@ Working files: STATE.md (where the night's work stands), DECISIONS.md (every cho
 6. Tell the season's built pieces inside the story: the mechanic, the week-6 event and its rule, the week-8 twist (every season's twist starts in week 8, so the week-9 chapter tells it), the finale, and the gift, handed over in the last chapter.
 7. Give every listed cameo at least one beat. A cameo may appear without a name (the silent monk, the man in the gold mask), but not be missing.
 8. If you polish a sealed season, run the check: `python3 lore/tools/canon_check.py content/sealed/<key>.seal lore/seasons/<key>.md`. Add `--near` to see, under each changed sentence, the closest sentence in your draft. Review every sentence it lists.
-9. To put it in the app: `python3 tools/content.py open <key>`, edit `content/_open/<key>.json`, then `python3 tools/content.py seal <key>`. Copy each chapter, the whispers, and the invocation and epilogue lines from the polished file into the matching fields. Sealing removes the open copy and runs the content checks. Then run the tests. Seal in teaser order: 2027-S1 first (its teaser shows December 18).
+9. To put it in the app: `python3 tools/content.py open <key>`, edit `content/_open/<key>.json`, then `python3 tools/content.py seal <key>`. Then copy the story text in with `python3 lore/tools/apply_polish.py lore/seasons/<key>.md content/_open/<key>.json --write` (without `--write` it only reports). It copies the chapters, whispers, invocation and epilogue, and lists any name, tagline or reward proposal for you to decide by hand. Sealing removes the open copy and runs the content checks. Then run the tests. Seal in teaser order: 2027-S1 first (its teaser shows December 18).
