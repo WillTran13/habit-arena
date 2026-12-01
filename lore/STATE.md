@@ -147,3 +147,4 @@ Read this first after any reset. Then continue from "Next step".
 - 06:05 Cycles R116-R117 done: 2033-S3 and 2033-S1 reads clean.
 - 06:06 Cycle R118 done: 2032-S1's mechanic second half told; all two-part mechanics checked.
 - 06:07 Cycle R119 done: cross-season dates; Teva's line now says twelve years.
+- 06:08 Cycle R120 done: cross-season numbers consistent.
