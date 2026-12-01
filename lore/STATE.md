@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (next: R65 prose read of 2027-S2 in full, the second season players read). At 06:30: finish ALIGNMENT.md from the scratch draft /home/claude/align/ALIGNMENT_draft.md (container), write MORNING.md, set STATE to DONE.
+- Next step: keep revising until 06:30 (next: R66 strict check that every season's section 1 says where its mechanic, event, twist, finale and gift are told). At 06:30: finish ALIGNMENT.md from /home/claude/align/ALIGNMENT_draft.md, write MORNING.md, set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -107,3 +107,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:49 Cycle R62 done: apply_polish.py written and tested on all 30; D64.
 - 04:50 Cycle R63 done: ages and years agree; one 2034-S1 number fixed; tool message improved.
 - 04:53 Cycle R64 done: lint clean; alignment draft prepared in scratch.
+- 04:55 Cycle R65 done: 2027-S2 and 2027-S3 now tell their rules; Ysmay proud of both children.
