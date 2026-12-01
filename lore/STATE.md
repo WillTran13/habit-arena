@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R46: cross-check CHARACTERS and ARC rows against the 30 polished seasons (turns, seasons, cameos); then pre-alignment data (rename counts in content/)
+- Next step: cycle R47: pre-alignment data (count each proposed rename across content/ and the app's text, read-only); then fresh-eyes read of CORE.md
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -91,3 +91,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:12 Cycle R41 done: check times fixed; canon_check --near; Arinn checked.
 - 04:15 Cycles R42-R43 done: 2027-S1, S2, S3 reviewed sentence by sentence; no canon fact lost; 3 small fixes; D59.
 - 04:18 Cycles R44-R45 done: BRIEF_CHECK refreshed; Amata, Imra, Odalys web-checked.
+- 04:21 Cycle R46 done: cross-check clean; four silent cameos given one beat each; D60.
