@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (next: R87 full reads continue: 2030-S2 Ilyra, 2031-S3 Sancha). At 06:30: re-run the regression, finish ALIGNMENT.md and MORNING.md from /home/claude/align, set STATE to DONE.
+- Next step: keep revising until 06:30 (next: R89 full reads continue: 2029-S3 Ysmay, 2030-S2 Ilyra). At 06:30: re-run the regression, finish ALIGNMENT.md and MORNING.md from /home/claude/align, set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -123,3 +123,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:14 Cycle R81 done: app-side items pinned to files.
 - 05:16 Cycles R82-R84 done: checklist rows true; 2028-S1 read clean; 2028-S2 one sentence clarified.
 - 05:18 Cycles R85-R86 done: 2029-S2 clean; 2030-S1 one wording made exact.
+- 05:19 Cycles R87-R88 done: 2031-S3 clean; 2029-S1 one canon slip fixed.
