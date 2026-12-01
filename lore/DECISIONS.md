@@ -29,3 +29,6 @@ Spoiler note: some lines name story facts from the sealed campaign.
 - D24 (02:20) Hephra wrote the note under the library shelf. Why: she knew, she had promised silence, and her ring stamp is a fair clue planted years earlier.
 - D25 (02:22) Each new thread goes quiet for years at a time. Why: a thread in every season becomes noise; one that returns feels like a memory coming back.
 - D26 (02:22) Split the 2035-S3 reveals across two chapters (the door panels, then the uncarved face). Why: two big reveals in one 60-second beat is too much.
+- D27 (02:30) The polished seasons keep every mechanic, number, week, reward and gift. Only story text changes. Why: rule 4, and so Will can seal them without touching code.
+- D28 (02:30) Ysmay filled the wells (S30). Why: canon posed the question and never answered it; a mother's joke fits a Voyage season's lighter tone and plants her for 2029-S3.
+- D29 (02:31) After L8, the backlog is verification: scan all 30 seasons for banned-source echoes, failing names and unanswered mysteries; then check each proposed insertion point against the real text. Why: these protect the work most, and the brief says to revise the weakest piece instead of stopping.

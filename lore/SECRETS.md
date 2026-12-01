@@ -5,7 +5,7 @@
 
 ## 1. The takeaway
 
-- **29 mysteries.** 11 are already answered in canon. 18 now have answers written tonight.
+- **30 mysteries.** 11 are already answered in canon. 19 now have answers written tonight.
 - The three biggest new answers: **what Ennoia is** (the first stone, revealed 2035-S3), **who the Keeper is** (revealed 2036-S3), and **why the door opened for you** (revealed 2035-S3).
 - One answer explains an old oddity in canon: **Vesper Ward never sleeps because its shrines run on stolen scraps of Sevrin's vow** (S19).
 
@@ -42,6 +42,7 @@
 | S27 | What happened to the woman with no name? | 2035-S3 | proposed |
 | S28 | Why does Ennoia answer only once a day? | 2029-S1 | proposed |
 | S29 | What happens to her tears when the Bell rings? | 2036-S3 | canon since Dec 1 |
+| S30 | Who filled the wells with sand? (2027-S2) | 2027-S2 | proposed (polished season) |
 
 ## 3. The answers
 
@@ -177,11 +178,16 @@
 ### S29. What happens to her tears when the Bell rings? (canon since Dec 1)
 - **Answer:** every vow in Vael is new again, so every dropped promise can be picked up. Her tears run warm for the first time in a hundred years (2036-S3, chapter 6). The pool does not empty; held promises become possible again.
 
+### S30. Who filled the wells with sand? (proposed, in the polished 2027-S2)
+- **Answer:** Ysmay. Her daughter never visits, and the short road does not pass her tent, so she had the near wells filled to send the caravan the long way round. "The wells were me, of course. You never visit."
+- **Hints:** canon: "Someone did this on purpose", and Imra "suspects the Undertow, and her own past" (act 2). Polished chapter 4: Imra studies the wells and takes the old road without saying why.
+- **Reveal:** 2027-S2, chapter 6 and whisper 16. A small mystery, answered in its own season, as a joke between a mother and a daughter.
+
 ## 4. The reveal calendar
 
 | Year | Reveals |
 |---|---|
-| 2027 | (hints only) |
+| 2027 | S30 (the wells); everything else is hints |
 | 2029 | S7, S11, S28 |
 | 2030 | S14, S15 |
 | 2031 | S21 |
