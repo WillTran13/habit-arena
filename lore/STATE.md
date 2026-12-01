@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R47: pre-alignment data (count each proposed rename across content/ and the app's text, read-only); then fresh-eyes read of CORE.md
+- Next step: cycle R49: fresh-eyes read of README.md and ARTIFACTS codex entries against CORE section 7 (add codex entries for the five new rows if missing)
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -92,3 +92,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:15 Cycles R42-R43 done: 2027-S1, S2, S3 reviewed sentence by sentence; no canon fact lost; 3 small fixes; D59.
 - 04:18 Cycles R44-R45 done: BRIEF_CHECK refreshed; Amata, Imra, Odalys web-checked.
 - 04:21 Cycle R46 done: cross-check clean; four silent cameos given one beat each; D60.
+- 04:24 Cycles R47-R48 done: rename counts gathered; CORE section 7 completed against SPEC; D61.
