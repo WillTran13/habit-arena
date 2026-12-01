@@ -55,3 +55,4 @@ Times before 02:34 were estimated while writing; exact times are in STATE.md's t
 - D49 (03:15) New rule for the rest of the night: after every device commit, compare container and device checksums before logging. Why: 7 files were silently stale on the device; a commit that reports success is not proof.
 - D50 (03:18) Refines D49: wait about 30 seconds between writing a file and committing it. Why: a 4-second wait still sent stale copies; 30 seconds did not.
 - D51 (03:27) The Regent's chair becomes black stone, like the Hall. Why: an iron chair atop stepped seats echoes a banned source's most famous object, beside a crest RESEARCH already flagged.
+- D52 (03:33) The 2028-S1 gift is the twin of Odalys's compass, not hers. Why: canon gives "Odalys's Compass" to the player, but her own compass must still be on her table in 2030-S2.

@@ -123,7 +123,7 @@
 
 ### S14. Why does Odalys's compass spin? (proposed)
 - **Answer:** it points to what she wants most. She wants two things equally, the sea and the weaver at home, so it spins. It stops, pointing home, the day she chooses (2030-S2).
-- **Status:** check 2030-S2's text; add one line if the compass is not already resolved.
+- **Status:** checked tonight. Canon never settles the compass, so 2030-S2 gets one line (ARTIFACTS section 7). **A conflict found and fixed:** the 2028-S1 gift is "Odalys's Compass", yet she still has hers in 2030-S2. In the polished 2028-S1 she gives you its twin, bought on the same island.
 
 ### S15. Why has Hollis's fire burned 600 years? (proposed, optional)
 - **Answer:** the first people of Skarn lit it the night they stopped wandering. It is the north's first stone: the oldest kept promise in the cold half of the world. The hearthkeepers' line has never broken.
