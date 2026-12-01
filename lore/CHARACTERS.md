@@ -119,3 +119,28 @@ Each is planted in one season and needs a line or two in content/ (ALIGNMENT.md 
 | Velia | witty, deflecting |
 | Corvin | shy, then proud of the work |
 | the Undertow | one word: "tomorrow" |
+
+## 7. Draft: a guest Legend card for the Keeper (optional)
+
+*Ennoia already has a guest card (Dec 1). If Will wants the Keeper in the Codex too, this is a card that passes the content check (bio of 2+ paragraphs, 3+ quotes, a verse). It never prints her name: the name is the epilogue's moment (SECRETS S6).*
+
+- **id:** keeper · **name:** The Keeper · **title:** of the Pool · **region:** ossuar
+- **debut:** 2029-S1 (first cameo, when the Archon asks why she prays in a tongue with no tomorrow) · **secret_until:** 2036-S2 (her story opens in the Final Vigil; her name comes in the 2036-S3 epilogue)
+- **about:** A hooded woman who kneels before Ennoia and prays in the First Tongue. She asks only one question.
+- **bio:**
+  1. Nobody in Ossuar remembers a time without the Keeper. She kneels at the edge of Ennoia's pool, hooded, her face never seen, and prays in a language no one else speaks. When someone comes down the long stair, she asks them one question, and only one: will you come back?
+  2. She is the last of the oldest line in Vael. The woman with no name had a daughter, who went to the stone when her mother no longer could. Every Keeper since has taken the hood from the one before, and each one has given up her name, as the first woman did.
+  3. She took the hood a hundred years ago, when she was eight, on the night the Bell stopped. The tide rose, and her parents forgot they had a daughter. The old Keeper found her crying at the pool. She has prayed every night since for everyone the tide makes forget, including the man whose vow raised it.
+- **quotes:**
+  - *Ho, vela na e?* (Will you come back?)
+  - *Velila na.* (Tomorrow. I promise.)
+  - *Tun na a. Vela na a.* (I will fall. I will come back.)
+  - *Mu mena a e.* (I do not forget you.)
+- **verse:** "The Keeper's Prayer"
+  > I kneel, Mother Stone.
+  > You hold every tear.
+  > I ask here: give an answer.
+  > I will fall. I will come back.
+  > Tomorrow, I promise. So be it.
+- **ties:** Ennoia ("she kneels before her every night"); the Chained Saint ("she has prayed for him for a hundred years")
+- **cameos to add:** 2029-S1, 2032-S2, 2033-S1, 2036-S2, 2036-S3

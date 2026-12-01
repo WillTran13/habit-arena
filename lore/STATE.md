@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R3: the Keeper's guest Legend card (draft) and a consistency pass on CORE.md against every later decision
+- Next step: cycle R4: test the whole bible against the brief, line by line (every requirement in the brief has a place in lore/)
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -47,3 +47,4 @@ Read this first after any reset. Then continue from "Next step".
 - 02:26 L8 done: seasons/2027-S1.md and 2027-S2.md polished (60-second chapters, plants, S30). All layers L0-L8 built.
 - 02:29 Cycle R1 done: full scan of 30 seasons; found the iron-throne crest; answered 2 more hooks (S31, S32); fixed 5 insertion points after reading the real chapters.
 - 02:32 Cycle R2 done: seasons/2027-S3.md polished (Ennoia's debut moved to chapter 5; 157-176 words per chapter).
+- 02:32 Cycle R3 done: Keeper guest card draft; CORE consistency pass.

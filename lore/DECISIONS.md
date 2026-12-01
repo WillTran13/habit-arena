@@ -37,3 +37,4 @@ Spoiler note: some lines name story facts from the sealed campaign.
 - D32 (02:33) Juno's old pages are known by their shelf mark, not their words; the link to Sevrin's vow comes a season later. Why: Calyx never read the stolen book, so she cannot know its words.
 - D33 (02:35) Polished a third season, 2027-S3, as a bonus. Why: it is Ennoia's debut as a Legend, and the Dec 1 insertion there was rushed. The brief's two polished seasons are still 2027-S1 and 2027-S2.
 - D34 (02:35) Ennoia enters 2027-S3 as a grandmother's folk belief, not as a scene. Why: legends feel older when people already tell stories about them; the player meets her in the Sanctum, not in the season.
+- D35 (02:34) Drafted an optional guest card for the Keeper; it never prints her name. Why: she deserves a Codex page like Ennoia's, and the name belongs to the epilogue.

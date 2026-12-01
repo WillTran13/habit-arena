@@ -151,7 +151,7 @@ Canon already carries the main plot (INVENTORY.md section 4). The core adds thre
 
 1. **The first stone (Ennoia).** 2027: a weeping statue under the city. 2027-S3: Ivi's lanterns go to her. 2029-S1: why she is called *thought*. 2032-S1: the first record in the Drowned Archive is signed with the Mended Ring and marked *still kept*. 2032-S2: her water kept Sevrin alive. 2035-S3: Corvin finds that her face was never carved. 2036-S3: her tears run warm.
 2. **The Keeper.** 2027: she will not say. 2029: she prays in a language no one speaks. 2032-S2/S3: she has prayed for Sevrin for a hundred years. 2033: Sevrin kneels beside her at dusk. 2036-S2: the tide wears your face, and she prays for you. 2036-S3: her name comes back.
-3. **The Mended Ring.** The logo appears from day one as the sign of the climb. 2028-S3: Hephra stamps it on everything she forges and will not say where she learned it. 2032-S1: it signs the first vow. 2036-S3: the Bell's crack is still there, and it rings anyway: the world's largest mended ring.
+3. **The Mended Ring.** The logo appears from day one as the sign of the climb; in the polished 2027-S1 it is inside Kassur's iron bell. 2028-S3: Hephra stamps it on everything she forges; "a woman in a hood showed me", and she will say no more. 2032-S1: it is scratched beside the first vow, and stamped on Hephra's hidden note. 2036-S3: the Bell's crack is still there, and it rings anyway: the world's largest mended ring.
 
 ## 10. Style
 
