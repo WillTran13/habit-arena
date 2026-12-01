@@ -365,6 +365,16 @@ def extras(out):
         a = rgba(name)
         if a is not None:
             save(name.replace(".png", "_gold.png"), a[..., :3], gold_of(a[..., :3], a[..., 3]))
+    a = rgba("sp_koi_pale.png")
+    if a is not None:
+        # The koi turned "gold": the same fish in a shiny yellow (not metal), so the two pictures
+        # match to the pixel and one can take the other's place.
+        lum = a[..., :3].mean(-1)
+        lo, hi = np.percentile(lum[a[..., 3] > 0.5], [3, 97])
+        v = np.clip((lum - lo) / max(1e-4, hi - lo), 0, 1)[..., None]
+        dark, mid, light = (np.array(c, dtype=np.float32) for c in ([0.78, 0.5, 0.08], [1.0, 0.8, 0.2], [1.0, 0.96, 0.7]))
+        rgb = np.where(v < 0.55, dark + (mid - dark) * (v / 0.55), mid + (light - mid) * ((v - 0.55) / 0.45))
+        save("sp_koi_yellow.png", rgb, a[..., 3])
     a = rgba("sp_saint.png")
     if a is not None:
         # The rust on her halo: it glows gold while the Keeper prays.

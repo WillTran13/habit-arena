@@ -209,6 +209,18 @@
    322
   ]
  },
+ "sp_koi_yellow.png": {
+  "size": [
+   384,
+   768
+  ],
+  "box": [
+   25,
+   10,
+   359,
+   758
+  ]
+ },
  "sp_lantern_round.png": {
   "size": [
    512,

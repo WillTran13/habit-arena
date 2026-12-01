@@ -402,7 +402,11 @@ struct PoolScene {
                 var dim = g
                 dim.addFilter(.blur(radius: len(70)))
                 dim.blendMode = .multiply
-                dim.fill(path, with: .color(Color(red: 0.42, green: 0.45, blue: 0.55)))
+                dim.fill(path, with: .color(Color(red: 0.3, green: 0.33, blue: 0.43)))
+                // Its bright patch on the water goes too.
+                let m = stage.pt(layout.moonCenter, Self.ground)
+                let rx = len(layout.moon.radius[0]) * 1.25, ry = len(layout.moon.radius[1]) * 1.5
+                dim.fill(Path(ellipseIn: CGRect(x: m.x - rx, y: m.y - ry, width: rx * 2, height: ry * 2)), with: .color(Color(red: 0.22, green: 0.25, blue: 0.36)))
             }
             return true
         }
@@ -491,7 +495,8 @@ struct PoolScene {
 
     /// The moon on the water: it breathes, glints twinkle, and it swells while the Saint thinks.
     private func moon(_ g: inout GraphicsContext) {
-        guard !asleep else { return }
+        // The light falls on the Keeper now, not on the water (the painted beam is dimmed).
+        guard !asleep, layout.paintedBeam == nil else { return }
         let m = stage.pt(layout.moonCenter, Self.ground)
         let rx = len(layout.moon.radius[0]), ry = len(layout.moon.radius[1])
         var c = g
@@ -667,7 +672,7 @@ struct PoolScene {
         let here = koiHere(th)
         guard here > 0.01 else { return }
         let pose = koiPose(th), h = glow(th.id)
-        let pale = art("sp_koi_pale.png"), golden = art("sp_koi_gold.png")
+        let pale = art("sp_koi_pale.png"), golden = art("sp_koi_yellow.png")
         let deep = th.variant == "small" ? 0.55 : th.variant == "calm" ? 0.8 : 1.0
         let L = pose.length * CGFloat(1 + 0.08 * h) * CGFloat(0.8 + 0.2 * here)
         var c = g
@@ -692,17 +697,16 @@ struct PoolScene {
             var f = layer
             // Under the water it takes the water's colour, more the farther and deeper it is.
             f.addFilter(.colorMultiply(Color(red: 0.6 + 0.4 * cool, green: 0.72 + 0.28 * cool, blue: 0.92 + 0.08 * cool)))
-            f.opacity = here * (0.62 + 0.36 * pose.near) * (0.7 + 0.3 * deep) * (1 - 0.85 * h)
-            f.draw(pale.image, in: rect)
+            // Turned gold, the pale fish is gone (the yellow one is the same picture, coloured).
+            f.opacity = here * (0.62 + 0.36 * pose.near) * (0.7 + 0.3 * deep) * (1 - h)
+            if h < 0.99 { f.draw(pale.image, in: rect) }
             if h > 0.01 {
                 var gl = layer
-                // Gold, in the cave's own muted tone: under the water, not a light of its own.
-                gl.addFilter(.saturation(0.62))
-                gl.addFilter(.colorMultiply(Color(red: 0.86, green: 0.8, blue: 0.74)))
-                gl.opacity = here * h * 0.92
+                // A shiny yellow, not metal: the same fish, coloured (build.py), with a little shine.
+                gl.opacity = here * h
                 gl.draw((golden ?? pale).image, in: rect)
                 gl.blendMode = .plusLighter
-                gl.opacity = here * h * 0.08
+                gl.opacity = here * h * 0.14
                 gl.draw((golden ?? pale).image, in: rect)
             }
         }
@@ -945,7 +949,7 @@ struct PoolScene {
             let face = CGPoint(x: b.minX + b.width * layout.keeper.face[0], y: b.minY + b.height * layout.keeper.face[1])
             if let on = art("sp_keeper_rest_lit.png") {
                 var k = c
-                k.opacity = wish
+                k.opacity = 0.8 * wish
                 k.draw(on.image, in: r)
             }
             let to = stage.pt(onSaint(layout.saint.eyes), Self.ground)
@@ -953,19 +957,19 @@ struct PoolScene {
             var k = g
             k.blendMode = .plusLighter
             // The light is in her face first (small and bright), then it reaches out.
-            soft(&k, face, len(22), len(30), [Color(hex: "#FFF1CC").opacity(0.95 * wish), Color(hex: "#FFD98A").opacity(0.45 * wish), .clear])
-            soft(&k, face, len(70), len(70), [Color(hex: "#FFD98A").opacity(0.3 * wish), .clear])
+            soft(&k, face, len(14), len(18), [Color(hex: "#FFF1CC").opacity(0.55 * wish), Color(hex: "#FFD98A").opacity(0.2 * wish), .clear])
+            soft(&k, face, len(40), len(40), [Color(hex: "#FFD98A").opacity(0.1 * wish), .clear])
             k.translateBy(x: face.x, y: face.y)
             k.rotate(by: .radians(ang))
-            let reach = len(CGFloat(120 + 150 * wish))
+            let reach = len(CGFloat(70 + 70 * wish))
             var cone = Path()
             cone.move(to: CGPoint(x: 0, y: -len(5)))
-            cone.addLine(to: CGPoint(x: reach, y: -reach * 0.16))
-            cone.addLine(to: CGPoint(x: reach, y: reach * 0.16))
+            cone.addLine(to: CGPoint(x: reach, y: -reach * 0.13))
+            cone.addLine(to: CGPoint(x: reach, y: reach * 0.13))
             cone.addLine(to: CGPoint(x: 0, y: len(5)))
             cone.closeSubpath()
             k.addFilter(.blur(radius: len(7)))
-            k.fill(cone, with: .linearGradient(Gradient(stops: [.init(color: Color(hex: "#FFF1CC").opacity(0.6 * wish), location: 0), .init(color: Color(hex: "#FFD98A").opacity(0.22 * wish), location: 0.4), .init(color: .clear, location: 1)]),
+            k.fill(cone, with: .linearGradient(Gradient(stops: [.init(color: Color(hex: "#FFF1CC").opacity(0.22 * wish), location: 0), .init(color: Color(hex: "#FFD98A").opacity(0.08 * wish), location: 0.4), .init(color: .clear, location: 1)]),
                                                startPoint: .zero, endPoint: CGPoint(x: reach, y: 0)))
         }
     }
