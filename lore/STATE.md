@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (next: R73 the same habit scan for "the way you would" and "you notice", and a scan for my own sentence openings repeated within a chapter). At 06:30: finish ALIGNMENT.md and MORNING.md from the drafts in /home/claude/align (container), set STATE to DONE.
+- Next step: keep revising until 06:30 (next: R74 re-run every automated check on all 30 together as one final regression pass, and save the results for ALIGNMENT). At 06:30: finish ALIGNMENT.md and MORNING.md from the drafts in /home/claude/align (container), set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -114,3 +114,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:02 Cycle R69 done: Ennoia reads as one picture; D40 annotated as changed by D63.
 - 05:03 Cycle R70 done: one stale RESEARCH line fixed.
 - 05:05 Cycles R71-R72 done: 2031-S2 read clean; within-season word habits trimmed in five seasons.
+- 05:06 Cycle R73 done: more word habits trimmed.
