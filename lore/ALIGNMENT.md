@@ -61,7 +61,7 @@ Counts are how many times each name appears today, in the sealed content and in 
 | High | the Greywater Coast → **the Glawmor Coast** | 6 (2034-S1 3, world 3) | 1 (2034-S1) | the region id stays `greywater` |
 | Medium | Nyx Lumen → **Suan** | Nyx 41 (2032-S3 30, 2036-S1 3, 2036-S3 1, world 7); Lumen 3 | Nyx 42 | replace "Nyx Lumen" first, then "Nyx" |
 | Medium | Teva → **Hoku** | 15 (2033-S3 13, world 2) | 17 (2033-S3) | |
-| Medium | Juno Wire → **Ling** | Juno 29 (2029-S2 18, 2030-S1 3, 2032-S1 2, 2034-S3 2, 2036-S2 1, 2036-S3 1, world 2); "Juno Wire" 5 | Juno 30 | replace "Juno Wire" first, then "Juno"; never the plain word "wire" |
+| Medium | Juno Wire → **Ling** | Juno 29 (2029-S2 18, 2030-S1 3, 2032-S1 2, 2034-S3 2, 2036-S2 1, 2036-S3 1, world 2); "Juno Wire" 5 | Juno 30 | replace "Juno Wire" first, then "Juno"; never the plain word "wire". Web check: "Ling" is also the name of well-known anime and game characters (NAMES 4.5), so you may want another root |
 | Medium | drop the glued surnames: Imra Saltwind, Tiko Brightgill, Tavi Highstring, Hollis Ember-Hearth | Saltwind 7, Brightgill 5, Highstring 4, Ember-Hearth 4 | 0, 2, 1, 1 | "the Saltwind crest" becomes "the Salt Crest" (2027-S2) |
 | Medium | Grandmother Jade-Steam → **Grandmother Yibei** | 13 (2035-S1 10, 2036-S1 1, world 2) | 12 | |
 | Medium | the Mothwood → **Liosan** (and "the moth forest") | 12 (2032-S3 5, 2036-S1 1, 2036-S3 1, world 5) | 4 | |
@@ -70,7 +70,7 @@ Counts are how many times each name appears today, in the sealed content and in 
 | Medium | the Sunfield Jubilee → **the Long Table Jubilee** | 3 (2031-S2 2, world 1) | 1 | |
 | Medium | "the Kite Runner" → **"the Kite Fighter"** (Tavi's title) | 1 (world) | 0 | |
 | Low | Skarn → **Arinn** | 13 (2030-S1 7, world 6) | 7 (2030-S1 5, 2034-S1 2) | |
-| Low | Ael → **Haru** ("Rin and Haru") | 7 (2036-S1 4, world 3) | 7 | |
+| Low | Ael → **Haru** ("Rin and Haru") | 7 (2036-S1 4, world 3) | 7 | web check: "Rin and Haru" is already a famous anime pair, so look for another root first (NAMES 4.5) |
 
 The counts come from a whole-word search, run read-only tonight. The drafts' counts cover only the story text that the copy tool copies (chapters, whispers, invocation, epilogue); a name in a draft's title or notes is not counted. **No rename appears in app code, SPEC.md or locales/en.json**, so every rename is a content change only.
 

@@ -206,7 +206,7 @@ Say-aloud guide in brackets.
 | 06:14 | Aurel, Calyx, Tiko, Velia | Aurel: no character by that name; League has a champion called Aurelion Sol, a different name, so keep. Calyx: a character in Final Fantasy XIV (2025) and in the TV series Beacon 23; neither is a banned source; low risk, keep. Tiko: an old anime title (Tico of the Seven Seas) and a minor game character; keep. Velia: only small hobby pages; keep. |
 | 06:16 | Sancha, Morrow, Tavi, Carmine | Sancha: only minor game characters (and the Sancho of old Spanish stories); keep. Morrow: the hero of a small Final Fantasy spin-off and minor comic characters; keep. Tavi: the hero of Jim Butcher's Codex Alera, a well-known fantasy series; not a banned source, so keep, but Will may want to know. Carmine: nothing from a banned source; keep. |
 | 06:17 | Corvin, Sirr, Constan, Ivi | Corvin: only hobby characters (a film vampire is called Corvinus); keep. Sirr: nothing by that name (Myst has a Sirrus); keep. Constan: nothing (a minor anime merchant is called Constantan); keep. Ivi: nothing major; keep. |
-| not searched | Hollis, Rin, Haru, Ling | among the most common real given names; low risk by nature. Ling noted above. |
+| 06:19 | Hollis, Rin and Haru, Ling | Hollis: only authors and minor characters; keep. **"Rin and Haru" as a pair is already famous:** the two leads of the anime Free!, and a couple in Fruits Basket. Not a banned source, and Rin alone is fine, but the proposed rename Ael → Haru would echo that pair, so look for another Grove root before saying yes. **Ling** is the name of well-known characters (Ling Yao in Fullmetal Alchemist, Ling Xiaoyu in Tekken); not banned, but the proposal Juno → Ling is weaker than it looked. All 39 names are now searched. |
 
 ### 4.3 Things
 

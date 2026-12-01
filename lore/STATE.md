@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (light checks only). At 06:30: regress.py, git audit, finalize.py <time> <decisions> <commits> <last cycle> <seasons fixed>, STATE DONE.
+- Next step: At 06:30: regress.py, git audit, finalize.py <time> <decisions> <commits> <last cycle> <seasons fixed>, STATE DONE. No new pieces after 06:30.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -156,3 +156,4 @@ Read this first after any reset. Then continue from "Next step".
 - 06:14 Cycle R126 done: four more names searched (27 of 39); all keep.
 - 06:15 Cycle R127 done: four more names searched (31 of 39); Tavi noted.
 - 06:16 Cycle R128 done: four more names searched (35 of 39).
+- 06:18 Cycle R129 done: all 39 names searched; two of my proposals flagged (D69).
