@@ -128,3 +128,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:27 Cycle R91 done: scoring rules stay on the app card (D65); app-side items 11 and 12 added (D66); ALIGNMENT.md and MORNING.md committed as drafts for safety.
 - 05:30 Cycles R92-R93 done: glossary scan (one more canon clash, 2034-S2 'bigger rewards', in item 12); 2032-S3's mechanic was only implied, now told.
 - 05:33 Cycle R94 done: every mechanic re-checked by hand; five seasons fixed; two canon sentences I had changed were restored (D67).
+- 05:39 Cycle R95 done: every event, twist and finale re-checked by hand; 15 seasons fixed; 2027-S1's finale no longer says work while the city sleeps.
