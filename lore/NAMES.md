@@ -201,7 +201,9 @@ Say-aloud guide in brackets.
 | 02:10 | Olivo, Suan, Yibei | no major match |
 | 02:38 | Hephra, Sevrin, Ilyra, Ysmay, Vorne | only hobby worldbuilding pages and fan chat bots; no major character |
 | 04:10 | Arinn | no major match (only minor game characters named Arin) |
-| not searched | Imra, Ivi, Odalys, Tiko, Hollis, Sancha, Aurel, Velia, Corvin, Carmine, Sirr, Rin, Tavi, Morrow, Calyx, Haru, Ling, Amata, Constan | real given names or common words; low risk by nature. Corvin and Ling noted above. |
+| 04:18 | Amata | a side character in Fallout 3 (a major game, not a banned source). Amata is also a real Latin and Italian name, "beloved". Low risk: it prints at most once (the 2036-S3 epilogue, an open decision). |
+| 04:18 | Imra, Odalys | Imra: the real name of a DC hero (Imra Ardeen) and a minor Star Wars side character. Odalys: no major character or brand found. Low risk; keep. |
+| not searched | Ivi, Tiko, Hollis, Sancha, Aurel, Velia, Corvin, Carmine, Sirr, Rin, Tavi, Morrow, Calyx, Haru, Ling, Constan | real given names or common words; low risk by nature. Corvin and Ling noted above. |
 
 ### 4.3 Things
 
