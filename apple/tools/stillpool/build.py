@@ -212,7 +212,20 @@ def main():
             if not path:
                 raise SystemExit(f"missing raw file for {key}")
             # The outermost pixels of an AI picture often hold a line or a frame: leave them out.
-            cuts[key] = premul(*cut(load(path)[8:-8, 8:-8], soft=manifest[key].get("soft", False)))
+            rgb, alpha = cut(load(path)[8:-8, 8:-8], soft=manifest[key].get("soft", False))
+            if manifest[key].get("no_shadow"):
+                # A painted drop shadow on the gray: darker than the backdrop and without colour.
+                val, sat = rgb.max(-1), (rgb.max(-1) - rgb.min(-1)) / np.maximum(rgb.max(-1), 1e-4)
+                shadow = ndi.binary_opening((val < 0.52) & (sat < 0.16), iterations=1)
+                alpha = alpha * (1 - ndi.gaussian_filter(shadow.astype(np.float32), 1.2).clip(0, 1))
+                alpha = np.where(ndi.binary_dilation(shadow, iterations=2) & (alpha < 0.6), 0, alpha)
+                # What is left of it in loose bits: keep only the big pieces.
+                lab_n, n = ndi.label(alpha > 0.3)
+                if n > 1:
+                    sizes = ndi.sum(alpha > 0.3, lab_n, range(1, n + 1))
+                    keep = np.isin(lab_n, 1 + np.nonzero(sizes > 0.02 * sizes.max())[0])
+                    alpha = alpha * ndi.binary_dilation(keep, iterations=2)
+            cuts[key] = premul(rgb, alpha)
         return cuts[key]
 
     for key, m in manifest.items():
@@ -257,8 +270,8 @@ def main():
         elif kind == "cutout":
             pm = piece(key)
             box = None
-            if m.get("pair"):
-                # The Keeper's two frames: one crop and one scale for both, so they stay lined up.
+            if m.get("pair") and find_raw(raw, m["pair"]):
+                # Two frames of one figure: one crop and one scale for both, so they stay lined up.
                 a, b = bbox(pm[..., 3]), bbox(piece(m["pair"])[..., 3])
                 box = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
             fitted, scale = fit(pm, m["canvas"], m["anchor"], m["margin"], box)
@@ -276,6 +289,8 @@ def main():
                 to_image(fitted).save(os.path.join(out, m["out"][n]), optimize=True)
                 report[m["out"][n]] = {"size": m["canvas"][n], "from": os.path.basename(path), "part": i, "scale": round(scale, 4)}
         print("made", key)
+
+    extras(out)
 
     # Where each piece sits on its canvas (the app places and sizes pieces by this box).
     sprites = {}
@@ -302,6 +317,55 @@ def main():
         sheet(out, report, opts["--sheet"])
     if not only:
         json.dump(report, open(os.path.join(src, "built.json"), "w"), indent=1)
+
+
+def gold_of(rgb, alpha=None):
+    """Where a picture is gold (the painted inlay and trim): 0 ... 1, soft."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    sat = (mx - mn) / np.maximum(mx, 1e-4)
+    # Gold: red over green over blue, warm, not the orange of a flame's core.
+    hue_ok = (r >= g) & (g > b) & ((r - g) < 0.75 * (r - b)) & ((r - g) > 0.12 * (r - b))
+    k = sstep(0.14, 0.3, sat) * sstep(0.13, 0.28, mx) * hue_ok
+    k = ndi.gaussian_filter(k.astype(np.float32), 0.8)
+    return k if alpha is None else k * alpha
+
+
+def extras(out):
+    """Masks the app lights on their own: the gold of the painting and of the figures (it breathes
+    while the Keeper prays), and the water that runs down the Saint (it moves)."""
+    def rgba(name):
+        path = os.path.join(out, name)
+        return np.asarray(Image.open(path).convert("RGBA"), dtype=np.float32) / 255 if os.path.exists(path) else None
+
+    def save(name, rgb, k):
+        im = np.dstack([np.clip(rgb, 0, 1), np.clip(k, 0, 1)])
+        Image.fromarray((im * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(out, name), optimize=True)
+
+    back = os.path.join(out, "sp_back.jpg")
+    if os.path.exists(back):
+        im = Image.open(back).convert("RGB")
+        im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+        rgb = np.asarray(im, dtype=np.float32) / 255
+        save("sp_back_gold.png", rgb, gold_of(rgb))
+    for name in ("sp_saint.png", "sp_keeper_pray.png", "sp_keeper_rest.png"):
+        a = rgba(name)
+        if a is not None:
+            save(name.replace(".png", "_gold.png"), a[..., :3], gold_of(a[..., :3], a[..., 3]))
+    a = rgba("sp_saint.png")
+    if a is not None:
+        # The water on her: thin streaks lighter than the stone around them, below her chin.
+        val = a[..., :3].mean(-1)
+        streak = val - ndi.grey_opening(val, size=(1, 15))
+        sat = (a[..., :3].max(-1) - a[..., :3].min(-1)) / np.maximum(a[..., :3].max(-1), 1e-4)
+        k = sstep(0.045, 0.12, streak) * (1 - sstep(0.3, 0.5, sat)) * a[..., 3]
+        ys, xs = np.nonzero(a[..., 3] > 0.5)
+        y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
+        yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+        fy, fx = (yy - y0) / max(1, y1 - y0), (xx - x0) / max(1, x1 - x0)
+        k = k * sstep(0.2, 0.25, fy) * (1 - sstep(0.8, 0.86, fy)) * sstep(0.36, 0.4, fx) * (1 - sstep(0.62, 0.68, fx))
+        k = ndi.gaussian_filter(k.astype(np.float32), 1.0)
+        save("sp_saint_tears.png", np.ones_like(a[..., :3]) * np.array([0.82, 0.9, 1.0], dtype=np.float32), k * 1.6)
 
 
 def sheet(out, report, path):
