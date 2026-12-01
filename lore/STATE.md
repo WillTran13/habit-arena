@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R39: polish 2035-S1 (Jade-Steam), checked against the seal; then 2035-S2 (Sirr); then BRIEF_CHECK update
+- Next step: cycle R40: polish 2035-S2 (Oasis of Echoes, Sirr), checked against the seal; then BRIEF_CHECK update
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -86,3 +86,4 @@ Read this first after any reset. Then continue from "Next step".
 - 03:53 Cycle R36 done: seasons/2033-S2.md polished (151-160 words).
 - 03:55 Cycle R37 done: seasons/2034-S1.md polished (151-162 words); the gift lamp matches its story; Hollis and Morrow rows fixed.
 - 03:59 Cycle R38 done: seasons/2034-S2.md polished (150-160 words); D54, D55 logged.
+- 04:02 Cycle R39 done: seasons/2035-S1.md polished (155-173 words). D54 and D55 times fixed (the device shell clock is UTC; use TZ=America/Los_Angeles).
