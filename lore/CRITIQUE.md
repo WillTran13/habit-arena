@@ -19,3 +19,4 @@ Every piece is checked against this list before it is saved. Findings go below, 
 
 - 02:20 INVENTORY.md: (4) two threads I listed as open are answered in canon (the missing record; the note's finder). Fixed. (10) "tonight-1" was unclear; replaced with dates.
 - 02:10 RESEARCH.md: (6) I had counted 11 failing names; there are 14 once Juno is held to the same test as Nyx. Fixed. (1) Found two high-risk echoes of banned sources in canon (Pip Marigold; the Greywater Coast). Logged as proposals, not applied.
+- 02:20 CORE.md: (4) "She is the first stone" clashed with the Dec 1 history line "Under Ossuar's first stone there is a cave". Fixed: the stone's top is the square's stone, its root in the cave is Ennoia. (4) Iron cannot be "carved"; changed to "dressed". (8) Checked that Ennoia adds no new power: she only holds and answers. Passes.
