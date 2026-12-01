@@ -132,9 +132,9 @@ if let k = args.firstIndex(of: "--sanctum") {
         return (StereoBuffer(left: l, right: r), seconds / max(1e-6, Date().timeIntervalSince(t0)))
     }
     var rep = "sound\tkind\tpeak_db\tloud_db\trms_db\tcentroid_hz\thigh_share\tlength_s\tspeed_x_or_ms\n"
-    let music = SanctumStream(.music, seed: 1), water = SanctumStream(.water, seed: 1)
+    let music = SanctumStream(.music, seed: 1), water = SanctumStream(.water, seed: 1), prayer = SanctumStream(.prayer, seed: 1)
     let ref = AmbienceStream(theme: .petals, seed: 1, parts: .music)
-    for (name, render) in [("sanctum-music", { music.render(seconds: $0) }), ("sanctum-water", { water.render(seconds: $0) }),
+    for (name, render) in [("sanctum-music", { music.render(seconds: $0) }), ("sanctum-water", { water.render(seconds: $0) }), ("sanctum-prayer", { prayer.render(seconds: $0) }),
                            ("break-petals-music", { ref.render(seconds: $0) })] as [(String, (Double) -> StereoBuffer)] {
         let (b, speed) = long(render)
         let m = SoundMeter.measure(b)

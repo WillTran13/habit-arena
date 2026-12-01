@@ -323,14 +323,15 @@ struct StillPoolView: View {
         motion.prayFrom = now
         // The bell is invited, the lanterns come down, and the Keeper's low prayer begins.
         SanctumSound.play(.sanctumPray)
-        SanctumSound.play(.sanctumChant)
+        SanctumSound.prayer(true, model)
         consulting = true
         Task { await consult(c.sheet) }
     }
 
     private func consult(_ sheet: JSON) async {
         problem = nil
-        defer { consulting = false }
+        // The prayer's sound lasts until the answer (or none) comes.
+        defer { consulting = false; SanctumSound.prayer(false, model) }
         var saved = false
         do {
             let out = try await InsiderOracle.read(sheet, t: { k, v in model.t(k, v) }, rules: model.rules)
@@ -343,14 +344,12 @@ struct StillPoolView: View {
                 model.poolStep = "answered"
                 model.poolAnsweredAt = Date()
                 rest(from: Date())
-                SanctumSound.stop(.sanctumChant)
-                SanctumSound.play(.sanctumAnswer)
+                SanctumSound.moment(.sanctumAnswer, seconds: 6.5, model)
             }
         } catch {
             NSLog("Still Pool reading failed: \(error)")
             model.poolStep = "the reading failed: \(error)"
             problem = model.t("insider.errors.read")
-            SanctumSound.stop(.sanctumChant)
             Sound.play(.error)
         }
         // The answer (or none): the lanterns light again. The card opens when they have risen.
@@ -374,7 +373,7 @@ struct StillPoolView: View {
         motion.gone[th.id] = t
         motion.wishAt = t
         motion.ripples.append((layout.home(th), t, 5))
-        SanctumSound.play(.sanctumRelease)
+        SanctumSound.moment(.sanctumRelease, seconds: 8, model)
         if focus == th.id { focus = nil }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) {
             leaving.removeAll { $0.id == th.id }

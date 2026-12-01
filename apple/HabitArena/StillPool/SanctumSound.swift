@@ -1,23 +1,28 @@
-// The Weeping Sanctum's sound (docs/SANCTUM_SOUND.md), in two parts, each with its own switch in
+// The Weeping Sanctum's sound (docs/SANCTUM_SOUND.md), in three parts, each with its own switch in
 // the cave itself (SanctumSoundSwitches):
 //   1. Music: the Sanctum's own piece (ArenaSound's SanctumStream, .music). It rests while a
 //      break's music plays, so two pieces never play at once.
-//   2. Effects: the water (the falls and the cave's drops: SanctumStream, .water) and every
-//      short sound of the page (coming in, a prayer, the answer, a lotus released ...). These
-//      play on while a break's music plays.
-// Both are under the app's own sound switch (Settings > Sound). The music and the water play as
-// normal audio, as a break's music does; the short sounds are sound effects (SoundPlayer).
+//   2. Waterfall: the falls from the Saint's hands (SanctumStream, .water).
+//   3. Effects: every sound of a moment (coming in, the answer, a lotus released ...) and the
+//      sound of a prayer, which lasts for as long as the Saint reads (SanctumStream, .prayer).
+// The waterfall and the effects play on while a break's music plays. With all three on, the
+// effects are the loudest: the music plays at half their level and the waterfall at three tenths
+// (rules insider.sanctum_music_volume, sanctum_water_volume; each part's "100%" is the same
+// loudness, by measurement). All are under the app's own sound switch (Settings > Sound). The
+// music, the waterfall and the prayer play as normal audio, as a break's music does; the short
+// sounds are sound effects (SoundPlayer).
 
 import ArenaCore
 import ArenaSound
 import AVFoundation
 import SwiftUI
 
-/// The two switches, for the controls in the cave.
+/// The three switches, for the controls in the cave.
 @MainActor
 @Observable
 final class SanctumSoundState {
     var music = true
+    var water = true
     var effects = true
 }
 
@@ -26,9 +31,13 @@ enum SanctumSound {
     static let state = SanctumSoundState()
     private static var player: SanctumPlayer?
     private static var inside = false
+    /// A prayer is going on (the Saint reads): its sound plays until the answer.
+    private static var praying = false
+    /// The music steps back until then, under a great moment's sound (the answer, a lotus released).
+    private static var softUntil = Date.distantPast
 
     /// The sounds of the page that are long enough to be made ahead of their moment.
-    private static let long: [SoundCue] = [.sanctumPray, .sanctumChant, .sanctumAnswer, .sanctumRelease, .sanctumBless, .sanctumRecall, .sanctumLeave]
+    private static let long: [SoundCue] = [.sanctumPray, .sanctumAnswer, .sanctumRelease, .sanctumBless, .sanctumRecall, .sanctumLeave]
 
     private static func read(_ name: String, _ model: AppModel) -> Bool {
         UserDefaults.standard.object(forKey: model.stateKey(name)) as? Bool ?? true
@@ -36,6 +45,7 @@ enum SanctumSound {
 
     static func load(_ model: AppModel) {
         state.music = read("sanctum.music", model)
+        state.water = read("sanctum.water", model)
         state.effects = read("sanctum.effects", model)
     }
 
@@ -48,7 +58,18 @@ enum SanctumSound {
     static func setEffects(_ on: Bool, _ model: AppModel) {
         UserDefaults.standard.set(on, forKey: model.stateKey("sanctum.effects"))
         state.effects = on
-        if !on { SoundPlayer.shared.stop(.sanctumChant) }
+        refresh(model)
+    }
+
+    static func setWater(_ on: Bool, _ model: AppModel) {
+        UserDefaults.standard.set(on, forKey: model.stateKey("sanctum.water"))
+        state.water = on
+        refresh(model)
+    }
+
+    /// A prayer begins or ends: its long sound plays for as long as the Saint reads.
+    static func prayer(_ on: Bool, _ model: AppModel) {
+        praying = on
         refresh(model)
     }
 
@@ -65,7 +86,7 @@ enum SanctumSound {
     static func leave() {
         guard inside else { return }
         inside = false
-        SoundPlayer.shared.stop(.sanctumChant)
+        praying = false
         play(.sanctumLeave)
         player?.stop(fade: 1.4)
         player = nil
@@ -77,8 +98,9 @@ enum SanctumSound {
         guard inside else { return }
         let app = SoundPlayer.shared.isOn && !SoundPlayer.shared.muted
         let music = app && state.music && !BreakAmbience.state.playing
-        let water = app && state.effects
-        guard music || water else {
+        let water = app && state.water
+        let prayer = app && state.effects && praying
+        guard music || water || prayer else {
             player?.stop(fade: 1.2)
             player = nil
             return
@@ -88,23 +110,39 @@ enum SanctumSound {
             guard p.start() else { return }
             player = p
         }
-        player?.set(.music, level: music ? model.rules.at("insider.sanctum_music_volume").double ?? 0.8 : 0)
-        player?.set(.water, level: water ? model.rules.at("insider.sanctum_water_volume").double ?? 0.7 : 0)
+        // Under a prayer and under a great moment the music steps back, so it is heard through.
+        let soft = praying || Date() < softUntil ? model.rules.at("insider.sanctum_music_under").double ?? 0.45 : 1
+        player?.set(.music, level: music ? (model.rules.at("insider.sanctum_music_volume").double ?? 0.5) * soft : 0)
+        player?.set(.water, level: water ? model.rules.at("insider.sanctum_water_volume").double ?? 0.3 : 0)
+        player?.set(.prayer, level: prayer ? model.rules.at("insider.sanctum_prayer_volume").double ?? 0.7 : 0)
     }
 
-    /// A short sound of the page, if the effects are on.
+    /// A sound of the page, if the effects are on.
     static func play(_ cue: SoundCue) {
         guard state.effects else { return }
         Sound.play(cue)
     }
 
-    static func stop(_ cue: SoundCue) { SoundPlayer.shared.stop(cue) }
+    /// A great moment's sound (the answer, a lotus released): the music steps back under it for
+    /// `seconds`, then returns.
+    static func moment(_ cue: SoundCue, seconds: Double, _ model: AppModel) {
+        guard state.effects else { return }
+        Sound.play(cue)
+        softUntil = Date().addingTimeInterval(seconds)
+        refresh(model)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(seconds + 0.05))
+            refresh(model)
+        }
+    }
 
     /// For the self-test: the parts playing now.
-    static var playing: (music: Bool, water: Bool) { (player?.isOn(.music) ?? false, player?.isOn(.water) ?? false) }
+    static var playing: (music: Bool, water: Bool, prayer: Bool) {
+        (player?.isOn(.music) ?? false, player?.isOn(.water) ?? false, player?.isOn(.prayer) ?? false)
+    }
 }
 
-/// Plays the Sanctum's music and water on one audio engine, each on its own player with its own
+/// Plays the Sanctum's music, waterfall and prayer on one audio engine, each on its own player with its own
 /// level, so one can rest while the other plays. A serial queue renders each a second at a time
 /// and keeps three seconds queued (as BreakMusic does). A lane's stream and counts are touched
 /// only on `queue`; the engine and the players only on the main thread, hence @unchecked.
@@ -113,6 +151,7 @@ final class SanctumPlayer: @unchecked Sendable {
         let part: SanctumStream.Part
         let node = AVAudioPlayerNode()
         var on = false                 // main
+        var goal: Float = 0            // main: the level it plays at, or is on its way to
         var ramp: Task<Void, Never>?   // main
         var stream: SanctumStream?     // queue
         var pending = 0                // queue
@@ -123,7 +162,7 @@ final class SanctumPlayer: @unchecked Sendable {
     private let engine = AVAudioEngine()
     private let format = AVAudioFormat(standardFormatWithSampleRate: soundRate, channels: 2)
     private let queue = DispatchQueue(label: "HabitArena.SanctumSound", qos: .userInitiated)
-    private let lanes: [Lane] = [Lane(.music), Lane(.water)]
+    private let lanes: [Lane] = [Lane(.music), Lane(.water), Lane(.prayer)]
     private let seed: UInt64
     private var observer: NSObjectProtocol?
     private var ended = false
@@ -137,7 +176,7 @@ final class SanctumPlayer: @unchecked Sendable {
         engine.mainMixerNode.outputVolume = silent ? 0 : 1
     }
 
-    private func lane(_ part: SanctumStream.Part) -> Lane { lanes[part == .music ? 0 : 1] }
+    private func lane(_ part: SanctumStream.Part) -> Lane { lanes[part == .music ? 0 : part == .water ? 1 : 2] }
 
     @MainActor func isOn(_ part: SanctumStream.Part) -> Bool { lane(part).on }
 
@@ -155,21 +194,26 @@ final class SanctumPlayer: @unchecked Sendable {
         return true
     }
 
-    /// A part's level, 0 ... 1. Above 0 it plays (it comes in softly); at 0 it fades and rests.
+    /// A part's level, 0 ... 1. Above 0 it plays (it comes in softly, and a new level is reached
+    /// smoothly); at 0 it fades and rests.
     @MainActor func set(_ part: SanctumStream.Part, level: Double) {
         let lane = lane(part)
         let target = Float(max(0, min(1, level)))
         if target > 0 {
-            lane.ramp?.cancel()
-            lane.ramp = nil
-            lane.node.volume = target
             if !lane.on {
+                lane.ramp?.cancel()
+                lane.ramp = nil
                 lane.on = true
+                lane.node.volume = target
                 begin(lane)
+            } else if abs(lane.goal - target) > 0.001 {
+                glide(lane, to: target, over: target < lane.goal ? 0.5 : 1.6, thenStop: false)
             }
+            lane.goal = target
         } else if lane.on {
             lane.on = false
-            fade(lane, over: 1.2)
+            lane.goal = 0
+            glide(lane, to: 0, over: 1.2, thenStop: true)
         }
     }
 
@@ -190,8 +234,9 @@ final class SanctumPlayer: @unchecked Sendable {
         }
     }
 
-    /// Fades a part's player to silence, then stops it and lets its stream go.
-    @MainActor private func fade(_ lane: Lane, over seconds: Double, then: (@MainActor () -> Void)? = nil) {
+    /// Moves a part's player to a level over `seconds`. `thenStop`: at the end (silence) it stops
+    /// and lets its stream go.
+    @MainActor private func glide(_ lane: Lane, to target: Float, over seconds: Double, thenStop: Bool, then: (@MainActor () -> Void)? = nil) {
         lane.ramp?.cancel()
         let from = lane.node.volume
         let steps = max(1, Int(seconds * 30))
@@ -199,8 +244,10 @@ final class SanctumPlayer: @unchecked Sendable {
             for i in 1...steps {
                 try? await Task.sleep(for: .milliseconds(33))
                 if Task.isCancelled { return }
-                lane.node.volume = from * Float(0.5 + 0.5 * cos(Double.pi * Double(i) / Double(steps)))
+                let x = Float(0.5 - 0.5 * cos(Double.pi * Double(i) / Double(steps)))
+                lane.node.volume = from + (target - from) * x
             }
+            guard thenStop else { return }
             lane.node.stop()
             self.queue.async {
                 lane.generation += 1
@@ -242,7 +289,8 @@ final class SanctumPlayer: @unchecked Sendable {
         guard left > 0 else { engine.stop(); return }
         for lane in lanes where lane.on {
             lane.on = false
-            fade(lane, over: seconds) {
+            lane.goal = 0
+            glide(lane, to: 0, over: seconds, thenStop: true) {
                 left -= 1
                 if left == 0 { self.engine.stop() }
             }
@@ -250,7 +298,7 @@ final class SanctumPlayer: @unchecked Sendable {
     }
 }
 
-/// The two small switches in the cave: the music, and the effects (water and short sounds).
+/// The three small switches in the cave: the music, the waterfall, and the sound effects.
 /// Quiet marks in the corner, in the cave's own gold: lit when on, dim with a stroke when off.
 struct SanctumSoundSwitches: View {
     @Environment(AppModel.self) private var model
@@ -261,7 +309,8 @@ struct SanctumSoundSwitches: View {
         let s = SanctumSound.state
         HStack(spacing: 6) {
             mark("music.note", on: s.music, key: "music") { SanctumSound.setMusic(!s.music, model) }
-            mark("drop", on: s.effects, key: "effects") { SanctumSound.setEffects(!s.effects, model) }
+            mark("drop", on: s.water, key: "water") { SanctumSound.setWater(!s.water, model) }
+            mark("bell", on: s.effects, key: "effects") { SanctumSound.setEffects(!s.effects, model) }
         }
     }
 

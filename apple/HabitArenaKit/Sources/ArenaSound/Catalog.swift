@@ -35,7 +35,7 @@ public enum Cue: String, CaseIterable, Sendable {
     case breakReady, breakStart, breakEnd
     // The Weeping Sanctum (docs/SANCTUM_SOUND.md): the page's own sounds
     case sanctumEnter, sanctumLeave, sanctumHover, sanctumOpen, sanctumClose, sanctumTurn, sanctumKoi, sanctumRest,
-         sanctumPray, sanctumChant, sanctumAnswer, sanctumRecall, sanctumRelease, sanctumBless
+         sanctumPray, sanctumAnswer, sanctumRecall, sanctumRelease, sanctumBless
 
     public var kind: SoundKind {
         switch self {
@@ -43,7 +43,7 @@ public enum Cue: String, CaseIterable, Sendable {
              .sanctumHover, .sanctumOpen, .sanctumClose, .sanctumTurn: .interface
         case .questAdded, .questDone, .mainQuest, .care, .mood1, .mood2, .mood3, .mood4, .mood5, .saved,
              .deadlineAdded, .steps, .restDay, .shutdown, .checkup, .fund, .unlock, .pause, .resume, .endEarly,
-             .noPoints, .sanctumLeave, .sanctumKoi, .sanctumRest, .sanctumPray, .sanctumChant, .sanctumRecall, .sanctumBless: .actions
+             .noPoints, .sanctumLeave, .sanctumKoi, .sanctumRest, .sanctumPray, .sanctumRecall, .sanctumBless: .actions
         case .matchFound, .matchStart, .lastMinute, .timesUp: .cues
         case .win, .points, .mark1, .mark2, .mark3, .mark4, .rankUp, .rankDown, .streak, .shield, .deadlineDone,
              .clash, .storyCard, .storyStat, .season, .claim, .sanctumEnter, .sanctumAnswer, .sanctumRelease: .moments
@@ -94,8 +94,7 @@ public enum SoundBook {
     static func trim(_ cue: Cue) -> Double {
         switch cue {
         case .points: -16
-        case .sanctumChant: -5
-        case .sanctumEnter, .sanctumRelease: -3
+        case .sanctumEnter: -3
         case .sanctumHover, .sanctumTurn: -2
         case .storyStat, .storyCard: -8
         case .mark1, .mark2, .mark3, .mark4: -6
@@ -590,29 +589,6 @@ public enum SoundBook {
                 }
                 return Reverb.apply(b, Reverb.sanctum, tail: 2.6)
             }]
-        // The prayer itself: a low hummed line that barely moves, with the pulse of murmured words.
-        case .sanctumChant:
-            return [{ _ in
-                var b = StereoBuffer(seconds: 10.5)
-                var line = [Float](repeating: 0, count: Int(10.5 * soundRate))
-                var at = 0.0
-                for (k, (f, len)) in [(Note.D3, 2.6), (Note.E3, 1.3), (Note.D3, 1.7), (hz(48), 1.6), (Note.D3, 3.0)].enumerated() {
-                    let x = Synth.choir([f], seconds: len + 0.5, attack: 0.45, release: 0.6, vowel: .oo, voices: 4, seed: seed &+ UInt64(k))
-                    let o = Int(at * soundRate)
-                    for i in 0..<x.count where o + i < line.count { line[o + i] += x[i] }
-                    at += len
-                }
-                // Syllables: the level dips a little, unevenly, about three times a second.
-                for i in 0..<line.count {
-                    let t = Double(i) / soundRate
-                    let m = 0.72 + 0.28 * (0.6 * sin(2 * Double.pi * 3.1 * t) + 0.4 * sin(2 * Double.pi * 1.7 * t + 1.3))
-                    let fade = min(1, t / 1.2) * min(1, (10.5 - t) / 2.0)
-                    line[i] *= Float(m * fade)
-                }
-                b.add(line)
-                b.add(Synth.choir([Note.A2], seconds: 10, attack: 2.5, release: 2.5, vowel: .oo, voices: 3, seed: seed &+ 9), gain: 0.5)
-                return Reverb.apply(b, Reverb.sanctum, tail: 2.2)
-            }]
         // The Saint answers: a low gong, three bells rising through the open fifth, a choir that
         // opens, and three small lights as the lanterns rise.
         case .sanctumAnswer:
@@ -637,24 +613,46 @@ public enum SoundBook {
                 b.add(Instrument.bell(Note.A5, t60: 1.6, mallet: 2200, seed: seed &+ 1), at: 0.22, gain: 0.6, pan: 0.15)
                 return Reverb.apply(b, Reverb.temple, tail: 1.8)
             }]
-        // A lotus released: it turns to dust (many small glass grains, rising and thinning), then
-        // the light comes down (a bell on the fifth and a short choir).
+        // A lotus released, a wish granted. First the lotus turns to dust: many small glass grains,
+        // rising, and a run of notes that climbs toward the light. Then, 1.5 seconds in, the light
+        // comes down from the sky (the beam flares on the page at that moment): a gong and a drum
+        // under four bells that open through the fifth, a full choir from low D to high A, and
+        // sparks that fall after it. The grandest sound of the page.
         case .sanctumRelease:
             return [{ _ in
-                var b = StereoBuffer(seconds: 4.4)
+                var b = StereoBuffer(seconds: 6.5)
                 var rng = Noise(seed: seed)
                 let dust: [Double] = [86, 88, 91, 93, 96, 98, 100]
-                for k in 0..<18 {
-                    let u = Double(k) / 17
+                for k in 0..<22 {
+                    let u = Double(k) / 21
                     let f = hz(dust[min(dust.count - 1, Int(u * 4 + rng.unit() * 3))])
-                    b.add(Instrument.crystal(f, t60: 0.5, mallet: 5200, seed: seed &+ UInt64(k)), at: 0.05 + 1.35 * pow(u, 0.8) + rng.unit() * 0.04,
-                          gain: 0.2 * (1 - 0.6 * u), pan: rng.unit() * 1.4 - 0.7)
+                    b.add(Instrument.crystal(f, t60: 0.5, mallet: 5200, seed: seed &+ UInt64(k)), at: 0.03 + 1.3 * pow(u, 0.8) + rng.unit() * 0.04,
+                          gain: 0.16 * (1 - 0.5 * u), pan: rng.unit() * 1.4 - 0.7)
                 }
-                b.add(Synth.air(700, 2600, seconds: 1.3, attack: 0.9, release: 0.35, q: 1.0, seed: seed &+ 40), at: 0.5, gain: 0.1)
-                b.add(Instrument.bell(Note.A4, t60: 3.2, mallet: 2800, seed: seed &+ 41), at: 1.55, gain: 0.85, pan: -0.1)
-                b.add(Instrument.bell(Note.D5, t60: 3.0, mallet: 3000, seed: seed &+ 42), at: 1.75, gain: 0.6, pan: 0.1)
-                b.add(Synth.choir([Note.A4, Note.D5, Note.A5], seconds: 2.4, attack: 0.7, release: 1.5, voices: 3, seed: seed &+ 43), at: 1.5, gain: 0.6)
-                return Reverb.apply(b, Reverb.sanctum, tail: 2.8)
+                // The climb: nine notes of the mode, faster and louder, into the light.
+                for (k, m) in [74.0, 77, 79, 81, 84, 86, 89, 91, 93].enumerated() {
+                    let u = Double(k) / 8
+                    b.add(Instrument.crystal(hz(m), t60: 0.9, mallet: 3400, seed: seed &+ 60 &+ UInt64(k)), at: 0.75 + 0.72 * pow(u, 0.75),
+                          gain: 0.14 + 0.2 * u, pan: -0.5 + u)
+                }
+                b.add(Synth.air(500, 3200, seconds: 1.1, attack: 0.9, release: 0.2, q: 0.9, seed: seed &+ 40), at: 0.45, gain: 0.14)
+                // The light.
+                let at = 1.5
+                b.add(Instrument.gong(Note.D2, t60: 6.0, seed: seed &+ 41), at: at, gain: 0.5)
+                b.add(Synth.drum(Note.D2, seconds: 1.4, t60: 1.1, drop: 0.1, slap: 0.25, seed: seed &+ 42), at: at, gain: 0.55)
+                for (k, (f, g)) in [(Note.D4, 0.95), (Note.A4, 0.8), (Note.D5, 0.7), (Note.A5, 0.5)].enumerated() {
+                    b.add(Instrument.bell(f, t60: 4.4 - 0.4 * Double(k), mallet: 2800 + 300 * Double(k), seed: seed &+ 43 &+ UInt64(k)),
+                          at: at + 0.13 * Double(k), gain: g, pan: [-0.25, 0.25, -0.1, 0.1][k])
+                }
+                b.add(Synth.choir([Note.D3, Note.A3, Note.D4, Note.A4, Note.D5], seconds: 4.4, attack: 0.45, release: 2.8, voices: 3, seed: seed &+ 50), at: at, gain: 1.0)
+                b.add(Synth.choir([Note.A5], seconds: 3.4, attack: 1.2, release: 2.0, voices: 4, seed: seed &+ 51), at: at + 0.3, gain: 0.3)
+                // Sparks that fall after it.
+                for k in 0..<12 {
+                    let u = Double(k) / 11
+                    b.add(Instrument.crystal(hz([105.0, 103, 100, 98, 96, 93][k % 6]), t60: 0.7, mallet: 5600, seed: seed &+ 70 &+ UInt64(k)),
+                          at: at + 0.35 + 2.1 * u + rng.unit() * 0.05, gain: 0.1 * (1 - 0.6 * u), pan: rng.unit() * 1.6 - 0.8)
+                }
+                return Reverb.apply(b, Reverb.sanctum, tail: 4.0)
             }]
         // Something was sent on its way (a fix, an idea's steps): the bead on her halo rings once.
         case .sanctumBless:

@@ -472,8 +472,10 @@
       "sound": {
         "music_on": "Music: on. Click to rest it.",
         "music_off": "Music: off. Click to play it.",
-        "effects_on": "Water and sound effects: on. Click to quiet them.",
-        "effects_off": "Water and sound effects: off. Click to hear them."
+        "water_on": "Waterfall: on. Click to quiet it.",
+        "water_off": "Waterfall: off. Click to hear it.",
+        "effects_on": "Sound effects: on. Click to quiet them.",
+        "effects_off": "Sound effects: off. Click to hear them."
       },
       "cause": "Root cause",
       "fix": "One fix",

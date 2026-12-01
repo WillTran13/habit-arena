@@ -197,28 +197,40 @@ enum SelfTest {
             note("still pool: page \(model.page.rawValue), art decoded \(PoolArt.files.count - missing.count) of \(PoolArt.files.count), keys ready \(model.poolKeys != nil) -> \(drawn ? "PASS" : "FAIL")")
             await cpuNote("while the still pool rests", limit: 60)
             // The Sanctum's sound (docs/SANCTUM_SOUND.md), at level 0: with the page open its music and
-            // its water play; a break's music takes the music's place and gives it back; the effects
-            // switch quiets the water and leaves the music.
+            // its waterfall play; a break's music takes the music's place and gives it back; each of
+            // the three switches quiets its own part only; a prayer's sound lasts while it goes on.
             do {
                 let sp = SoundPlayer.shared
                 sp.muted = false; sp.silentTest = true
+                func now() -> String { let p = SanctumSound.playing; return (p.music ? "M" : "-") + (p.water ? "W" : "-") + (p.prayer ? "P" : "-") }
+                // (The switches are kept on this Mac, and the demo copy shares them: begin with all three on, and put them back.)
+                let kept = (SanctumSound.state.music, SanctumSound.state.water, SanctumSound.state.effects)
+                SanctumSound.setMusic(true, model); SanctumSound.setWater(true, model); SanctumSound.setEffects(true, model)
                 SanctumSound.refresh(model); await wait(1.0)
-                let both = SanctumSound.playing
+                let both = now()
                 BreakAmbience.state.playing = true; await wait(0.3)
-                let rested = SanctumSound.playing
+                let rested = now()
                 BreakAmbience.state.playing = false; await wait(0.3)
-                let back = SanctumSound.playing
-                let was = SanctumSound.state.effects
+                let back = now()
+                SanctumSound.setWater(false, model); await wait(0.2)
+                let dry = now()
+                SanctumSound.setWater(true, model); await wait(0.2)
+                SanctumSound.prayer(true, model); await wait(0.3)
+                let prays = now()
                 SanctumSound.setEffects(false, model); await wait(0.2)
-                let quiet = SanctumSound.playing
-                SanctumSound.setEffects(was, model); await wait(0.2)
-                sp.play(.sanctumAnswer, force: true); await wait(0.6)
-                let rang = sp.isPlaying(.sanctumAnswer)
+                let hushed = now()
+                SanctumSound.setEffects(true, model); await wait(0.2)
+                SanctumSound.prayer(false, model); await wait(0.2)
+                let after = now()
+                sp.play(.sanctumRelease, force: true); await wait(0.6)
+                let rang = sp.isPlaying(.sanctumRelease)
                 sp.stopAll(); sp.muted = true; sp.silentTest = false
                 SanctumSound.refresh(model); await wait(0.2)
-                let off = SanctumSound.playing
-                let ok = both == (true, true) && rested == (false, true) && back == (true, true) && quiet == (true, false) && rang && off == (false, false)
-                note("sanctum sound: music and water play \(both), a break's music rests the music \(rested) and gives it back \(back), effects off quiets the water \(quiet), the answer rings \(rang), sound off ends both \(off) -> \(ok ? "PASS" : "FAIL")")
+                let off = now()
+                SanctumSound.setMusic(kept.0, model); SanctumSound.setWater(kept.1, model); SanctumSound.setEffects(kept.2, model)
+                let got = [both, rested, back, dry, prays, hushed, after, off]
+                let ok = got == ["MW-", "-W-", "MW-", "M--", "MWP", "MW-", "MW-", "---"] && rang
+                note("sanctum sound (Music, Waterfall, Prayer): open \(both), during a break's music \(rested), after it \(back), waterfall off \(dry), praying \(prays), praying with effects off \(hushed), after the prayer \(after), a lotus's release rings \(rang), app sound off \(off) -> \(ok ? "PASS" : "FAIL")")
             }
             press(w, "s", 1, [], queued: true); await wait(0.7)
             let whole = model.poolOpen == "all"
