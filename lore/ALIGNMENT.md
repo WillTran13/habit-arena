@@ -18,7 +18,7 @@
 
 | # | What | When | Where |
 |---|---|---|---|
-| 1 | Seal 2027-S1 | before December 18, 2026 | section 2 |
+| 1 | Seal 2027-S1 (while it is open, also fix its finale lore: section 5, item 13) | before December 18, 2026 | section 2 |
 | 2 | Decide 2027-S2's proposals: the tagline ("Salt is wealth"), Imra without "Saltwind", the Salt Crest | before April 17, 2027 (its teaser shows the tagline) | sections 3 and 4 |
 | 3 | Seal 2027-S2 and 2027-S3 | before April 17 and August 18, 2027 | section 2 |
 | 4 | Decide the two high name fixes (Pip Marigold, Greywater) | before April 17, 2028 | section 3 |

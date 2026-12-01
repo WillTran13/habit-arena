@@ -149,3 +149,4 @@ Read this first after any reset. Then continue from "Next step".
 - 06:07 Cycle R119 done: cross-season dates; Teva's line now says twelve years.
 - 06:08 Cycle R120 done: cross-season numbers consistent.
 - 06:09 Cycle R121 done: one stale SECRETS hint updated to the new 2027-S2 wording.
+- 06:10 Cycle R122 done: ALIGNMENT priority row 1 now includes item 13.
