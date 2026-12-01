@@ -212,7 +212,7 @@
 - **The gap:** canon makes Ysmay Imra's mother and Kassur Imra's brother. Canon also makes Kassur "a street child who stole candles" in Ossuar at nine, and has Imra grow up in Ossuar and leave at seventeen.
 - **Answer:** Ysmay is Imra's mother by choice, not by birth. Kassur and Imra were born in the Reach, to a salt-carrying family that moved to Ossuar. Their parents died there in a fever winter, when Kassur was eight. He stole candles to buy his little sister bread, until the Bellkeepers caught him and gave him one to keep (canon). At seventeen Imra walked back toward the Reach alone. Half dead of thirst, she found a blind woman sitting by a well, as if she had been waiting. The woman told her she was late, and took her in.
 - **Why it fits canon:** Ysmay's ties list only Imra, and Kassur's never list Ysmay. Ysmay is "a hundred and thirty", so she could not have borne a daughter who is 57 in 2027. And the greeting she gives the player ("You are later than I hoped. That is fine.") is the one she once gave Imra.
-- **Hint:** 2027-S2, chapter 4 (polished): her brother stole candles to buy her bread. Then chapter 5: "Mother."
+- **Hint:** 2027-S2, chapter 4 (polished): her brother sold stolen candles to buy her bread. Then chapter 5: "Mother."
 - **Reveal:** 2029-S3, chapter 1, one line (ARTIFACTS section 7).
 
 ### S34. Who made a vow too big on the silent hill? (proposed; a canon hook found tonight)
