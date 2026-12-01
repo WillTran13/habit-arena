@@ -31,7 +31,7 @@
 | Her face is the cracked-stone Iron mask | CORE section 4; ARTIFACTS masks; SECRETS S25 | ✓ |
 | Water runs from her eyes | CORE section 4 (tears = held promises, S4) | ✓ |
 | A hooded Pool Keeper prays before her in an invented language | CORE section 5; TONGUE.md | ✓ |
-| Ennoia must deepen the story, never feel bolted on | she is the first stone of the creation verse (S3). 10 of 31 Legends have a tie to her (CHARACTERS). She is named in the chapters of only 6 of 30 seasons, and always by someone else. | ✓ |
+| Ennoia must deepen the story, never feel bolted on | she is the first stone of the creation verse (S3). 9 of the 31 Legends have a direct tie to her (CHARACTERS section 4, in bold); Kassur's is indirect. She is named in the chapters of only 6 of 30 seasons, and always by someone else. | ✓ |
 | Sanctum symbols: koi = setbacks, lanterns = insights, lotus = next steps | CORE section 4 table | ✓ |
 | Ranks use the League tier names | CORE section 7; ARTIFACTS "The ten masks" | ✓ |
 | The logo (four-point star, ring broken at four points, a bead in each break) | the Mended Ring: CORE section 7, ARTIFACTS section 3, SECRETS S26 | ✓ |
