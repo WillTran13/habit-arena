@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (light checks only). At 06:30: re-run the regression, finish lore/ALIGNMENT.md and lore/MORNING.md (masters in /mnt/user-data/outputs/lore), set STATE to DONE.
+- Next step: keep revising until 06:30 (light checks only). At 06:30: re-run /home/claude/align/regress.py, finish lore/ALIGNMENT.md and lore/MORNING.md (masters in /mnt/user-data/outputs/lore), set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -131,3 +131,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:39 Cycle R95 done: every event, twist and finale re-checked by hand; 15 seasons fixed; 2027-S1's finale no longer says work while the city sleeps.
 - 05:41 Cycle R96 done: every gift checked; 2032-S1 and 2032-S2 now hand theirs over.
 - 05:42 Cycle R97 done: overwork scan; two of my 2029-S1 lines no longer praise pain or all-night work.
+- 05:44 Cycle R98 done: full regression clean (rebuilt script /home/claude/align/regress.py); R74's verse count corrected.
