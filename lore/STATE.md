@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R25: polish 2033-S1 (Hall of Tiers, Aurel: the vote; the Keeper whisper with Sevrin), checked against the seal
+- Next step: cycle R26: polish 2032-S3 (Nyx, the Moth Child: Ennoia's full bio opens, Hephra's secret bio opens S10), checked against the seal
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -72,3 +72,4 @@ Read this first after any reset. Then continue from "Next step".
 - 03:20 Cycle R22 done: seasons/2033-S3.md polished (151-164 words); the thin year now carries the logo's meaning.
 - 03:22 Cycle R23 done: seasons/2028-S3.md polished (151-161 words); the iron bell joins the smith's-mark thread.
 - 03:24 Cycle R24 done: seasons/2030-S2.md polished (152-162 words); S14 compass line placed.
+- 03:27 Cycle R25 done: seasons/2033-S1.md polished (153-163 words); throne crest and iron chair fixed; Keeper whisper placed.
