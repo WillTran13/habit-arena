@@ -20,3 +20,6 @@ Spoiler note: some lines name story facts from the sealed campaign.
 - D15 (02:12) Kept "Ivi" instead of the simpler Delta name "Vi". Why: Vi is a main character in a banned source.
 - D16 (02:13) The First Tongue has no future tense; the promise word "na" is the only future. Why: it makes the Undertow's "tomorrow" impossible to say without a promise, and the Keeper's prayer can end with the finale's vow.
 - D17 (02:14) Each region keeps promises one way, and each way is one habit skill. Why: it makes every region teach something the app's mechanics already practice.
+- D18 (02:18) Every Legend gets a "flaw in the vow": a small version of Sevrin's mistake. Why: it ties every season to the main plot without new events.
+- D19 (02:18) Ennoia touches only nine Legends, where canon already points at her. Why: the brief says she must never feel bolted on.
+- D20 (02:18) The Keeper's only line, ever, is one question in the First Tongue: "Will you come back?" Why: a silent, sacred figure stays strong; one line repeated becomes her signature.
