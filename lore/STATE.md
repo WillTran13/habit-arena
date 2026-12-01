@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R42: review 2027-S1 against its seal sentence by sentence (canon_check --near); add its check line; then 2027-S2, 2027-S3; then BRIEF_CHECK
+- Next step: cycle R44: refresh BRIEF_CHECK.md (all 30 seasons polished and checked); then cross-check CHARACTERS and ARC rows against the 30 polished seasons
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -89,3 +89,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:02 Cycle R39 done: seasons/2035-S1.md polished (155-173 words). D54 and D55 times fixed (the device shell clock is UTC; use TZ=America/Los_Angeles).
 - 04:09 Cycle R40 done: seasons/2035-S2.md polished (151-176 words); S35 added and paid off in 2036-S3; D56-D58 logged.
 - 04:12 Cycle R41 done: check times fixed; canon_check --near; Arinn checked.
+- 04:15 Cycles R42-R43 done: 2027-S1, S2, S3 reviewed sentence by sentence; no canon fact lost; 3 small fixes; D59.
