@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R29: polish 2028-S2 (Coral Carnival, Tiko), checked against the seal; then 2029-S2, 2030-S1, 2030-S3, 2031-S1..S3, 2033-S2, 2034-S1, 2034-S2, 2035-S1, 2035-S2
+- Next step: cycle R30: polish 2029-S2 (Neon Shrines, Juno), checked against the seal; then 2030-S1, 2030-S3, 2031-S1..S3, 2033-S2, 2034-S1, 2034-S2, 2035-S1, 2035-S2
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -76,3 +76,4 @@ Read this first after any reset. Then continue from "Next step".
 - 03:29 Cycle R26 done: seasons/2032-S3.md polished (150-163 words); RESEARCH lists the iron chair.
 - 03:31 Cycle R27 done: seasons/2036-S1.md polished (150-159 words); S23 planted a season early.
 - 03:33 Cycle R28 done: seasons/2028-S1.md polished (152-160 words); the gift-compass conflict fixed.
+- 03:36 Cycle R29 done: seasons/2028-S2.md polished (151-161 words).
