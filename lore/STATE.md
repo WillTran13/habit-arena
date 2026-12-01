@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (next: R70 a last look at RESEARCH and INVENTORY for statements tonight made stale). At 06:30: finish ALIGNMENT.md and MORNING.md from the drafts in /home/claude/align (container), set STATE to DONE.
+- Next step: keep revising until 06:30 (next: R71 read one mid-campaign season in full for prose, 2031-S2 Long Table, the one with the most uses of a name to change). At 06:30: finish ALIGNMENT.md and MORNING.md from the drafts in /home/claude/align (container), set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -112,3 +112,4 @@ Read this first after any reset. Then continue from "Next step".
 - 04:59 Cycle R67 done: three more rule fixes (2032-S2, 2031-S1, 2029-S1).
 - 05:00 Cycle R68 done: 2027-S3 tells the whole twist; Ysmay's CHARACTERS row updated.
 - 05:02 Cycle R69 done: Ennoia reads as one picture; D40 annotated as changed by D63.
+- 05:03 Cycle R70 done: one stale RESEARCH line fixed.

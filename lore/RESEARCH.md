@@ -76,7 +76,7 @@ New names coined in L3 are checked there.
 ## 5. Writing rules that come from the app
 
 - **One beat = one unlock.** The app unlocks one chapter at a time. Each chapter must stand alone and end on a picture, not a cliffhanger that nags.
-- **About 60 seconds.** At a calm reading pace that is **150 to 200 words**. The current chapters are 100 to 120 words (about 40 seconds). Polished chapters aim for 160 to 190.
+- **About 60 seconds.** At a calm reading pace that is **150 to 200 words**. The sealed chapters are 75 to 120 words (about 40 seconds). All 30 polished drafts now run 150 to 200 words.
 - **Plain but literary.** Short sentences, concrete things (wax, salt, iron, rain). Few abstract nouns. One strong image per beat.
 - **Never shame.** The tone rule: a missed day is weather. No beat may punish the player for missing a week.
 
