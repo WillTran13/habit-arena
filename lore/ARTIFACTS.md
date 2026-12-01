@@ -175,7 +175,7 @@
 **2035-S3, S32 clue.** Chapter 6, change the last sentence to:
 > But someone has scratched it out, and written underneath, in small, careful letters, like someone afraid to make a mistake: today.
 
-**2036-S2 (The Final Vigil), S23.** Chapter 6, after "Kassur joins the two halves of his candle." and before "'I cannot climb it,' he says.":
+**2036-S2 (The Final Vigil), S23.** Chapter 6, after "They burn together, one flame.":
 > "I followed her once," he says. "Nine days."
 
 **2036-S3, S32 reveal.** Chapter 2, after "Sevrin.":
