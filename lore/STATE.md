@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: R94: re-check every season's mechanic by hand (is it told in weeks 1 to 3, in the app's terms?). Keep revising until 06:30. At 06:30: re-run the regression, finish lore/ALIGNMENT.md and lore/MORNING.md (the committed copies in /mnt/user-data/outputs/lore are now the masters, not /home/claude/align), set STATE to DONE.
+- Next step: keep revising until 06:30 (light checks only). At 06:30: re-run the regression, finish lore/ALIGNMENT.md and lore/MORNING.md (masters in /mnt/user-data/outputs/lore), set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -127,3 +127,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:21 Cycles R89-R90 done: 2029-S3 clean; 2030-S3 two rules made exact (checked against the seal: Main Quests, two weeks, milestones).
 - 05:27 Cycle R91 done: scoring rules stay on the app card (D65); app-side items 11 and 12 added (D66); ALIGNMENT.md and MORNING.md committed as drafts for safety.
 - 05:30 Cycles R92-R93 done: glossary scan (one more canon clash, 2034-S2 'bigger rewards', in item 12); 2032-S3's mechanic was only implied, now told.
+- 05:33 Cycle R94 done: every mechanic re-checked by hand; five seasons fixed; two canon sentences I had changed were restored (D67).
