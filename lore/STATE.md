@@ -4,8 +4,8 @@ Read this first after any reset. Then continue from "Next step".
 
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
-- Current layer: L3
-- Next step: write lore/NAMES.md, lore/TONGUE.md, lore/CULTURES.md (sound systems, name meanings, the Keeper's tongue)
+- Current layer: L4
+- Next step: write lore/CHARACTERS.md (arcs for Ennoia, the Keeper, the Aspirant and the Legends)
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -39,3 +39,4 @@ Read this first after any reset. Then continue from "Next step".
 - 01:58 L0 done: INVENTORY.md and CRITIQUE.md. Found a full 30-season campaign already written.
 - 02:00 L1 done: RESEARCH.md. Source audit found 2 high-risk echoes (Pip Marigold, Greywater). 14 names fail the naming rules.
 - 02:04 L2 done: CORE.md (the law of the world, Ennoia as the first stone, the Keeper, the player, every feature in the world).
+- 02:15 L3 done: NAMES.md (15 sound systems, every name's meaning, 14 proposals), TONGUE.md (Velun, 47 words, the prayer), CULTURES.md.

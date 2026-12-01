@@ -15,3 +15,8 @@ Spoiler note: some lines name story facts from the sealed campaign.
 - D10 (02:20) Ennoia is the first stone from the creation verse; her face is the Iron mask; her tears are dropped promises she holds. Why: she becomes the oldest thing in the story instead of an add-on, with no new powers.
 - D11 (02:20) The logo is "the Mended Ring", the first sign ever made; its four beads are the four Marks of a division. Why: it gives the built logo and the built Marks one meaning.
 - D12 (02:20) A law: an unfinished vow others depend on can keep its keeper alive. Why: it explains canon's long lives (Hephra, Ysmay, Sevrin, Calyx) with one rule, and never punishes anyone for dying.
+- D13 (02:12) Added name rules: nothing from the four banned sources, no living faiths' figures, no famous titles; exonyms and two-word English epithets are allowed. Why: the brief's rules alone let "Pip" and "Greywater" through.
+- D14 (02:12) Most name fixes just drop a glued English surname (Imra, Tiko, Tavi, Hollis). Why: the smallest change that passes the rules; their first names already work.
+- D15 (02:12) Kept "Ivi" instead of the simpler Delta name "Vi". Why: Vi is a main character in a banned source.
+- D16 (02:13) The First Tongue has no future tense; the promise word "na" is the only future. Why: it makes the Undertow's "tomorrow" impossible to say without a promise, and the Keeper's prayer can end with the finale's vow.
+- D17 (02:14) Each region keeps promises one way, and each way is one habit skill. Why: it makes every region teach something the app's mechanics already practice.
