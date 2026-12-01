@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: cycle R21: polish 2036-S2 (The Final Vigil: S2, S31, S23 line), checked against the seal; verify checksums after every commit
+- Next step: cycle R22: polish 2033-S3 (Starwake: the first sign on the new island, S26 second layer), checked against the seal
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -68,3 +68,4 @@ Read this first after any reset. Then continue from "Next step".
 - 03:10 Cycle R18 done: seasons/2029-S3.md polished (151-163 words); Ysmay's turn placed; R17 week change reverted.
 - 03:12 Cycle R19 done: seasons/2034-S3.md polished (151-160 words); all 4 built pieces told in the story.
 - 03:15 Cycle R20 done: seasons/2029-S1.md polished. Sync fault found: 7 lore files were stale on the device; all re-committed and verified.
+- 03:17 Cycle R21 done: seasons/2036-S2.md polished (151-161 words); 2 silent canon cameos given lines.
