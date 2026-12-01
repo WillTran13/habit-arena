@@ -5,7 +5,7 @@ Read this first after any reset. Then continue from "Next step".
 ## Phase
 - Phase: BUILD (until 06:30). Then ALIGNMENT (06:30 to 07:00). Then DONE.
 - Current layer: REVISE
-- Next step: keep revising until 06:30 (light checks only). At 06:30: re-run /home/claude/align/regress.py and the git audit, finish lore/ALIGNMENT.md, lore/MORNING.md and lore/BRIEF_CHECK.md (masters in /mnt/user-data/outputs/lore), set STATE to DONE.
+- Next step: keep revising until 06:30 (light checks only). At 06:30: run /home/claude/align/regress.py, the git audit, then /home/claude/align/finalize.py <time> <decisions> <commits> <last cycle> (tested on copies), set STATE to DONE.
 
 ## Rules I work by (short)
 - Write only inside lore/. Do not touch app code, content/ or live data.
@@ -137,3 +137,4 @@ Read this first after any reset. Then continue from "Next step".
 - 05:49 Cycle R101 done: rename counts in ALIGNMENT section 3 now count story text only.
 - 05:51 Cycle R102 done: git audit preview clean (99 commits, lore/ only); MORNING's LFS note corrected.
 - 05:53 Cycle R103 done: 2027-S1 read in full; chapter 6 tells the finale window; app-side item 13 (canon finale lore) added (D68).
+- 05:55 Cycle R104 done: 2027-S2 read in full; one sentence clarified; a SECRETS misquote fixed; alignment edits scripted and tested.
