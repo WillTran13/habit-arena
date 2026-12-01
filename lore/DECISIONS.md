@@ -23,3 +23,7 @@ Spoiler note: some lines name story facts from the sealed campaign.
 - D18 (02:18) Every Legend gets a "flaw in the vow": a small version of Sevrin's mistake. Why: it ties every season to the main plot without new events.
 - D19 (02:18) Ennoia touches only nine Legends, where canon already points at her. Why: the brief says she must never feel bolted on.
 - D20 (02:18) The Keeper's only line, ever, is one question in the First Tongue: "Will you come back?" Why: a silent, sacred figure stays strong; one line repeated becomes her signature.
+- D21 (02:20) Ennoia is not the woman with no name; she is the stone's memory of her. Why: it keeps the creation verse's mystery ("no name") and still makes Ennoia the oldest thing in the story.
+- D22 (02:20) The Keeper's true name is Amata ("beloved"); it returns in the 2036-S3 epilogue. Why: Ennoia "holds what you dropped until you come back", and the Keeper's own name is the last thing she gives back.
+- D23 (02:20) Vesper Ward never sleeps because its shrines run on scraps of Sevrin's vow. Why: it answers Juno's "dangerous data" and explains an old canon oddity with one cause.
+- D24 (02:20) Hephra wrote the note under the library shelf. Why: she knew, she had promised silence, and her ring stamp is a fair clue planted years earlier.
