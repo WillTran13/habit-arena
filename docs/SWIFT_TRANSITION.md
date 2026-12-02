@@ -392,6 +392,8 @@ The event log never changes format, so either app can read what the other wrote.
 
 A small file, `events/.writer`, names the one app allowed to write: `{"app": "python", "since": "..."}`. Each app checks it before every write. An app that is not the writer refuses to write and shows "Read-only: the other app is active." This makes two writers impossible, even by mistake.
 
+A new install (added December 1, 2026): when the event folder has no event files and no lock file, the Mac app writes the lock for itself at first launch, so a downloaded copy can log at once. A folder that already has events keeps its writer until `apple/tools/writer.py` changes it.
+
 ### Shadow mode (phases 7 to 11)
 
 - The Swift app reads the live event folder. Append-only files make this safe; a half-written last line is skipped, as Python does.

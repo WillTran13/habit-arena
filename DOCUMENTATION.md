@@ -47,6 +47,8 @@ Will asked for a GitHub front page that shows the app and the work, with a downl
 - **Screenshots:** 24 pictures in `docs/images/`, drawn by `./build.sh shots` from the demo data, then resized and saved without metadata.
 - **Social preview:** `apple/Art/logo.py` now says "A native Mac app, built in Swift." (the Xcode iPhone app is archived), and `docs/images/social-preview.png` is drawn again from its SVG.
 - **`docs/RELEASE.md`:** how to build, package (with the open-source licenses) and publish a release.
+- **First launch on a new Mac:** an empty data folder with no lock file now makes the Mac app the writer (`claimWriterLockIfNew` in `EventWriter.swift`, three new tests in `SwitchTests.swift`). Before, a downloaded copy opened read-only and pointed to the retired web app. A folder that already has events keeps its writer until `apple/tools/writer.py` changes it.
+- **License:** the code is MIT (`LICENSE`). The art, music, story, name and logo stay reserved (`ASSETS.md`).
 - **Checks:** a scan of every file in all 530 commits found no keys, tokens or passwords. The event logs in `contract/` and `apple/tools/cases/` are made up, and no picture carries location data. The Python tests pass (361), and every link and picture in the README points to a file in the repo.
 
 ## The Still Pool: the Well Keeper's cave (November 30, 2026)

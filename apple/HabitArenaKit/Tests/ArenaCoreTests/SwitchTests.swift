@@ -59,6 +59,53 @@ final class SwitchTests: XCTestCase {
         XCTAssertEqual(arena.performResponse("/api/sync/export").status, 200)
     }
 
+    func testANewInstallTakesTheLockOnce() throws {
+        let home = makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        var f = Folders.sandbox(home: home)
+        f.sandboxed = false   // as the real folders on a new Mac
+        let arena = try Arena(folders: f, resources: .repo(Self.repo))
+        XCTAssertFalse(arena.canWrite)
+        XCTAssertTrue(try arena.claimWriterLockIfNew(), "no events and no lock: a new install")
+        XCTAssertEqual(arena.writerLockOwner, "swift")
+        XCTAssertTrue(arena.canWrite)
+        XCTAssertFalse(try arena.claimWriterLockIfNew(), "only once")
+    }
+
+    func testFoldersWithEventsOrALockAreNotTaken() throws {
+        let home = makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        var f = Folders.sandbox(home: home)
+        f.sandboxed = false
+        let arena = try Arena(folders: f, resources: .repo(Self.repo))
+        // Events but no lock: the writer stays as it was until the switch tool runs.
+        try FileManager.default.createDirectory(at: f.events, withIntermediateDirectories: true)
+        let log = f.events.appendingPathComponent("mac.jsonl")
+        try Data("{}\n".utf8).write(to: log)
+        XCTAssertFalse(try arena.claimWriterLockIfNew())
+        XCTAssertNil(arena.writerLockOwner)
+        XCTAssertFalse(arena.canWrite)
+        // A lock that names Python stays.
+        try FileManager.default.removeItem(at: log)
+        try Data(#"{"app": "python"}"#.utf8).write(to: f.writerLock)
+        XCTAssertFalse(try arena.claimWriterLockIfNew())
+        XCTAssertEqual(arena.writerLockOwner, "python")
+        XCTAssertFalse(arena.canWrite)
+    }
+
+    func testReadOnlyAndSandboxedEnginesNeverTakeTheLock() throws {
+        let home = makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let sandboxed = try Arena(folders: .sandbox(home: home.appendingPathComponent("dev")), resources: .repo(Self.repo))
+        XCTAssertFalse(try sandboxed.claimWriterLockIfNew(), "a dev folder writes without a lock")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sandboxed.folders.writerLock.path))
+        var f = Folders.sandbox(home: home.appendingPathComponent("real"))
+        f.sandboxed = false
+        let readOnly = try Arena(folders: f, resources: .repo(Self.repo), readOnly: true)
+        XCTAssertFalse(try readOnly.claimWriterLockIfNew())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: f.writerLock.path))
+    }
+
     func testIndentedJSONMatchesPython() {
         // json.dumps({"a": [1, {"b": []}], "c": {}, "d": "ư"}, indent=2, ensure_ascii=False)
         let v: JSON = ["a": [1, ["b": []]], "c": [:], "d": "ư"]

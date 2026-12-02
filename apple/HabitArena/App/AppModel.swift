@@ -71,6 +71,7 @@ actor Engine {
     }
 
     var canWrite: Bool { arena.canWrite }
+    func claimWriterLockIfNew() -> Bool { (try? arena.claimWriterLockIfNew()) ?? false }
     var words: Words { arena.words }
     var rules: JSON { arena.rules.json }
     var eventsFolder: URL { arena.folders.events }
@@ -326,6 +327,8 @@ final class AppModel {
             DemoLook.apply()   // the demo copy's Dock icon carries a DEMO band
             words = await e.words
             rules = await e.rules
+            // A new Mac (no events, no lock file yet): this app becomes the writer, so the first launch can log.
+            if m == .real, await e.claimWriterLockIfNew() { BootTrace.note("new install: this app writes") }
             canWrite = await e.canWrite
             self.folders = await e.folders
             // Focus and the Time Machine check touch the Mac, so a dev folder never runs them.

@@ -33,6 +33,22 @@ extension Arena {
         return writerLockOwner == "swift"
     }
 
+    /// A new install: no lock file and no event files yet. Then this app takes the lock, so the
+    /// first launch can log. A folder that already has events keeps its writer until the switch
+    /// tool (apple/tools/writer.py) changes it (decision 14). True when this call wrote the lock.
+    @discardableResult
+    public func claimWriterLockIfNew() throws -> Bool {
+        if readOnly || folders.sandboxed { return false }
+        let fm = FileManager.default
+        if fm.fileExists(atPath: folders.writerLock.path) { return false }
+        let names = (try? fm.contentsOfDirectory(atPath: folders.events.path)) ?? []
+        if names.contains(where: { $0.hasSuffix(".jsonl") }) { return false }
+        _ = try folders.ensure(folders.events)
+        let lock: JSON = ["app": "swift", "since": .string(nowUTC().iso)]   // writer.py's format
+        try Data((lock.dumps() + "\n").utf8).write(to: folders.writerLock, options: .withoutOverwriting)
+        return true
+    }
+
     func createEvent(_ type: String, _ data: JSON, device dev: String? = nil, eventID: String? = nil, timestamp: String? = nil) -> JSON {
         var ev: JSON = [
             "event_id": .string(eventID ?? newUUID()), "device": .string(dev ?? device), "event_type": .string(type),

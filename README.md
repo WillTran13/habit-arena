@@ -14,6 +14,7 @@
   <img alt="Apple silicon" src="https://img.shields.io/badge/Apple%20silicon-M1%20or%20newer-1D2A47">
   <img alt="Swift and SwiftUI" src="https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white">
   <img alt="Local-first data" src="https://img.shields.io/badge/data-local--first-8A6D3B">
+  <img alt="Code license: MIT" src="https://img.shields.io/badge/code-MIT-1D2A47">
 </p>
 
 <p align="center">
@@ -162,7 +163,7 @@ The app starts empty. Create your first Champion on the **Champions** page, then
 | Folder | What is in it |
 | :-- | :-- |
 | `~/Library/Application Support/HabitArena` | The event log (the source of truth), the database (a cache) and backups |
-| `iCloud Drive/HabitArena` | The files the phone scripts read and write |
+| `iCloud Drive/HabitArena` | The files the phone scripts read and write. When iCloud Drive is off, they stay in the folder above. |
 
 To update, replace the app with a newer one. Your data stays. To remove everything, delete the app and the two folders above.
 
@@ -250,7 +251,7 @@ As of December 1, 2026.
 | Mac app (Swift, SwiftUI) | about 25,400 lines |
 | Engine and sound (Swift: ArenaCore, ArenaSound) | about 16,700 lines |
 | Python reference engine and tools | about 12,300 lines |
-| Tests | 361 Python and 194 Swift tests, plus 6 contract cases that both engines must pass |
+| Tests | 361 Python and 197 Swift tests, plus 6 contract cases that both engines must pass |
 | Commits | 530 |
 
 ### Read more
@@ -313,6 +314,6 @@ As of December 1, 2026.
 
 ## License
 
-© 2026 Will Tran. All rights reserved. You are welcome to read the code and to run the app for yourself. Please ask before you reuse the code, the art, the music or the story.
+The code is under the [MIT License](LICENSE). The art, music, season story, and the Habit Arena name and logo are not: they are © 2026 Will Tran, all rights reserved. See [`ASSETS.md`](ASSETS.md). The fonts and packages keep their own licenses (see Credits).
 
 More of my work: [willatran.com](https://willatran.com)
